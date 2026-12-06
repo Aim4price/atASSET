@@ -5,6 +5,7 @@ function load(file,mocks){const exports={};mocks={ '../../lib/billing':{getBilli
 const token='a'.repeat(43);
 const lead={share:{senderName:'Private sender',assets:[{title:'Private tractor',serialNumber:'PRIVATE-SERIAL'}]},details:{recipientEmail:'private@example.test',request:'Private request'},reports:[{id:'report',label:'Private report'}]};
 const mocks={
+ '../../../lib/asset-display-details':require('./helpers/load-ts.cjs')('lib/asset-display-details.ts'),
  '../../../lib/register-paperwork':require('./helpers/load-ts.cjs')('lib/register-paperwork.ts'),
  '../../../lib/received-register':{receivedRegisters:async()=>[]},
  '../../../components/SharedAudienceRegister':{default:'AudienceRegister',SharedReportDownload:'AudienceReportButtons'},
@@ -406,4 +407,28 @@ test('registers in the shared enquiries inbox pass their asset count to the shar
  const group=card({share:{...share,register:false}}).props.children;
  assert.equal(group.type,'Summary');
  assert.equal(group.props.assetCount,2);
+});
+
+test('combined register search indexes registration only from an accessible licensing report',async()=>{
+ const assetId='bbbbbbbb-bbbb-4bbb-9bbb-bbbbbbbbbbbb';
+ const props={embedded:true,inline:true,params:{token},visibleIds:[assetId]};
+ const sharing={...lead,ownerId:'owner',details:{audience:'Licence renewal partner'},
+   share:{assets:[{assetId,title:'Tractor',photoUrls:[]}]}};
+ let locked=false, access='active', reports=0;
+ const view=load('app/asset-share/[token]/AssetShareView.tsx',{...mocks,
+   '../../../lib/asset-share-links':{getAssetSharePasswordState:async()=>({ownerId:'owner',protected:true,unlocked:!locked})},
+   '../../../lib/guest-leads':{readLeadPage:async()=>sharing},
+   '../../../lib/external-lead-access':{externalLeadAccess:async()=>({access,user:{id:'recipient'},recipientProfile:{accountType:'business',accountSubtype:'licensing-services'}})},
+   '../../../lib/register-audience-data':{buildAudienceReport:async(_owner,ids)=>{
+     reports++;
+     assert.deepEqual(ids,[assetId]);
+     return {rows:[{Asset:'Tractor',Registration:'CAW 001 001'}]};
+   }},
+ });
+ assert.deepEqual([...(await view.prepareAssetShare(props)).registrations],[[assetId,'CAW 001 001']]);
+ locked=true;
+ assert.deepEqual(await view.prepareAssetShare(props),{content:null});
+ locked=false;access='wrong-recipient';
+ assert.deepEqual(await view.prepareAssetShare(props),{content:null});
+ assert.equal(reports,1);
 });

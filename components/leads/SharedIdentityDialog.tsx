@@ -15,8 +15,8 @@ const kindLabels:Record<string,string> = {equipment:'Equipment',tractor:'Equipme
 
 const steps = [{id:'identity',label:'Asset identity'},{id:'year',label:'Year model'}] as const;
 
-export default function SharedIdentityDialog({title,endpoint,initialField,onDialogChange,onClose,onSaved}:{
-  title:string; endpoint:string; initialField?:IdentityField; onDialogChange?:(open:boolean)=>void; onClose:()=>void; onSaved:()=>void;
+export default function SharedIdentityDialog({title,endpoint,initialField,compactActions=false,onDialogChange,onClose,onSaved}:{
+  title:string; endpoint:string; initialField?:IdentityField; compactActions?:boolean; onDialogChange?:(open:boolean)=>void; onClose:()=>void; onSaved:()=>void;
 }) {
   const [identity,setIdentity] = useState<Identity|null>(null);
   const [fields,setFields] = useState<Fields>({});
@@ -58,7 +58,7 @@ export default function SharedIdentityDialog({title,endpoint,initialField,onDial
       onSaved();
     } catch(e) {setError(e instanceof Error ? e.message : 'Could not save asset identity.');setSaving(false);}
   }
-  return <LeadActionDialog title={initialField==='yearModel' ? 'Update year model' : 'Update asset'} assetTitle={title} onClose={onClose} busy={saving} className={css.dialog}
+  return <LeadActionDialog title={initialField==='yearModel' ? 'Update year model' : 'Update asset'} assetTitle={title} onClose={onClose} busy={saving} className={compactActions ? css.dialog+' '+css.compactActions : css.dialog}
     progress={guided && <AssetFlowProgress label="Update asset" steps={steps} current={yearSlide ? 1 : 0} reviewed={yearSlide ? ['identity'] : []}/>}
     footer={<><button className={styles.secondaryButton} type="button" disabled={saving}
         onClick={guided && yearSlide ? ()=>setYearSlide(false) : onClose}>{guided && yearSlide ? 'Back' : 'Cancel'}</button>

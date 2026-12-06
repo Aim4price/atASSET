@@ -6,6 +6,7 @@ import AssetActionIcon from './asset-register/AssetActionIcon';
 import ManageActionGrid from './leads/ManageActionGrid';
 import registerActions from './asset-register/RegisterActionButton.module.css';
 import SharedAssetContributionDialog from './leads/SharedAssetContributionDialog';
+import LicenceHistoryDialog from './leads/LicenceHistoryDialog';
 import SharedIdentityDialog from './leads/SharedIdentityDialog';
 import type {FactEditor} from '../lib/shared-fact-editor';
 import SharedPaperworkDialog from './leads/SharedPaperworkDialog';
@@ -87,10 +88,10 @@ export default function RoleAssetActions({token,id,title,assetSubtitle,onDialogC
   const cards = isAccounting ? accountingCards : isFinance ? financeCards : licenceCards;
   const menuActions=Object.entries(cards).filter(([key])=>actions.includes(key));
   useEffect(()=>{
-    if ((!isFinance && !isAccounting) || !view || !onDialogChange) return;
+    if (!(isFinance || isAccounting || (isLicence && view==='history')) || !view || !onDialogChange) return;
     onDialogChange(true);
     return ()=>onDialogChange(false);
-  },[isFinance,isAccounting,view,onDialogChange]);
+  },[isFinance,isAccounting,isLicence,view,onDialogChange]);
   const identityScope = view==='serialNumber' && actions.includes('assetIdentity') ? 'assetIdentity' : view;
   const identityField = view==='serialNumber' || view==='yearModel' ? view : direct?.field;
   const contactOwner = contact && (guestReturnTo
@@ -112,14 +113,16 @@ export default function RoleAssetActions({token,id,title,assetSubtitle,onDialogC
   </div>)}
   {view && createPortal(<>
     {view==='sign-in' && guestReturnTo && <LeadActionDialog title="Oops, we need you to sign in..." assetTitle={title} onClose={close}><SharedEnquiryAccess embedded access="sign-in" returnTo={guestReturnTo}/></LeadActionDialog>}
-    {view==='history' && <LeadActionDialog title={isFinance ? 'Finance history' : isAccounting ? 'Accounting history' : 'Paperwork history'} assetTitle={title} onClose={close}>
+    {view==='history' && isLicence && <LicenceHistoryDialog title={title} subtitle={assetSubtitle} history={history} loading={loadingHistory}
+      endpoint={endpoint} error={error} canDownload={canDownload} onClose={close}/>}
+    {view==='history' && !isLicence && <LeadActionDialog title={isFinance ? 'Finance history' : isAccounting ? 'Accounting history' : 'Paperwork history'} assetTitle={title} onClose={close}>
       {loadingHistory && <p role="status">Loading history…</p>}
       {!loadingHistory && !error && !history.length && <p>No changes recorded yet.</p>}
       {history.map(entry=><details key={entry.id}><summary>{new Date(entry.recorded_at).toLocaleString('en-ZA')} · {entry.name}</summary>
         {fieldLabels.filter(f=>Object.hasOwn(entry.answers,f.key)).map(f=><p key={f.key}>{f.label} · {financeAnswerText(f.key, entry.answers[f.key]) || 'Cleared'}</p>)}</details>)}
       {error && <p role="alert">{error}</p>}
     </LeadActionDialog>}
-    {(isLicence || isFinance) && ['assetIdentity','yearModel','serialNumber'].includes(view) && actions.includes(view) && <SharedIdentityDialog title={title}
+    {(isLicence || isFinance) && ['assetIdentity','yearModel','serialNumber'].includes(view) && actions.includes(view) && <SharedIdentityDialog title={title} compactActions={isLicence}
       endpoint={endpoint+'/identity'+(identityScope==='assetIdentity' && actions.includes('yearModel') ? '' : '?scope='+identityScope)}
       initialField={identityField} onDialogChange={onDialogChange} onClose={close} onSaved={()=>{close();router.refresh();}}/>}
     {(isLicence || isFinance) && view==='addPhotos' && actions.includes(view) && <SharedAssetContributionDialog

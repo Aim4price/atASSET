@@ -84,11 +84,15 @@ export default function SharedRegisterWorkspace({businessName, assets, messages 
     if (values.length) groups.push({label, section:'details', options:values.map(v => ({value:field+'='+v,label:v}))});
   }
   const options = groups.flatMap(group => group.options);
+  const licenceRegister = licensing || report?.audience === 'Licence renewal partner';
   const needles = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const visible = assets.filter(asset => {
     const haystack = [asset.title,asset.search,asset.group?.name].join(' ').toLowerCase();
     const compact = haystack.replace(/[^a-z0-9]/g,'');
-    return needles.every(term => haystack.includes(term) || (term.length > 1 && compact.includes(term))) && selected.every(value =>
+    return needles.every(term => {
+      const compactTerm = licenceRegister ? term.replace(/[^a-z0-9]/g,'') : term;
+      return haystack.includes(term) || (compactTerm.length > 1 && compact.includes(compactTerm));
+    }) && selected.every(value =>
       value === 'year='+asset.year || value === 'condition='+asset.condition);
   });
   if (sort !== 'shared') visible.sort((a,b) => (sort === 'az' ? 1 : -1) * a.title.localeCompare(b.title));
@@ -167,7 +171,7 @@ export default function SharedRegisterWorkspace({businessName, assets, messages 
       removal={readOwner ? {owner:readOwner,presented,onRemoved:id=>{setRemovedIds(previous=>[...previous,id]);router.refresh();}} : undefined}/> : <>
       <div className={owner.toolbar+' '+ui.toolbar}>
         <label className={owner.searchWrap}><Icon kind="search"/><input type="search" className={owner.searchInput} aria-label="Search shared assets"
-          placeholder="Search by name, brand, model or serial" value={query} onChange={event => setQuery(event.target.value)}/></label>
+          placeholder={licenceRegister ? 'Search by asset name or registration' : 'Search by name, brand, model or serial'} value={query} onChange={event => setQuery(event.target.value)}/></label>
         <div className={owner.toolbarViewSwitch+' '+ui.layoutSwitch} role="group" aria-label="Asset list view">{(['Individual','Grouped'] as const).map(label =>
           <button type="button" key={label} aria-pressed={grouped===(label === 'Grouped')} onClick={() => setGrouped(label === 'Grouped')}>{label}</button>)}</div>
       </div>
@@ -178,7 +182,7 @@ export default function SharedRegisterWorkspace({businessName, assets, messages 
           (a.group?.position ?? 0)-(b.group?.position ?? 0));
         const ids = new Set(members.map(a => a.id));
         const fullGroup = groupAssets.get(members[0].group.key)!;
-        const licenceGroup = licensing || report?.audience === 'Licence renewal partner' || fullGroup.some(asset => asset.licenceExportToken);
+        const licenceGroup = licenceRegister || fullGroup.some(asset => asset.licenceExportToken);
         const financeGroup = financing || report?.audience==='Financier' || fullGroup.some(asset=>asset.finance || asset.financeExportToken);
         return <SharedRegisterGroupCard key={key} members={members} finance={financeGroup} specialistGroup={licenceGroup || financeGroup ? fullGroup : undefined}
           guestReturnTo={guestReturnTo} messages={updates.filter(m => m.assetId && ids.has(m.assetId))}/>;

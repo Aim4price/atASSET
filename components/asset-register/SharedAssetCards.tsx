@@ -11,6 +11,7 @@ import {sharedFactEditor,type FactEditor} from '../../lib/shared-fact-editor';
 import AccountantAssetFacts from '../leads/AccountantAssetFacts';
 import type {ReportRow} from '../../lib/register-audience-report';
 import FinanceAssetFacts, {type FinanceFactSection} from "../leads/FinanceAssetFacts";
+import LicenceCardHeader from '../leads/LicenceCardHeader';
 import LicenceAssetFacts from '../leads/LicenceAssetFacts';
 import RoleAssetActions from '../RoleAssetActions';
 import type {Audience} from '../../lib/register-paperwork';
@@ -211,6 +212,31 @@ export default function SharedAssetCards({
     const photoIndex = Math.min(photoIndexes[index] ?? 0, Math.max(0,item.photoUrls.length - 1));
     const shareControl = <SharedAssetExport disabled={Boolean(roleAccess && !roleAccess.canDownload && !guestReturnTo)}
                     details={audienceCard?.facts.map(([label,value]) => `${label}: ${value}`).join('\n')} availabilityUrl={availabilityUrl(item.assetId, true)} creditTarget={creditToken?{token:creditToken,assetKey:item.assetId||String(index)}:undefined} signInReturnTo={guestReturnTo} title={item.title} photos={item.photoUrls} asset={item} attachments={enquiry && enquiry.permissions.reports && ['owner','active','read-only'].includes(enquiry.access) ? enquiry.reports.map(report => ({name:report.label, url:`/api/asset-share-links/${enquiry.token}/reports/${report.id}`})) : []}/>;
+    const cardActions = <>
+      {shareControl}
+      <button type="button"
+        className={`${assetStyles.expandButton} ${assetStyles.cardViewDetailsButton} ${leadStyles.leadQuickActionButton}`}
+        aria-expanded={showDetails} aria-controls={`${panelPrefix}-${index}`}
+        onClick={() => {
+          if (showDetails) {
+            ++openAttempt.current;
+            setOpened(null);
+          } else void openAsset(index, item.assetId);
+        }}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"
+          className={`${assetStyles.buttonIcon} ${assetStyles.assetDetailsChevron}`}>
+          <path d={showDetails ? 'm6 15 6-6 6 6' : 'm6 9 6 6 6-6'}/>
+        </svg>
+        <span>{showDetails ? 'Hide details' : 'View details'}</span>
+      </button>
+      {canManage && <LeadManageButton
+        label={`Manage ${item.title}`}
+        onClick={(event) => {
+          trigger.current = event.currentTarget;
+          void openManage(index);
+        }}
+      />}
+    </>;
     const card = (
       <article
         key={item.assetId || index}
@@ -219,6 +245,7 @@ export default function SharedAssetCards({
         className={`${assetStyles.assetCardRow} ${sharedStyles.registerRow}`}
       >
         <LeadAssetCard registerLayout expanded={showDetails}
+            header={licensing && audienceCard ? <LicenceCardHeader title={item.title} facts={audienceCard.facts} actions={cardActions}/> : undefined}
             identity={
               <>
                 <h2>{item.title}</h2>
@@ -257,33 +284,7 @@ export default function SharedAssetCards({
                     {audienceCard.date && <span>{audienceCard.date}</span>}
                   </div>
                 </div> : <SharedCardValue onOpen={enquiry&&item.assetId&&(enquiry.access==='owner'||(enquiry.access==='active'&&enquiry.permissions.suggestValue))?()=>setValueAsset({id:item.assetId!,title:item.title}):undefined} value={item.valueExVat} included={!!vatIncluded[item.assetId||String(index)]} onToggle={()=>setVatIncluded(current=>({...current,[item.assetId||String(index)]:!current[item.assetId||String(index)]}))}/>}
-                <div
-                  className={`${assetStyles.assetHeaderActions} ${sharedStyles.registerActions}`}
-                >
-                  {shareControl}
-                  <button type="button"
-                    className={`${assetStyles.expandButton} ${assetStyles.cardViewDetailsButton} ${leadStyles.leadQuickActionButton}`}
-                    aria-expanded={showDetails} aria-controls={`${panelPrefix}-${index}`}
-                    onClick={() => {
-                      if (showDetails) {
-                        ++openAttempt.current;
-                        setOpened(null);
-                      } else void openAsset(index, item.assetId);
-                    }}>
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"
-                      className={`${assetStyles.buttonIcon} ${assetStyles.assetDetailsChevron}`}>
-                      <path d={showDetails ? 'm6 15 6-6 6 6' : 'm6 9 6 6 6-6'}/>
-                    </svg>
-                    <span>{showDetails ? 'Hide details' : 'View details'}</span>
-                  </button>
-                  {canManage && <LeadManageButton
-                    label={`Manage ${item.title}`}
-                    onClick={(event) => {
-                      trigger.current = event.currentTarget;
-                      void openManage(index);
-                    }}
-                  />}
-                </div>
+                <div className={`${assetStyles.assetHeaderActions} ${sharedStyles.registerActions}`}>{cardActions}</div>
               </>
             }
           >
@@ -345,7 +346,7 @@ export default function SharedAssetCards({
     );
     const serial = audienceCard?.facts.find(([key]) => key === 'Serial / VIN')?.[1] ?? item.serialNumber;
     return [{id:item.assetId || String(index),title:item.title,year:item.yearModel?.toString(),condition:item.condition,
-      search:[item.brandName,item.modelName,serial].join(' '), value:item.valueExVat,card,
+      search:[item.brandName,item.modelName,serial,licensing ? audienceCard?.facts.find(([key])=>key==='Registration')?.[1] : ''].join(' '), value:item.valueExVat,card,
       shareControl:roleAccess && !roleAccess.canDownload && !guestReturnTo ? undefined : shareControl,
       licenceExportToken:roleAccess?.audience === 'Licence renewal partner' && roleAccess.canDownload && !guestReturnTo ? shareToken : undefined,
       financeExportToken:roleAccess?.audience==='Financier' && roleAccess.canDownload && !guestReturnTo ? shareToken : undefined,

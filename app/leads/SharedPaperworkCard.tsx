@@ -45,9 +45,7 @@ export function savedPaperwork(lead:AssetLead, id:string, serial:string) {
     if (registration && licenceShowsRegistration(status)) facts.push(['Registration',registration]);
     const expiry = licenceCanRenew(status) ? licenceShareRenewalDate(asset) : '';
     if (expiry) facts.push(['Expiry',expiry]);
-    return {licence:{facts,photos},summary:[status === 'unknown' ? 'Licence status not available' : licenceLabels[status],
-      licenceShowsRegistration(status) && registration].filter(Boolean).join(' · '),
-      expiry, files};
+    return {licence:{facts,photos}, files};
   }
   if (lead.leadType === 'insurance') {
     const status = insuranceStatusLabel(asset);
@@ -98,11 +96,9 @@ export default function SharedPaperworkCard({id,title,unavailable,details}:{
   return <article id={'asset-'+id} className={owner.assetCardRow+' '+shared.registerRow}>
     {details?.finance ? <HistoricalLicenceDetails title={title} photos={details.finance.photos} facts={details.finance.facts} finance={details.finance}>
       {documents}
-    </HistoricalLicenceDetails> : <LeadAssetCard registerLayout expanded={false} identity={<><h2>{title}</h2><p>{unavailable || details?.summary}</p></>}
-      aside={details?.expiry && <div className={owner.valueBlock}><div className={owner.assetValueVatText}>
-        <strong>{details.expiry}</strong><span>Expiry</span>
-      </div></div>}>
-      {details?.licence && <HistoricalLicenceDetails title={title} {...details.licence}/>}
+    </HistoricalLicenceDetails> : details?.licence ? <HistoricalLicenceDetails title={title} {...details.licence}>
+      {documents}
+    </HistoricalLicenceDetails> : <LeadAssetCard registerLayout expanded={false} identity={<><h2>{title}</h2><p>{unavailable || details?.summary}</p></>}>
       {documents}
     </LeadAssetCard>}
   </article>;

@@ -482,8 +482,9 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
      React.createElement(Card,{id:'tractor',title:'John Deere 6135B',details:savedPaperwork({leadType:'license_renewal',assetRegisterItemId:'tractor',assetSnapshot:snapshot,includedSections:{}},'tractor','')}),
      React.createElement(Card,{id:'hilux',title:'Toyota Hilux',unavailable:'Licence details not shared'}))));
  });
- assert.match(await page.$eval('#asset-tractor',card=>card.innerText),/Licensed · CAW 001 001/);
- assert.match(await page.$eval('#asset-tractor',card=>card.innerText),/2099-12-17/);
+ assert.equal(await page.$eval('#asset-tractor [data-status]',el=>el.textContent),'Licensed');
+ assert.match(await page.$eval('#asset-tractor',card=>card.innerText),/Registration\s+CAW 001 001/);
+ assert.equal(await page.$eval('#asset-tractor time[datetime="2099-12-17"]',el=>el.textContent),'17 Dec 2099');
  assert.match(await page.$eval('#asset-hilux',card=>card.innerText),/Licence details not shared/);
  assert.doesNotMatch(await page.$eval('#app',el=>el.innerText),/220.?400|Excl\. VAT|Manage/);
  await page.click('#asset-tractor button[aria-expanded]');
@@ -497,10 +498,17 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
    if (!crypto.randomUUID) crypto.randomUUID=()=> '00000000-0000-4000-8000-000000000001';
    const props={ids:['empty','saved'],token:'live-licence',report:{audience:'Licence renewal partner',date:'2026-12-01',rows:[
      {Asset:'Tractor A','Serial / VIN':'Not available',Status:'Not available'},
-     {Asset:'Tractor B','Serial / VIN':'VIN-123',Registration:'CAW 123',Status:'Licensed'}]},
+     {Asset:'Tractor B','Serial / VIN':'VIN-123',Registration:'CAW 123',Status:'Licensed',Expiry:'2027-12-17'}]},
      photos:[[],['/api/asset-register/uploads/photo-a','/api/asset-register/uploads/photo-b']],actions:[],canDownload:false,showFiles:false};
    ReactDOM.flushSync(()=>window.fixtureRoot.render(React.createElement(require('components/SharedAudienceRegister').default,props)));
  });
+ const registrationSearch='input[placeholder="Search by asset name or registration"]';
+ await page.type(registrationSearch,'CAW-123');
+ assert.equal(await page.$('#asset-empty'),null);
+ assert.equal(await page.$eval('#asset-saved time',el=>el.textContent),'17 Dec 2027');
+ await page.$eval(registrationSearch,e=>{e.focus();e.select();});
+ await page.keyboard.press('Backspace');
+ await page.waitForSelector('#asset-empty');
  await page.click('#asset-empty button[aria-expanded]');
  await page.waitForSelector('#asset-empty [data-detail-icon="serial"]');
  assert.match(await page.$eval('#asset-empty',e=>e.textContent),/No shared photos/);
@@ -566,6 +574,8 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
    });
    assert.ok(geometry.width>Math.min(300,width/2) && geometry.left>=0 && geometry.right<=width+1 && geometry.hit && geometry.dialogs===1,
      'Manage opens one visible and usable identity editor: '+JSON.stringify(geometry));
+   const sizes=await page.$$eval('[role="dialog"] footer button',buttons=>buttons.map(b=>b.getBoundingClientRect().width/b.closest('footer').getBoundingClientRect().width));
+   assert.ok(sizes.every(r=>r<.49),'Update asset footer uses standard button widths at '+width+': '+sizes);
    await page.click(titleInput);
    await page.keyboard.press('Escape');
    await page.waitForSelector(licenceGrid,{visible:true});
@@ -672,7 +682,7 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
    window.fetch=async(url,options)=>{
      if (String(url).endsWith('/licence-menu/assets/tractor/documents')) return Response.json({documents:[{id:'disc',title:'Current disc.pdf',category:'licence',documentType:'licence-disc'}]});
      if (!String(url).includes('/role-paperwork?')) return originalFetch(url,options);
-     if (String(url).endsWith('=history')) return Response.json({history:[]});
+     if (String(url).endsWith('=history')) return Response.json({history:[{id:'1',recorded_at:'2026-12-05T23:45:00Z',name:'Renewal expert',answers:{licenseStatus:'Licensed',licenseRenewalDate:'2027-12-17'},before:{licenseStatus:'Expired'}}]});
      if (options?.method==='PUT') Object.assign(answers,JSON.parse(options.body).answers);
      return Response.json({version:'1',answers});
    };
@@ -712,7 +722,15 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
  assert.match(await page.$eval(licenceTile('Notes'),tile=>tile.textContent),/Disc renewed/);
  await click('Done');
  await page.click(licenceGrid+' [data-manage-action="history"]');
- await page.waitForFunction(()=>[...document.querySelectorAll('[role="dialog"] h2')].some(h=>h.textContent==='Paperwork history'));
+ await page.waitForSelector('input[aria-label="Search licence history"]');
+ await page.waitForSelector('[role="dialog"] summary time');
+ assert.match(await page.$eval('[role="dialog"] summary time',el=>el.textContent),/06 Dec 2026.*01:45/);
+ assert.equal(await page.$$eval('[role="dialog"] footer button',els=>els.length),0);
+ await click('Licence details');
+ await page.click('[role="dialog"] details summary');
+ assert.match(await page.$eval('[role="dialog"] details[open] dl',el=>el.innerText),/17 Dec 2027/);
+ await page.type('input[aria-label="Search licence history"]','does not match');
+ await page.waitForFunction(()=>document.body.innerText.includes('No matching licence changes.'));
  await page.click('button[aria-label="Close action form"]');
  await openLicenceMenu(['licence'],false,false,true,false,true);
  await page.click(licenceGrid+' [data-manage-action="details"]');
@@ -898,13 +916,13 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
    ['Accountant','Carrying amount',700],['Licence renewal partner','Expiry','2027-01-31'],
  ]) {
    await page.evaluate(({audience,label,value})=>{
-     const row={Asset:'Fixture asset',[label]:value,...(audience==='Financier' ? {Status:'Financed','Asset valuation excl. VAT':value} : {})};
+     const row={Asset:'Fixture asset',[label]:value,...(audience==='Licence renewal partner' ? {Status:'Licensed'} : {}),...(audience==='Financier' ? {Status:'Financed','Asset valuation excl. VAT':value} : {})};
      window.fixtureRoot.render(React.createElement(require('components/SharedAudienceRegister').default,{
        key:audience,ids:['a1'],token:'fixture',report:{audience,rows:[row],date:'2026-12-01'},
        photos:[[]],actions:[],canDownload:false,showFiles:false,
      }));
    },{audience,label,value});
-   await page.waitForFunction(label=>document.querySelector('[data-shared-register-card]')?.innerText.includes(label),{},label);
+   await page.waitForFunction(label=>document.querySelector('[data-shared-register-card]')?.innerText.includes(label),{},audience==='Licence renewal partner' ? 'Licence disc expiry' : label);
    assert.equal(await page.$eval('button[aria-expanded]',b=>b.getAttribute('aria-expanded')),'false');
  }
  await page.evaluate(()=>{

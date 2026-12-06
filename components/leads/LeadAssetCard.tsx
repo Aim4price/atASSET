@@ -6,6 +6,7 @@ import styles from "../../app/leads/page.module.css";
 export default function LeadAssetCard({
   expanded = true,
   registerLayout = false,
+  header,
   identity,
   aside,
   children,
@@ -13,8 +14,9 @@ export default function LeadAssetCard({
 }: {
   expanded?: boolean;
   registerLayout?: boolean;
-  identity: ReactNode;
-  aside: ReactNode;
+  header?: ReactNode;
+  identity?: ReactNode;
+  aside?: ReactNode;
   children: ReactNode;
   className?: string;
 }) {
@@ -22,7 +24,7 @@ export default function LeadAssetCard({
     <div data-shared-register-card={registerLayout || undefined}
       className={`${assetStyles.assetCard} ${registerLayout ? '' : styles.leadAssetCard} ${className} ${expanded ? assetStyles.assetCardExpanded : ""}`}
     >
-      <div
+      {header ?? <div
         className={registerLayout ? assetStyles.assetHeader : `${assetStyles.assetHeader} ${styles.leadAssetHeader} ${styles.expandedLeadHeader}`}
       >
         <div
@@ -35,7 +37,7 @@ export default function LeadAssetCard({
         >
           {aside}
         </div>
-      </div>
+      </div>}
       {children}
     </div>
   );
