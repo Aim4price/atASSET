@@ -3,8 +3,6 @@ import { assetFinanceStatus, normalizeFinanceStatusChoice, ownFinancePledge, fin
 import { licenceExpiryNotice } from '../lib/licence-summary';
 import { licenceLabels, licenceCanRenew, licenceShowsRegistration, parseLicenceStatus } from '../lib/licence-share-readiness';
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import {coverTerms} from '../lib/insurance-cover-terms';
-import {agriculturalMotor, liabilityOnly} from '../lib/asset-insurance-cover';
 import {financeDateHints} from './finance-paperwork-copy';
 import {depreciationStatus, depreciationStatusChoices, treatmentLabel} from '../lib/accounting-paperwork';
 import {financeAnswerText} from '../lib/secured-facilities';
@@ -25,6 +23,7 @@ import {AccountingTreatmentDialog} from './AccountingPaperworkField';
 import {accountingSections, accountingTile, accountingHelp, hasDepreciationTerms, hasAccountingDetails, type AccountingDocuments, type AccountingSection} from './accounting-paperwork-overview';
 import PaperworkSectionOverview from './PaperworkSectionOverview';
 import {licenceDateHints, licenceTile, type LicenceOverviewContext, type LicenceSection} from './licence-paperwork-overview';
+import InsuranceGroupedAssets from './InsuranceGroupedAssets';
 import {insuranceTile,type InsuranceOverviewContext,type InsuranceSection} from './insurance-paperwork-overview';
 import FinancePaperworkOverview, {type FinanceOverviewContext, type FinanceSection} from './FinancePaperworkOverview';
 import AssetChoiceCards, {AssetChoiceDialog} from './asset-register/AssetChoiceCards';
@@ -125,6 +124,7 @@ type Props = {
   accountingOverview?: AccountingDocuments;
   licenceOverview?: LicenceOverviewContext;
   financeOverview?: FinanceOverviewContext;
+  insuranceAssets?:RegisterAsset[];
   insuranceOverview?: InsuranceOverviewContext;
   bulkFinanceControl?: ReactNode;
   facilityBalanceControl?: ReactNode;
@@ -246,7 +246,6 @@ function PaperworkEditor(props: EditorProps) {
   const licenceBoard = section === 'license' ? ('form' in props ? props.form : props).licenceOverview : undefined;
   const hasBoard = Boolean(board || insuranceBoard || accountingBoard || licenceBoard);
   const [chooseTreatment,setChooseTreatment] = useState(false);
-  const [initialCover,setInitialCover] = useState<string>();
   const [savingSection,setSavingSection] = useState(false);
   const [openTopic,setOpenTopic] = useState<BoardTopic>();
   const [statusSelection,setStatusSelection] = useState<FinanceStatusChoice|''>();
@@ -342,7 +341,7 @@ function PaperworkEditor(props: EditorProps) {
             {value:'new',label:'Record a new pledge',description:'Enter the details of a new agreement'}]}
           confirmLabel="Save choice" onChange={choice=>{if (choice==='new') void saveChoice({pledged:'Yes'},false);}}/>;
       }
-      return <RegisterPaperworkField finance={section==='finance'} disabled={section==='finance' && Boolean(field.options) && (isSavingAssetStatus || (ownerContext?.assetSavePending && !isSecurityField(key)) || Boolean(partner && key==='pledged' && record.saved.pledged==='Yes'))} insurance={section==='insurance' ? {...record,initialCover,coverTermSave: insuranceBoard && ownerContext ? {
+      return <RegisterPaperworkField finance={section==='finance'} disabled={section==='finance' && Boolean(field.options) && (isSavingAssetStatus || (ownerContext?.assetSavePending && !isSecurityField(key)) || Boolean(partner && key==='pledged' && record.saved.pledged==='Yes'))} insurance={section==='insurance' ? {...record,openCoverTerms:openTopic==='Cover terms',onCloseTerms:returnToOverview,coverTermSave: insuranceBoard && ownerContext ? {
         save:raw=>navigate(returnToOverview,{coverTerms:raw},false,openTopic),error:record.error,
       } : undefined} : undefined} accounting={section==='accounting' ? record : undefined} coverProfile={record.answers.coverProfile} pagedChoices={section !== 'license' || Boolean(licenceBoard)} key={key} field={key === 'securityPurpose'
         ? {...field, options: field.options?.filter(option => option !== ownFinancePledge || ['yes','paid'].includes(statusChoice))} : field} value={record.answers[key] || (key==='disposition' && (record.answers.disposalDate || record.answers.proceeds || record.answers.disposalReference) ? 'Disposed' : '')}
@@ -357,11 +356,10 @@ function PaperworkEditor(props: EditorProps) {
             void saveChoice(updates,value!=='Yes');
           } else if (board && key==='pledged') {
             void saveChoice(updates,value!=='Yes' && !hasRelease);
-          } else if (insuranceBoard && (key==='listing' || key==='cover')) {
+          } else if (insuranceBoard && ['listing','cover','agriculturalMotorLevel'].includes(key)) {
             const schedule=insuranceTile('Policy schedule',next,insuranceRecorded,insuranceBoard);
-            const motor=next.cover?.split('\n').includes(agriculturalMotor);
-            const needsBasis=motor && insuranceTile('Terms and limits',next,insuranceRecorded,insuranceBoard).state==='partial';
-            void saveChoice(updates,schedule.state!=='partial' && !needsBasis);
+            const chooseMembers=key==='listing' && value==='Under a group' && !next.groupAssetIds;
+            void saveChoice(updates,schedule.state!=='partial' && !chooseMembers);
           }
           if (board || section !== 'finance' || !field.options) return;
           // Security choices save independently of an in-flight asset status edit.
@@ -512,13 +510,17 @@ function PaperworkEditor(props: EditorProps) {
     if (insuranceBoard) {
       if (ownerContext) {
         insuranceSection('Policy schedule','Policy schedule','listing','section','cover');
+        if (insured && record.answers.listing==='Under a group' && form.insuranceAssets) groups.push({
+          insuranceTopic:'Policy schedule',title:'Grouped assets',fields:<InsuranceGroupedAssets assets={form.insuranceAssets}
+            assetId={ownerContext.assetId} value={record.answers.groupAssetIds || ''} onChange={ids=>record.change('groupAssetIds',ids)}/>
+        });
         insuranceSection('Policy schedule','Agricultural motor','agriculturalMotorLevel');
-        insuranceSection('Policy details','Policy details','insuranceInsurerName','insurancePolicyNumber','insuranceRenewalDate');
+        insuranceSection('Policy details','Policy details','insuranceInsurerName','insurancePolicyNumber','insuranceStartDate','insuranceRenewalDate');
         insuranceSection('Sum insured','Sum insured','scheduledAmount');
         insuranceSection('Group cover','Group cover','group','assetGroupAmount');
         insuranceSection('Group cover','Group limit','groupLimit');
-        insuranceSection('Terms and limits','Policy terms','basis','excess','liabilityLimit');
-        insuranceSection('Terms and limits','Cover terms','coverTerms');
+        insuranceSection('Policy terms & limits','Policy terms & limits','basis','excess','liabilityLimit');
+        insuranceSection('Cover terms','Cover terms','coverTerms');
         insuranceSection('Usual location','Usual location','usualLocation');
         if (insuranceRecorded || record.answers.insuranceNote) insuranceSection('Notes','Notes','insuranceNote');
       } else {
@@ -546,7 +548,7 @@ function PaperworkEditor(props: EditorProps) {
       </>});
       if (ownerPaperwork) {
         questions('Usual location','usualLocation');
-        questions('Policy details','insuranceInsurerName','insurancePolicyNumber','insuranceRenewalDate');
+        questions('Policy details','insuranceInsurerName','insurancePolicyNumber','insuranceStartDate','insuranceRenewalDate');
         questions('Schedule','section','cover');
         questions('Agricultural motor','agriculturalMotorLevel');
         questions('Cover terms','coverTerms');
@@ -704,11 +706,6 @@ function PaperworkEditor(props: EditorProps) {
   }
   function openBoardTopic(topic: BoardTopic) {
     lastTopic.current = topic;
-    if (topic==='Terms and limits') {
-      const managed:string[]=JSON.parse(record.saved.ownerManagedCovers || '[]');
-      setInitialCover(coverTerms(record.saved.coverTerms).find(t=>!managed.includes(t.cover) &&
-        !liabilityOnly({...record.saved,cover:t.cover}) && t.basis==='First loss' && !t.limit && !t.percent)?.cover);
-    }
     if (topic === 'Accounting treatment') setChooseTreatment(true);
     else if (topic === 'Finance status') {
       setChoosingHistory(false);

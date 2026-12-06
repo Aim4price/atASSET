@@ -56,14 +56,14 @@ export const listingCopy = {
   subtitle:'How does the insurer list this asset on the policy schedule?',
   captions: {
     Individually:'This asset has its own schedule entry',
-    'Under a group':'Included under a group or blanket entry',
+    'Under a group':'Several assets share this schedule entry',
     Unknown:'Check the schedule before confirming',
   } as Record<string,string>,
 };
 
 export const termCopy = {
-  basis:{subtitle:'How does the schedule describe the value or limit for this cover?',
-    captions:{'Full value':'The full value declared for cover','First loss':'A stated first-loss limit',Other:'Another basis in the wording','To confirm':'Check the schedule with the insurer'}},
+  basis:{subtitle:'Choose the limit wording shown for this cover.',
+    captions:{'Full value':'The full value declared for cover','First loss':'A stated first-loss limit','No separate limit shown':'I checked the schedule for this cover',Other:'Another basis in the wording','To confirm':'Check the schedule with the insurer'}},
   scope:{subtitle:'Which items share this limit?',
     captions:{'This item':'Applies to this asset alone',Group:'Shared by a group of assets',Location:'Shared at one insured site'}},
   period:{subtitle:'Over what period does the limit apply?',

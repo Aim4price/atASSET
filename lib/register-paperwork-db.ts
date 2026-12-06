@@ -1,6 +1,7 @@
 import {readFinanceSecurity} from './secured-facilities';
 import {liabilityOnly} from './asset-insurance-cover';
 import {coverTerms,withoutVehicleValues} from './insurance-cover-terms';
+import {scheduleMembers,updateScheduleMembers} from './insurance-schedule-members';
 import {insuranceGroupScope} from './insurance-group-scope';
 import {isNoBase, siteContextKeys} from './asset-site';
 import {writeAssetSite} from './asset-site-db';
@@ -62,10 +63,21 @@ export async function readPaperwork(owner: string, assetId: string, section: Pap
   return {answers,version:String(rows[0]?.version ?? '')};
 }
 
-export async function savePaperwork(owner: string, assetId: string, actor: string, section: PaperworkSection, answers: Answers, version: string, lock?: (db:PoolClient)=>Promise<void>, action?: string, expected?: Answers, expectedAssetSite?: string, expectedGroupLimit?: string) {
+export async function readOwnerPaperwork(owner:string,assetId:string,section:PaperworkSection) {
+  const record=await readPaperwork(owner,assetId,section);
+  if (section==='insurance') {
+    const members=await scheduleMembers(getDb(),owner,assetId);
+    record.answers.groupAssetIds=members.ids.join(',');
+  }
+  return record;
+}
+
+export async function savePaperwork(owner: string, assetId: string, actor: string, section: PaperworkSection, answers: Answers, version: string, lock?: (db:PoolClient)=>Promise<void>, action?: string, expected?: Answers, expectedAssetSite?: string, expectedGroupLimit?: string, membership?:{ids:string[];expected:string}) {
   const db = await getDb().connect();
   try {
     await db.query('BEGIN');
+    if (section==='insurance' && (membership || 'listing' in answers || 'insuranceStatus' in answers))
+      await db.query("SELECT pg_advisory_xact_lock(hashtext($1),hashtext('insurance schedule members'))",[owner]);
     const asset = await db.query("SELECT id, to_jsonb(asset_register_items)->>'kind' AS kind FROM asset_register_items WHERE user_id=$1 AND id=$2 AND lifecycle_state='active' FOR UPDATE",[owner,assetId]);
     if (!asset.rowCount) throw Error('Asset unavailable.');
     if(lock)await lock(db);
@@ -117,6 +129,14 @@ export async function savePaperwork(owner: string, assetId: string, actor: strin
         if ((section === 'insurance' && !pendingListing) || ['proceeds','proceedsVat','disposalDate','disposalReference'].includes(field.key)) next[field.key] = '';
       }
       if (section === 'insurance') {
+        if (membership) {
+          if (actor!==owner || action || next.listing!=='Under a group' || next.insuranceStatus!=='Insured')
+            throw new PaperworkValidationError('Choose a grouped schedule entry first.');
+          await updateScheduleMembers(db,owner,assetId,membership.ids,membership.expected);
+        } else if ((Object.hasOwn(answers,'listing') && next.listing!=='Under a group') ||
+            (Object.hasOwn(answers,'insuranceStatus') && next.insuranceStatus!=='Insured')) {
+          await db.query('DELETE FROM insurance_schedule_members WHERE owner_id=$1 AND asset_id=$2',[owner,assetId]);
+        }
         const names=new Set((next.cover || '').split('\n'));
         let terms=coverTerms(next.coverTerms);
         if (Object.hasOwn(answers,'coverTerms') && action) {
@@ -130,7 +150,20 @@ export async function savePaperwork(owner: string, assetId: string, actor: strin
           terms=terms.map(term=>{
             if (term.cover!=='Agricultural motor' || (action && term.scope==='Group')) return term;
             return withoutVehicleValues(term);
-          }).filter(term=>Object.keys(term).length>1);
+          });
+        }
+        terms=terms.filter(term=>Object.entries(term).some(([key,value])=>key!=='cover' && key!=='updated' && value));
+        if (Object.hasOwn(answers,'coverTerms')) {
+          const savedTerms=coverTerms(current.answers.coverTerms);
+          const today=new Date().toLocaleDateString('en-CA',{timeZone:'Africa/Johannesburg'});
+          terms=terms.map(({updated:ignored,...term})=>{
+            const saved=savedTerms.find(t=>t.cover===term.cover);
+            const fields=new Set([...Object.keys(term),...Object.keys(saved || {})]);
+            fields.delete('updated');
+            const changed=[...fields].some(k=>term[k as keyof typeof term]!==saved?.[k as keyof typeof saved]);
+            const updated=changed ? today : saved?.updated;
+            return updated ? {...term,updated} : term;
+          });
         }
         next.coverTerms=terms.length ? JSON.stringify(terms) : '';
         if (Object.hasOwn(answers,'usualLocation') && isNoBase(next.usualLocation) && next.usualLocation !== current.answers.usualLocation && current.answers.siteAllowsNoBase === 'no')

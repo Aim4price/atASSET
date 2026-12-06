@@ -8,12 +8,12 @@ import AssetVatPicker from './asset-register/AssetVatPicker';
 import AssetNetAmountField from './asset-register/AssetNetAmountField';
 import AssetChoiceCards from './asset-register/AssetChoiceCards';
 import {PaperworkMoneyField, AccountingTreatmentField, accountingHints, accountingChoiceCaption} from './AccountingPaperworkField';
-import InsuranceCoverTermsField, {AgriculturalMotorBasis,type CoverTermSaveControls} from './InsuranceCoverTermsField';
+import InsuranceValuationBasisField from './InsuranceValuationBasisField';
+import InsuranceCoverTermsField, {type CoverTermSaveControls} from './InsuranceCoverTermsField';
 import InsuranceCoverField from './InsuranceCoverField';
 import InsuranceLocationField from './InsuranceLocationField';
 import DateInput from './DateInput';
 import {firstApplicationCopy, licenceDateHints} from './licence-paperwork-overview';
-import {agriculturalMotor} from '../lib/asset-insurance-cover';
 import {agriculturalMotorLevelCopy,listingCopy} from './insurance-paperwork-copy';
 import {pledgeLabels} from '../lib/secured-facilities';
 import { financeChoiceCopy, financeDateHints } from './finance-paperwork-copy';
@@ -97,12 +97,15 @@ export function usePaperworkRecord(endpoint: string | undefined, section: Paperw
       }
     }
     setError('');
+    const membership=section==='insurance' && next.listing==='Under a group' && next.insuranceStatus==='Insured' && Object.hasOwn(updates,'groupAssetIds')
+      ? {ids:updates.groupAssetIds.split(',').filter(Boolean),expected:record.answers.groupAssetIds || ''} : undefined;
+    delete updates.groupAssetIds;
     const patch = validateAnswers(section, updates);
     if (section === 'license') validateDeregistrationDates(next, patch);
     const response = await fetch(endpoint, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ version: record.version, answers: patch,
+      body: JSON.stringify({ version: record.version, answers: patch, membership,
         expected:sharedFinance ? Object.fromEntries(Object.keys(patch).map(key=>[key,record.answers[key] ?? ''])) : undefined,
         expectedGroupLimit:section==='insurance' && Object.hasOwn(patch,'groupLimit') ?
           (JSON.stringify(insuranceGroupScope('',record.answers))===JSON.stringify(insuranceGroupScope('',next)) ? record.answers.groupLimit || '' : '') : undefined,
@@ -113,7 +116,7 @@ export function usePaperworkRecord(endpoint: string | undefined, section: Paperw
       const refreshed=await fetch(endpoint,{cache:'no-store'});
       if (!refreshed.ok) throw Error(result.error);
       const fresh:RecordVersion=await refreshed.json();
-      const conflicting=Object.keys(updates).filter(key=>(fresh.answers[key] || '')!==(record.answers[key] || '') && fresh.answers[key]!==updates[key]);
+      const conflicting=[...Object.keys(updates),...(membership ? ['groupAssetIds'] : [])].filter(key=>(fresh.answers[key] || '')!==(record.answers[key] || '') && fresh.answers[key]!==next[key]);
       if(updateAssetSite && fresh.answers.assetSite!==record.answers.assetSite) setSaveSiteToAsset(false);
       setRecord(fresh);
       setEdits(previous=>({...previous,...overrides}));
@@ -148,7 +151,7 @@ export function usePaperworkRecord(endpoint: string | undefined, section: Paperw
 export function RegisterPaperworkField({ field, value, onChange, coverProfile, accounting, finance, insurance, disabled, pagedChoices = false }: {
   disabled?: boolean;
   finance?: boolean;
-  insurance?: {answers: Answers; initialCover?:string; coverTermSave?:CoverTermSaveControls; change: (key: string, value: string) => void; changeSite?:(site:string,alsoSave:boolean)=>void};
+  insurance?: {answers: Answers; openCoverTerms?:boolean; onCloseTerms?:()=>void; coverTermSave?:CoverTermSaveControls; change: (key: string, value: string) => void; changeSite?:(site:string,alsoSave:boolean)=>void};
   accounting?: {answers: Answers; change: (key: string, value: string) => void};
   field: PaperworkField; value: string; onChange: (value: string) => void; pagedChoices?: boolean; coverProfile?: string;
 }) {
@@ -163,17 +166,13 @@ export function RegisterPaperworkField({ field, value, onChange, coverProfile, a
       <button type="button" className={ui.textAction} onClick={()=>onChange(accounting.answers.available)}>Use ready-for-use date</button>
     </div>}
   </div>;
-  if (field.key==='coverTerms' && insurance) return <InsuranceCoverTermsField covers={(insurance.answers.cover || '').split('\n').filter(name=>!(JSON.parse(insurance.answers.ownerManagedCovers || '[]') as string[]).includes(name)).join('\n')} value={value} onChange={onChange} allowGroup={Boolean(insurance.changeSite)} motorLevel={insurance.answers.agriculturalMotorLevel} initialCover={insurance.initialCover} coverTermSave={insurance.coverTermSave}/>;
+  if (field.key==='coverTerms' && insurance) return <InsuranceCoverTermsField covers={(insurance.answers.cover || '').split('\n').filter(name=>!(JSON.parse(insurance.answers.ownerManagedCovers || '[]') as string[]).includes(name)).join('\n')} value={value} onChange={onChange} allowGroup={Boolean(insurance.changeSite)} policy={insurance.answers} openOnMount={insurance.openCoverTerms} onExit={insurance.onCloseTerms} coverTermSave={insurance.coverTermSave}/>;
   if (field.key === 'agriculturalMotorLevel' && insurance) {
-    const ownerManaged = (JSON.parse(insurance.answers.ownerManagedCovers || '[]') as string[]).includes(agriculturalMotor);
-    return <>
-      <AssetChoiceCards label={field.label} className={ui.field} value={value} onChange={onChange}
-        singleLine wrapDescriptions subtitle={agriculturalMotorLevelCopy.subtitle} placeholder="Choose the cover level"
-        options={field.options!.map(value=>({value,label:value,description:agriculturalMotorLevelCopy.captions[value]}))}/>
-      {!ownerManaged && value && value!=='To confirm' && value!=='Third party only' && <AgriculturalMotorBasis coverTermSave={insurance.coverTermSave} motorLevel={value} value={insurance.answers.coverTerms || ''} allowGroup={Boolean(insurance.changeSite)}
-        onChange={terms=>insurance.change('coverTerms',terms)}/>}
-    </>;
+    return <AssetChoiceCards label={field.label} className={ui.field} value={value} onChange={onChange}
+      singleLine wrapDescriptions subtitle={agriculturalMotorLevelCopy.subtitle} placeholder="Choose the cover level"
+      confirmLabel="Save choice" options={field.options!.map(value=>({value,label:value,description:agriculturalMotorLevelCopy.captions[value]}))}/>;
   }
+  if (insurance && field.key==='basis') return <InsuranceValuationBasisField value={value} profile={coverProfile} onChange={onChange}/>;
   if (field.key === 'cover') return <InsuranceCoverField label={coverProfile==='tractor' ? 'Policy sections and covers' : field.label} value={value} profile={coverProfile} onChange={onChange} />;
   if (field.basisFor || field.key==='vatBasis') return <div className={ui.field}><span>{field.label}</span>
     <AssetVatPicker label={field.label} value={value} disabled={disabled} onChange={onChange}/></div>;
@@ -182,7 +181,7 @@ export function RegisterPaperworkField({ field, value, onChange, coverProfile, a
     confirmLabel="Save method" onChange={onChange}/>;
   const choiceCopy = finance ? financeChoiceCopy[field.key] : insurance && field.key==='listing' ? listingCopy : field.key==='firstApplication' ? firstApplicationCopy : undefined;
   if (field.options) return <AssetChoiceCards disabled={disabled} singleLine={pagedChoices} subtitle={accounting ? accountingHints[field.key] : choiceCopy?.subtitle} wrapDescriptions={Boolean(accounting || choiceCopy)} className={ui.field} label={field.label} value={value}
-    options={field.options.map(value => ({ value, label: field.key === 'securityPurpose' ? pledgeLabels[value] : value, description:accounting ? accountingChoiceCaption(field.key,value) : choiceCopy?.captions[value] }))} confirmLabel="Save choice" onChange={onChange} />;
+    options={field.options.map(value => ({ value, label: field.key === 'securityPurpose' ? pledgeLabels[value] : field.key==='listing' && value==='Under a group' ? 'Listed together with other assets' : value, description:accounting ? accountingChoiceCaption(field.key,value) : choiceCopy?.captions[value] }))} confirmLabel="Save choice" onChange={onChange} />;
   if (field.type === 'money' && (field.key.endsWith('ExVat') || field.key === 'scheduledInstalment')) {
     return <AssetNetAmountField explainBasis={finance} label={field.label.replace(/ (excl\.|excluding) VAT$/i,'')} value={value}
       className={ui.field} disabled={disabled} onChange={onChange}/>;

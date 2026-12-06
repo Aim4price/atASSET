@@ -5,7 +5,7 @@ import { getAssetRegisterAccountAccess } from '../../../../../lib/asset-register
 import { getAssetRegisterItemById } from '../../../../../lib/asset-register-db';
 import { isTrustedRequestOrigin } from '../../../../../lib/trusted-request-origin';
 import { PaperworkValidationError, paperworkFields, validateAnswers, type PaperworkSection } from '../../../../../lib/register-paperwork';
-import { bookFiguresOnDate, readPaperwork, savePaperwork } from '../../../../../lib/register-paperwork-db';
+import { bookFiguresOnDate, readOwnerPaperwork, savePaperwork } from '../../../../../lib/register-paperwork-db';
 
 export const dynamic = 'force-dynamic';
 type Context = { params: { assetId: string } };
@@ -34,7 +34,7 @@ export async function GET(request: NextRequest, context: Context) {
     try { return reply({figures:await bookFiguresOnDate(scope.owner,scope.assetId,date)}); }
     catch (error) { if (error instanceof PaperworkValidationError) return reply({error:error.message},400); throw error; }
   }
-  return reply(await readPaperwork(scope.owner,scope.assetId,scope.section));
+  return reply(await readOwnerPaperwork(scope.owner,scope.assetId,scope.section));
 }
 
 export async function PUT(request: NextRequest, context: Context) {
@@ -47,13 +47,18 @@ export async function PUT(request: NextRequest, context: Context) {
   if (expectedSite !== undefined && (scope.section !== 'insurance' || typeof expectedSite !== 'string' || expectedSite.length > 2000)) return reply({error:'Invalid asset location.'},400);
   const expectedGroup=body.expectedGroupLimit;
   if (expectedGroup!==undefined && (scope.section!=='insurance' || typeof expectedGroup!=='string' || !/^([0-9]{1,12}(\.[0-9]{1,2})?)?$/.test(expectedGroup))) return reply({error:'Invalid group limit.'},400);
+  const membership=body.membership;
+  if (membership!==undefined && (scope.section!=='insurance' || !Array.isArray(membership?.ids) ||
+      membership.ids.length>5000 || !membership.ids.every((id:unknown)=>typeof id==='string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) ||
+      new Set(membership.ids).size!==membership.ids.length || typeof membership.expected!=='string'))
+    return reply({error:'Invalid group selection.'},400);
   let answers;
   try { answers = validateAnswers(scope.section,body.answers); }
   catch (error) { return reply({error:(error as Error).message},400); }
   try {
-    await savePaperwork(scope.owner,scope.assetId,scope.owner,scope.section,answers,body.version,undefined,undefined,undefined,expectedSite,expectedGroup);
+    await savePaperwork(scope.owner,scope.assetId,scope.owner,scope.section,answers,body.version,undefined,undefined,undefined,expectedSite,expectedGroup,membership);
     const [record, item] = await Promise.all([
-      readPaperwork(scope.owner, scope.assetId, scope.section),
+      readOwnerPaperwork(scope.owner, scope.assetId, scope.section),
       getAssetRegisterItemById(scope.owner, scope.assetId),
     ]);
     return reply({ ...record, item });
