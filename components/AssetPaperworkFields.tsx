@@ -216,7 +216,7 @@ function FinanceOption({title, caption, checked, onChange}: {
   </label>;
 }
 
-type EditorControls = Pick<Props,'documentControls'|'isSavingAssetStatus'|'footerHost'|'exitRef'|'onReturn'>;
+type EditorControls = Pick<Props,'documentControls'|'licenceOverview'|'isSavingAssetStatus'|'footerHost'|'exitRef'|'onReturn'>;
 type SharedPaperworkRecord = Pick<NonNullable<Props['ownerPaperwork']>, 'returnToPaperwork'|'setSaving'> & {
   endpoint:string; onPersisted:()=>void; accounting?:{action:string;field?:string}; finance?:{action:string; field?:string};
 };
@@ -243,7 +243,7 @@ function PaperworkEditor(props: EditorProps) {
   const board = section === 'finance' ? form?.financeOverview : undefined;
   const insuranceBoard = section === 'insurance' ? form?.insuranceOverview : undefined;
   const accountingBoard = section === 'accounting' && ownerContext ? form?.accountingOverview : undefined;
-  const licenceBoard = section === 'license' ? form?.licenceOverview : undefined;
+  const licenceBoard = section === 'license' ? ('form' in props ? props.form : props).licenceOverview : undefined;
   const hasBoard = Boolean(board || insuranceBoard || accountingBoard || licenceBoard);
   const [chooseTreatment,setChooseTreatment] = useState(false);
   const [initialCover,setInitialCover] = useState<string>();
@@ -322,7 +322,7 @@ function PaperworkEditor(props: EditorProps) {
       const field = definitions.find(field => field.key === key);
       if (section === 'finance' && !financeApplies(key)) return [];
       if (accounting && !record.allowedFields?.includes(key)) return [];
-      if (!field || !visibleQuestion(field, record.answers, Boolean(insuranceBoard || licenceBoard))) return [];
+      if (!field || !visibleQuestion(field, record.answers, Boolean(insuranceBoard || (licenceBoard && !sharedRecord)))) return [];
       if (accountingBoard && key==='depreciates') {
         return <AssetChoiceCards key={key} label="Depreciation status" className={ui.field}
           subtitle="What is this asset’s depreciation status in your books?" singleLine wrapDescriptions confirmLabel="Save choice"
@@ -389,7 +389,7 @@ function PaperworkEditor(props: EditorProps) {
   const licenceStatus = ownerPaperwork && section === 'license'
     ? parseLicenceStatus(record.answers.licenseStatus) ?? 'unknown' : draft?.licenseStatus ?? 'unknown';
   const licenceRecorded = licenceStatus !== 'unknown' || statusConfirmed || record.hasRevision || Boolean(draft?.licenseStatusConfirmed);
-  const licenceAnswers:Answers = ownerContext ? record.saved : {
+  const licenceAnswers:Answers = ownerPaperwork ? record.saved : {
     licenseRegistrationNumber:draft?.licenseRegistrationNumber || '', licenseRenewalDate:draft?.licenseRenewalDate || '', licenseNote:draft?.licenseNote || '',
   };
   const nextLicenceStatus = licenceBoard && statusSelection ? parseLicenceStatus(statusSelection) : undefined;
@@ -559,18 +559,18 @@ function PaperworkEditor(props: EditorProps) {
         {field('insurancePolicyNumber','Policy number')}{date('insuranceRenewalDate','Renewal / expiry date')}
       </>});
     }
-  } else if (licenceBoard && form && draft) {
+  } else if (licenceBoard) {
     function licenceQuestions(topic:LicenceSection, ...keys:string[]) {
       const start = groups.length;
       questions(topic,...keys);
       for (const group of groups.slice(start)) group.licenceTopic = topic;
     }
-    if (ownerContext) {
+    if (ownerPaperwork) {
       licenceQuestions('Licence details','licenseRegistrationNumber','type','licenseRenewalDate');
       licenceQuestions('First application','firstApplication','applicationDate','applicationReference');
       licenceQuestions('Deregistration','deregistrationSubmitted','deregistrationDate','deregistrationReference','deregistrationReason');
       if (licenceRecorded || licenceAnswers.licenseNote) licenceQuestions('Notes','licenseNote');
-    } else {
+    } else if (form && draft) {
       if (licenceShowsRegistration(licenceStatus)) groups.push({licenceTopic:'Licence details',title:'Licence details',fields:<>
         {field('licenseRegistrationNumber','Registration number',{kind:'registration'})}
         {licenceCanRenew(licenceStatus) && date('licenseRenewalDate','Licence disc expiry date')}
@@ -686,7 +686,7 @@ function PaperworkEditor(props: EditorProps) {
   const licenceTopics:LicenceSection[] = ['Licence status'];
   if (licenceBoard) {
     for (const {licenceTopic} of groups) {
-      if (licenceTopic==='Documents' && !licenceRecorded && !licenceBoard.documents && !licenceBoard.queuedDocuments) continue;
+      if (licenceTopic==='Documents' && !sharedRecord && !licenceRecorded && !licenceBoard.documents && !licenceBoard.queuedDocuments) continue;
       if (licenceTopic && !licenceTopics.includes(licenceTopic)) licenceTopics.push(licenceTopic);
     }
     groups = groups.filter(group=>group.licenceTopic===openTopic);
@@ -810,7 +810,7 @@ function PaperworkEditor(props: EditorProps) {
   const sectionBlocked = busy || loading || Boolean(ownerContext?.assetSavePending);
   const incompleteFacility = facilityReady === false && (atOverview ? topics.includes('Shared facility') : groups.some(group=>group.requiresFacility));
   const sharedEditor = Boolean(sharedRecord || form?.saveSharedDraft);
-  const sectionEditor = sharedEditor || (hasBoard ? Boolean(openTopic) : Boolean(ownerContext));
+  const sectionEditor = Boolean(form?.saveSharedDraft) || (hasBoard ? Boolean(openTopic) : Boolean(ownerPaperwork));
   const securitySaveAvailable = !hasBoard && onlySecurityEdits && !busy && !loading;
   const confirmingBooks = straightLineBooks && groups.some(g=>g.accountingTopic==='Value in your accounts') &&
     (Boolean(accountingBoard) || groups.length===1);
@@ -862,16 +862,16 @@ function PaperworkEditor(props: EditorProps) {
           const selected=choices.find(option=>option.value===statusSelection);
           if (!selected) return;
           const key=licenceBoard ? 'licenseStatus' : 'insuranceStatus';
-          if (ownerContext && (licenceBoard ? licenceRecorded : insuranceRecorded) && record.saved[key] === selected.label) {
+          if (ownerPaperwork && (licenceBoard ? licenceRecorded : insuranceRecorded) && record.saved[key] === selected.label) {
             returnToOverview();
             return;
           }
           void navigate(()=>{
-            if (!ownerContext && licenceBoard) form?.setAssetLicenseStatus(selected.value);
-            else if (!ownerContext) form?.setAssetInsuranceStatus(selected.value);
+            if (!ownerPaperwork && licenceBoard) form?.setAssetLicenseStatus(selected.value);
+            else if (!ownerPaperwork) form?.setAssetInsuranceStatus(selected.value);
             setStatusConfirmed(true);
             returnToOverview();
-          }, ownerContext ? {[key]:selected.label} : undefined);
+          }, ownerPaperwork ? {[key]:selected.label} : undefined);
         }}>Save status</button>} />}
       {board && statusSelection !== undefined && <AssetChoiceDialog key={choosingHistory ? 'history':'status'}
         title={choosingHistory ? 'Finance history' : 'Finance status'}

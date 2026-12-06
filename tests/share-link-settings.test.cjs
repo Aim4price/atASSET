@@ -8,11 +8,12 @@ function load(file,mocks){const exports={};new Function('require','exports',ts.t
 test('owner can edit a live link in place, preserving recipient and non-editable policies',async()=>{
  const pg=new PGlite();
  try {
-  await pg.exec('CREATE TABLE asset_share_links(token text,user_id text,revoked_at timestamptz,history_deleted_at timestamptz,lead_details jsonb,password_hash text,include_photos boolean); CREATE TABLE asset_share_sessions(share_token text)');
+  await pg.exec('CREATE TABLE asset_share_links(token text,user_id text,revoked_at timestamptz,history_deleted_at timestamptz,asset_ids uuid[],lead_details jsonb,password_hash text,include_photos boolean); CREATE TABLE asset_share_sessions(share_token text)');
   const token='a'.repeat(43),revoked='b'.repeat(43),deleted='c'.repeat(43);
   const details={recipientEmail:'recipient@example.test',accessMode:'signed-in',permissions:{addPhotos:true,reports:true,documents:true,directUpdates:false,allReports:false}};
   await pg.query('INSERT INTO asset_share_links(token,user_id,revoked_at,history_deleted_at,lead_details) VALUES($1,$2,NULL,NULL,$3)',[token,'owner',details]);
   await pg.query('INSERT INTO asset_share_links(token,user_id,revoked_at,history_deleted_at,lead_details) VALUES($1,$2,now(),NULL,$3),($4,$2,NULL,now(),$3)',[revoked,'owner',details,deleted]);
+  const assetId='ba9d0000-0000-4000-8000-000000000001',disc='ba9d0000-0000-4000-8000-000000000002';
   let session={user:{id:'owner'}};
   const route=load('app/api/asset-share-links/history/route.ts',{
    'next/server':require('next/server'),
@@ -20,6 +21,10 @@ test('owner can edit a live link in place, preserving recipient and non-editable
    '../../../../lib/asset-register-account-access':{getAssetRegisterAccountAccess:async()=>true},
    '../../../../lib/guest-lead-schema':{ensureGuestLeadSchema:async()=>{}},
    '../../../../lib/db':{getDb:()=>pg},
+   '../../../../lib/register-share-documents':{validateLicenceDocumentSelection:async(owner,assets,documents)=>{
+     assert.equal(owner,'owner');assert.deepEqual(assets,[assetId]);
+     if(documents.some(id=>id!==disc)) throw Error('Choose a licence document.');
+   }},
    '../../../../lib/asset-share-snapshot':{parseShareAssetIds:()=>[]},
    '../../../../lib/business-network-api':{businessBody:r=>r.json(),requireBusinessOrigin:r=>{if(r.headers.get('origin')!=='https://aim4price.test')throw Error('origin');}},
    '../../../../lib/external-share-permissions':load('lib/external-share-permissions.ts',{}),
@@ -76,6 +81,19 @@ test('owner can edit a live link in place, preserving recipient and non-editable
     assert.equal(response.status,200);
     assert.deepEqual((await response.json()).roleActions,expected);
   }
+  await pg.query('UPDATE asset_share_links SET asset_ids=$2 WHERE token=$1',[licence,[assetId]]);
+  const selectFiles={...changeLicence,roleActions:[],documentIds:[disc]};
+  assert.equal((await call(selectFiles)).status,200);
+  const settings=async()=>(await pg.query('SELECT lead_details FROM asset_share_links WHERE token=$1',[licence])).rows[0].lead_details;
+  assert.deepEqual((await settings()).documentIds,[disc]);
+  assert.deepEqual((await settings()).roleActions,[]);
+  assert.equal((await call({...selectFiles,documentIds:[assetId]})).status,400);
+  assert.deepEqual((await settings()).documentIds,[disc]);
+  assert.equal((await call(changeLicence)).status,200);
+  assert.deepEqual((await settings()).documentIds,[disc]);
+  assert.equal((await call({...selectFiles,roleActions:['upload'],documentIds:[]})).status,200);
+  assert.deepEqual((await settings()).documentIds,[]);
+  assert.deepEqual((await settings()).roleActions,['upload']);
   for(const includePhotos of [true,false]) {
     assert.equal((await call({...changeLicence,roleActions:['serialNumber','addPhotos'],includePhotos})).status,200);
     assert.equal((await pg.query('SELECT include_photos FROM asset_share_links WHERE token=$1',[licence])).rows[0].include_photos,includePhotos);

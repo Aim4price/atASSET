@@ -10,11 +10,12 @@ import PaperworkDocumentPicker from './PaperworkDocumentPicker';
 const DocumentUpload = dynamic(()=>import('../../app/documents/documents-client').then(module=>module.AssetDocumentUploadFlow));
 type SharedFile = {id:string; title:string; fileName?:string; documentType?:string|null; category?:string};
 
-export default function SharedPaperworkDocuments({section, assetId, assetTitle, endpoint, canView, allowDownload=true, specialist=false}: {
-  section:PaperworkSection; assetId:string; assetTitle:string; endpoint:string; canView:boolean; allowDownload?:boolean; specialist?:boolean;
+export default function SharedPaperworkDocuments({section, assetId, assetTitle, endpoint, canView, canUpload=true, allowDownload=true, specialist=false, onDocumentCount, onUploaded}: {
+  section:PaperworkSection; assetId:string; assetTitle:string; endpoint:string; canView:boolean; canUpload?:boolean; allowDownload?:boolean; specialist?:boolean;
+  onDocumentCount?:(count:number)=>void; onUploaded?:()=>void;
 }) {
   const [selected,setSelected] = useState<File[]>();
-  const [documents,setDocuments] = useState<SharedFile[]>([]);
+  const [documents,setDocuments] = useState<SharedFile[]>();
   const [revision,setRevision] = useState(0);
   const [error,setError] = useState('');
   useEffect(()=>{
@@ -26,23 +27,28 @@ export default function SharedPaperworkDocuments({section, assetId, assetTitle, 
         const response = await fetch(endpoint,{cache:'no-store',signal:controller.signal});
         if (!response.ok) throw Error('Could not load the saved documents.');
         const data = await response.json();
-        if (!controller.signal.aborted) setDocuments(data.documents);
+        if (!controller.signal.aborted) {
+          const matching:SharedFile[] = data.documents.filter((doc:SharedFile)=>paperworkDocumentMatches(section,doc));
+          setDocuments(matching);
+          onDocumentCount?.(matching.length);
+        }
       } catch (cause) {
         if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'Could not load documents.');
       }
     }
     void load();
     return ()=>controller.abort();
-  },[endpoint,canView,revision]);
-  const files = canView ? documents.filter(doc=>paperworkDocumentMatches(section,doc)).map(doc=>({
+  },[endpoint,canView,revision,section,onDocumentCount]);
+  const files = canView && documents ? documents.map(doc=>({
     id:doc.id, name:doc.title || doc.fileName || 'Document', fileName:doc.fileName, detail:getAccountDocumentTypeLabel(doc.documentType) || undefined,
     href:endpoint+'?id='+encodeURIComponent(doc.id), allowDownload,
   })) : [];
   return <>
-    <PaperworkDocumentPicker label={`Add ${section==='license'?'licence':section} documents`} documents={files} saved={files.length} onFiles={setSelected}/>
+    <PaperworkDocumentPicker label={`Add ${section==='license'?'licence':section} documents`} documents={files} saved={files.length} onFiles={canUpload ? setSelected : undefined}/>
+    {!canUpload && !error && !files.length && <p role="status">{documents ? 'No licence documents shared for this asset.' : 'Loading documents…'}</p>}
     {error && <p role="alert">{error} <button type="button" onClick={()=>setRevision(n=>n+1)}>Retry</button></p>}
-    {selected && <DocumentUpload initialFiles={selected} assetId={assetId} assetTitle={assetTitle} endpoint={endpoint}
+    {canUpload && selected && <DocumentUpload initialFiles={selected} assetId={assetId} assetTitle={assetTitle} endpoint={endpoint}
       allowedTypes={paperworkDocumentTypes(section,specialist)}
-      onClose={()=>setSelected(undefined)} onUploaded={(_,outcome)=>{setRevision(n=>n+1);if(outcome.complete)setSelected(undefined);}}/>}
+      onClose={()=>setSelected(undefined)} onUploaded={(_,outcome)=>{setRevision(n=>n+1);onUploaded?.();if(outcome.complete)setSelected(undefined);}}/>}
   </>;
 }

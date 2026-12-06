@@ -13,7 +13,7 @@ export type PaperworkPreviewDocument = {id:string; name:string; fileName?:string
 
 type Props = {
   documents?: PaperworkPreviewDocument[];
-  onFiles: (files: File[]) => void;
+  onFiles?: (files: File[]) => void;
   label: string;
   disabled?: boolean;
   saved?: number;
@@ -37,13 +37,13 @@ export default function PaperworkDocumentPicker({onFiles, label, disabled, saved
       ? `This asset has room for ${registerSlots} more documents.` : 'Choose up to 20 documents.';
     else if (files.reduce((sum, file) => sum + file.size, 0) > 250 * 1024 * 1024) message = 'Choose up to 250 MB per batch.';
     setError(message);
-    if (!message) onFiles(files);
+    if (!message) onFiles?.(files);
   }
   return (
     <div className={wizard.filePickerPanel}>
-      <DocumentFilePicker label={label} count={saved + queued} disabled={disabled || registerSlots === 0} onFiles={accept}
+      {onFiles && <DocumentFilePicker label={label} count={saved + queued} disabled={disabled || registerSlots === 0} onFiles={accept}
         status={queued ? 'Ready to link when you save the asset' : saved ? `${saved} ${saved === 1 ? 'document' : 'documents'} saved` : undefined}
-        hint={register ? `25 MB each · ${registerSlots} of 20 slots available` : undefined} />
+        hint={register ? `25 MB each · ${registerSlots} of 20 slots available` : undefined} />}
       {doc && <div className={media.panel}>
         <div className={media.collectionHeader}>
           <h4>Documents</h4>

@@ -1,11 +1,11 @@
 import {createHash} from 'node:crypto';
-import {getAssetRegisterItemsByRefs} from './asset-register-db';
+import {getAssetRegisterItemsByRefs, type AssetRegisterItem} from './asset-register-db';
 import {getDb} from './db';
 import {ensureAccountDocumentTables} from './account-documents';
 import {documentForAudience,type Audience} from './register-paperwork';
 
-export async function embeddedShareDocuments(owner:string,ids:string[],audience:Audience) {
-  const assets=await getAssetRegisterItemsByRefs(ids.map(assetId=>({userId:owner,assetId})),true);
+export async function embeddedShareDocuments(owner:string,ids:string[],audience:Audience,loadedAssets?:AssetRegisterItem[]) {
+  const assets=loadedAssets ?? await getAssetRegisterItemsByRefs(ids.map(assetId=>({userId:owner,assetId})),true);
   const candidates=assets.flatMap(asset=>asset.documents.flatMap(doc=>{
     const category=doc.category==='accounting'?'tax-accounting':doc.category==='licensing'?'licence':doc.category;
     const match=/^\/api\/asset-register\/uploads\/([A-Za-z0-9_-]+)$/.exec(doc.url);
@@ -29,7 +29,7 @@ export async function embeddedShareDocuments(owner:string,ids:string[],audience:
   return candidates.filter(d=>owned.has(d.uploadId));
 }
 
-export async function eligibleShareDocuments(owner:string,ids:string[],audience:Audience,asAt?:string) {
+export async function eligibleShareDocuments(owner:string,ids:string[],audience:Audience,asAt?:string,loadedAssets?:AssetRegisterItem[]) {
   await ensureAccountDocumentTables();
   const {rows}=await getDb().query(`SELECT d.id,d.title,d.file_name,d.category,d.document_type,l.asset_id FROM account_documents d
     JOIN account_document_asset_links l ON l.document_id=d.id JOIN asset_register_items a ON a.id::text=l.asset_id AND a.user_id=d.user_id
@@ -38,6 +38,13 @@ export async function eligibleShareDocuments(owner:string,ids:string[],audience:
       ORDER BY d.title,d.id`,asAt?[owner,ids,asAt]:[owner,ids]);
   const vault=rows.filter(row=>documentForAudience(audience,row.category,row.document_type))
     .map(row=>({id:String(row.id),title:String(row.title || row.file_name),assetId:String(row.asset_id)}));
-  const embedded=asAt ? [] : await embeddedShareDocuments(owner,ids,audience);
+  const embedded=asAt ? [] : await embeddedShareDocuments(owner,ids,audience,loadedAssets);
   return [...vault,...embedded.map(({id,title,assetId})=>({id,title,assetId}))];
+}
+
+export async function validateLicenceDocumentSelection(owner:string, assetIds:string[], documentIds:string[], loadedAssets?:AssetRegisterItem[]) {
+  if (!documentIds.length) return;
+  const documents=await eligibleShareDocuments(owner,assetIds,'Licence renewal partner',undefined,loadedAssets);
+  const eligible=new Set(documents.map(doc=>doc.id));
+  if (documentIds.some(id=>!eligible.has(id))) throw new Error('Choose current licence documents belonging to the shared assets.');
 }

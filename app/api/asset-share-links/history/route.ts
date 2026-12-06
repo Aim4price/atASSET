@@ -6,7 +6,7 @@ import { getDb } from '../../../../lib/db';
 import { parseShareAssetIds } from '../../../../lib/asset-share-snapshot';
 import { requireBusinessOrigin, businessBody } from '../../../../lib/business-network-api';
 import { normalizeExternalPermissions } from '../../../../lib/external-share-permissions';
-import { specialistActions, licenceShareActions } from '../../../../lib/register-paperwork';
+import { specialistActions, licenceShareActions, parseLicenceDocumentIds } from '../../../../lib/register-paperwork';
 import { hashAssetSharePassword } from '../../../../lib/asset-share-links';
 export const dynamic = 'force-dynamic';
 export async function GET(request: NextRequest) {
@@ -20,7 +20,7 @@ export async function GET(request: NextRequest) {
             throw Error('Invalid asset group.');
         const offset = Math.max(0, Math.min(10000, Number(request.nextUrl.searchParams.get('offset')) || 0));
         await ensureGuestLeadSchema();
-        const rows = (await getDb().query(`SELECT token,created_at,revoked_at,umbrella_name,(password_hash IS NOT NULL) AS protected,
+        const rows = (await getDb().query(`SELECT token,asset_ids,lead_details->'documentIds' AS document_ids,created_at,revoked_at,umbrella_name,(password_hash IS NOT NULL) AS protected,
     coalesce(include_photos,EXISTS(SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(snapshot)='array' THEN snapshot ELSE '[]'::jsonb END) item
       WHERE jsonb_typeof(item->'photoUrls')='array' AND item->'photoUrls'<>'[]'::jsonb)) AS include_photos,
     (lead_details->'includeFinanceFigures') AS include_finance_figures, (lead_details->'includeGroupFigures') AS include_group_figures,
@@ -71,6 +71,8 @@ export async function PATCH(request: NextRequest) {
         const roleActions = finance ? Object.keys(specialistActions.Financier!).filter(key=>Array.isArray(body.roleActions) && body.roleActions.includes(key)) : licenceShareActions(body.roleActions);
         if (finance && (typeof body.includeFinanceFigures!=='boolean' || typeof body.includeGroupFigures!=='boolean' || (roleActions.includes('balance') && !body.includeFinanceFigures)))
             return NextResponse.json({error:'Choose valid finance permissions.'},{status:400});
+        const documentIds = body.documentIds===undefined ? undefined : parseLicenceDocumentIds(body.documentIds);
+        if (documentIds && (!editsSpecialist || finance)) return NextResponse.json({error:'Choose a licence share.'},{status:400});
         const validSelection = Array.isArray(body.roleActions)
             && new Set(body.roleActions).size === body.roleActions.length
             && body.roleActions.every(action => (!finance && action==='updateAsset') || roleActions.includes(action));
@@ -87,6 +89,12 @@ export async function PATCH(request: NextRequest) {
         // report delivery, recipient identity, approval mode and direct-update policy.
         const { reports, documents, allReports, directUpdates, ...editable } = normalized || {};
         await ensureGuestLeadSchema();
+        if (documentIds?.length) {
+            const share = await getDb().query("SELECT asset_ids FROM asset_share_links WHERE token=$1 AND user_id=$2 AND revoked_at IS NULL AND lead_details->>'audience'='Licence renewal partner'",[token,session.user.id]);
+            if (!share.rows.length) return NextResponse.json({error:'This licence share is unavailable.'},{status:409});
+            const {validateLicenceDocumentSelection}=await import('../../../../lib/register-share-documents');
+            await validateLicenceDocumentSelection(session.user.id,share.rows[0].asset_ids,documentIds);
+        }
         const result = await getDb().query(`UPDATE asset_share_links
             SET lead_details=CASE WHEN $7::boolean THEN lead_details || $8::jsonb
                 WHEN $3::boolean AND coalesce(lead_details->>'audience','Dealer') IN ('Owner','Dealer') THEN jsonb_set(
@@ -97,7 +105,7 @@ export async function PATCH(request: NextRequest) {
             WHERE token=$1 AND user_id=$2 AND revoked_at IS NULL AND history_deleted_at IS NULL
               AND (NOT $7::boolean OR lead_details->>'audience'=$10)
               AND (NOT $3::boolean OR coalesce(lead_details->>'audience','Dealer') NOT IN ('Licence renewal partner','Financier'))
-            RETURNING lead_details->'roleActions' AS role_actions,lead_details->'downloadReports' AS download_reports,lead_details->'permissions' AS permissions,(password_hash IS NOT NULL) AS protected`, [token, session.user.id, !!normalized, JSON.stringify(editable), changesPassword, passwordHash||null, editsSpecialist, JSON.stringify({roleActions,downloadReports:body.downloadReports,...(finance ? {includeFinanceFigures:body.includeFinanceFigures,includeGroupFigures:body.includeGroupFigures} : {})}),editsSpecialist ? body.includePhotos ?? null : null,finance ? 'Financier' : 'Licence renewal partner']);
+            RETURNING lead_details->'roleActions' AS role_actions,lead_details->'downloadReports' AS download_reports,lead_details->'permissions' AS permissions,(password_hash IS NOT NULL) AS protected`, [token, session.user.id, !!normalized, JSON.stringify(editable), changesPassword, passwordHash||null, editsSpecialist, JSON.stringify({roleActions,downloadReports:body.downloadReports,...(documentIds ? {documentIds} : {}),...(finance ? {includeFinanceFigures:body.includeFinanceFigures,includeGroupFigures:body.includeGroupFigures} : {})}),editsSpecialist ? body.includePhotos ?? null : null,finance ? 'Financier' : 'Licence renewal partner']);
         if (!result.rows.length)
             return NextResponse.json({ error: 'This link is unavailable or its access has been revoked.' }, { status: 409 });
         if(changesPassword)await getDb().query('DELETE FROM asset_share_sessions WHERE share_token=$1',[token]);

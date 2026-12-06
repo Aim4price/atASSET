@@ -42,6 +42,7 @@ function BusinessListingInviteForm({ audience, onBackToRecipients, internalRecip
   const titleId = useId();
   const descriptionId = useId();
   const trigger = useRef<HTMLButtonElement>(null);
+  const [documentIds,setDocumentIds]=useState<string[]>([]);
   const [roleActions,setRoleActions]=useState<string[]>([]);
   const [includeFinanceFigures,setIncludeFinanceFigures]=useState(false);
   const [includeGroupFigures,setIncludeGroupFigures]=useState(false);
@@ -106,7 +107,7 @@ function BusinessListingInviteForm({ audience, onBackToRecipients, internalRecip
         form.set('includePhotos', String(selection.includePhotos));
         if (selection.umbrellaId) form.set('umbrellaId', selection.umbrellaId);
         if (internalRecipient) form.set('internalRecipientId',internalRecipient.id);
-        form.set('details', JSON.stringify({ accessMode: 'signed-in', recipientName: '', recipientEmail: '', hasOpeningMessage: Boolean(message.trim()), request: message.trim() || 'Please open the shared assets.', replyPhone: '', allowReply: Boolean(audience), ...(audience ? {audience,registerName,downloadReports,roleActions,includeGroupFigures,includeFinanceFigures} : {}), permissions }));
+        form.set('details', JSON.stringify({ accessMode: 'signed-in', recipientName: '', recipientEmail: '', hasOpeningMessage: Boolean(message.trim()), request: message.trim() || 'Please open the shared assets.', replyPhone: '', allowReply: Boolean(audience), ...(audience ? {audience,registerName,downloadReports,roleActions,includeGroupFigures,includeFinanceFigures,...(audience==='Licence renewal partner' ? {documentIds} : {})} : {}), permissions }));
         form.set('password', protectLink ? password : '');
         response = await fetch('/api/asset-share-links/leads', { method: 'POST', body: form });
       }
@@ -122,7 +123,10 @@ function BusinessListingInviteForm({ audience, onBackToRecipients, internalRecip
 
   function viewOnly() {
     setPermissions(sendLink ? EMPTY_EXTERNAL_PERMISSIONS : readOnlyAssetLinkPermissions(permissions));
-    setRoleActions(roleActions.filter(action=>action==='viewDocuments'));setDownloadReports(false);setAccepted(false);setStep(internalRecipient?'message':'password');
+    setRoleActions(roleActions.filter(action=>action==='viewDocuments'));
+    setDownloadReports(false);
+    setAccepted(false);
+    if (specialist!=='Licence renewal partner') setStep(internalRecipient?'message':'password');
   }
   if (internalRecipient && link && selection) {
     const count = new Set(selection.assetIds.map(id => id.toLowerCase())).size;
@@ -165,6 +169,7 @@ function BusinessListingInviteForm({ audience, onBackToRecipients, internalRecip
             onChange={(value,marketPriceEnabled)=>{if(sendLink)setRoleActions(old=>value.canAddDocuments?[...new Set([...old,'upload'])]:old.filter(a=>a!=='upload'));setPermissions((sendLink ? normalizeExternalPermissions : assetLinkPermissions)({directUpdates:true,updateDetails:value.canUpdateDetails,location:value.canAccessLocation,history:value.canViewHistory,suggestValue:value.canSuggestCurrentValue,marketPrice:marketPriceEnabled ?? permissions.marketPrice,yearModel:value.canUpdateYear,usage:value.canUpdateUsage,condition:value.canUpdateCondition,addMaintenance:value.canAddMaintenance,viewParts:value.canViewParts,addParts:value.canAddParts,addDocuments:value.canAddDocuments,addPhotos:value.canAddPhotos,addCosts:value.canAddCosts,loggedProblems:value.canViewLoggedProblems,maintenanceReports:value.canViewMaintenanceReports,costOfOwnership:value.canViewCostOfOwnership,maintenanceSchedules:value.canCreateMaintenanceSchedules,serialNumber:value.canUpdateSerial,replacementPrice:value.canUpdateReplacementPrice}));setAccepted(false);}}
           />}
           {sendLink && specialist && <SpecialistPermissionPicker audience={specialist}
+            licenceDocuments={{assetIds:selection.assetIds,selected:documentIds,onChange:setDocumentIds}}
             actions={roleActions} onActionsChange={setRoleActions}
             downloadReports={downloadReports} onDownloadReportsChange={setDownloadReports}
             includePhotos={selection?.includePhotos}

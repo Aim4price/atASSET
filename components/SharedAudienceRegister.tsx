@@ -42,6 +42,7 @@ export default function SharedAudienceRegister({report,ids,token,canDownload,pho
       : rawValue === 'Not available' ? rawValue : savedDetail(rawValue);
     return {
       photoCategory:report.photoCategories?.[ids[index]],
+      licenceDocumentCount:audience==='Licence renewal partner' ? (report.documents ?? []).filter(doc=>doc.assetId===ids[index]).length : undefined,
       editorSubtitle:audience==='Licence renewal partner' && savedDetail(row.Year) ? `Year model: ${row.Year}` : undefined,
       actions:readOnly ? actions.filter(action=>action==='history') : audience==='Licence renewal partner' ? actions.filter(action=>
         (action!=='yearModel' || fieldRules?.[index]?.year!==false) && (action!=='serialNumber' || fieldRules?.[index]?.serial!==false)) : audience==='Financier' ? actions.filter(action=>{

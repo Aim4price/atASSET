@@ -12,7 +12,8 @@ export async function POST(request:NextRequest,{params}:{params:{token:string}})
   const audience=lead?.details?.audience;
   if (!lead || !audience) return new Response(null,{status:404});
   const {access,user,recipientProfile}=await externalLeadAccess(lead);
-  if((audience==='Financier' || audience==='Accountant') && unsharedBusinessDetails(recipientProfile,audience))return new Response(null,{status:403});
+  const checkRecipientType=['Financier','Accountant','Licence renewal partner'].includes(audience);
+  if(checkRecipientType && unsharedBusinessDetails(recipientProfile,audience))return new Response(null,{status:403});
   if (!['active','owner','read-only'].includes(access)) return new Response(null,{status:403});
   const body=await request.json().catch(()=>null);
   if (!body || !/^\d{4}-\d{2}-\d{2}$/.test(body.date) || !Number.isFinite(Date.parse(body.date)) || new Date(body.date).toISOString().slice(0,10)!==body.date) return new Response(null,{status:400});
@@ -26,7 +27,8 @@ export async function POST(request:NextRequest,{params}:{params:{token:string}})
     const file=await audienceExport({...report, businessName:report.businessName || lead.share.senderName || lead.details?.replyName},body.format,body.summary===true,'', new URL('/api/asset-share-links/'+encodeURIComponent(params.token)+'/assets/',request.headers.get('origin')!).href);
     const current=await readLeadPage(params.token);
     if(!current?.details?.downloadReports || JSON.stringify(current.details)!==JSON.stringify(lead.details) || JSON.stringify(current.share.assets)!==JSON.stringify(lead.share.assets) || current.details.audience!==audience || [...selected].some(id=>!current.share.assets.some(asset=>asset.assetId===id)))return new Response(null,{status:403});
-    if(!['active','owner','read-only'].includes((await externalLeadAccess(current)).access))return new Response(null,{status:403});
+    const viewer=await externalLeadAccess(current);
+    if ((checkRecipientType && unsharedBusinessDetails(viewer.recipientProfile,audience)) || !['active','owner','read-only'].includes(viewer.access))return new Response(null,{status:403});
     return file;
   }
   return NextResponse.json({audience,date:report.date,summary:report.summary},{headers:{'Cache-Control':'private, no-store'}});

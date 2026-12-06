@@ -117,6 +117,33 @@ test('enquiries allow confirmed WhatsApp-only recipients but restrict reports to
  }finally{await pg.close();}
 });
 
+test('a licence share persists only eligible selected documents independently of upload access',async()=>{
+ const {pg,db,schema,base,assetDb}=await setup();
+ const disc='fdea0000-0000-4000-8000-000000000001',policy='fdea0000-0000-4000-8000-000000000002';
+ const store=load('lib/register-share-documents.ts',{
+   './db':{getDb:()=>db},'./asset-register-db':assetDb,'./account-documents':{ensureAccountDocumentTables:async()=>{}},
+ });
+ const mod=load('lib/guest-leads.ts',{'./db':{getDb:()=>db},'./guest-lead-schema':schema,'./business-network-shared':shared,
+   './asset-register-db':assetDb,'./asset-share-snapshot':snapshot,'./asset-share-links':base,'./register-share-documents':store,
+   './auth-session':{},'./asset-register-account-access':{}});
+ try {
+   await pg.exec(`CREATE TABLE account_documents(id uuid,user_id text,title text,file_name text,category text,document_type text,deleted_at timestamptz);
+     CREATE TABLE account_document_asset_links(document_id uuid,asset_id text)`);
+   await pg.query("INSERT INTO account_documents VALUES ($1,'owner','Current disc','disc.pdf','licence','licence-disc',NULL), ($2,'owner','Insurance','policy.pdf','insurance','insurance-policy',NULL)",[disc,policy]);
+   await pg.query('INSERT INTO account_document_asset_links VALUES ($1,$3),($2,$3)',[disc,policy,A]);
+   const invite={...details,audience:'Licence renewal partner',roleActions:[]};
+   const send=(documentIds,roleActions=[])=>mod.createGuestLead('owner',[A],false,{...invite,roleActions,documentIds},[]);
+   const current=async token=>(await pg.query('SELECT lead_details FROM asset_share_links WHERE token=$1',[token])).rows[0].lead_details;
+   const viewing=await current((await send([disc,disc])).token);
+   assert.deepEqual(viewing.documentIds,[disc]);assert.deepEqual(viewing.roleActions,[]);
+   const uploading=await current((await send([],['upload'])).token);
+   assert.deepEqual(uploading.documentIds,[]);assert.deepEqual(uploading.roleActions,['upload']);
+   await assert.rejects(send([policy]),/Choose current licence documents/);
+   await pg.query('UPDATE account_document_asset_links SET asset_id=$1 WHERE document_id=$2',[B,disc]);
+   await assert.rejects(send([disc]),/Choose current licence documents/);
+ } finally {await pg.close();}
+});
+
 test('incoming documents are opt-in, owner-private, review-only and respect link and asset lifecycle',async()=>{
  const{pg,db,schema,base,assetDb}=await setup();let session=null;
  const mocks={'./db':{getDb:()=>db},'./guest-lead-schema':schema,'./business-network-shared':shared,'./asset-register-db':assetDb,'./asset-share-snapshot':snapshot,'./asset-share-links':base,'./guest-business-access':{getGuestViewer:async()=>null},'./auth-session':{getServerSession:async()=>session},'./asset-register-account-access':{getAssetRegisterAccountAccess:async()=>({})}};

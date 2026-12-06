@@ -14,11 +14,12 @@ export default function ShareLinkSettings({ token, subject, initialPermissions, 
   subject: string;
   initialPermissions: ExternalSharePermissions;
   initialProtected?: boolean;
-  specialist?: { audience:'Licence renewal partner'|'Financier';includeFinanceFigures:boolean;includeGroupFigures:boolean;roleActions: string[]; downloadReports: boolean; includePhotos:boolean };
+  specialist?: { audience:'Licence renewal partner'|'Financier';assetIds:string[];documentIds:string[];includeFinanceFigures:boolean;includeGroupFigures:boolean;roleActions: string[]; downloadReports: boolean; includePhotos:boolean };
   onClose: () => void;
   onSaved: (permissions: ExternalSharePermissions, protectedLink: boolean) => void;
 }) {
   const [permissions, setPermissions] = useState(() => normalizeExternalPermissions(initialPermissions));
+  const [documentIds,setDocumentIds]=useState<string[]>(specialist?.documentIds ?? []);
   const [roleActions,setRoleActions] = useState(() => specialist?.audience==='Financier' ? specialist.roleActions : licenceShareActions(specialist?.roleActions));
   const [downloadReports,setDownloadReports] = useState(specialist?.downloadReports === true);
   const [includePhotos,setIncludePhotos] = useState(specialist?.includePhotos === true);
@@ -29,6 +30,8 @@ export default function ShareLinkSettings({ token, subject, initialPermissions, 
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const initialDocuments=specialist?.documentIds ?? [];
+  const documentsChanged = documentIds.length!==initialDocuments.length || documentIds.some(id=>!initialDocuments.includes(id));
   const choosingPassword = step === 'password';
   const canSave = choosingPassword && choice !== null && (choice !== 'set' || (password.length >= 8 && password.length <= 128)) && !busy;
 
@@ -42,7 +45,7 @@ export default function ShareLinkSettings({ token, subject, initialPermissions, 
       const response = await fetch('/api/asset-share-links/history', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token, ...(specialist ? {roleActions,downloadReports,includePhotos,...(specialist.audience==='Financier' ? {audience:specialist.audience,includeFinanceFigures,includeGroupFigures} : {})} : {permissions}), ...passwordUpdate }),
+        body: JSON.stringify({ token, ...(specialist ? {roleActions,downloadReports,includePhotos,...(specialist.audience==='Financier' ? {audience:specialist.audience,includeFinanceFigures,includeGroupFigures} : documentsChanged ? {documentIds} : {})} : {permissions}), ...passwordUpdate }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Unable to update access. Please try again.');
@@ -94,7 +97,8 @@ export default function ShareLinkSettings({ token, subject, initialPermissions, 
         onPasswordChange={setPassword}
       />
     ) : specialist ? (
-      <SpecialistPermissionPicker audience={specialist.audience} includeFinanceFigures={includeFinanceFigures} onFinanceFiguresChange={setIncludeFinanceFigures}
+      <SpecialistPermissionPicker licenceDocuments={{assetIds:specialist.assetIds,selected:documentIds,onChange:setDocumentIds}}
+        audience={specialist.audience} includeFinanceFigures={includeFinanceFigures} onFinanceFiguresChange={setIncludeFinanceFigures}
         includeGroupFigures={includeGroupFigures} onGroupFiguresChange={setIncludeGroupFigures} actions={roleActions} onActionsChange={setRoleActions}
         downloadReports={downloadReports} onDownloadReportsChange={setDownloadReports}
         includePhotos={includePhotos} onPhotosChange={setIncludePhotos} />

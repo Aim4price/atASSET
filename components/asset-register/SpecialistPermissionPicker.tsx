@@ -2,6 +2,8 @@
 import {specialistActions, type Audience} from '../../lib/register-paperwork';
 import {SharePermissionGrid, type SharePermissionGroup} from '../DealerMaintenanceAccessSettings';
 
+import LicenceDocumentSelection, {type LicenceDocumentSelectionProps} from './LicenceDocumentSelection';
+
 type SpecialistAudience = Exclude<Audience, 'Dealer' | 'Owner'>;
 
 const specialistSections: Record<SpecialistAudience, {
@@ -15,8 +17,9 @@ const specialistSections: Record<SpecialistAudience, {
 };
 
 export default function SpecialistPermissionPicker({ audience, actions, onActionsChange, downloadReports, onDownloadReportsChange,
-  includeGroupFigures, onGroupFiguresChange, includeFinanceFigures, onFinanceFiguresChange, includePhotos, onPhotosChange }: {
+  licenceDocuments, includeGroupFigures, onGroupFiguresChange, includeFinanceFigures, onFinanceFiguresChange, includePhotos, onPhotosChange }: {
   audience: SpecialistAudience;
+  licenceDocuments?:LicenceDocumentSelectionProps;
   actions: string[];
   onActionsChange: (actions: string[]) => void;
   downloadReports: boolean;
@@ -77,9 +80,11 @@ export default function SpecialistPermissionPicker({ audience, actions, onAction
       ? [{title: 'History', choices: [history]}, {title: 'Reports', choices: [download]}]
       : [{title: 'History and reports', choices: [history, download]}]),
   ];
-  return <SharePermissionGrid groups={groups} onSelectAll={checked => {
+  return <><SharePermissionGrid groups={groups} onSelectAll={checked => {
     onActionsChange(checked ? actionKeys : []);
     onDownloadReportsChange(checked);
     onPhotosChange?.(checked);
-  }} />;
+  }} />
+    {audience==='Licence renewal partner' && licenceDocuments && <LicenceDocumentSelection {...licenceDocuments}/>}
+  </>;
 }
