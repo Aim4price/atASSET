@@ -326,7 +326,7 @@
 .securityDialog.securityDialog > header,
 .securityDialog.securityDialog > div,
 .securityDialog.securityDialog > footer {
-  padding-inline: clamp(1rem, 3vw, 2rem);
+  padding-inline: clamp(1rem, calc(3 * var(--website-design-vw, 1vw)), 2rem);
   padding-block: 1.25rem;
 }
 .securityDialog.securityDialog > div > label {
