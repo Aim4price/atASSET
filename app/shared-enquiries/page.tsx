@@ -19,14 +19,14 @@ export default async function SharedEnquiries(props: {searchParams?: {shareId?:s
     if (profile.accountType === 'business') redirect('/business');
     if (profile.accountStatus === 'suspended')
         redirect('/pending-payment');
+    if (profile.accountType === 'owner')
+        redirect('/workspace');
     const shareId = props?.searchParams?.shareId;
     if (shareId) {
         const {resolveNotificationShare} = await import('../../lib/shared-asset-notifications');
         const token = await resolveNotificationShare(session.user, shareId);
         if (token) redirect('/asset-share/' + encodeURIComponent(token));
     }
-    if (profile.accountType === 'owner')
-        redirect('/workspace');
     if (await sharingPlan(session.user.id, profile.accountType) !== 'free') {
         if (profile.accountType === 'dealer' && profile.accountStatus === 'active') redirect('/leads');
         const shares=await listReceivedSharedEnquiries();

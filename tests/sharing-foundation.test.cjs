@@ -49,8 +49,12 @@ test('usage endpoint ignores supplied identity, rejects unauthorised reads and n
  assert.equal((await call()).status,403);access='active';assert.equal((await call('https://evil.test')).status,403);assert.equal(events.length,0);
  assert.equal((await call()).status,200);assert.deepEqual(events,[{user:{id:'real-user'},sessionId:'real-session',token,owner:'owner',ids:[assetId]}]);
  access='owner';await route.POST(request(undefined,'?opening=1'),{params:{token}});assert.equal(events.length,1);assert.equal(openings.length,0);
- access='sign-in';await route.POST(request(undefined,'?opening=1'),{params:{token}});assert.deepEqual(openings,[[[token],null]]);
- details={accessMode:'signed-in',recipientUserId:'private'};assert.equal((await route.POST(request(undefined,'?opening=1'),{params:{token}})).status,403);assert.equal(openings.length,1);
+ for (access of ['sign-in','owner-account']) {
+   assert.equal((await route.POST(request(undefined,'?opening=1'),{params:{token}})).status,403);
+   assert.equal((await route.HEAD(request(undefined,'?asset='+assetId),{params:{token}})).status,403);
+   assert.deepEqual(openings,[]);
+ }
+ details={accessMode:'signed-in',recipientUserId:'private'};assert.equal((await route.POST(request(undefined,'?opening=1'),{params:{token}})).status,403);assert.equal(openings.length,0);
  available=false;assert.equal((await call()).status,404);assert.equal(events.length,1);
 });
 

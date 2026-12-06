@@ -7,7 +7,7 @@ import { getAssetRegisterAccountAccess } from './asset-register-account-access';
 import { readLeadPage } from './guest-leads';
 import { getDb } from './db';
 import { EXTERNAL_SHARE_OPTIONS, normalizeExternalPermissions, type ExternalSharePermission } from './external-share-permissions';
-export type ExternalLeadAccess = 'read-only' | 'signup-required' | 'request-access' | 'sign-in' | 'verify-email' | 'approval-required' | 'wrong-recipient' | 'suspended' | 'owner' | 'active';
+export type ExternalLeadAccess = 'owner-account' | 'read-only' | 'signup-required' | 'request-access' | 'sign-in' | 'verify-email' | 'approval-required' | 'wrong-recipient' | 'suspended' | 'owner' | 'active';
 export class ExternalLeadAccessError extends Error {
     constructor(message: string, readonly status: number) { super(message); }
 }
@@ -20,14 +20,15 @@ export async function externalLeadAccess(lead: Pick<Lead,'ownerId'|'details'>) {
     if (!user) return result('sign-in');
     if (user.id === lead.ownerId && await getAssetRegisterAccountAccess(session!))
         return result('owner');
-    // Untargeted links carry the sender-selected permissions for signed-in recipients.
-    const unbound = Boolean(lead.details && !lead.details.recipientEmail && !lead.details.recipientUserId && (['owner-approval','signed-in'].includes(lead.details.accessMode || '') || lead.details.recipientWhatsApp));
-    if (lead.details && !unbound && (!lead.details?.recipientEmail || user.email.toLowerCase() !== lead.details.recipientEmail.toLowerCase() || (lead.details.recipientUserId && lead.details.recipientUserId !== user.id)))
-        return result('wrong-recipient');
     // A normal signed-in account satisfies identity access; mailbox verification is separate.
     if (!user.email) return result('sign-in');
     const profile = await getAccountProfile(user);
     recipientProfile = {accountType:profile.accountType, accountSubtype:profile.accountSubtype};
+    if (profile.accountType === 'owner') return result('owner-account');
+    // Untargeted links carry the sender-selected permissions for signed-in recipients.
+    const unbound = Boolean(lead.details && !lead.details.recipientEmail && !lead.details.recipientUserId && (['owner-approval','signed-in'].includes(lead.details.accessMode || '') || lead.details.recipientWhatsApp));
+    if (lead.details && !unbound && (!lead.details?.recipientEmail || user.email.toLowerCase() !== lead.details.recipientEmail.toLowerCase() || (lead.details.recipientUserId && lead.details.recipientUserId !== user.id)))
+        return result('wrong-recipient');
     const plan = await sharingPlan(user.id, profile.accountType);
     if (plan === 'free' && user.emailVerified !== true) return result('verify-email');
     if (profile.accountStatus === 'suspended')

@@ -30,7 +30,7 @@ export async function registerShareRecipient(target: string, directorySenderId?:
   const {rows} = directorySenderId === undefined
     ? await db.query(`SELECT u.id, u.email, p.account_type, p.account_subtype, p.business_name, p.display_name
         FROM "user" u JOIN account_profiles p ON p.user_id = u.id
-        WHERE p.account_status = 'active' AND lower(u.email) = lower($1) LIMIT 1`, [target.trim()])
+        WHERE p.account_status = 'active' AND p.account_type <> 'owner' AND lower(u.email) = lower($1) LIMIT 1`, [target.trim()])
     : await db.query(`SELECT user_id AS id, account_email AS email, account_type, account_subtype, business_name, display_name
         FROM (${internalDirectoryProfiles}) listed WHERE user_id = $1 AND user_id <> $2`, [target, directorySenderId]);
   const row = rows[0];

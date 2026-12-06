@@ -38,7 +38,7 @@ test('Client work needs its own scope and values; owned all-assets scope grants 
 async function fixture(){
  const db=new PGlite();const asset=randomUUID(),linkAsset=randomUUID(),lead=randomUUID();const token='private-token';let type='dealer',readable=true,shareAvailable=true;
  await db.exec(`CREATE TABLE "user"(id text,email text,"emailVerified" boolean); INSERT INTO "user" VALUES('dealer','office@example.com',true);
- CREATE TABLE account_profiles(user_id text,account_status text,business_name text,display_name text);INSERT INTO account_profiles VALUES('owner','active','Client A','Owner');
+ CREATE TABLE account_profiles(user_id text,account_status text,business_name text,display_name text,account_type text);INSERT INTO account_profiles VALUES('owner','active','Client A','Owner','owner'),('dealer','active','Dealer','Dealer','dealer');
  CREATE TABLE asset_register_items(id uuid,user_id text,lifecycle_state text);
  CREATE TABLE asset_leads(id uuid,asset_register_item_id uuid,owner_user_id text,partner_user_id text,status text,asset_snapshot_json jsonb,included_sections_json jsonb,owner_contact_name text,owner_contact_email text,owner_contact_phone text,created_at timestamptz,lead_type text);
  CREATE TABLE asset_share_links(token text,user_id text,lead_details jsonb,revoked_at timestamptz,history_deleted_at timestamptz,created_at timestamptz,removed_recipient_ids text[] DEFAULT ARRAY[]::text[]);`);

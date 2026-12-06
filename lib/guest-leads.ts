@@ -3,6 +3,7 @@ import { licenceShareActions, specialistActions, audiences, type Audience } from
 import { EMPTY_EXTERNAL_PERMISSIONS } from './external-share-permissions';
 import { ensureSharingFoundation, recordDeliveredAssets, recordSharingUsage } from './sharing-foundation';
 import { assetLinkPermissions, normalizeExternalPermissions, type ExternalSharePermissions } from './external-share-permissions';
+import { getAccountProfile } from './account-profile';
 import { canBusinessRead } from './business-accounts';
 import {createHash, randomBytes,randomUUID } from 'node:crypto';
 import { getDb } from './db';
@@ -66,6 +67,11 @@ export async function createGuestLead(ownerId:string,idsInput:unknown,includePho
  if(assets.length!==ids.length)throw new Error('This account does not own all the selected assets.');
  await ensureGuestLeadSchema();await ensureSharingFoundation();const passwordHash=password===undefined?null:await hashAssetSharePassword(password);const db=await getDb().connect(),token=randomBytes(32).toString('base64url');
  try{await db.query('BEGIN');
+ if (safe.recipientEmail || recipientId) {
+   const recipients = await db.query<{account_type:string}>(`SELECT p.account_type FROM account_profiles p JOIN "user" u ON u.id=p.user_id
+     WHERE lower(u.email)=lower($1) OR u.id=$2 FOR SHARE OF p`, [safe.recipientEmail,recipientId ?? null]);
+   if (recipients.rows.some(row => row.account_type === 'owner')) throw new Error('Choose a business recipient. Owner accounts can only share their own assets.');
+ }
  await db.query('SELECT id FROM asset_register_items WHERE user_id=$1 AND id=ANY($2::uuid[]) ORDER BY id FOR UPDATE',[ownerId,ids]);
  await db.query(`INSERT INTO asset_share_links(token,user_id,selection_key,asset_ids,snapshot,lead_details,umbrella_name,umbrella_id,include_photos,display_options,password_hash,created_at) VALUES($1,$2,$3,$4::uuid[],$5::jsonb,$6::jsonb,$7,$8::uuid,$9,$10::jsonb,$11,clock_timestamp())`,[token,ownerId,`lead:${randomUUID()}`,ids,JSON.stringify(safe.audience ? [] : ids.map(id=>assetShareSnapshot(assets.find(a=>a.id===id)!,includePhotos))),JSON.stringify(safe),umbrella?.name||null,umbrella?.id||null,includePhotos,displayOptions?JSON.stringify(displayOptions):null,passwordHash]);
  for(const report of reports)await db.query('INSERT INTO asset_share_reports(id,token,label,file_name,pdf,content_type) VALUES($1,$2,$3,$4,$5,$6)',[randomUUID(),token,report.label,report.fileName,report.data,sharedReportContentType(report)]);
@@ -115,7 +121,8 @@ export async function resolveLeadAccess(ownerId:string,recipientEmail:string):Pr
  const session=await getServerSession({requireActive:true,allowOwnerApp:true,allowDealerApp:true});
  if(session?.user?.id===ownerId&&await getAssetRegisterAccountAccess(session))return 'owner';
  // Existing full accounts may use their signed-in identity; guest accounts never become full accounts.
- if(session?.user?.email&&session.user.email.toLowerCase()===recipientEmail.toLowerCase())return 'active';
+ if(session?.user?.email&&session.user.email.toLowerCase()===recipientEmail.toLowerCase())
+   return (await getAccountProfile(session.user)).accountType === 'owner' ? 'wrong-recipient' : 'active';
  const businessSession=await getServerSession({requireActive:false});
  if(businessSession?.user?.email?.toLowerCase()===recipientEmail.toLowerCase()&&await canBusinessRead(businessSession.user))return 'active';
  return businessSession?.user ? 'wrong-recipient' : 'sign-in';
@@ -140,9 +147,13 @@ export async function recordReceivedLinkOpen(
     await client.query('BEGIN');
     await client.query('SELECT id FROM asset_register_items WHERE user_id=$1 AND id=ANY($2::uuid[]) ORDER BY id FOR UPDATE', [owner,ids]);
     const current = await currentSourceAssets(viewer,owner,token,ids,client);
+    if (!current.length) {
+      await client.query('COMMIT');
+      return;
+    }
     const actor = {accountId:viewer.id, actorId:viewer.id, sessionId, token};
     await recordSharingUsage({...actor,metric:'enquiry_opened',eventKey:token+':'+sessionId},client);
-    if (current.length && (await client.query("SELECT to_regclass('public.dealer_maintenance_access') IS NOT NULL AND to_regclass('public.asset_leads') IS NOT NULL AS tracker")).rows[0].tracker) {
+    if ((await client.query("SELECT to_regclass('public.dealer_maintenance_access') IS NOT NULL AND to_regclass('public.asset_leads') IS NOT NULL AS tracker")).rows[0].tracker) {
       await client.query(`UPDATE dealer_maintenance_access a SET is_active=false,revoked_at=now(),updated_at=now()
         FROM asset_share_links s WHERE s.token=$1 AND a.owner_user_id=s.user_id AND a.dealer_user_id=$2
           AND a.asset_register_item_id=ANY($3::uuid[]) AND a.is_active AND a.updated_at<=s.created_at
@@ -179,7 +190,7 @@ export async function listReceivedSharedEnquiries(options: { documentUploadsOnly
    CROSS JOIN LATERAL (SELECT EXISTS(
      SELECT 1 FROM sharing_usage_events e WHERE e.token=s.token AND e.account_id=$2 AND e.metric='enquiry_opened'
    ) AS opened) receipt
-   WHERE (lower(s.lead_details->>'recipientEmail')=$1 OR receipt.opened)
+   WHERE s.user_id <> $2 AND (lower(s.lead_details->>'recipientEmail')=$1 OR receipt.opened)
      AND NOT ($2=ANY(s.removed_recipient_ids)) AND ($3::text IS NULL OR s.token=$3) AND s.revoked_at IS NULL AND ${liveShareOwnershipSql()}
    ORDER BY s.created_at DESC, s.token`, [session.user.email.toLowerCase(), session.user.id, options.token ?? null])).rows;
  const {externalLeadAccess}=await import('./external-lead-access');

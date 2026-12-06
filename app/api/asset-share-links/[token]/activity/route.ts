@@ -47,13 +47,6 @@ export async function POST(request: NextRequest, { params }: {
         return NextResponse.json({ error: 'Share unavailable.' }, { status: 404 });
     const { access, user } = await externalLeadAccess(lead);
     const opening = request.nextUrl.searchParams.get('opening') === '1';
-    if (!user && access === 'sign-in' && opening && !request.nextUrl.searchParams.has('asset') && lead.share.assets.length) {
-        const details=lead.details;
-        if (!details || (details.accessMode==='signed-in' && !details.recipientUserId && !details.recipientEmail && !details.recipientWhatsApp && !details.recipientName)) {
-            await recordShareOpening([params.token],null);
-            return NextResponse.json({ok:true});
-        }
-    }
     if (!user || !['active', 'read-only', 'owner'].includes(access))
         return NextResponse.json({ error: 'Sign in with authorised access.' }, { status: 403 });
     const selected = request.nextUrl.searchParams.get('asset');
@@ -93,7 +86,6 @@ export async function HEAD(request: NextRequest, { params }: { params: { token: 
         (!user || details?.audience !== 'Licence renewal partner' || !details.downloadReports)) {
         return new NextResponse(null, {status:403, headers:{'Cache-Control':'private, no-store'}});
     }
-    const standard = !details || (details.accessMode === 'signed-in' && !details.recipientUserId && !details.recipientEmail && !details.recipientWhatsApp && !details.recipientName);
-    const allowed = ['active', 'read-only', 'owner'].includes(access) || (!user && standard && access === 'sign-in');
+    const allowed = ['active', 'read-only', 'owner'].includes(access);
     return new NextResponse(null, { status: allowed ? 204 : 403, headers: { 'Cache-Control': 'private, no-store' } });
 }

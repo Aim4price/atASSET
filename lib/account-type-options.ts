@@ -1,4 +1,6 @@
 import { BUSINESS_SERVICE_OPTIONS, type BusinessService } from "./business-service-options";
+import { isMiddlemanAccountSubtype } from "./middleman-account";
+import { retiredBusinessSubtype } from "./retired-workspaces";
 
 type SelectOption<T> = { value: T; label: string };
 export type SignupAccountType = "business" | "owner" | "middleman" | "dealer";
@@ -56,7 +58,7 @@ export const SIGNUP_ACCOUNT_SUBTYPE_OPTIONS: Record<
 };
 
 export function workspaceLabel(type: string, subtype: string) {
-  if (type === "dealer" && ["equipment-middleman", "machinery-middleman", "middleman"].includes(subtype)) return "Middleman";
+  if (type === "dealer" && isMiddlemanAccountSubtype(subtype)) return "Middleman";
   return SIGNUP_ACCOUNT_TYPE_OPTIONS.find(option => option.value === type)?.label ?? type;
 }
 
@@ -69,8 +71,39 @@ export function adminAccountLabel(type: string, subtype: string, paidBusiness = 
   return workspace;
 }
 
-export function adminCategoryLabel(subtype: string, fallback: string) {
-  if (subtype === "machinery-dealer") return "Machinery business";
-  if (subtype === "motor-dealer") return "Motor business";
-  return fallback;
+export const ADMIN_ACCOUNT_ROLES = [
+  { value: "maintenance-services", label: "Dealer or Supplier" },
+  { value: "insurance-services", label: "Insurance" },
+  { value: "finance-services", label: "Financier" },
+  { value: "accounting-services", label: "Accounting" },
+  { value: "owner", label: "Owner" },
+  { value: "licensing-services", label: "Licence Renewal Expert" },
+] as const;
+
+export type AdminAccountRole = typeof ADMIN_ACCOUNT_ROLES[number]["value"];
+type AccountClassification = { accountType: string; accountSubtype: string };
+
+export function adminRoleFor(account: AccountClassification): AdminAccountRole | undefined {
+  if (account.accountType === "owner") return "owner";
+  if (isMiddlemanAccountSubtype(account.accountSubtype)) return undefined;
+  const subtype = retiredBusinessSubtype(account.accountType, account.accountSubtype) ?? account.accountSubtype;
+  const specialist = ADMIN_ACCOUNT_ROLES.find(role => role.value === subtype && role.value !== "owner");
+  if (specialist) return specialist.value;
+  if (account.accountType === "business" || account.accountType === "dealer") return "maintenance-services";
+}
+
+export function adminRoleLabel(account: AccountClassification) {
+  const value = adminRoleFor(account);
+  return ADMIN_ACCOUNT_ROLES.find(role => role.value === value)?.label ?? workspaceLabel(account.accountType, account.accountSubtype);
+}
+
+export function adminRoleAssignment(role: AdminAccountRole, plan: "free" | "paid", current?: AccountClassification) {
+  if (role === "owner") {
+    return { type: "owner" as const, subtype: current?.accountType === "owner" ? current.accountSubtype : "asset-owner" };
+  }
+  if (current && (current.accountType === "business" || current.accountType === "dealer") &&
+      !isMiddlemanAccountSubtype(current.accountSubtype)) {
+    return {type: current.accountType, subtype: adminRoleFor(current) === role ? current.accountSubtype : role};
+  }
+  return {type: plan === "paid" ? "dealer" : "business", subtype: role};
 }

@@ -160,7 +160,8 @@ export async function recordDeliveredAssets(email: string, token: string, assetI
     const db = writer || getDb();
     const recipient = (await db.query<{
         id: string;
-    }>(`SELECT id FROM "user" WHERE lower(email)=$1 AND "emailVerified"=true`, [email.toLowerCase()])).rows[0];
+    }>(`SELECT u.id FROM "user" u JOIN account_profiles p ON p.user_id=u.id
+      WHERE lower(u.email)=$1 AND u."emailVerified"=true AND p.account_type <> 'owner'`, [email.toLowerCase()])).rows[0];
     if (!recipient)
         return;
     for (const assetId of assetIds)

@@ -54,7 +54,8 @@ SELECT d.*,coalesce(nullif(p.business_name,''),nullif(d.sender,''),to_jsonb(p)->
   coalesce(to_jsonb(a)->>'serial_number','') AS serial FROM deliveries d JOIN asset_register_items a ON a.id=d.asset_id AND a.user_id=d.owner_id
   AND coalesce(to_jsonb(a)->>'lifecycle_state','active')='active'
 LEFT JOIN account_profiles p ON p.user_id=d.owner_id
-WHERE ($5::uuid[] IS NULL OR d.asset_id=ANY($5))
+WHERE EXISTS (SELECT 1 FROM account_profiles recipient WHERE recipient.user_id=$1 AND recipient.account_type <> 'owner')
+  AND ($5::uuid[] IS NULL OR d.asset_id=ANY($5))
 ORDER BY d.sent_at DESC,d.source DESC,d.asset_id`;
 
 export async function ensureReceivedGrantSchema() {

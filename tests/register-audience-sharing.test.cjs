@@ -184,7 +184,7 @@ test('shared report endpoint fixes the audience and enforces membership, downloa
   const records=[];
   const handler=load('app/api/asset-share-links/[token]/audience-report/route.ts',{
     [root+'guest-leads']:{readLeadPage:async()=>lead},
-    [root+'external-lead-access']:{externalLeadAccess:async()=>({user:{id:'recipient'},access})},
+    [root+'external-lead-access']:{externalLeadAccess:async()=>({user:access==='sign-in'?null:{id:'recipient'},access})},
     [root+'trusted-request-origin']:{isTrustedRequestOrigin:()=>true},
     [root+'register-audience-data']:{buildAudienceReport:async(owner,ids,audience,date)=>{records.push({ids,audience});return {audience,date,rows:[],summary:[]}}},
     [root+'register-audience-export']:{audienceExport:async()=>{if(revokeDuringExport)lead=null;return new Response('export')}}
@@ -202,7 +202,11 @@ test('shared report endpoint fixes the audience and enforces membership, downloa
     lead.details.downloadReports=true;
     assert.equal((await call({format:'pdf',summary:true,expectedSummary:[{Metric:'stale'}]})).status,409);
     assert.equal((await call({format:'xlsx'})).status,200);
-    access='wrong-recipient';assert.equal((await call()).status,403);
+    lead.details.accessMode='signed-in';
+    for (access of ['wrong-recipient','owner-account','sign-in']) {
+      assert.equal((await call()).status,403);
+      assert.equal((await call({format:'pdf'})).status,403);
+    }
     access='active';revokeDuringExport=true;assert.equal((await call({format:'pdf'})).status,403);
     assert.equal((await call()).status,404);
   }

@@ -8,7 +8,7 @@ const permissions=load('lib/external-share-permissions.ts');
 const A='10000000-0000-4000-8000-000000000001',B='10000000-0000-4000-8000-000000000002';
 async function setup(){
  const pg=new PGlite();
- await pg.exec(`CREATE TABLE account_profiles(user_id text PRIMARY KEY, business_name text); CREATE TABLE asset_register_items(id uuid PRIMARY KEY,user_id text,title text,serial_number text,replacement_price_ex_vat numeric); INSERT INTO account_profiles VALUES('owner','Owner Business');INSERT INTO asset_register_items VALUES('${A}','owner','Bakkie','OLD-A',100000),('${B}','owner','Truck','OLD-B',200000);`);
+ await pg.exec(`CREATE TABLE account_profiles(user_id text PRIMARY KEY, business_name text, account_type text); CREATE TABLE asset_register_items(id uuid PRIMARY KEY,user_id text,title text,serial_number text,replacement_price_ex_vat numeric); INSERT INTO account_profiles VALUES('owner','Owner Business','owner'),('recipient','Workshop','business'),('forwarded','Forwarded','dealer');INSERT INTO asset_register_items VALUES('${A}','owner','Bakkie','OLD-A',100000),('${B}','owner','Truck','OLD-B',200000);`);
  await pg.exec('CREATE TABLE asset_leads(id uuid PRIMARY KEY,owner_user_id text,asset_register_item_id uuid,asset_snapshot_json jsonb,included_sections_json jsonb,updated_at timestamptz,partner_user_id text,created_at timestamptz,viewed_at timestamptz,status text,owner_contact_name text,owner_message text,lead_type text)');
  await pg.exec(`CREATE TABLE "user"(id text PRIMARY KEY,email text,"emailVerified" boolean);INSERT INTO "user" VALUES('owner','owner@example.com',true),('recipient','workshop@example.com',true);CREATE TABLE asset_groups(id uuid PRIMARY KEY,user_id text,name text);CREATE TABLE asset_group_members(group_id uuid,asset_id uuid);INSERT INTO asset_groups VALUES('30000000-0000-4000-8000-000000000001','owner','Vehicle fleet');INSERT INTO asset_group_members VALUES('30000000-0000-4000-8000-000000000001','${A}'),('30000000-0000-4000-8000-000000000001','${B}');`);
  const query=(sql,p)=> /create extension/i.test(sql)?Promise.resolve({rows:[]}):p?pg.query(sql,p):pg.exec(sql).then(r=>r.at(-1));
@@ -51,7 +51,8 @@ test('shared contributions require the invited verified identity and owner permi
   x.signIn({email:'forwarded@example.com'});x.state.approved=true;
   assert.equal((await x.access.externalLeadAccess(lead)).access,'wrong-recipient');await assert.rejects(x.access.requireExternalLeadAction(x.link.token,'serialNumber'),e=>e.status===403);
   x.signIn({emailVerified:false});assert.equal((await x.access.externalLeadAccess(lead)).access,'verify-email');
-  for(const type of ['owner','dealer']){x.state.type=type;assert.equal((await x.access.externalLeadAccess(lead)).access,'active');}
+  x.state.type='owner';assert.equal((await x.access.externalLeadAccess(lead)).access,'owner-account');
+  x.state.type='dealer';assert.equal((await x.access.externalLeadAccess(lead)).access,'active');
   x.state.type='business';x.signIn();assert.equal((await x.leads.listReceivedSharedEnquiries()).length,1);
   x.signIn();x.state.approved=false;assert.equal((await x.access.externalLeadAccess(lead)).access,'active');
   await x.access.requireExternalLeadAction(x.link.token,'documents');
@@ -60,9 +61,26 @@ test('shared contributions require the invited verified identity and owner permi
   assert.equal((await x.leads.loadProtectedLeadReport(x.link.token,lead.reports[0].id)).status,200);
   x.state.approved=false;assert.equal((await x.leads.loadProtectedLeadReport(x.link.token,lead.reports[0].id)).status,200);
   x.state.type='dealer';assert.equal((await x.access.externalLeadAccess(lead)).access,'active');
-  x.state.type='owner';assert.equal((await x.access.externalLeadAccess(lead)).access,'active');
+  x.state.type='owner';assert.equal((await x.access.externalLeadAccess(lead)).access,'owner-account');
+  assert.deepEqual(await x.leads.listReceivedSharedEnquiries(),[]);
+  assert.equal((await x.leads.loadProtectedLeadReport(x.link.token,lead.reports[0].id)).status,403);
   x.signIn({id:'owner',email:'owner@example.com'});assert.equal((await x.access.externalLeadAccess(lead)).access,'owner');
   assert.equal((await x.access.requireExternalLeadAction(x.link.token,'serialNumber')).user.id,'owner');
+ }finally{await x.pg.close();}
+});
+test('a recipient switched to Owner cannot receive a new delivery or use an old invitation',async()=>{
+ const x=await setup();try{
+  x.signIn();x.state.type='owner';
+  await x.pg.query("UPDATE account_profiles SET account_type='owner' WHERE user_id='recipient'");
+  await assert.rejects(x.leads.createGuestLead('owner',[A],false,x.details,[x.report]),/Choose a business recipient/);
+  await x.foundation.recordDeliveredAssets(x.details.recipientEmail,'other-token',[A]);
+  assert.equal((await x.pg.query("SELECT count(*)::int AS n FROM sharing_usage_events WHERE token='other-token'")).rows[0].n,0);
+  assert.deepEqual((await x.leads.readLeadPage(x.link.token)).share.assets,[]);
+  assert.deepEqual(await x.leads.listReceivedSharedEnquiries(),[]);
+  assert.equal((await x.access.externalLeadAccess({ownerId:'owner',details:null})).access,'owner-account');
+  x.signIn({id:'owner',email:'owner@example.com'});
+  assert.equal((await x.leads.readLeadPage(x.link.token)).share.assets.length,2);
+  assert.equal((await x.access.externalLeadAccess(await x.leads.readLeadPage(x.link.token))).access,'owner');
  }finally{await x.pg.close();}
 });
 test('per-link permissions, reports, revocation, transfers, and asset indexes are enforced',async()=>{
@@ -126,7 +144,7 @@ test('untargeted links open after verification or existing-account sign-in, with
    x.state.user=null;assert.equal((await x.access.externalLeadAccess(await x.leads.readLeadPage(token))).access,'sign-in');
    x.signIn({emailVerified:false});x.state.type='business';assert.equal((await x.access.externalLeadAccess(await x.leads.readLeadPage(token))).access,'verify-email');
    x.signIn();x.state.approved=false;assert.equal((await x.access.requireExternalLeadAction(token,'reports')).user.id,'recipient');
-   x.state.type='owner';x.signIn({emailVerified:false});assert.equal((await x.access.requireExternalLeadAction(token,'reports')).user.id,'recipient');
+   x.state.type='owner';x.signIn({emailVerified:false});await assert.rejects(x.access.requireExternalLeadAction(token,'reports'),e=>e.status===403);
    x.state.type='dealer';assert.equal((await x.access.requireExternalLeadAction(token,'reports')).user.id,'recipient');
    x.signIn({id:'forwarded',email:'forwarded@example.com'});assert.equal((await x.access.requireExternalLeadAction(token,'reports')).user.id,'forwarded');
    await x.base.revokeAssetShareLink('owner',token);await assert.rejects(x.access.requireExternalLeadAction(token,'reports'),e=>e.status===404);

@@ -8,16 +8,16 @@ For recipient-specific requests with protected reports and manual business onboa
 
 ## Basic asset page links
 
-Create an asset link in the outside-share panel, then include it in the email/WhatsApp message or copy it. It opens `/asset-share/<random-token>` without signing in. Reopen outside sharing for the same selection and photo choice to find or disable that link.
+Create an asset link in the outside-share panel, then include it in the email/WhatsApp message or copy it. The link opens `/asset-share/<random-token>`. Recipients sign in with a business account to view the assets. Owners can open links to their own assets. Reopen outside sharing for the same selection and photo choice to find or disable that link.
 
 - Links have no automatic expiry. Creation reuses an active link for the same account, asset selection and photo choice.
 - Details are a saved snapshot. Disable the old link and create another to share updated details.
-- The public page contains only cards, optional photos, snapshot date and valuation note. It omits application navigation and actions.
+- After sign-in, the basic share shows the selected asset cards and any included photos.
 - Only authenticated, active owner/dealer accounts with register access can create/manage links. Every selected asset must belong to the authenticated account. Delegated accountant access cannot publish another owner's assets.
-- Public reads require an unguessable 256-bit token, an active link and continued ownership of every included asset. Revocation, deletion or transfer makes the page unavailable.
-- Public fields are explicitly allowlisted. Private documents, notes, finance data, owner identifiers, QR codes and location history are excluded. In this basic mode, reports remain separate attachments. Lead mode instead stores selected PDFs privately and checks recipient access on every download.
+- Reading an asset requires a permitted account, the 256-bit link token, an active share and continued ownership by the sender. Revocation, deletion or transfer makes the page unavailable.
+- Basic shares use an explicit list of permitted fields. Private documents, notes, finance data, owner identifiers, QR codes and location history are excluded. In this basic mode, reports remain separate attachments. Lead mode instead stores selected PDFs privately and checks recipient access on every download.
 - Optional photos reference existing saved media; this is not an independent photo archive. Removing a saved file can remove that photo from an older snapshot.
-- Pages are dynamic, no-store, no-referrer and excluded from indexing. Anyone who receives/forwards the link can view it; previously downloaded content cannot be recalled.
+- Pages are dynamic, no-store, no-referrer and excluded from indexing. Forwarded links use the same account and recipient checks.
 
 Migration `111-asset-share-links.sql` adds the durable links table and unique active-selection index. The server also initializes this idempotent schema on first use, consistent with existing database helpers. No existing asset or lead tables are changed.
 

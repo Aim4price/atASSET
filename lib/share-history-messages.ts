@@ -36,7 +36,7 @@ const participantsSql = `WITH link AS (
 )
 SELECT c.account_id,coalesce(nullif(c.person,''),nullif(u.name,''),u.email,'Guest opening') AS person,
   coalesce(nullif(p.business_name,''),nullif(p.display_name,''),u.email,'') AS business,c.last_opened_at,
-  (u.id IS NOT NULL AND l.revoked_at IS NULL AND u.id<>l.user_id AND NOT(u.id=ANY(l.removed_recipient_ids))
+  (u.id IS NOT NULL AND p.account_type <> 'owner' AND l.revoked_at IS NULL AND u.id<>l.user_id AND NOT(u.id=ANY(l.removed_recipient_ids))
     AND (coalesce(l.lead_details->>'recipientUserId','')='' OR l.lead_details->>'recipientUserId'=u.id)
     AND (coalesce(l.lead_details->>'recipientEmail','')='' OR lower(l.lead_details->>'recipientEmail')=lower(u.email))) AS can_message
 FROM people c CROSS JOIN link l LEFT JOIN "user" u ON u.id=c.account_id

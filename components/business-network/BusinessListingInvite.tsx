@@ -195,7 +195,7 @@ function BusinessListingInviteForm({ audience, onBackToRecipients, internalRecip
         </div>}
         {!link && step === 'recipient' && <form className={styles.reviewForm} onSubmit={e=>{e.preventDefault();void prepare();}}>
           <fieldset disabled={busy}>
-            <ShareDisclaimer standalone accepted={accepted} onChange={setAccepted} disabled={busy} disclosure={internalRecipient ? `${internalRecipient.name} can open these assets in their atASSET account with the permissions you selected.` : `Anyone with ${protectLink ? 'the link and password' : 'the link'} can view the selected asset details and included photos. Recipients can forward the link. They must sign in to use the actions you allow. Report downloads follow the permissions you selected.`} />
+            <ShareDisclaimer standalone accepted={accepted} onChange={setAccepted} disabled={busy} disclosure={internalRecipient ? `${internalRecipient.name} can open these assets in their atASSET account with the permissions you selected.` : `Recipients sign in with a business account${protectLink ? ' and enter the link password' : ''} to view the selected asset details and included photos. They can forward the link. Report downloads follow the permissions you selected.`} />
             {message.trim() && <p className={styles.messagePreview}><strong>Your message</strong>{message.trim()}</p>}
             <footer className={styles.confirmActions}>
               <button type="button" className={assetStyles.secondaryButton} onClick={backFromReview}>Back</button>
@@ -209,7 +209,7 @@ function BusinessListingInviteForm({ audience, onBackToRecipients, internalRecip
 
         {error && <p role="alert">{error}</p>}
         {link && <>
-        <ShareLinkDelivery linkLabel={sendLink?"Asset link":"Business invitation link"} copiedMessage={sendLink?"Asset link copied.":"Invitation link copied."} descriptionId={descriptionId} link={link} copy={copy} description={`${selection.assetIds.length === 1 ? 'The selected asset' : `All ${selection.assetIds.length} selected assets`} will be shared with the same permissions.`} hint={`Choose the recipient in WhatsApp or your email app. ${protectLink?'Send the link password separately. ':''}Anyone with this link can view the assets. Recipients sign in to use the permissions you selected. New free accounts verify their email once. You can revoke the link in History.`} previewLabel="Preview enquiry" />
+        <ShareLinkDelivery linkLabel={sendLink?"Asset link":"Business invitation link"} copiedMessage={sendLink?"Asset link copied.":"Invitation link copied."} descriptionId={descriptionId} link={link} copy={copy} description={`${selection.assetIds.length === 1 ? 'The selected asset' : `All ${selection.assetIds.length} selected assets`} will be shared with the same permissions.`} hint={`Choose the recipient in WhatsApp or your email app. ${protectLink?'Send the link password separately. ':''}Recipients sign in with a business account to view the assets and use the permissions you selected. New free accounts verify their email once. You can revoke the link in History.`} previewLabel="Preview enquiry" />
         </>}
       </Dialog>}
   </>;

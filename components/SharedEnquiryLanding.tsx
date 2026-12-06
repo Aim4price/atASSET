@@ -24,7 +24,8 @@ export default function SharedEnquiryLanding({ returnTo, access, summary, prompt
   const [open, setOpen] = useState(prompt);
   const titleId = useId();
   const trigger = useRef<HTMLButtonElement>(null);
-  const allowed = ['owner', 'active', 'read-only', 'guest-view'].includes(access);
+  const allowed = ['owner', 'active', 'read-only'].includes(access);
+  if (access === 'owner-account') return <SharedEnquiryAccess returnTo={returnTo} access={access}/>;
   if (passwordToken) return <SharedAssetPasswordGate token={passwordToken} senderName={summary.senderName} assetCount={summary.assetCount}
     onUnlocked={enter}/>;
   if (allowed && entered && !opening && children) return <>{children}</>;

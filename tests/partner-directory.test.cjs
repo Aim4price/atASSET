@@ -103,6 +103,7 @@ test('internal business categories use registered account identities, approved l
   assert.deepEqual(books.map(p=>[p.userId,p.brandFocus]),[['books','Small businesses']]);
   const lenders=await list({currentUserId:'sender',partnerType:'finance',financeAudience:'Financier',internalShare:true});
   assert.equal(lenders.find(row=>row.userId==='lender').brandFocus,'Fleet');
+  assert.equal(await recipients.registerShareRecipient('outsider@example.test'),null);
   for(const blocked of ['hidden','inactive','sender','outsider'])assert.equal(await recipients.registerShareRecipient(blocked,'sender'),null);
  } finally {await db.close();}
 });
