@@ -137,7 +137,7 @@ type Props = {
     openAccounting: () => void;
     returnToPaperwork: () => void;
     assetAutosaving?: boolean;
-    onSaved: (item: RegisterAsset, securityOnly?: boolean) => void;
+    onSaved: (item: RegisterAsset, securityOnly?: boolean, refreshMembers?: boolean) => void;
     setSaving: (busy: boolean) => void;
     retryAssetSave?: () => void;
     assetSavePending: boolean;
@@ -753,7 +753,7 @@ function PaperworkEditor(props: EditorProps) {
         ownerPaperwork.setSaving(true);
         try {
           const item = await record.save(overrides, securityOnly ? isSecurityField : undefined);
-          if (item) ownerContext?.onSaved(item, securityOnly);
+          if (item) ownerContext?.onSaved(item, securityOnly, section==='insurance' && Boolean(record.answers.groupAssetIds?.includes(',') || record.saved.groupAssetIds?.includes(',')));
           sharedRecord?.onPersisted();
         } catch (error) {
           record.setError(error instanceof Error ? error.message : 'Could not save paperwork. Try again.');
@@ -908,6 +908,10 @@ function PaperworkEditor(props: EditorProps) {
       <div className={ui.editor}>
         <h4 ref={heading} tabIndex={-1} className={ui.heading}>{editorTitle}</h4>
         {accountingBoard && openTopic && <p className={ui.sectionHelp}>{accountingSectionHelp(openTopic as AccountingSection)}</p>}
+        {insuranceBoard && record.answers.groupAssetIds?.includes(',') && ['Policy details','Policy schedule','Group cover'].includes(openTopic || '') &&
+          <p className={ui.sectionHelp}>Policy details, schedule details and the group limit apply to all {record.answers.groupAssetIds.split(',').length} selected assets. Each asset keeps its own insured value and excess.</p>}
+        {board && (board.facility?.members ?? 0)>1 && ['Agreement details','Shared facility'].includes(openTopic || '') &&
+          <p className={ui.sectionHelp}>The lender, agreement reference, balance and statement date apply to all {board.facility?.members} selected assets.</p>}
         {showPurchaseUpload && !loading && <button type="button" className={ui.textAction} disabled={busy}
           onClick={()=>{
             if (accountingBoard) void navigate(()=>{

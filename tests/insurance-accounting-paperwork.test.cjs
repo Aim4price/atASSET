@@ -412,3 +412,87 @@ test('depreciation setup and method-specific terms report progress independently
   assert.match(tile('Depreciation terms',{method:'Units of production',estimatedUnits:'8000',unitName:'hours'}).caption,/hours$/);
   assert.equal(tile('Depreciation terms',{method:'Other',residual:'0'}).caption,'Residual value · R 0');
 });
+
+test('linked insurance edits follow the selected schedule, preserve asset details and stop on removal',async()=>{
+  const {PGlite}=require('@electric-sql/pglite');
+  const db=new PGlite();
+  const ids=[1,2,3,4].map(i=>'20000000-0000-4000-8000-00000000000'+i);
+  const [hilux,tractor,van,truck]=ids;
+  const client={release(){},async query(sql,args){const r=await db.query(sql,args);return {...r,rowCount:r.rows.length};}};
+  const liveKeys=['insuranceStatus','insuranceInsurerName','insurancePolicyNumber','insuredValueExVat','insuranceRenewalDate','insuranceNote'];
+  const store=load('lib/register-paperwork-db.ts',{'./db':{getDb:()=>({...client,connect:async()=>client})},
+    './asset-history-schema':{setAssetHistoryActor:async()=>{}},
+    './register-paperwork-live':{
+      livePaperwork:async(_,id)=>(await db.query('SELECT live FROM asset_register_items WHERE id=$1',[id])).rows[0].live,
+      applyLivePaperwork:async(_db,_owner,id,_section,_prev,next)=>db.query('UPDATE asset_register_items SET live=$2 WHERE id=$1',
+        [id,Object.fromEntries(liveKeys.filter(k=>k in next).map(k=>[k,next[k]]))]),
+    }});
+  const read=id=>store.readOwnerPaperwork('owner',id,'insurance');
+  async function edit(id,patch,members) {
+    const old=await read(id);
+    return store.savePaperwork('owner',id,'owner','insurance',patch,old.version,undefined,undefined,undefined,undefined,undefined,
+      members && {ids:members,expected:old.answers.groupAssetIds});
+  }
+  const groupTerm={cover:'Theft',scope:'Group',basis:'First loss',limit:'200000',wording:'Hilux condition',excess:'R 750'};
+  try {
+    await db.exec("CREATE TABLE asset_register_items(id uuid PRIMARY KEY,user_id text,lifecycle_state text,live jsonb); CREATE TABLE asset_share_links(token text PRIMARY KEY)");
+    for (const name of ['170-register-paperwork','177-insurance-group-limit-history','179-insurance-schedule-members'])
+      await db.exec(require('node:fs').readFileSync('database/migrations/'+name+'.sql','utf8'));
+    for (const id of ids) await db.query("INSERT INTO asset_register_items VALUES ($1,'owner','active',$2)",[id,{insuranceStatus:'Insured'}]);
+    await edit(tractor,{cover:'Theft',listing:'Individually',scheduledAmount:'23000',vatBasis:'Including VAT',excess:'R 500',insuranceNote:'Tractor note',
+      coverTerms:JSON.stringify([{cover:'Theft',wording:'Tractor condition',excess:'5%'}])});
+    await edit(hilux,{listing:'Under a group',insuranceInsurerName:'Santam',insurancePolicyNumber:'P1',insuranceStartDate:'2026-02-01',
+      insuranceRenewalDate:'2027-02-01',section:'Item 1',cover:'Theft',coverTerms:JSON.stringify([groupTerm]),group:'Fleet',groupLimit:'300000',assetGroupAmount:'35000',excess:'R 10 000'},[hilux,tractor]);
+    let a=(await read(tractor)).answers;
+    assert.equal(a.listing,'Under a group');
+    assert.equal(a.insurancePolicyNumber,'P1');
+    assert.equal(a.insuranceInsurerName,'Santam');
+    assert.equal(a.section,'Item 1');
+    assert.equal(a.insuranceStartDate,'2026-02-01');
+    assert.equal(Number(a.groupLimit),300000);
+    assert.equal(a.assetGroupAmount || '','');
+    assert.equal(a.scheduledAmount,'23000');
+    assert.equal(a.vatBasis,'Including VAT');
+    assert.equal(a.excess,'R 500');
+    assert.equal(a.insuranceNote,'Tractor note');
+    const theft=JSON.parse(a.coverTerms)[0];
+    assert.equal(theft.limit,'200000');
+    assert.equal(theft.wording,'Tractor condition');
+    assert.equal(theft.excess,'5%');
+    const stale=(await read(hilux)).version;
+    await edit(tractor,{insurancePolicyNumber:'P2',insuranceRenewalDate:'2028-02-01',section:'Item 2',group:'Vehicles',
+      groupLimit:'400000',assetGroupAmount:'19000',coverTerms:JSON.stringify([{...theft,limit:'250000'}])});
+    a=(await read(hilux)).answers;
+    assert.equal(a.insurancePolicyNumber,'P2');
+    assert.equal(a.insuranceRenewalDate,'2028-02-01');
+    assert.equal(a.section,'Item 2');
+    assert.equal(a.group,'Vehicles');
+    assert.equal(Number(a.groupLimit),400000);
+    assert.equal(a.assetGroupAmount,'35000');
+    assert.equal(a.excess,'R 10 000');
+    assert.equal(JSON.parse(a.coverTerms)[0].limit,'250000');
+    assert.equal(JSON.parse(a.coverTerms)[0].excess,'R 750');
+    await assert.rejects(store.savePaperwork('owner',hilux,'owner','insurance',{section:'stale'},stale),/Another user/);
+    await assert.rejects(store.savePaperwork('owner',hilux,'partner','insurance',{section:'out of scope'},(await read(hilux)).version),/Permission/);
+    const itemLimit={cover:'Theft',scope:'This item',limit:'4500'};
+    await edit(van,{cover:'Theft',coverTerms:JSON.stringify([itemLimit])});
+    await edit(hilux,{},[hilux,tractor,van]);
+    assert.equal(JSON.parse((await read(van)).answers.coverTerms)[0].limit,'4500');
+    assert.equal(JSON.parse((await read(van)).answers.scheduleCoverLimits)[0].limit,'250000');
+    await edit(hilux,{},[hilux,van]);
+    await edit(van,{insurancePolicyNumber:'P3'});
+    assert.equal((await read(hilux)).answers.insurancePolicyNumber,'P3');
+    await db.exec('BEGIN');
+    await store.syncLinkedStatus(client,'owner','owner','insurance',van,{insuranceStatus:'yes',insurancePolicyNumber:'P4'});
+    await db.exec('COMMIT');
+    assert.equal((await read(hilux)).answers.insurancePolicyNumber,'P4');
+    const detached=(await read(tractor)).answers;
+    assert.equal(detached.groupAssetIds,'');
+    assert.equal(detached.insurancePolicyNumber,'P2');
+    assert.equal(detached.excess,'R 500');
+    assert.equal(JSON.parse(detached.coverTerms)[0].limit,undefined);
+    await edit(truck,{listing:'Under a group',group:'Vehicles',insuranceInsurerName:'Santam',insurancePolicyNumber:'P4',groupLimit:'1234'},[truck,tractor]);
+    assert.equal(Number((await read(tractor)).answers.groupLimit),1234);
+    assert.equal(Number((await read(hilux)).answers.groupLimit),400000);
+  } finally {await db.close();}
+});

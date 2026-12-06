@@ -3,7 +3,7 @@ import {useId,useRef,useState, type ReactNode} from 'react';
 import type {Answers} from '../lib/register-paperwork';
 import {agriculturalMotor,liabilityOnly} from '../lib/asset-insurance-cover';
 import {termCopy} from './insurance-paperwork-copy';
-import {coverTerms,coverTermChoices,replaceCoverTerm,withoutVehicleValues,type CoverTerm} from '../lib/insurance-cover-terms';
+import {coverTerms,describeCoverTerm,coverTermChoices,replaceCoverTerm,withoutVehicleValues,type CoverTerm} from '../lib/insurance-cover-terms';
 import {AssetChoiceDialog} from './asset-register/AssetChoiceCards';
 import AssetChoiceCards from './asset-register/AssetChoiceCards';
 import LeadActionDialog from './leads/LeadActionDialog';
@@ -36,7 +36,7 @@ function LimitBasisPicker({term, onChange, label}:{term:CoverTerm;onChange:(valu
   }
   const captions:Record<string,string> = termCopy.basis.captions;
   return <>
-    <AssetChoiceCards className={ui.field} singleLine wrapDescriptions label={label}
+    <AssetChoiceCards className={ui.field+" "+ui.fieldBox} singleLine wrapDescriptions label={label}
       value={term.basis || ''} placeholder="Choose the limit basis" subtitle={termCopy.basis.subtitle}
       options={coverTermChoices.basis.map(value=>({value,label:value==='To confirm' ? 'Unsure' : value,description:captions[value]}))}
       onChange={basis=>{
@@ -66,7 +66,7 @@ function FigureField({name,label,value,onChange}:{name:FigureKey;label:string;va
   const hintId=useId();
   const error=figureError(name,value);
   const props={name,'aria-label':label,'aria-invalid':Boolean(error) || undefined,'aria-describedby':error ? hintId : undefined};
-  return <label className={editor.field}>
+  return <label className={name==='declared' ? editor.field+" "+ui.fieldBox : editor.field}>
     <span>{label}</span>
     <span className={editor.figure}>
       <span aria-hidden="true">{name==='percent' ? '%' : 'R'}</span>
@@ -84,7 +84,7 @@ function LimitFigures({term,onChange}:{term:CoverTerm;onChange:(key:FigureKey,va
   const firstLoss=term.basis==='First loss';
   const limitName=firstLoss ? 'First-loss limit' : 'Scheduled limit';
   const showRand=units!=='percent', showPercent=units!=='rand';
-  return <section className={editor.limits} ref={fields} aria-label={limitName}>
+  return <section className={ui.fieldBox+" "+editor.limits} ref={fields} aria-label={limitName}>
     <div className={editor.grid}>
       {showRand && <FigureField name="limit" label={limitName+' amount'} value={term.limit} onChange={value=>onChange('limit',value)}/>}
       {showPercent && <FigureField name="percent" label={limitName+' percentage'} value={term.percent} onChange={value=>onChange('percent',value)}/>}
@@ -159,7 +159,7 @@ export default function InsuranceCoverTermsField({covers,value,onChange,allowGro
   }
   function choice(key:keyof typeof coverTermChoices,label:string) {
     const copy:{subtitle:string;captions:Record<string,string>} = termCopy[key];
-    return <AssetChoiceCards singleLine wrapDescriptions subtitle={copy.subtitle} className={ui.field} label={label} value={draft[key] || ''}
+    return <AssetChoiceCards singleLine wrapDescriptions subtitle={copy.subtitle} className={ui.field+" "+ui.fieldBox} label={label} value={draft[key] || ''}
       options={coverTermChoices[key].filter(v=>v!=='Group' || allowGroup).map(v=>({value:v,label:v,description:copy.captions[v]}))}
       confirmLabel="Save choice" onChange={text=>change(key,text)}/>;
   }
@@ -172,6 +172,8 @@ export default function InsuranceCoverTermsField({covers,value,onChange,allowGro
   const hasLimit=Boolean(draft.limit || draft.percent || draft.scope || draft.period);
   const sum=(policy.cover || '').split('\n').filter(name=>!liabilityOnly({...policy,cover:name})).length===1 && policy.listing==='Individually' && policy.scheduledAmount
     ? 'R '+formatCurrencyInput(policy.scheduledAmount) : '';
+  const sharedLimit = policy.listing==='Under a group' && draft.scope!=='Group'
+    ? coverTerms(policy.scheduleCoverLimits).find(term=>term.cover===draft.cover) : undefined;
   const vatLabel=scheduleVatLabel(policy.vatBasis);
   const showFigures=draft.basis!=='No separate limit shown' && (['First loss','Other'].includes(draft.basis || '') ||
     draft.basis==='Full value' && !sum || Boolean(draft.limit || draft.percent));
@@ -192,24 +194,30 @@ export default function InsuranceCoverTermsField({covers,value,onChange,allowGro
         <button type="submit" form={formId} className={controls.primaryButton}>Apply terms</button></>}>
       <form id={formId} className={editor.form} onSubmit={event=>{event.preventDefault();event.stopPropagation();void applyTerms();}}>
         <fieldset className={editor.fields} disabled={saving}>
-        <div className={editor.primary} aria-label="Saved policy details">
-          <div><strong>{draft.cover}{motorLevel ? ' · '+motorLevel : ''}</strong>
-            {!isLiability && <span>Valuation basis · {policy.basis || 'Unrecorded'}</span>}
-            <span>Asset excess · {formatInsuranceExcess(policy.excess || '') || 'Unrecorded'}</span>
-            {isLiability && policy.liabilityLimit && <span>Liability limit · R {Number(policy.liabilityLimit).toLocaleString('en-ZA')}</span>}
-            {sum && !isLiability && <span>Asset sum insured · {sum} {vatLabel}</span>}
-            {policy.listing==='Under a group' && policy.group && <span>Schedule group · {policy.group}</span>}
-            {policy.listing==='Under a group' && policy.groupLimit && <span>Group limit · R {Number(policy.groupLimit).toLocaleString('en-ZA')}</span>}
-            {(draft.effective || policyDate) && <span>Effective from · {draft.effective || policyDate}{!draft.effective && ' (policy start date)'}</span>}
-          </div>
-        </div>
+        <dl className={editor.primary} aria-label="Saved policy details">
+          {[
+            ['Motor cover level',motorLevel],
+            ['Valuation basis',!isLiability && (policy.basis || 'Unrecorded')],
+            ['Asset excess',formatInsuranceExcess(policy.excess || '') || 'Unrecorded'],
+            ['Liability limit',isLiability && policy.liabilityLimit && 'R '+formatCurrencyInput(policy.liabilityLimit)],
+            ['Asset sum insured',!isLiability && sum && sum+' '+vatLabel],
+            ['Shared cover limit',sharedLimit && describeCoverTerm(sharedLimit)],
+            ['Schedule group',policy.listing==='Under a group' && policy.group],
+            ['Group limit',policy.listing==='Under a group' && policy.groupLimit && 'R '+formatCurrencyInput(policy.groupLimit)],
+            ['Effective from',draft.effective || (policyDate && policyDate+' (policy start date)')],
+          ].map(([label,detail])=>detail ? <div key={String(label)}><dt>{label}</dt><dd>{detail}</dd></div> : null)}
+        </dl>
+        {draft.scope==='Group' && policy.groupAssetIds?.includes(',') &&
+          <small>Changes to this limit apply to all {policy.groupAssetIds.split(',').length} assets on this schedule entry.</small>}
         {!isLiability && <TermGroup title="Cover limit" values={[draft.basis,draft.limit,draft.percent]}>
-          <LimitBasisPicker label="Limit basis" term={draft} onChange={setDraft}/>
-          {draft.basis==='Other' && <label className={editor.field}><span>Limit basis as worded on the schedule</span>
+          <div className={editor.grid}>
+            <LimitBasisPicker label="Limit basis" term={draft} onChange={setDraft}/>
+            {showFigures && <LimitFigures key={draft.basis} term={draft} onChange={change}/>}
+          </div>
+          {draft.basis==='Other' && <label className={editor.field+" "+ui.fieldBox}><span>Limit basis as worded on the schedule</span>
             <input maxLength={600} value={draft.basisWording || ''} onChange={e=>change('basisWording',e.target.value)}/></label>}
           {draft.basis==='Full value' && !draft.limit && !draft.percent && sum && <p className={editor.recordedSum}>Recorded sum insured <span><strong>{sum}</strong> {vatLabel}</span></p>}
-          {showFigures && <LimitFigures key={draft.basis} term={draft} onChange={change}/>}
-          {draft.percent && <label className={editor.field}><span>What does this percentage apply to?</span>
+          {draft.percent && <label className={editor.field+" "+ui.fieldBox}><span>What does this percentage apply to?</span>
             <input maxLength={600} placeholder="e.g. the declared value of the group" value={draft.percentOf || ''} onChange={e=>change('percentOf',e.target.value)}/></label>}
           {(draft.basis==='First loss' || draft.declared) && <FigureField name="declared" label="Total declared value, if shown on the schedule" value={draft.declared} onChange={value=>change('declared',value)}/>}
           {(hasLimit || draft.basis==='Full value' && sum) && <div className={editor.grid}>
@@ -218,21 +226,21 @@ export default function InsuranceCoverTermsField({covers,value,onChange,allowGro
         </TermGroup>}
         {isLiability && (!vehicleLiability || policy.liabilityLimit || draft.scope || draft.period) && <TermGroup title="Liability limit details" values={[draft.limit,draft.percent,draft.scope,draft.period]}>
           {!vehicleLiability && <LimitFigures term={draft} onChange={change}/>}
-          {!vehicleLiability && draft.percent && <label className={editor.field}><span>What does this percentage apply to?</span>
+          {!vehicleLiability && draft.percent && <label className={editor.field+" "+ui.fieldBox}><span>What does this percentage apply to?</span>
             <input maxLength={600} value={draft.percentOf || ''} onChange={e=>change('percentOf',e.target.value)}/></label>}
           {(hasLimit || policy.liabilityLimit) && <div className={editor.grid}>
             {choice('scope','Applies to')}{choice('period','Limit period')}
           </div>}
         </TermGroup>}
         <TermGroup title="Special terms" values={[draft.wording,draft.excess,draft.effective]}>
-          <label className={editor.field}><span>Special conditions for this cover</span>
+          <label className={editor.field+" "+ui.fieldBox}><span>Special conditions for this cover</span>
             <textarea name="wording" placeholder="Enter the wording from your schedule" maxLength={600} rows={2} value={draft.wording || ''} onChange={e=>change('wording',e.target.value)}/>
           </label>
           <div className={editor.grid}>
-            <label className={editor.field}><span>Different or additional excess</span>
+            <label className={editor.field+" "+ui.fieldBox}><span>Different or additional excess</span>
               <InsuranceExcessInput value={draft.excess || ''} maxLength={600} onChange={text=>change('excess',text)}/>
             </label>
-            <label className={editor.field}><span>{policyDate ? 'Different cover start date' : 'Cover start date'}</span>
+            <label className={editor.field+" "+ui.fieldBox}><span>{policyDate ? 'Different cover start date' : 'Cover start date'}</span>
               <DateInput calendarHint="When did these cover terms take effect?" value={draft.effective || ''} onValueChange={text=>change('effective',text)}/></label>
           </div>
         </TermGroup>

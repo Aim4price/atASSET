@@ -1,13 +1,15 @@
+import {readFinanceFacility} from './register-finance-facility';
 import {readFinanceSecurity} from './secured-facilities';
 import {liabilityOnly} from './asset-insurance-cover';
 import {coverTerms,withoutVehicleValues} from './insurance-cover-terms';
 import {scheduleMembers,updateScheduleMembers} from './insurance-schedule-members';
+import {scheduleFields, sharedCoverLimits, withScheduleDetails, withoutScheduleLink} from './insurance-schedule-details';
 import {insuranceGroupScope} from './insurance-group-scope';
 import {isNoBase, siteContextKeys} from './asset-site';
 import {writeAssetSite} from './asset-site-db';
 import {insuranceSchedule, scheduledAmountExVat} from './insurance-schedule';
 import {purchaseExVat} from './accounting-paperwork';
-import {financeQuestionApplies, ownFinancePledge, pledgePurpose} from './asset-finance-status';
+import {financeQuestionApplies, isGroupFinance, ownFinancePledge, pledgePurpose} from './asset-finance-status';
 import { licenceApplies } from './licence-share-readiness';
 import type { PoolClient } from 'pg';
 import { getDb } from './db';
@@ -35,7 +37,7 @@ export async function bookFiguresOnDate(owner:string, assetId:string, date:strin
   return figures.bookDate === date ? figures : null;
 }
 
-export async function readPaperwork(owner: string, assetId: string, section: PaperworkSection, db: Pick<PoolClient,'query'> = getDb()) {
+async function readAssetPaperwork(owner: string, assetId: string, section: PaperworkSection, db: Pick<PoolClient,'query'> = getDb(), includeFacility=true) {
   const {rows} = await db.query('SELECT r.id::text AS version, r.answers FROM asset_paperwork_revisions r WHERE owner_id=$1 AND asset_id=$2 AND section=$3 ORDER BY r.id DESC LIMIT 1',[owner,assetId,section]);
   const saved: Answers = rows[0]?.answers ?? {};
   const live = await livePaperwork(owner,assetId,section,'release' in db ? db as PoolClient : undefined);
@@ -46,6 +48,10 @@ export async function readPaperwork(owner: string, assetId: string, section: Pap
   if (section === 'insurance') {
     delete answers.requested;
     Object.assign(answers, insuranceSchedule(saved, live.insuredValueExVat));
+  }
+  if (includeFacility && section==='finance' && answers.sharedFacility==='Yes' && answers.financeStatus==='Financed') {
+    const facility=await readFinanceFacility(owner,assetId,db);
+    if (facility.details) Object.assign(answers,facility.details);
   }
   if (section === 'finance' && (answers.securityPurpose || answers.securityAgreement)) {
     answers.securityPurpose = pledgePurpose(answers.securityPurpose, answers.securityAgreement);
@@ -63,6 +69,55 @@ export async function readPaperwork(owner: string, assetId: string, section: Pap
   return {answers,version:String(rows[0]?.version ?? '')};
 }
 
+// Earlier selections had membership rows but only the editing asset had the schedule answers.
+async function legacySchedule(db: Pick<PoolClient,'query'>, owner:string, assetId:string, local:Answers) {
+  const {rows} = await db.query(`SELECT source.asset_id,source.answers FROM insurance_schedule_members anchor
+    JOIN insurance_schedule_members member USING(owner_id,entry_id)
+    JOIN asset_register_items a ON a.user_id=member.owner_id AND a.id=member.asset_id AND a.lifecycle_state='active'
+    JOIN LATERAL (SELECT r.id,r.asset_id,r.answers FROM asset_paperwork_revisions r
+      WHERE r.owner_id=member.owner_id AND r.asset_id=member.asset_id AND r.section='insurance'
+      ORDER BY r.id DESC LIMIT 1) source ON true
+    WHERE anchor.owner_id=$1 AND anchor.asset_id=$2 AND source.answers->>'listing'='Under a group'
+    ORDER BY source.id DESC LIMIT 1`,[owner,assetId]);
+  if (!rows.length) return local;
+  const source:Answers = rows[0].answers;
+  const projected = withScheduleDetails(local,source,'',sharedCoverLimits(source,source));
+  delete projected.scheduleEntryId;
+  if (source.group) {
+    const limit=await db.query('SELECT amount::text FROM insurance_group_limit_history WHERE owner_id=$1 AND scope=$2::text[] ORDER BY id DESC LIMIT 1',
+      [owner,insuranceGroupScope(rows[0].asset_id,source)]);
+    projected.groupLimit=limit.rows[0]?.amount ?? '';
+  }
+  return projected;
+}
+
+export async function readPaperwork(owner:string,assetId:string,section:PaperworkSection,db:Pick<PoolClient,'query'>=getDb()) {
+  const record = await readAssetPaperwork(owner,assetId,section,db);
+  if (section==='insurance' && !record.answers.scheduleEntryId) record.answers = await legacySchedule(db,owner,assetId,record.answers);
+  return record;
+}
+
+function storedInsuranceAnswers(answers:Answers) {
+  const stored = {...answers};
+  for (const key of [...siteContextKeys,'coverProfile','groupLimit']) delete stored[key];
+  return stored;
+}
+
+async function saveLinkedInsurance(db:PoolClient,owner:string,id:string,actor:string,source:Answers,removed:boolean) {
+  const current = await readAssetPaperwork(owner,id,'insurance',db);
+  const next = removed ? {...withoutScheduleLink(current.answers), listing:'Unknown', group:''}
+    : withScheduleDetails(current.answers,source,source.scheduleEntryId,source.scheduleCoverLimits);
+  const stored = storedInsuranceAnswers(next);
+  if (JSON.stringify(stored)===JSON.stringify(storedInsuranceAnswers(current.answers))) return;
+  if (!current.version && scheduleFields.some(key=>current.answers[key] && current.answers[key]!==next[key])) {
+    await db.query("INSERT INTO asset_paperwork_revisions(owner_id,asset_id,section,answers,actor_id) VALUES($1,$2,'insurance',$3,$4)",
+      [owner,id,JSON.stringify(storedInsuranceAnswers(current.answers)),actor]);
+  }
+  await applyLivePaperwork(db,owner,id,'insurance',current.answers,next);
+  await db.query("INSERT INTO asset_paperwork_revisions(owner_id,asset_id,section,answers,actor_id) VALUES($1,$2,'insurance',$3,$4)",
+    [owner,id,JSON.stringify(stored),actor]);
+}
+
 export async function readOwnerPaperwork(owner:string,assetId:string,section:PaperworkSection) {
   const record=await readPaperwork(owner,assetId,section);
   if (section==='insurance') {
@@ -72,17 +127,67 @@ export async function readOwnerPaperwork(owner:string,assetId:string,section:Pap
   return record;
 }
 
-export async function savePaperwork(owner: string, assetId: string, actor: string, section: PaperworkSection, answers: Answers, version: string, lock?: (db:PoolClient)=>Promise<void>, action?: string, expected?: Answers, expectedAssetSite?: string, expectedGroupLimit?: string, membership?:{ids:string[];expected:string}) {
+export async function savePaperwork(owner: string, assetId: string, actor: string, section: PaperworkSection, answers: Answers, version: string, lock?: (db:PoolClient)=>Promise<void>, action?: string, expected?: Answers, expectedAssetSite?: string, expectedGroupLimit?: string, membership?:{ids:string[];expected:string}, authorizeMembers?:(db:PoolClient,ids:string[])=>Promise<void>) {
   const db = await getDb().connect();
   try {
     await db.query('BEGIN');
-    if (section==='insurance' && (membership || 'listing' in answers || 'insuranceStatus' in answers))
-      await db.query("SELECT pg_advisory_xact_lock(hashtext($1),hashtext('insurance schedule members'))",[owner]);
+    const result = await writePaperwork(db,owner,assetId,actor,section,answers,version,{lock,action,expected,expectedAssetSite,expectedGroupLimit,membership,authorizeMembers});
+    await db.query('COMMIT');
+    return result;
+  } catch (error) {
+    await db.query('ROLLBACK');
+    throw error;
+  } finally { db.release(); }
+}
+
+type MemberAccess = (db:PoolClient,ids:string[])=>Promise<void>;
+type WriteOptions = {
+  lock?:(db:PoolClient)=>Promise<void>; action?:string; expected?:Answers; expectedAssetSite?:string;
+  expectedGroupLimit?:string; membership?:{ids:string[];expected:string}; authorizeMembers?:MemberAccess;
+};
+
+export async function lockLinkedPaperwork(db:PoolClient,owner:string,section:string) {
+  if (section==='finance') await db.query('SELECT pg_advisory_xact_lock(hashtext($1))',['asset-finance:'+owner]);
+  if (section==='insurance') await db.query("SELECT pg_advisory_xact_lock(hashtext($1),hashtext('insurance schedule members'))",[owner]);
+}
+
+// Older status forms edit the live register columns directly. Route changes to linked fields
+// through the same paperwork write before applying the rest of the asset's status update.
+export async function syncLinkedStatus(db:PoolClient,owner:string,actor:string,section:string,id:string,specs:Record<string,unknown>,authorizeMembers?:MemberAccess) {
+  if (section!=='insurance' && section!=='finance') return;
+  if (section==='insurance' && !(await scheduleMembers(db,owner,id)).entryId) return;
+  if (section==='finance' && (specs.financeStatus!=='yes' || !isGroupFinance(specs.financeType))) return;
+  const current=await readPaperwork(owner,id,section,db);
+  if (section==='finance' && current.answers.sharedFacility!=='Yes') return;
+  const patch:Answers={};
+  const keys=section==='finance' ? ['financierName','financeReferenceNumber'] : ['insuranceInsurerName','insurancePolicyNumber','insuranceRenewalDate'];
+  for (const key of keys) {
+    const value=String(specs[key] ?? '');
+    if (Object.hasOwn(specs,key) && value!==(current.answers[key] || '')) patch[key]=value;
+  }
+  if (section==='insurance' && specs.insuranceStatus!=='yes') {
+    const status=specs.insuranceStatus==='no' ? 'Not insured' : specs.insuranceStatus==='not_applicable' ? 'Not applicable' : 'Unknown';
+    patch.insuranceStatus=status;
+  }
+  if (Object.keys(patch).length) await writePaperwork(db,owner,id,actor,section,patch,current.version,{authorizeMembers});
+}
+
+async function writePaperwork(db:PoolClient,owner:string,assetId:string,actor:string,section:PaperworkSection,answers:Answers,version:string,
+    {lock,action,expected,expectedAssetSite,expectedGroupLimit,membership,authorizeMembers}:WriteOptions) {
+    if (section==='insurance' || section==='finance' && ['financierName','financeReferenceNumber','agreementStart','agreementEnd'].some(key=>Object.hasOwn(answers,key)))
+      await lockLinkedPaperwork(db,owner,section);
     const asset = await db.query("SELECT id, to_jsonb(asset_register_items)->>'kind' AS kind FROM asset_register_items WHERE user_id=$1 AND id=$2 AND lifecycle_state='active' FOR UPDATE",[owner,assetId]);
     if (!asset.rowCount) throw Error('Asset unavailable.');
     if(lock)await lock(db);
     await setAssetHistoryActor(db,actor,actor,'Paperwork');
-    const current = await readPaperwork(owner,assetId,section,db);
+    const physical = await readAssetPaperwork(owner,assetId,section,db);
+    const current = {...physical};
+    let schedule = section==='insurance' ? await scheduleMembers(db,owner,assetId) : undefined;
+    if (schedule?.entryId && !current.answers.scheduleEntryId) {
+      current.answers = await legacySchedule(db,owner,assetId,current.answers);
+    }
+    let removedMembers:string[] = [];
+    let syncSchedule = false;
     if (current.version !== version || expected && Object.keys(answers).some(key=>(current.answers[key] ?? '')!==expected[key])) throw Error('Another user updated these details. Reopen the section to review their changes.');
     if (section==='finance' && Object.hasOwn(answers,'financeStatus') && (action!=='confirmStatus' || current.answers.financeStatus!=='Unknown' || current.answers.sharedFacility==='Yes'))
       throw Error('The owner must change an existing finance status.');
@@ -96,7 +201,7 @@ export async function savePaperwork(owner: string, assetId: string, actor: strin
       throw Error('This field does not apply to the current finance status.');
     if(actor!==owner && current.answers.sharedFacility==='Yes' && answers.financeCurrentOutstandingExVat!==undefined && answers.financeCurrentOutstandingExVat!==current.answers.financeCurrentOutstandingExVat)throw Error('Record a facility balance in the finance agreement.');
     const confirmedStatus = (section === 'insurance' || section === 'license') && Object.hasOwn(answers,section+'Status');
-    const groupLimitPatch = answers.groupLimit;
+    let groupLimitPatch = answers.groupLimit;
     const bookUpdate = section === 'accounting' && bookFields.some(field=>Object.hasOwn(answers,field.key));
     if (section === 'insurance' || section === 'accounting') {
       const next = {...current.answers,...answers};
@@ -119,6 +224,9 @@ export async function savePaperwork(owner: string, assetId: string, actor: strin
       for (const field of fields) {
         const ownerNote = section === 'insurance' && field.key === 'insuranceNote';
         if (visibleQuestion(field,next,ownerNote && actor === owner && !action)) continue;
+        // Joining a schedule must preserve an asset's own recorded figures, even when the group form hides them.
+        if (section==='insurance' && next.insuranceStatus==='Insured' && next.listing==='Under a group' &&
+            !Object.hasOwn(answers,field.key) && ['scheduledAmount','insuredValueExVat','basis','vatBasis','assetGroupAmount','liabilityLimit'].includes(field.key)) continue;
         if (answers[field.key]) throw Error('This field does not apply to the selection: '+field.label+'.');
         // A partner updating an inactive policy cannot replace or clear the owner's note.
         if (ownerNote) {
@@ -132,10 +240,16 @@ export async function savePaperwork(owner: string, assetId: string, actor: strin
         if (membership) {
           if (actor!==owner || action || next.listing!=='Under a group' || next.insuranceStatus!=='Insured')
             throw new PaperworkValidationError('Choose a grouped schedule entry first.');
-          await updateScheduleMembers(db,owner,assetId,membership.ids,membership.expected);
+          const updated = await updateScheduleMembers(db,owner,assetId,membership.ids,membership.expected);
+          schedule = updated;
+          removedMembers = updated.removed;
         } else if ((Object.hasOwn(answers,'listing') && next.listing!=='Under a group') ||
             (Object.hasOwn(answers,'insuranceStatus') && next.insuranceStatus!=='Insured')) {
           await db.query('DELETE FROM insurance_schedule_members WHERE owner_id=$1 AND asset_id=$2',[owner,assetId]);
+          Object.assign(next,withoutScheduleLink(next));
+          delete next.scheduleEntryId;
+          delete next.scheduleCoverLimits;
+          schedule=undefined;
         }
         const names=new Set((next.cover || '').split('\n'));
         let terms=coverTerms(next.coverTerms);
@@ -146,6 +260,10 @@ export async function savePaperwork(owner: string, assetId: string, actor: strin
           terms=[...terms,...restricted];
         }
         terms=terms.filter(term=>names.has(term.cover));
+        if (schedule?.entryId) {
+          // Keep private terms when this schedule temporarily stops listing their cover.
+          terms.push(...coverTerms(withScheduleDetails(current.answers,current.answers,'','').coverTerms).filter(term=>!names.has(term.cover)));
+        }
         if (next.agriculturalMotorLevel==='Third party only' && (Object.hasOwn(answers,'agriculturalMotorLevel') || Object.hasOwn(answers,'coverTerms'))) {
           terms=terms.map(term=>{
             if (term.cover!=='Agricultural motor' || (action && term.scope==='Group')) return term;
@@ -166,6 +284,20 @@ export async function savePaperwork(owner: string, assetId: string, actor: strin
           });
         }
         next.coverTerms=terms.length ? JSON.stringify(terms) : '';
+        if (schedule?.entryId) {
+          const limits = sharedCoverLimits(current.answers,next);
+          const firstLink = !physical.answers.scheduleEntryId;
+          if (firstLink && groupLimitPatch===undefined && next.group && current.answers.groupLimit)
+            groupLimitPatch=current.answers.groupLimit;
+          syncSchedule = Boolean(membership || firstLink || groupLimitPatch!==undefined ||
+            scheduleFields.some(key=>(next[key] || '')!==(current.answers[key] || '')) || limits!==(current.answers.scheduleCoverLimits || ''));
+          next.scheduleEntryId=schedule.entryId;
+          next.scheduleCoverLimits=limits;
+          if (syncSchedule && actor!==owner && schedule.ids.length>1) {
+            if (!authorizeMembers) throw new PaperworkValidationError('Permission is required for every asset on this schedule entry.');
+            await authorizeMembers(db,schedule.ids);
+          }
+        }
         if (Object.hasOwn(answers,'usualLocation') && isNoBase(next.usualLocation) && next.usualLocation !== current.answers.usualLocation && current.answers.siteAllowsNoBase === 'no')
           throw Error('This field does not apply to a fixed site.');
         if (expectedAssetSite !== undefined) {
@@ -236,6 +368,28 @@ export async function savePaperwork(owner: string, assetId: string, actor: strin
         } else if (renewedPledge && !Object.hasOwn(answers,field.key)) next[field.key]='';
       }
       if (next.sharedFacility!=='Yes' && (!keepPledge || renewedPledge) && !Object.hasOwn(answers,'facility')) next.facility='';
+      if (next.sharedFacility==='Yes' && ['financierName','financeReferenceNumber','agreementStart','agreementEnd']
+          .some(key=>Object.hasOwn(answers,key) && current.answers[key]!==next[key])) {
+        const facility=await readFinanceFacility(owner,assetId,db);
+        if (facility.members.length>1 && actor!==owner) {
+          if (!authorizeMembers) throw new PaperworkValidationError('Permission is required for every asset on this agreement.');
+          await authorizeMembers(db,facility.members);
+        }
+        if (facility.id) {
+          await db.query(`UPDATE asset_finance_agreements SET financier_name=$3,agreement_reference=$4,start_date=$5,
+            maturity_date=$6,updated_by_user_id=$7,updated_at=now() WHERE owner_user_id=$1 AND id=$2`,
+            [owner,facility.id,next.financierName || null,next.financeReferenceNumber || null,next.agreementStart || null,next.agreementEnd || null,actor]);
+        }
+        for (const member of facility.members) {
+          if (member===assetId) continue;
+          const peer=await readAssetPaperwork(owner,member,'finance',db,false);
+          const linked={...peer.answers,financierName:next.financierName,financeReferenceNumber:next.financeReferenceNumber,
+            agreementStart:next.agreementStart || '',agreementEnd:next.agreementEnd || ''};
+          await applyLivePaperwork(db,owner,member,'finance',peer.answers,linked);
+          await db.query("INSERT INTO asset_paperwork_revisions(owner_id,asset_id,section,answers,actor_id) VALUES($1,$2,'finance',$3,$4)",
+            [owner,member,JSON.stringify(linked),actor]);
+        }
+      }
       answers=next;
     }
     if (section==='insurance' && groupLimitPatch !== undefined && actor===owner && answers.insuranceStatus==='Insured' && answers.listing==='Under a group') {
@@ -245,7 +399,7 @@ export async function savePaperwork(owner: string, assetId: string, actor: strin
       // compare against the amount shown when the owner opened the form.
       if (answers.group) {
         await db.query('SELECT pg_advisory_xact_lock(hashtext($1),hashtext($2))',[owner,JSON.stringify(scope)]);
-        if (expectedGroupLimit!==undefined) {
+        if (expectedGroupLimit!==undefined && (!answers.scheduleEntryId || current.answers.scheduleEntryId)) {
           const latest=await db.query('SELECT amount::text FROM insurance_group_limit_history WHERE owner_id=$1 AND scope=$2::text[] ORDER BY id DESC LIMIT 1',[owner,scope]);
           const amount=latest.rows[0]?.amount ?? '';
           if ((amount==='')!==(expectedGroupLimit==='') || Number(amount)!==Number(expectedGroupLimit))
@@ -260,7 +414,11 @@ export async function savePaperwork(owner: string, assetId: string, actor: strin
     for (const key of siteContextKeys) delete answers[key];
     delete answers.coverProfile;
     delete answers.specialistTreatment;
-    await applyLivePaperwork(db,owner,assetId,section,current.answers,answers,confirmedStatus);
+    if (syncSchedule && schedule) {
+      for (const id of removedMembers) await saveLinkedInsurance(db,owner,id,actor,answers,true);
+      for (const id of schedule.ids) if (id!==assetId) await saveLinkedInsurance(db,owner,id,actor,answers,false);
+    }
+    await applyLivePaperwork(db,owner,assetId,section,physical.answers,answers,confirmedStatus);
     if (bookUpdate) answers.bookDraft=(answers.bookDate && answers.carrying) ? 'No' : 'Yes';
     if (bookUpdate && answers.bookDraft==='No' && (current.answers.bookDraft==='Yes' || bookFields.some(({key}) => (answers[key] ?? '') !== (current.answers[key] ?? '')))) {
       await db.query(`INSERT INTO asset_accounting_value_snapshots(owner_user_id,asset_register_item_id,accounting_book_value,
@@ -269,10 +427,5 @@ export async function savePaperwork(owner: string, assetId: string, actor: strin
           visibleQuestion(bookFields[2],answers) && answers.accumulated ? answers.accumulatedVat || null : null]);
     }
     const {rows} = await db.query('INSERT INTO asset_paperwork_revisions(owner_id,asset_id,section,answers,actor_id) VALUES($1,$2,$3,$4,$5) RETURNING id::text',[owner,assetId,section,JSON.stringify(answers),actor]);
-    await db.query('COMMIT');
     return rows[0].id as string;
-  } catch (error) {
-    await db.query('ROLLBACK');
-    throw error;
-  } finally { db.release(); }
 }

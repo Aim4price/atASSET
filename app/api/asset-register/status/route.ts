@@ -1,3 +1,4 @@
+import {lockLinkedPaperwork,syncLinkedStatus} from '../../../../lib/register-paperwork-db';
 import { buildFinanceSpecsUpdate } from '../../../../lib/shared-asset-status-input';
 import { normalizeFinanceStatusChoice } from '../../../../lib/asset-finance-status';
 import { FinanceFacilityError, readFinanceFacility, saveFinanceFacility, type FacilitySelection } from '../../../../lib/register-finance-facility';
@@ -302,7 +303,11 @@ export async function PATCH(request: NextRequest) {
         linkedItems = await saveFinanceFacility(session.user.id,input,body.facility);
         item = linkedItems.find(asset=>asset.id===assetId)!;
       } else {
-        item = await withAssetInputTransaction(client => updateAssetRegisterItemStatusDetails(session.user.id,input,client));
+        item = await withAssetInputTransaction(async client => {
+          await lockLinkedPaperwork(client,session.user.id,section);
+          await syncLinkedStatus(client,session.user.id,session.user.id,section,assetId,specsJson);
+          return updateAssetRegisterItemStatusDetails(session.user.id,input,client);
+        });
       }
       statusMetadata = { ...statusMetadata, financeStatus };
     } else if (section === 'insurance') {
@@ -312,11 +317,10 @@ export async function PATCH(request: NextRequest) {
         : null;
       const specsJson = buildInsuranceSpecsUpdate(body, insuranceStatus);
 
-      item = await updateAssetRegisterItemStatusDetails(session.user.id, {
-        assetId,
-        isInsured: insuranceStatus === 'yes',
-        insuredValueExVat,
-        specsJson,
+      item = await withAssetInputTransaction(async client => {
+        await lockLinkedPaperwork(client,session.user.id,section);
+        await syncLinkedStatus(client,session.user.id,session.user.id,section,assetId,specsJson);
+        return updateAssetRegisterItemStatusDetails(session.user.id,{assetId,isInsured:insuranceStatus==='yes',insuredValueExVat,specsJson},client);
       });
       statusMetadata = { ...statusMetadata, insuranceStatus };
     } else {

@@ -8,6 +8,7 @@ import AssetVatPicker from './asset-register/AssetVatPicker';
 import AssetNetAmountField from './asset-register/AssetNetAmountField';
 import AssetChoiceCards from './asset-register/AssetChoiceCards';
 import {PaperworkMoneyField, AccountingTreatmentField, accountingHints, accountingChoiceCaption} from './AccountingPaperworkField';
+import coverStyles from './InsuranceCoverTermsField.module.css';
 import InsuranceExcessInput from './InsuranceExcessInput';
 import InsuranceValuationBasisField from './InsuranceValuationBasisField';
 import InsuranceCoverTermsField, {type CoverTermSaveControls} from './InsuranceCoverTermsField';
@@ -177,6 +178,12 @@ export function RegisterPaperworkField({ field, value, onChange, coverProfile, a
     <span>{field.label}</span>
     <InsuranceExcessInput value={value} maxLength={2000} onChange={onChange} disabled={disabled}/>
   </label>;
+  if (insurance && field.key==='liabilityLimit') return <label className={ui.field}>
+    <span>{field.label}</span>
+    <span className={coverStyles.excessControl}><span aria-hidden="true">R</span>
+      <GroupedCurrencyInput name="liabilityLimit" value={value} maxLength={19} placeholder="Optional" disabled={disabled} onValueChange={onChange}/>
+    </span>
+  </label>;
   if (insurance && field.key==='basis') return <InsuranceValuationBasisField value={value} profile={coverProfile} onChange={onChange}/>;
   if (field.key === 'cover') return <InsuranceCoverField label={coverProfile==='tractor' ? 'Policy sections and covers' : field.label} value={value} profile={coverProfile} onChange={onChange} />;
   if (field.basisFor || field.key==='vatBasis') return <div className={ui.field}><span>{field.label}</span>
@@ -192,7 +199,7 @@ export function RegisterPaperworkField({ field, value, onChange, coverProfile, a
       className={ui.field} disabled={disabled} onChange={onChange}/>;
   }
   if (field.type === 'money') return <label className={`${styles.field} ${ui.field}`}>
-    <span>{field.label}</span><GroupedCurrencyInput value={value} maxLength={19} placeholder="Optional" onValueChange={onChange}/>
+    <span>{field.label}</span><GroupedCurrencyInput name="liabilityLimit" value={value} maxLength={19} placeholder="Optional" onValueChange={onChange}/>
   </label>;
   const note = field.key === 'financeNote' || field.key === 'note' || field.key === 'licenseNote' || field.key === 'insuranceNote';
   const term=accounting ? termCopy[field.key] : undefined;

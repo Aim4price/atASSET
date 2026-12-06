@@ -66,8 +66,10 @@ export async function buildAudienceReport(owner:string,ids:string[],audience:Aud
         if (carrying) answers.provisionalCarrying=carrying;
         if (accumulated) answers.provisionalDepreciation=accumulated;
       }
-      if (row.section==='insurance' && answers.coverTerms && !includeGroupFigures)
-        answers.coverTerms=JSON.stringify(coverTerms(answers.coverTerms).filter(term=>term.scope!=='Group'));
+      if (row.section==='insurance' && !includeGroupFigures) {
+        delete answers.scheduleCoverLimits;
+        if (answers.coverTerms) answers.coverTerms=JSON.stringify(coverTerms(answers.coverTerms).filter(term=>term.scope!=='Group'));
+      }
       paperwork[row.section as PaperworkSection].set(row.asset_id,answers);
     }
   }
@@ -197,7 +199,7 @@ export async function buildAudienceReport(owner:string,ids:string[],audience:Aud
     const groups=new Map<string,{scope:string[];row:typeof rows[number]}>();
     insuranceRows.forEach((row,i)=>{
       if (row.Status!=='Insured' || row['How is it listed?']!=='Under a group' || !row['Group reference'] || row['Group reference']==='Not available') return;
-      const scope=insuranceGroupScope(ids[i],{group:String(row['Group reference']),insuranceInsurerName:row.Insurer==='Not available'?'':String(row.Insurer),
+      const scope=insuranceGroupScope(ids[i],{scheduleEntryId:paperwork.insurance.get(ids[i])?.scheduleEntryId || '',group:String(row['Group reference']),insuranceInsurerName:row.Insurer==='Not available'?'':String(row.Insurer),
         insurancePolicyNumber:row.Policy==='Not available'?'':String(row.Policy)});
       if (!groups.has(JSON.stringify(scope))) groups.set(JSON.stringify(scope),{scope,row});
     });

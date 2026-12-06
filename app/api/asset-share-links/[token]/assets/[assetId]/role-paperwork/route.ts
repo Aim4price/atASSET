@@ -43,7 +43,7 @@ async function handle(request:NextRequest,{params}:Context) {
             const field=licenceFields.find(f=>f.key===key);
             if(!field || !visibleQuestion(field,answers))return false;
           }
-          if(section==='insurance' && (key==='requested' || key==='coverTerms'))return false;
+          if(section==='insurance' && (['requested','coverTerms','scheduleEntryId','scheduleCoverLimits'].includes(key)))return false;
           if(['legacySecuredFacilities','bookDraft','groupLimit','sharedFacility','showBookFigures','showPaymentTerms','showSettlementQuote','financeStatusConfirmed'].includes(key))return false;
           if(key==='financeCurrentOutstandingExVat' && answers.sharedFacility==='Yes')return false;
           if(key==='insuredValueExVat' && answers.listing==='Under a group')return false;
@@ -92,7 +92,7 @@ async function handle(request:NextRequest,{params}:Context) {
     const expected=section==='finance' ? body.expected : undefined;
     if(expected!==undefined && (!expected || typeof expected!=='object' || Object.keys(answers).some(key=>typeof expected[key]!=='string')))
       return new Response(null,{status:400});
-    const version=await savePaperwork(owner,params.assetId,user.id,section,answers,body.version,lock,action,expected);
+    const version=await savePaperwork(owner,params.assetId,user.id,section,answers,body.version,lock,action,expected,undefined,undefined,undefined,lock);
     // Dependent answers can change on save. Return the same scoped view as a fresh read.
     if(section==='finance' || section==='accounting' || (section==='license' && action==='licence'))return await projectedRecord(section);
     return NextResponse.json({version});

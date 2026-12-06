@@ -18,6 +18,8 @@ test('group finance reopens from every member, records one balance and rolls bac
   });
   try {
     await pg.exec("CREATE TABLE asset_register_items(id uuid PRIMARY KEY,user_id text,title text,lifecycle_state text DEFAULT 'active',specs_json jsonb DEFAULT '{}')");
+    await pg.exec("CREATE TABLE asset_share_links(token text PRIMARY KEY)");
+    await pg.exec(fs.readFileSync('database/migrations/170-register-paperwork.sql','utf8'));
     const schema = fs.readFileSync('database/migrations/66-accounting-collaboration-foundation.sql','utf8');
     await pg.exec(schema.slice(schema.indexOf('create table if not exists public.asset_finance_agreements'),schema.indexOf('create table if not exists public.asset_accounting_value_snapshots')));
     for (const [i,id] of ids.entries()) await pg.query('INSERT INTO asset_register_items(id,user_id,title) VALUES($1,$2,$3)',[id,i===3?'other':'owner','Tractor '+i]);
@@ -29,6 +31,8 @@ test('group finance reopens from every member, records one balance and rolls bac
     const legacy = await readFinanceFacility('owner',ids[1]);
     assert.deepEqual(legacy.members,selection.members);
     assert.equal(legacy.balance,'');
+    await pg.query("INSERT INTO asset_paperwork_revisions(owner_id,asset_id,section,actor_id,answers) VALUES('owner',$1,'finance','owner',$2)",[ids[0],{agreementStart:'2026-01-01',agreementEnd:'2029-01-01'}]);
+    await pg.query("UPDATE asset_register_items SET specs_json=specs_json || $2::jsonb WHERE id=$1",[ids[1],{financeNote:'Tractor only',financeBoughtForExVat:42000}]);
     await saveFinanceFacility('owner',input,{...selection,version:legacy.version});
     const first = await readFinanceFacility('owner',ids[1]);
     assert.deepEqual(first.members,selection.members);
@@ -41,6 +45,14 @@ test('group finance reopens from every member, records one balance and rolls bac
     fail=false;
     await saveFinanceFacility('owner',input,{...selection,version:first.version,members:ids.slice(0,2),balance:'0'});
     const second=await readFinanceFacility('owner',ids[1]);
+    assert.deepEqual(second.details,{financierName:'Bank',financeReferenceNumber:'F123',agreementStart:'2026-01-01',agreementEnd:'2029-01-01'});
+    await saveFinanceFacility('owner',{assetId:ids[1],specsJson:{financierName:'ABSA',financeReferenceNumber:'ABSA001'}},
+      {...selection,members:second.members,version:second.version,balance:'0.00'});
+    assert.equal((await readFinanceFacility('owner',ids[0])).details.financeReferenceNumber,'ABSA001');
+    const figures=(await pg.query('SELECT specs_json FROM asset_register_items WHERE id=$1',[ids[1]])).rows[0].specs_json;
+    assert.equal(figures.financeNote,'Tractor only');
+    assert.equal(figures.financeBoughtForExVat,42000);
+    assert.equal((await pg.query('SELECT * FROM asset_finance_agreement_snapshots')).rows.length,2);
     assert.equal(second.id,first.id);
     assert.deepEqual(second.members,ids.slice(0,2));
     assert.equal(Number(second.balance),0);

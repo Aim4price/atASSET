@@ -1,3 +1,4 @@
+import {lockLinkedPaperwork,syncLinkedStatus} from './register-paperwork-db';
 import { assetLicenceStatus, licenceCanRenew, licenceShowsRegistration, licenceShareRenewalDate } from './licence-share-readiness';
 import {readLeadPage} from './guest-leads';
 import type {NextRequest} from 'next/server';
@@ -45,13 +46,22 @@ export async function sharedAssetSettings(request:NextRequest,target:Contributio
   await ensureSharedAssetActivity();await ensureSharingFoundation();if(action==='location')await ensureFuelLedgerTables();
   const client=await getDb().connect();
   try {
-   await client.query('BEGIN');await scope.lock(client);await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',[id]);
+   await client.query('BEGIN');
+   if (status) await lockLinkedPaperwork(client,scope.ownerId,String(body.section));
+   await scope.lock(client);await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',[id]);
    const prior=(await client.query('SELECT owner_id,asset_id,actor_id,action FROM shared_asset_activity WHERE id=$1::uuid',[id])).rows[0];
    const label=action==='location'?'Location updated':`${body.section} updated`;
    if(prior){if(prior.owner_id!==scope.ownerId||prior.asset_id!==scope.assetId||prior.actor_id!==scope.user.id||prior.action!==label)throw new Error('Invalid save identifier.');await client.query('COMMIT');return businessJson({ok:true});}
    const current=await getAssetRegisterItemById(scope.ownerId,scope.assetId,client);
    if(!current)throw new ExternalLeadAccessError('Asset unavailable.',404);
-   const item=status?await updateAssetRegisterItemStatusDetails(scope.ownerId,sharedStatusInput(current,body),client):await updateAssetRegisterItemLocation(scope.ownerId,{assetId:scope.assetId,latitude:body.latitude as number,longitude:body.longitude as number,gpsAccuracyMeters:(body.gpsAccuracyMeters as number|null|undefined)??null,locationText:typeof body.locationText==='string'?body.locationText.slice(0,180):'',source:body.source==='device'?'device':'manual'},client);
+   const patch=status ? sharedStatusInput(current,body) : null;
+   if (patch) await syncLinkedStatus(client,scope.ownerId,scope.user.id,String(body.section),scope.assetId,patch.specsJson || {},async (db,ids)=>{
+     if (!('token' in target)) throw new ExternalLeadAccessError('This edit needs permission for every linked asset.',403);
+     for (const id of ids) {
+       if (id!==scope.assetId) await (await contributionScope({...target,assetId:id},'updateDetails')).lock(db);
+     }
+   });
+   const item=patch?await updateAssetRegisterItemStatusDetails(scope.ownerId,patch,client):await updateAssetRegisterItemLocation(scope.ownerId,{assetId:scope.assetId,latitude:body.latitude as number,longitude:body.longitude as number,gpsAccuracyMeters:(body.gpsAccuracyMeters as number|null|undefined)??null,locationText:typeof body.locationText==='string'?body.locationText.slice(0,180):'',source:body.source==='device'?'device':'manual'},client);
    await recordSharedAssetActivity(client,{id,ownerId:scope.ownerId,assetId:scope.assetId,actorId:scope.user.id,actorName:scope.user.name||scope.user.email,action:label,before:action==='paperwork'?paperwork(current):{latitude:current.lastKnownLat,longitude:current.lastKnownLng},after:action==='paperwork'?paperwork(item):{latitude:item.lastKnownLat,longitude:item.lastKnownLng,locationText:item.lastKnownLocationText}});
    await recordSharingUsage({accountId:scope.user.id,actorId:scope.user.id,assetId:scope.assetId,token:scope.token,metric:'contribution',eventKey:`settings:${id}`},client);
    await client.query('COMMIT');return businessJson({ok:true});

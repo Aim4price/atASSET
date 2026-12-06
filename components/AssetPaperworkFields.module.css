@@ -26,7 +26,7 @@
   margin: 0;
 }
 
-.fields > .field {
+.fieldBox, .fields > .field {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto;
