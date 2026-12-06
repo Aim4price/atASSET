@@ -18,7 +18,7 @@ async function setup(){
  const assetSource=fs.readFileSync('lib/asset-register-db.ts','utf8');
  const appendSource=assetSource.slice(assetSource.indexOf('export async function appendSharedAssetPhotos'));
  const appendix={};new Function('getAssetRegisterSchema','buildSelectList','mapAssetRegisterRow','pushPhotoField','pushField','buildUpdateSetClause','exports',ts.transpileModule(appendSource,{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText)(async()=>({}),()=>'*',r=>({id:r.id,photos:r.photos}),(fields,schema,photos)=>fields.push(photos),()=>{},fields=>({clause:'photos=$3::jsonb',values:[JSON.stringify(fields[0])]}),appendix);
- assetDb.appendSharedAssetPhotos=appendix.appendSharedAssetPhotos;
+ Object.assign(assetDb, {appendSharedAssetPhotos:appendix.appendSharedAssetPhotos,readSharedPhotoAsset:appendix.readSharedPhotoAsset,saveSharedPhotoList:appendix.saveSharedPhotoList});
  const upload={ALLOWED_ASSET_REGISTER_IMAGE_TYPES:new Set(['image/jpeg','image/png','image/webp']),MAX_ASSET_REGISTER_UPLOAD_BYTES:5242880,buildAssetRegisterUploadUrl:id=>`/uploads/${id}`,normalizeUploadId:v=>v,createAssetRegisterUpload:async({file})=>{state.uploads++;return{id:randomUUID(),url:`photo-${state.uploads}.jpg`,fileName:file.name,contentType:file.type,byteSize:file.size};}};
  const foundation=load('lib/sharing-foundation.ts',{'./business-credits':{spendBusinessCredit:async()=>{}},'./db':{getDb:()=>db}});
  const invoices=load('lib/my-invoices.ts',{'./asset-display-details':require('./helpers/load-ts.cjs')('lib/asset-display-details.ts'),'./cost-categories':load('lib/cost-categories.ts'),'./db':{getDb:()=>db},'./asset-register-db':assetDb,'./asset-registers':{listAssetRegisters:async()=>[]},'./asset-register-uploads':upload});
@@ -26,7 +26,7 @@ async function setup(){
    if(!state.allow || id!==A || action!=='addPhotos')throw new AccessError('not allowed',403);
    return {owner:'owner',user:state.user,lock:async()=>{if(!state.active)throw new AccessError('revoked',403);}};
  }},'./received-grants':{currentSourceAssets:async(_user,_owner,_source,ids)=>ids},'./db':{getDb:()=>db},'./auth-session':{getServerSession:async()=>({user:state.user})},'./account-profile':{getAccountProfile:async()=>({accountType:'business',accountStatus:'active'})},'./dealer-maintenance-tracker':{ensureDealerMaintenanceTrackerTables:async()=>{}},'./live-shared-asset-access':{requireLiveSharedAsset:async(token,assetId)=>{if(!state.allow&&state.user.id!=='owner')throw new AccessError('not allowed',403);return{lead:{ownerId:'owner'},assetId,user:state.user};},lockLiveSharedAsset:async()=>{if(!state.active)throw new AccessError('revoked',403);}},'./external-lead-access':{ExternalLeadAccessError:AccessError},'./partner-access':{ensurePartnerAccessTables:async()=>{},getAssetLeadForPartner:async()=>({ownerUserId:'owner',assetRegisterItemId:A})},'./asset-register-db':assetDb,'./asset-register-uploads':upload,'./my-invoices':invoices,'./sharing-foundation':foundation});
- return {pg,service,state,foundation};
+ return {pg,db,assetDb,service,state,foundation,AccessError};
 }
 const photo=()=>new File([Buffer.from('test image')],'asset.jpg',{type:'image/jpeg'});
 const cost=()=>({captureRequestId:randomUUID(),invoiceDate:'2026-10-02',subtotalExVat:100,vatAmount:15,notes:'Oil change',maintenanceWorkDone:'Oil change'});
@@ -90,5 +90,47 @@ test('licence photo upload appends once, grants only photos, and rechecks revoke
    x.state.active=false;
    await assert.rejects(x.service.addSharedPhotos(target,[photo()],randomUUID()),/revoked/);
    assert.equal(x.state.uploads,1);
+ } finally {await x.pg.close();}
+});
+
+test('licence recipients can reopen and delete their own live photo uploads',async()=>{
+ const x=await setup();
+ const prefix='/api/asset-register/uploads/';
+ const mine=randomUUID(),bucket='bkt-'+randomUUID(),other=randomUUID(),differentShare=randomUUID(),removed=randomUUID();
+ const ids=[mine,bucket,other,differentShare];
+ const cleaned=[];
+ try {
+   await x.foundation.ensureSharingFoundation();
+   await x.pg.exec(`CREATE TABLE asset_register_uploads(id uuid,user_id text,file_name text,upload_category text);
+     CREATE TABLE asset_register_bucket_uploads(id text,user_id text,file_name text,upload_category text);
+     INSERT INTO "user" VALUES('other');`);
+   for(const [id,actor,token] of [[mine,'recipient','share'],[bucket,'recipient','share'],[other,'other','share'],[differentShare,'recipient','another'],[removed,'recipient','share']]){
+     const table=id===bucket?'asset_register_bucket_uploads':'asset_register_uploads';
+     await x.pg.query(`INSERT INTO ${table} VALUES($1,'owner',$2,'shared-asset-photo')`,[id,id===bucket?'front.jpg':'rear.jpg']);
+     await x.foundation.recordSharingUsage({accountId:actor,actorId:actor,assetId:A,token,metric:'upload',eventKey:id});
+   }
+   await x.pg.query('UPDATE asset_register_items SET photos=$1',[JSON.stringify(['owner.jpg',...ids.map(id=>prefix+id)])]);
+   const {licencePhotoUploads}=load('lib/shared-licence-photos.ts',{
+     './asset-register-db':x.assetDb,'./db':{getDb:()=>x.db},'./sharing-foundation':x.foundation,
+     './external-lead-access':{ExternalLeadAccessError:x.AccessError},
+     './register-share-access':{licenceIdentityAccess:async()=>({owner:'owner',user:x.state.user,lock:async()=>{if(!x.state.allow)throw new x.AccessError('Permission changed.',403);}})},
+     './asset-register-uploads':{buildAssetRegisterUploadUrl:id=>prefix+id,isBucketOnlyAssetRegisterUploadId:id=>id.startsWith('bkt-'),
+       listInternalAssetRegisterUploadIds:urls=>urls.filter(url=>url.startsWith(prefix)).map(url=>url.slice(prefix.length)),
+       deleteUnreferencedAssetRegisterUploads:async({uploadIds})=>cleaned.push(...uploadIds)},
+   });
+   const read=()=>licencePhotoUploads('share',A);
+   const remove=id=>licencePhotoUploads('share',A,id);
+   assert.deepEqual(await read(),[{id:mine,url:prefix+mine,name:'rear.jpg'},{id:bucket,url:prefix+bucket,name:'front.jpg'}]);
+   for(const id of [other,differentShare]) await assert.rejects(remove(id),{status:404});
+   x.state.allow=false;
+   await assert.rejects(read(),{status:403});
+   await assert.rejects(remove(bucket),{status:403});
+   x.state.allow=true;
+   await remove(bucket);
+   await remove(bucket);
+   assert.deepEqual((await read()).map(photo=>photo.id),[mine]);
+   assert.deepEqual((await x.pg.query('SELECT photos FROM asset_register_items')).rows[0].photos,
+     ['owner.jpg',prefix+mine,prefix+other,prefix+differentShare]);
+   assert.deepEqual([...new Set(cleaned)],[prefix+bucket]);
  } finally {await x.pg.close();}
 });

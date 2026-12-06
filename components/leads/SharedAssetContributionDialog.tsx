@@ -1,4 +1,5 @@
 'use client';
+import UploadedLicencePhotos from './UploadedLicencePhotos';
 import SharedOwnerCostDialog from './SharedOwnerCostDialog';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -6,9 +7,11 @@ import LeadActionDialog from './LeadActionDialog';
 import AssetActionIcon from '../asset-register/AssetActionIcon';
 import assetStyles from '../../app/asset-register/page.module.css';
 import styles from './SharedAssetPhotoDialog.module.css';
-function SharedAssetPhotoDialog({endpoint,assetTitle,onClose,onSaved}:{kind:'photos'|'costs';endpoint:string;assetTitle:string;onClose:()=>void;onSaved?:()=>void}) {
+function SharedAssetPhotoDialog({endpoint,assetTitle,onClose,onSaved,manageUploads=false}:{manageUploads?:boolean;kind:'photos'|'costs';endpoint:string;assetTitle:string;onClose:()=>void;onSaved?:()=>void}) {
   const router=useRouter(), formId=useId(), picker=useRef<HTMLInputElement>(null);
   const [busy,setBusy]=useState(false),[error,setError]=useState(''),[saved,setSaved]=useState(false);
+  const [deleting,setDeleting]=useState(false);
+  const [revision,setRevision]=useState(0);
   const [requestId]=useState(()=>crypto.randomUUID());
   const [files,setFiles]=useState<File[]>([]),[previews,setPreviews]=useState<string[]>([]);
   useEffect(()=>{const urls=files.map(file=>URL.createObjectURL(file));setPreviews(urls);return()=>urls.forEach(url=>URL.revokeObjectURL(url));},[files]);
@@ -20,20 +23,37 @@ function SharedAssetPhotoDialog({endpoint,assetTitle,onClose,onSaved}:{kind:'pho
     if(next.length>12){setError('Choose up to 12 photos. Existing photos also count towards the asset limit.');return;}
     setFiles(next);
   }
+  async function deletePhoto(id:string) {
+    if (busy || deleting) return false;
+    setDeleting(true);
+    setError('');
+    try {
+      const url = endpoint + (endpoint.includes('?') ? '&' : '?') + 'id=' + encodeURIComponent(id);
+      const response = await fetch(url,{method:'DELETE'});
+      const data = await response.json();
+      if (!response.ok) throw Error(data.error || 'Could not delete the photo.');
+      router.refresh();
+      return true;
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Could not delete the photo.');
+      return false;
+    } finally { setDeleting(false); }
+  }
   async function submit(event:React.FormEvent<HTMLFormElement>) {
-    event.preventDefault(); if(busy||saved||!files.length)return;setBusy(true);setError('');
+    event.preventDefault(); if(busy||deleting||saved||!files.length)return;setBusy(true);setError('');
     const form=new FormData();form.set('requestId',requestId);files.forEach(file=>form.append('files',file));
-    try{const response=await fetch(endpoint,{method:'POST',body:form});const data=await response.json();if(!response.ok)throw Error(data.error||'Could not save. Please try again.');setSaved(true);router.refresh();onSaved?.();}
+    try{const response=await fetch(endpoint,{method:'POST',body:form});const data=await response.json();if(!response.ok)throw Error(data.error||'Could not save. Please try again.');setSaved(true);setFiles([]);setRevision(value=>value+1);router.refresh();onSaved?.();}
     catch(error){setError(error instanceof Error?error.message:'Could not save.');}finally{setBusy(false);}
   }
-  return <LeadActionDialog title="Add photos" assetTitle={assetTitle} onClose={onClose} busy={busy} className={styles.modal} footer={saved?<button className={assetStyles.primaryButton} onClick={onClose}>Done</button>:<><button type="button" className={assetStyles.secondaryButton} onClick={onClose} disabled={busy}>Cancel</button><button type="submit" form={formId} className={assetStyles.primaryButton} disabled={busy||!files.length}>{busy?'Adding photos…':'Add photos'}</button></>}>
+  return <LeadActionDialog title="Add photos" assetTitle={assetTitle} onClose={onClose} busy={busy||deleting} className={styles.modal} footer={saved?<button className={assetStyles.primaryButton} onClick={onClose} disabled={deleting}>Done</button>:<><button type="button" className={assetStyles.secondaryButton} onClick={onClose} disabled={busy||deleting}>Cancel</button><button type="submit" form={formId} className={assetStyles.primaryButton} disabled={busy||deleting||!files.length}>{busy?'Adding photos…':'Add photos'}</button></>}>
     {saved?<div className={styles.success} role="status"><span className={styles.icon}><AssetActionIcon action="addPhotos"/></span><div><strong>Photos added</strong><p className={styles.hint}>The owner’s asset has been updated.</p></div></div>:<form id={formId} className={styles.content} onSubmit={submit}>
-      <p className={styles.hint}>Existing photos stay saved.</p>
-      <input ref={picker} className={styles.input} type="file" name="files" aria-label="Choose asset photos" accept="image/jpeg,image/png,image/webp" multiple disabled={busy} onChange={event=>{chooseFiles(Array.from(event.target.files||[]));event.target.value='';}}/>
-      <button type="button" className={styles.picker} disabled={busy} onClick={()=>picker.current?.click()}><span className={styles.icon}><AssetActionIcon action="addPhotos"/></span><span className={styles.copy}><strong>{files.length?'Choose more photos':'Choose photos'}</strong><small>JPG, PNG or WEBP · 5 MB each · 12 photos total.</small></span></button>
-      {files.length>0&&<div className={styles.selection}><strong>{files.length} {files.length===1?'photo':'photos'} ready to add</strong><div className={styles.previews}>{previews.map((url,index)=><figure className={styles.preview} key={url}><img src={url} alt={files[index]?.name||'Selected photo'}/><button type="button" aria-label={`Remove ${files[index]?.name}`} disabled={busy} onClick={()=>{setFiles(current=>current.filter((_,i)=>i!==index));setError('');}}>×</button><figcaption>{files[index]?.name}</figcaption></figure>)}</div></div>}
-      {error&&<p role="alert" className={styles.error}>{error}</p>}
+      {!manageUploads && <p className={styles.hint}>Existing photos stay saved.</p>}
+      <input ref={picker} className={styles.input} type="file" name="files" aria-label="Choose asset photos" accept="image/jpeg,image/png,image/webp" multiple disabled={busy||deleting} onChange={event=>{chooseFiles(Array.from(event.target.files||[]));event.target.value='';}}/>
+      <button type="button" className={styles.picker} disabled={busy||deleting} onClick={()=>picker.current?.click()}><span className={styles.icon}><AssetActionIcon action="addPhotos"/></span><span className={styles.copy}><strong>{files.length?'Choose more photos':'Choose photos'}</strong><small>JPG, PNG or WEBP · 5 MB each · 12 photos total.</small></span></button>
+      {files.length>0&&<div className={styles.selection}><strong>{files.length} {files.length===1?'photo':'photos'} ready to add</strong><div className={styles.previews}>{previews.map((url,index)=><figure className={styles.preview} key={url}><img src={url} alt={files[index]?.name||'Selected photo'}/><button type="button" aria-label={`Remove ${files[index]?.name}`} disabled={busy||deleting} onClick={()=>{setFiles(current=>current.filter((_,i)=>i!==index));setError('');}}>×</button><figcaption>{files[index]?.name}</figcaption></figure>)}</div></div>}
     </form>}
+    {manageUploads && <UploadedLicencePhotos endpoint={endpoint} revision={revision} busy={busy||deleting} onDelete={deletePhoto}/>}
+    {error&&<p role="alert" className={styles.error}>{error}</p>}
   </LeadActionDialog>;
 }
 export default function SharedAssetContributionDialog(props: Parameters<typeof SharedAssetPhotoDialog>[0]) {

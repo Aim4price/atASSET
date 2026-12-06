@@ -521,7 +521,7 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
  // Licence Manage uses the dealer card layout, with only the actions granted on the share.
  async function openLicenceMenu(actions, readOnly=false, guest=false, openMenu=true, website=false, sharedDisc=false) {
    await page.evaluate(({actions,readOnly,guest,website,sharedDisc})=>{
-     const props={ids:['tractor'],token:'licence-menu',report:{audience:'Licence renewal partner',documents:sharedDisc ? [{assetId:'tractor',assetIndex:0,id:'disc',title:'Current disc.pdf'}] : [],rows:[{Asset:'John Deere 5075E','Serial / VIN':'Not available',Make:'John Deere',Model:'5075E',Year:2022,Status:'Not available'}],date:'2026-12-01'},
+     const props={ids:['tractor'],token:'licence-menu',report:{audience:'Licence renewal partner',photoCategories:{tractor:'Tractors'},documents:sharedDisc ? [{assetId:'tractor',assetIndex:0,id:'disc',title:'Current disc.pdf'}] : [],rows:[{Asset:'John Deere 5075E','Serial / VIN':'Not available',Make:'John Deere',Model:'5075E',Year:2022,Status:'Not available'}],date:'2026-12-01'},
        photos:[[]],actions,canDownload:false,showFiles:false,readOnly,guestReturnTo:guest ? '/asset-share/licence-menu' : undefined};
      const register=React.createElement(require('components/SharedAudienceRegister').default,
        {...props,key:[...actions,readOnly,guest].join('-')});
@@ -541,6 +541,12 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
    const original=window.fetch;
    window.fetch=async(url,options)=>{
      const path=new URL(url,'https://fixture.test');
+     if(path.pathname.endsWith('/photos') && path.searchParams.has('licence')) {
+       window.licencePhotos ??= [];
+       if(options?.method==='POST') window.licencePhotos=options.body.getAll('files').map((file,index)=>({id:'saved-'+index,name:file.name,url:URL.createObjectURL(file)}));
+       if(options?.method==='DELETE') window.licencePhotos=window.licencePhotos.filter(photo=>photo.id!==path.searchParams.get('id'));
+       return Response.json({photos:window.licencePhotos});
+     }
      if(!path.pathname.endsWith('/identity')) return original(url,options);
      const scope=path.searchParams.get('scope');
      if(options?.method==='PATCH') window.savedIdentity=JSON.parse(options.body);
@@ -638,6 +644,40 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
  await page.click('#asset-tractor button[aria-expanded]');
  await page.waitForSelector('#asset-tractor [data-detail-icon="serial"]');
  assert.equal(await page.$('#asset-tractor button[aria-label^="Edit "]'),null);
+ assert.equal(await page.$('#asset-tractor button[class*="previewUploadPill"]'),null);
+ await openLicenceMenu(['addPhotos'],false,false,false);
+ const sizes=await page.$$eval('#asset-tractor [class*="assetHeaderActions"] > button',buttons=>buttons.map(button=>{
+   const box=button.getBoundingClientRect(), rem=parseFloat(getComputedStyle(document.documentElement).fontSize);
+   return {width:box.width/rem,height:box.height/rem};
+ }));
+ assert.equal(sizes.length,3);
+ assert.ok(sizes.every(size=>size.width>=9 && size.height>=3.19 && Math.abs(size.width-sizes[0].width)<.05),'Standard full-size card actions: '+JSON.stringify(sizes));
+ await page.click('#asset-tractor button[aria-expanded]');
+ await page.waitForSelector('#asset-tractor [data-detail-icon="cube"]');
+ assert.match(await page.$eval('#asset-tractor [role="img"]',node=>node.textContent),/Tractors/);
+ await page.click('#asset-tractor button[class*="previewUploadPill"]');
+ const picker='input[aria-label="Choose asset photos"]';
+ await page.waitForSelector(picker);
+ await page.$eval(picker,async input=>{
+   const files=new DataTransfer();
+   const canvas=document.createElement('canvas');
+   const jpeg=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg'));
+   files.items.add(new File([jpeg],'bonnet.jpg',{type:'image/jpeg'}));
+   input.files=files.files;
+   input.dispatchEvent(new Event('change',{bubbles:true}));
+ });
+ await click('Add photos');
+ await page.waitForSelector('button[aria-label="Delete bonnet.jpg"]');
+ await click('Done');
+ await page.click('#asset-tractor button[class*="previewUploadPill"]');
+ await click('bonnet.jpg');
+ await page.waitForFunction(()=>document.querySelector('img[alt="bonnet.jpg"]')?.naturalWidth>0);
+ await page.click('button[aria-label="Delete bonnet.jpg"]');
+ await click('Keep photo');
+ await page.click('button[aria-label="Delete bonnet.jpg"]');
+ await click('Delete photo');
+ await page.waitForFunction(()=>document.querySelector('section[aria-label="Your uploaded photos"]')?.textContent.includes('haven’t uploaded'));
+ await click('Cancel');
  await openLicenceMenu(['serialNumber','addPhotos']);
  assert.deepEqual(await page.$$eval(licenceGrid+' > button strong',nodes=>nodes.map(n=>n.innerText)),['Update serial / VIN','Add photos']);
  await page.click(licenceGrid+' [data-manage-action="addPhotos"]');
