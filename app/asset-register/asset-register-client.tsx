@@ -18372,7 +18372,8 @@ export default function AssetRegisterClient({
                           <strong>Assets on this agreement</strong>
                           {facility ? <>
                             <ul aria-label="Included assets">
-                              {bulkFinanceAssetIds.map(id => <li key={id}>{assetsById.get(id)?.title || 'Asset outside this register'}</li>)}
+                              <li>{editingAsset.title}</li>
+                              {bulkFinanceAssetIds.length > 1 && <li>+{bulkFinanceAssetIds.length - 1} more</li>}
                             </ul>
                             <p>{bulkFinanceAssetIds.length < 2
                               ? 'This asset is included. Choose at least one more asset.'

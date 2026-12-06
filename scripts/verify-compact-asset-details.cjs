@@ -709,6 +709,7 @@ async function click(page, text) {
     await click(page,'Choose another asset');
     await click(page,'Select all shown');
     await click(page,'Done');
+    assert.deepEqual(await page.$$eval('[data-facility-assets] li', nodes => nodes.map(n => n.textContent)),[assets[0].title,'+24 more']);
     await click(page,'Edit selection');
     assert.equal(await page.$$eval(groupDialog+' [data-asset-choice-selected="true"]', rows => rows.length),25);
     await click(page,'Clear selection');
@@ -1104,7 +1105,7 @@ async function click(page, text) {
       }
     }
     for (const label of ['What does this agreement cover?','Pledged as security?',
-      'What is this asset pledged against?','Amount secured by this asset','Payment frequency','Outstanding balance VAT']) assert.ok(visitedFinance.has(label),label);
+      'What is this asset used as security for?','Amount secured by this asset','Payment frequency','Outstanding balance VAT']) assert.ok(visitedFinance.has(label),label);
     console.log('PASS finance section navigation, mobile layout, separate notes and documents, and option captions');
     await page.setViewport({width:1920,height:1080});
     await openPaperwork('finance');

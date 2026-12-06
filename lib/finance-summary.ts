@@ -1,3 +1,4 @@
+import {pledgeLabels} from './secured-facilities';
 import {formatAssetCardPrice} from './pricing-vat';
 import {savedDetail} from './asset-display-details';
 import { financeLabels, ownFinancePledge, pledgePurpose, pledgeQuestion } from './asset-finance-status';
@@ -95,13 +96,15 @@ export function financeCardDetails(row:ReportRow, facilities:FacilityBalance[] =
 }
 
 function reportedPledgePurpose(row: ReportRow) {
-  const purpose = savedDetail(row[pledgeQuestion]) || savedDetail(row['What does it secure?']);
+  const purpose = savedDetail(row[pledgeQuestion]) || savedDetail(row['What is this asset pledged against?']) || savedDetail(row['What does it secure?']);
   return pledgePurpose(purpose, savedDetail(row['Which agreement does it secure?']));
 }
 
 export function pledgeFollowUp(row:ReportRow) {
   if (row.Status !== 'Paid off' || row['Pledged as security?'] !== 'Yes' || reportDay(row['Security release date']) !== null) return '';
-  return reportedPledgePurpose(row) === ownFinancePledge ? 'Awaiting security release' : '';
+  const ownFacility = reportedPledgePurpose(row) === ownFinancePledge || Object.entries(row).some(([key,value]) =>
+    /^Secured facility \d+$/.test(key) && value === pledgeLabels[ownFinancePledge]);
+  return ownFacility ? 'Awaiting security release' : '';
 }
 
 export function pledgeCaption(row:ReportRow, describePurpose=false) {

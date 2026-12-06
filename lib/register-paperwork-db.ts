@@ -1,3 +1,4 @@
+import {additionalFacilities} from './secured-facilities';
 import {liabilityOnly} from './asset-insurance-cover';
 import {coverTerms,withoutVehicleValues} from './insurance-cover-terms';
 import {insuranceGroupScope} from './insurance-group-scope';
@@ -172,7 +173,15 @@ export async function savePaperwork(owner: string, assetId: string, actor: strin
       answers = next;
     } else if (section === 'finance') {
       const next = {...current.answers,...answers};
-      if (answers.securityPurpose === ownFinancePledge && !['Financed', 'Paid off'].includes(next.financeStatus)) {
+      const renewedPledge = answers.pledged==='Yes' && current.answers.pledged!=='Yes';
+      if (renewedPledge && !Object.hasOwn(answers,'securityFacilities')) next.securityFacilities = '';
+      const extras = additionalFacilities(next.securityFacilities);
+      if ((answers.securityPurpose || answers.securityFacilities) && extras.length) {
+        if (!next.securityPurpose || next.securityPurpose === 'Unsure') throw new PaperworkValidationError('Choose the first facility before adding another.');
+        const ownCount = [next.securityPurpose, ...extras.map(f => f.purpose)].filter(purpose => purpose === ownFinancePledge).length;
+        if (ownCount > 1) throw new PaperworkValidationError('The finance agreement for this asset is already listed.');
+      }
+      if ((answers.securityPurpose === ownFinancePledge || (answers.securityFacilities && extras.some(f => f.purpose === ownFinancePledge))) && !['Financed', 'Paid off'].includes(next.financeStatus)) {
         throw new PaperworkValidationError('Choose a pledge that applies to the current finance status.');
       }
       if (answers.paymentFrequency!==undefined) {
@@ -188,7 +197,6 @@ export async function savePaperwork(owner: string, assetId: string, actor: strin
       }
       if ((answers.agreementStart || answers.agreementEnd) && next.agreementStart && next.agreementEnd && next.agreementEnd<next.agreementStart)
         throw Error('Agreement end must be on or after the start date.');
-      const renewedPledge = answers.pledged==='Yes' && current.answers.pledged!=='Yes';
       if (renewedPledge) next.released='';
       for (const field of paperworkFields.finance.flat()) {
         if (!field.key.startsWith('security')) continue;

@@ -269,7 +269,7 @@ export default function Page(){const [action,setAction]=useState('');return <><b
  await page.waitForFunction(()=>document.querySelector('[data-asset-paperwork] [role=alert]')?.textContent==='Retry pledge save');
  assert.deepEqual(pledgeWrites,[]);
  await choose('Pledged as security?','Yes','Save choice');
- await choose('What is this asset pledged against?','An overdraft','Save choice');
+ await choose('What is this asset used as security for?','A bank overdraft','Save choice');
 
  await fill('Security holder','Example bank');
  await fill('Facility reference','OD-12');

@@ -1,4 +1,5 @@
 'use client';
+import {financeAnswerText} from '../lib/secured-facilities';
 import {useEffect,useState} from 'react';
 import {useRouter} from 'next/navigation';
 import AssetActionIcon from './asset-register/AssetActionIcon';
@@ -115,7 +116,7 @@ export default function RoleAssetActions({token,id,title,assetSubtitle,onDialogC
       {loadingHistory && <p role="status">Loading history…</p>}
       {!loadingHistory && !error && !history.length && <p>No changes recorded yet.</p>}
       {history.map(entry=><details key={entry.id}><summary>{new Date(entry.recorded_at).toLocaleString('en-ZA')} · {entry.name}</summary>
-        {fieldLabels.filter(f=>Object.hasOwn(entry.answers,f.key)).map(f=><p key={f.key}>{f.label} · {entry.answers[f.key] || 'Cleared'}</p>)}</details>)}
+        {fieldLabels.filter(f=>Object.hasOwn(entry.answers,f.key)).map(f=><p key={f.key}>{f.label} · {financeAnswerText(f.key, entry.answers[f.key]) || 'Cleared'}</p>)}</details>)}
       {error && <p role="alert">{error}</p>}
     </LeadActionDialog>}
     {(isLicence || isFinance) && ['assetIdentity','yearModel','serialNumber'].includes(view) && actions.includes(view) && <SharedIdentityDialog title={title}
