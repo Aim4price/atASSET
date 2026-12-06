@@ -1,3 +1,4 @@
+import type {Answers} from './register-paperwork';
 import {ownFinancePledge, pledgePurposes} from './asset-finance-status';
 
 export const pledgeLabels: Record<string, string> = {
@@ -7,7 +8,7 @@ export const pledgeLabels: Record<string, string> = {
   Unsure: 'I’m not sure',
 };
 
-export type SecuredFacility = {purpose: string; description: string; holder: string; reference: string};
+type SecuredFacility = {purpose: string; description: string; holder: string; reference: string};
 
 // The first facility uses the original paperwork fields so older records and clients round-trip.
 export function additionalFacilities(raw = ''): SecuredFacility[] {
@@ -28,8 +29,28 @@ export function additionalFacilities(raw = ''): SecuredFacility[] {
   });
 }
 
+export function pledgeOnDate(released: string, asAt = new Date().toLocaleDateString('en-CA',{timeZone:'Africa/Johannesburg'})) {
+  return released <= asAt ? 'No' : 'Yes';
+}
+
+// Project the former facility list once. Keep its references for reports and allow later holder edits.
+export function readFinanceSecurity(saved: Answers, asAt?: string): Answers {
+  const answers = {...saved};
+  if (answers.released) answers.pledged = pledgeOnDate(answers.released, asAt);
+  if (answers.securityFacilities) {
+    const names = (answers.securityHolder || '').split(/\s*\+\s*/).filter(Boolean);
+    for (const {holder} of additionalFacilities(answers.securityFacilities)) {
+      if (holder && !names.some(name=>name.toLowerCase()===holder.toLowerCase())) names.push(holder);
+    }
+    answers.securityHolder = names.join(' + ');
+    answers.legacySecuredFacilities = answers.securityFacilities;
+  }
+  delete answers.securityFacilities;
+  return answers;
+}
+
 export function financeAnswerText(key: string, value = '') {
-  if (key === 'securityFacilities') return additionalFacilities(value).map(facility =>
+  if (key === 'securityFacilities' || key === 'legacySecuredFacilities') return additionalFacilities(value).map(facility =>
     [pledgeLabels[facility.purpose], facility.description, facility.holder, facility.reference].filter(Boolean).join(' · ')
   ).join('; ');
   return key === 'securityPurpose' ? pledgeLabels[value] || value : value;

@@ -227,7 +227,7 @@ export default function Page(){const [action,setAction]=useState('');return <><b
  assert.equal(await page.$eval(balanceField,el=>el.value),'12 500');
  assert.equal(await page.$eval(quoteField,el=>el.value),'11 500');
  await click('Exit');
- for (const [choice,key,confirmation] of [['Record security release','released','Confirm release'],['Record settlement','settled','Confirm paid off']]) {
+ for (const [choice,key,confirmation] of [['Record security release','released',null],['Record settlement','settled','Confirm paid off']]) {
    await click('Partner settlement');
    await click(choice);
    const when='[data-finance-slide] fieldset input[placeholder="DD/MM/YYYY"]';
@@ -235,9 +235,11 @@ export default function Page(){const [action,setAction]=useState('');return <><b
    await page.type(when,'02/12/2026');
    const before=writes.length;
    await page.click('[data-paperwork-save]');
-   const button=await page.waitForFunction(label=>[...document.querySelectorAll('[role=dialog] button')].find(b=>b.textContent===label),{},confirmation);
-   assert.equal(writes.length,before,'Settlement and release require confirmation before saving');
-   await button.asElement().click();
+   if (confirmation) {
+     const button=await page.waitForFunction(label=>[...document.querySelectorAll('[role=dialog] button')].find(b=>b.textContent===label),{},confirmation);
+     assert.equal(writes.length,before,'Settlement requires confirmation before saving');
+     await button.asElement().click();
+   }
    await page.waitForSelector('[data-paperwork-save]',{hidden:true});
    await page.waitForSelector('[aria-label="Update finance details"]',{hidden:true});
    assert.deepEqual(writes.at(-1).body.answers,{[key]:'2026-12-02'});

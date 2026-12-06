@@ -1,6 +1,5 @@
 'use client';
 
-import {additionalFacilities} from '../lib/secured-facilities';
 import {financeLabels, ownFinancePledge, type AssetFinanceStatus} from '../lib/asset-finance-status';
 import type {Answers} from '../lib/register-paperwork';
 import type {AssetStatusDraft} from './AssetPaperworkFields';
@@ -54,16 +53,14 @@ function describe(section: FinanceSection, draft: AssetStatusDraft, status: Asse
     }
     case 'Security': {
       if (a.pledged === 'No') return complete(a.released ? 'Released · ' + a.released : 'No current pledge');
+      if (a.pledged === 'Yes' && a.released) return complete('Release scheduled · ' + a.released);
       if (a.pledged === 'Unknown') return deferred('Pledge to confirm with lender');
       if (a.pledged !== 'Yes') return partial('Confirm whether this asset is pledged');
       if (a.securityPurpose==='Unsure') return deferred('Security purpose to confirm');
       if (!a.securityPurpose) return partial('Confirm what the asset secures');
       if (a.securityPurpose === 'Another loan or facility' && !a.securityPurposeOther) return partial('Describe the secured facility');
-      const extras = additionalFacilities(a.securityFacilities);
-      if (extras.some(f => f.purpose === 'Another loan or facility' && !f.description)) return partial('Describe the additional facility');
       if (a.securityAmountBasis === 'Amount stated' && !a.securityAmount) return partial('Add the secured amount');
       if (a.securityAmountBasis === 'Unknown') return deferred('Secured amount to confirm');
-      if (extras.length) return complete('Secures ' + (extras.length + 1) + ' facilities');
       return complete(a.securityPurpose === 'An overdraft' ? 'Pledged against an overdraft' :
         a.securityPurpose === ownFinancePledge ? 'Secures this finance agreement' : a.securityPurposeOther || a.securityPurpose);
     }

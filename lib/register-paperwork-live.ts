@@ -1,3 +1,4 @@
+import {pledgeOnDate} from './secured-facilities';
 import {siteContext} from './asset-site';
 import {readAssetSite} from './asset-site-db';
 import {specialistTreatment} from './accounting-paperwork';
@@ -99,7 +100,7 @@ export async function applyLivePaperwork(db:PoolClient,owner:string,id:string,se
     next.financeStatus='Paid off';
     next.financeCurrentOutstandingExVat='';
   }
-  if(section==='finance' && next.released && next.released!==previous.released)next.pledged='No';
+  if(section==='finance' && next.released && next.released!==previous.released)next.pledged=pledgeOnDate(next.released);
   if(Object.keys(specs).length || patch.financeNote!==undefined)await updateAssetRegisterItemStatusDetails(owner,patch,db);
   if(section==='accounting' && (Object.hasOwn(specs,'financeBoughtWhen')||Object.hasOwn(specs,'financeBoughtForExVat'))){
     if(!next.acquisitionDate)throw Error('Keep the recorded acquisition date or enter a replacement.');
