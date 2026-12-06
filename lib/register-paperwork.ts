@@ -1,5 +1,4 @@
 import {pledgeQuestion, pledgePurposes} from './asset-finance-status';
-import {additionalFacilities} from './secured-facilities';
 import {coverTerms} from './insurance-cover-terms';
 import {accountingTreatments, accountingVatOptions, canDepreciate, hasBookValue} from './accounting-paperwork';
 import {agriculturalMotor, agriculturalMotorLevels, liabilityOnly} from './asset-insurance-cover';
@@ -82,7 +81,6 @@ export const paperworkFields: Record<PaperworkSection, PaperworkField[][]> = {
     {key:'pledged', label:'Pledged as security?', options:['Yes','No','Unknown']},
     {key:'securityHolder', label:'Security holder'},
     {key:'securityPurpose', label:pledgeQuestion, options:pledgePurposes},
-    {key:'securityFacilities', label:'Additional secured facilities'},
     {key:'securityPurposeOther', label:'Describe the facility', when:['securityPurpose','Another loan or facility']},
     {key:'facility', label:'Facility reference'},
     {key:'securityAmountBasis', label:'Amount secured by this asset', options:['Amount stated','No separate amount stated','Unknown']},
@@ -197,14 +195,9 @@ export function validateAnswers(section: PaperworkSection, input: unknown): Answ
       continue;
     }
     const field = fields.find(item => item.key === key);
-    if (!field || typeof raw !== 'string' || raw.length > (key==='coverTerms' || key==='securityFacilities' ? 64000 : 2000)) throw Error('Invalid paperwork field.');
+    if (!field || typeof raw !== 'string' || raw.length > (key==='coverTerms' ? 64000 : 2000)) throw Error('Invalid paperwork field.');
     const value = raw.trim();
     if (key==='coverTerms') coverTerms(value);
-    if (key==='securityFacilities') {
-      const facilities = additionalFacilities(value);
-      result[key] = facilities.length ? JSON.stringify(facilities) : '';
-      continue;
-    }
     if (field.key === 'customTreatment' && (value.length > 80 || /[\r\n]/.test(value))) throw Error('Use a single treatment name of up to 80 characters.');
     if (value && field.options && !field.options.includes(value)) throw Error('Choose a valid '+field.label+'.');
     if (value && field.type === 'date' && (!/^\d{4}-\d{2}-\d{2}$/.test(value) ||

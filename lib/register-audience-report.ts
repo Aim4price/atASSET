@@ -1,4 +1,4 @@
-import {additionalFacilities, pledgeLabels} from './secured-facilities';
+import {additionalFacilities, pledgeLabels, readFinanceSecurity} from './secured-facilities';
 import {coverTerms,describeCoverTerm} from './insurance-cover-terms';
 import {pledgeFollowUp} from './finance-summary';
 import {insuranceSchedule, scheduledAmountExVat} from './insurance-schedule';
@@ -44,25 +44,23 @@ export function audienceRow(asset:AssetRegisterItem,audience:Audience,answers:An
   const section = specialistSection[audience];
   const financeStatus = financeLabels[assetFinanceStatus(asset)];
   const shared = isGroupFinance(spec(asset,'financeType'));
+  if (section === 'finance') answers = readFinanceSecurity(answers,date);
   if (section === 'finance' && (answers.securityPurpose || answers.securityAgreement)) {
     answers = {...answers, securityPurpose: pledgePurpose(answers.securityPurpose, answers.securityAgreement)};
   }
   if (section==='finance' && !answers.paymentFrequency && spec(asset,'financeMonthlyPaymentExVat')!=null && spec(asset,'financeMonthlyPaymentExVat')!=='')
     answers={...answers,paymentFrequency:'Monthly'};
   if (section === 'insurance') answers={...answers,...insuranceSchedule(answers,asset.insuredValueExVat),insuranceStatus:insuranceStatusLabel(asset),coverProfile:insuranceCoverProfile(asset)};
+  if (section === 'finance' && financeQuestionApplies('securityPurpose',financeStatus,shared,answers)) {
+    additionalFacilities(answers.legacySecuredFacilities).forEach((facility, i) => {
+      const label = 'Secured facility ' + (i + 2);
+      row[label] = pledgeLabels[facility.purpose];
+      if (facility.description) row[label + ' · Description'] = facility.description;
+      if (facility.holder) row[label + ' · Lender'] = facility.holder;
+      if (facility.reference) row[label + ' · Reference'] = facility.reference;
+    });
+  }
   if (section) for (const field of paperworkFields[section].flat()) {
-    if (field.key === 'securityFacilities') {
-      if (financeQuestionApplies(field.key,financeStatus,shared,answers)) {
-        additionalFacilities(answers.securityFacilities).forEach((facility, i) => {
-          const label = 'Secured facility ' + (i + 2);
-          row[label] = pledgeLabels[facility.purpose];
-          if (facility.description) row[label + ' · Description'] = facility.description;
-          if (facility.holder) row[label + ' · Lender'] = facility.holder;
-          if (facility.reference) row[label + ' · Reference'] = facility.reference;
-        });
-      }
-      continue;
-    }
     if (field.key==='coverTerms') {
       if (visibleQuestion(field,answers)) for (const term of coverTerms(answers.coverTerms)) row['Cover terms · '+term.cover]=describeCoverTerm(term);
       continue;

@@ -7,10 +7,7 @@ import {coverTerms} from '../lib/insurance-cover-terms';
 import {agriculturalMotor, liabilityOnly} from '../lib/asset-insurance-cover';
 import {financeDateHints} from './finance-paperwork-copy';
 import {depreciationStatus, depreciationStatusChoices, treatmentLabel} from '../lib/accounting-paperwork';
-import AdditionalSecuredFacilities from './AdditionalSecuredFacilities';
-import {additionalFacilities, financeAnswerText} from '../lib/secured-facilities';
-import choiceField from './AssetDetailChoiceField.module.css';
-import LeadActionDialog from './leads/LeadActionDialog';
+import {financeAnswerText} from '../lib/secured-facilities';
 import SettlementConfirmation from './SettlementConfirmation';
 import AssetUpdateSectionIcon from './asset-register/AssetUpdateSectionIcon';
 import RegisterActionButton from './asset-register/RegisterActionButton';
@@ -269,8 +266,7 @@ function PaperworkEditor(props: EditorProps) {
   const documentsGroup = useRef<HTMLFieldSetElement>(null);
   const pledged = record.answers.pledged === 'Yes';
   const hasRelease = Boolean(record.answers.released);
-  const [releaseDate,setReleaseDate] = useState<string>();
-  const [confirmEvent,setConfirmEvent] = useState<{key:'released'|'settled'; proceed:()=>Promise<void>}>();
+  const [confirmEvent,setConfirmEvent] = useState<{proceed:()=>Promise<void>}>();
   const [eventChoice,setEventChoice] = useState('');
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -339,14 +335,17 @@ function PaperworkEditor(props: EditorProps) {
             void saveChoice(updates,setup.state!=='partial');
           }}/>;
       }
-      const extras = key === 'securityPurpose' ? additionalFacilities(record.answers.securityFacilities) : [];
+      if (key === 'pledged' && record.saved.released && record.saved.pledged === 'No') {
+        return <AssetChoiceCards key={key} label="Security status" className={ui.field} value="released"
+          subtitle="A new pledge starts a separate security record for this asset." disabled={isSavingAssetStatus}
+          options={[{value:'released',label:'Released',description:'The previous pledge has ended'},
+            {value:'new',label:'Record a new pledge',description:'Enter the details of a new agreement'}]}
+          confirmLabel="Save choice" onChange={choice=>{if (choice==='new') void saveChoice({pledged:'Yes'},false);}}/>;
+      }
       return <RegisterPaperworkField finance={section==='finance'} disabled={section==='finance' && Boolean(field.options) && (isSavingAssetStatus || (ownerContext?.assetSavePending && !isSecurityField(key)) || Boolean(partner && key==='pledged' && record.saved.pledged==='Yes'))} insurance={section==='insurance' ? {...record,initialCover,coverTermSave: insuranceBoard && ownerContext ? {
         save:raw=>navigate(returnToOverview,{coverTerms:raw},false,openTopic),error:record.error,
       } : undefined} : undefined} accounting={section==='accounting' ? record : undefined} coverProfile={record.answers.coverProfile} pagedChoices={section !== 'license' || Boolean(licenceBoard)} key={key} field={key === 'securityPurpose'
-        ? {...field, options: field.options?.filter(option => {
-          if (option === 'Unsure') return !extras.length;
-          return option !== ownFinancePledge || (['yes','paid'].includes(statusChoice) && !extras.some(f => f.purpose === ownFinancePledge));
-        })} : field} value={record.answers[key] || (key==='disposition' && (record.answers.disposalDate || record.answers.proceeds || record.answers.disposalReference) ? 'Disposed' : '')}
+        ? {...field, options: field.options?.filter(option => option !== ownFinancePledge || ['yes','paid'].includes(statusChoice))} : field} value={record.answers[key] || (key==='disposition' && (record.answers.disposalDate || record.answers.proceeds || record.answers.disposalReference) ? 'Disposed' : '')}
         onChange={value => {
           record.change(key,value);
           const updates={[key]:value};
@@ -433,12 +432,6 @@ function PaperworkEditor(props: EditorProps) {
           onChange={checked=>ownerPaperwork ? record.change(key,checked?'Yes':'No') : setTermsChoice(checked)}/>;
         case 'showSettlementQuote': return <FinanceOption title="Settlement quote" caption="Lender’s quote and expiry" checked={showQuote}
           onChange={checked=>record.change(key,checked?'Yes':'No')}/>;
-        case 'securityFacilities': return <AdditionalSecuredFacilities value={record.answers.securityFacilities || ''}
-          primary={record.answers.securityPurpose} hasFinance={active || paid} onChange={value => record.change(key,value)}/>;
-        case 'recordRelease': return <div className={ui.field}><span>Security release</span>
-          <button type="button" className={choiceField.trigger} aria-haspopup="dialog" onClick={()=>setReleaseDate('')}>
-            <span>Record security release</span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg>
-          </button></div>;
         case 'groupAssets': return bulkFinanceControl;
         case 'facilityBalance': return facilityBalanceControl;
         case 'facilityDate': return facilityDateControl;
@@ -488,12 +481,10 @@ function PaperworkEditor(props: EditorProps) {
     }
 
     const securityKeys = partner || (board && securityApplies) ? ['pledged'] : [];
-    if (securityApplies && pledged) {
+    if (securityApplies && (pledged || hasRelease || record.saved.released)) {
       securityKeys.push('securityPurpose','securityPurposeOther','securityHolder','facility','securityAmountBasis','securityAmount');
-      if (ownerPaperwork && record.answers.securityPurpose && record.answers.securityPurpose !== 'Unsure') securityKeys.push('securityFacilities');
-      if (!partner) securityKeys.push('recordRelease');
+      if (!partner) securityKeys.push('released');
     } else if (partner && groupFinance) securityKeys.push('facility');
-    else if (!partner && securityApplies && hasRelease) securityKeys.push('released');
     financeGroup('Security',...securityKeys);
 
     if (partner?.action==='settle') {
@@ -753,13 +744,9 @@ function PaperworkEditor(props: EditorProps) {
     if (navigating.current || isSavingAssetStatus) return false;
     if (!securityOnly && ownerContext?.assetSavePending && (record.dirty || overrides)) return false;
     if (!securityChoice && heading.current?.parentElement?.querySelector<HTMLInputElement>('input:invalid')?.reportValidity() === false) return false;
-    if (partner && !confirmed) {
-      const changedEvent = (['released','settled'] as const).find(key=>record.dirtyKeys.includes(key) && record.answers[key] &&
-        (key==='released' || record.saved.financeStatus==='Financed'));
-      if (changedEvent) {
-        setConfirmEvent({key:changedEvent,proceed:async()=>{setConfirmEvent(undefined);await navigate(destination,overrides,true,saveTopic);}});
-        return false;
-      }
+    if (partner && !confirmed && record.dirtyKeys.includes('settled') && record.answers.settled && record.saved.financeStatus==='Financed') {
+      setConfirmEvent({proceed:async()=>{setConfirmEvent(undefined);await navigate(destination,overrides,true,saveTopic);}});
+      return false;
     }
     navigating.current = true;
     if (saveTopic) setSavingSection(true);
@@ -903,24 +890,8 @@ function PaperworkEditor(props: EditorProps) {
             setStatusSelection(undefined); setSettlementDate(''); setSettlementOpen(true);
           } else if (statusSelection) void saveFinanceChoice(statusSelection);
         }}>{!choosingHistory && ['paid','outright','no'].includes(statusSelection) ? 'Continue' : 'Save status'}</button>} />}
-      {confirmEvent?.key==='settled' && <SettlementConfirmation busy={busy} error={record.error}
+      {confirmEvent && <SettlementConfirmation busy={busy} error={record.error}
         onClose={()=>setConfirmEvent(undefined)} onConfirm={()=>void confirmEvent.proceed()}/>}
-      {confirmEvent?.key==='released' && createPortal(<LeadActionDialog title="Confirm security release?" assetTitle="Confirm all security over this asset has been released. This records the release date and closes the pledge."
-        busy={busy} onClose={()=>setConfirmEvent(undefined)} footer={<>
-          <button type="button" className={styles.secondaryButton} onClick={()=>setConfirmEvent(undefined)}>Back</button>
-          <button type="button" className={styles.primaryButton} onClick={()=>void confirmEvent.proceed()}>Confirm release</button></>}>
-        <p>Release date · {record.answers.released}</p></LeadActionDialog>,document.body)}
-      {releaseDate !== undefined && createPortal(<LeadActionDialog title="Record security release" className={ui.securityDialog}
-        assetTitle={additionalFacilities(record.answers.securityFacilities).length
-          ? 'Confirm only when this asset has been released from every listed facility. Use the final release date.'
-          : 'Use the date the lender confirmed the release of this asset.'}
-        busy={busy} onClose={()=>setReleaseDate(undefined)} footer={<>
-          <button type="button" className={styles.secondaryButton} disabled={busy} onClick={()=>setReleaseDate(undefined)}>Cancel</button>
-          <button type="button" className={styles.primaryButton} disabled={busy || !releaseDate}
-            onClick={()=>void navigate(()=>{setReleaseDate(undefined);if (board) returnToOverview();},{released:releaseDate})}>Confirm release</button></>}>
-        <label className={ui.field}><span>Security release date</span><DateInput calendarHint={financeDateHints.released} value={releaseDate} onValueChange={setReleaseDate}/></label>
-        {record.error && <p role="alert">{record.error}</p>}
-      </LeadActionDialog>,document.body)}
       {settlementOpen && <SettlementConfirmation
         date={ownerPaperwork && !groupFinance ? settlementDate : undefined} onDate={setSettlementDate}
         group={groupFinance} busy={busy || Boolean(ownerContext?.assetSavePending)}

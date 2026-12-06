@@ -79,7 +79,7 @@ export function usePaperworkRecord(endpoint: string | undefined, section: Paperw
       .filter(([key]) => !includeField || includeField(key)));
     const next = { ...record.answers, ...updates };
     for (const field of [...paperworkFields[section].flat(), ...(section==='accounting' ? bookFields : [])]) {
-      if (!visibleQuestion(field,next,ownerNotes) || section==='finance' && field.key.startsWith('security') && next.pledged!=='Yes') delete updates[field.key];
+      if (!visibleQuestion(field,next,ownerNotes) || section==='finance' && field.key.startsWith('security') && next.pledged!=='Yes' && !record.answers.released) delete updates[field.key];
     }
     const updateAssetSite = saveSiteToAsset && (!includeField || includeField('usualLocation')) && section==='insurance' && next.insuranceStatus==='Insured' && Boolean(edits.usualLocation);
     if (updateAssetSite) updates.usualLocation=edits.usualLocation;
@@ -199,7 +199,7 @@ export function RegisterPaperworkField({ field, value, onChange, coverProfile, a
     {field.type === 'date' ? <DateInput calendarHint={accounting ? accountingHints[field.key] : finance ? financeDateHints[field.key] : insurance && field.key==='insuranceRenewalDate' ? 'Use the renewal date on the current policy schedule.' : licenceDateHints[field.key]} value={value} onValueChange={onChange} /> : note
       ? <textarea rows={3} value={value} maxLength={2000} placeholder="Optional" onChange={event => onChange(event.target.value)} />
       : <input value={value} inputMode={field.type ? 'decimal' : 'text'} maxLength={2000}
-        placeholder={term?.[0] || (field.key === 'assetClass' ? 'e.g. Plant and machinery' : 'Optional')} onChange={event => onChange(field.key === 'licenseRegistrationNumber' ? event.target.value.toUpperCase() : event.target.value)} />}
+        placeholder={term?.[0] || (field.key === 'securityHolder' ? 'e.g. ABSA + Nedbank' : field.key === 'assetClass' ? 'e.g. Plant and machinery' : 'Optional')} onChange={event => onChange(field.key === 'licenseRegistrationNumber' ? event.target.value.toUpperCase() : event.target.value)} />}
     {term && <small className={ui.fieldHelp}>{term[1]}</small>}
   </label>;
 }

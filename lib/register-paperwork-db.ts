@@ -1,4 +1,4 @@
-import {additionalFacilities} from './secured-facilities';
+import {readFinanceSecurity} from './secured-facilities';
 import {liabilityOnly} from './asset-insurance-cover';
 import {coverTerms,withoutVehicleValues} from './insurance-cover-terms';
 import {insuranceGroupScope} from './insurance-group-scope';
@@ -38,7 +38,7 @@ export async function readPaperwork(owner: string, assetId: string, section: Pap
   const {rows} = await db.query('SELECT r.id::text AS version, r.answers FROM asset_paperwork_revisions r WHERE owner_id=$1 AND asset_id=$2 AND section=$3 ORDER BY r.id DESC LIMIT 1',[owner,assetId,section]);
   const saved: Answers = rows[0]?.answers ?? {};
   const live = await livePaperwork(owner,assetId,section,'release' in db ? db as PoolClient : undefined);
-  const answers = {...saved,...live};
+  const answers = {...(section==='finance' ? readFinanceSecurity(saved) : saved),...live};
   for (const key of Object.keys(answers)) {
     if (isRetiredPaperworkField(section,key)) delete answers[key];
   }
@@ -174,14 +174,7 @@ export async function savePaperwork(owner: string, assetId: string, actor: strin
     } else if (section === 'finance') {
       const next = {...current.answers,...answers};
       const renewedPledge = answers.pledged==='Yes' && current.answers.pledged!=='Yes';
-      if (renewedPledge && !Object.hasOwn(answers,'securityFacilities')) next.securityFacilities = '';
-      const extras = additionalFacilities(next.securityFacilities);
-      if ((answers.securityPurpose || answers.securityFacilities) && extras.length) {
-        if (!next.securityPurpose || next.securityPurpose === 'Unsure') throw new PaperworkValidationError('Choose the first facility before adding another.');
-        const ownCount = [next.securityPurpose, ...extras.map(f => f.purpose)].filter(purpose => purpose === ownFinancePledge).length;
-        if (ownCount > 1) throw new PaperworkValidationError('The finance agreement for this asset is already listed.');
-      }
-      if ((answers.securityPurpose === ownFinancePledge || (answers.securityFacilities && extras.some(f => f.purpose === ownFinancePledge))) && !['Financed', 'Paid off'].includes(next.financeStatus)) {
+      if (answers.securityPurpose === ownFinancePledge && !['Financed', 'Paid off'].includes(next.financeStatus)) {
         throw new PaperworkValidationError('Choose a pledge that applies to the current finance status.');
       }
       if (answers.paymentFrequency!==undefined) {
@@ -197,15 +190,19 @@ export async function savePaperwork(owner: string, assetId: string, actor: strin
       }
       if ((answers.agreementStart || answers.agreementEnd) && next.agreementStart && next.agreementEnd && next.agreementEnd<next.agreementStart)
         throw Error('Agreement end must be on or after the start date.');
-      if (renewedPledge) next.released='';
+      if (Object.hasOwn(answers,'pledged') && (!Object.hasOwn(answers,'released') || answers.pledged !== 'Yes') &&
+          answers.pledged !== current.answers.pledged) next.released='';
+      if (current.answers.released && answers.released==='' && !Object.hasOwn(answers,'pledged')) next.pledged='Yes';
+      const keepPledge = next.pledged==='Yes' || Boolean(next.released);
+      if (renewedPledge || !keepPledge) delete next.legacySecuredFacilities;
       for (const field of paperworkFields.finance.flat()) {
         if (!field.key.startsWith('security')) continue;
-        if (next.pledged!=='Yes' || !visibleQuestion(field,next)) {
+        if (!keepPledge || !visibleQuestion(field,next)) {
           if (answers[field.key]) throw Error('This field does not apply to the current pledge.');
           next[field.key]='';
         } else if (renewedPledge && !Object.hasOwn(answers,field.key)) next[field.key]='';
       }
-      if (next.sharedFacility!=='Yes' && (next.pledged!=='Yes' || renewedPledge) && !Object.hasOwn(answers,'facility')) next.facility='';
+      if (next.sharedFacility!=='Yes' && (!keepPledge || renewedPledge) && !Object.hasOwn(answers,'facility')) next.facility='';
       answers=next;
     }
     if (section==='insurance' && groupLimitPatch !== undefined && actor===owner && answers.insuranceStatus==='Insured' && answers.listing==='Under a group') {

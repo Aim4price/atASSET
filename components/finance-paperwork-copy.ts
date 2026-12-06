@@ -39,6 +39,6 @@ export const financeDateHints: Record<string, string> = {
   agreementEnd: 'When is the agreement scheduled to end?',
   nextPayment: 'When is the next instalment due?',
   quoteExpiry: 'When does the lender’s settlement quote expire?',
-  released: 'When did the lender release this asset as security?',
+  released: 'Use the effective release date confirmed by the security holder.',
   settled: 'When did the lender confirm the agreement was paid off?',
 };
