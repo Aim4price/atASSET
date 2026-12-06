@@ -2,10 +2,9 @@
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 /** Mounted only after an authorised enquiry has been opened, never for previews. */
-export default function SharedEnquiryLive({ token, recordActivity = true, guestOpening = false }: {
+export default function SharedEnquiryLive({ token, recordActivity = true }: {
     token: string;
     recordActivity?: boolean;
-    guestOpening?: boolean;
 }) {
     const router = useRouter();
     useEffect(() => {
@@ -16,11 +15,11 @@ export default function SharedEnquiryLive({ token, recordActivity = true, guestO
             router.refresh();
             if (recordActivity) void record();
         } };
-        if (recordActivity || guestOpening) void record(true);
+        if (recordActivity) void record(true);
         const interval = setInterval(refresh, 30000);
         window.addEventListener('focus', refresh);
         document.addEventListener('visibilitychange', refresh);
         return () => { stopped = true; clearInterval(interval); window.removeEventListener('focus', refresh); document.removeEventListener('visibilitychange', refresh); };
-    }, [token, router, recordActivity, guestOpening]);
+    }, [token, router, recordActivity]);
     return null;
 }

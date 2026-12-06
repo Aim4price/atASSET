@@ -22,7 +22,7 @@ const mocks={
  './page.module.css':{},
 };
 test('shared links show the sender introduction for authorized users and keep protected data behind access checks',async()=>{
- for(const access of ['sign-in','wrong-recipient','verify-email','request-access','suspended','approval-required']){
+ for(const access of ['sign-in','owner-account','wrong-recipient','verify-email','request-access','suspended','approval-required']){
   const page=load('app/asset-share/[token]/AssetShareView.tsx',{...mocks,'../../../lib/external-lead-access':{externalLeadAccess:async()=>({access}),leadAllows:()=>true}});
   const output=await page.default({params:{token}});
   assert.equal(output.props.children[1].type,'Landing');
@@ -78,6 +78,22 @@ test('umbrella welcome contains only the sender and count',async()=>{
  assert.ok(!JSON.stringify(output).includes('PRIVATE-SERIAL'));
 });
 
+test('protected shares check the account before offering the password prompt',async()=>{
+ const ownerId='sender';
+ for (const access of ['sign-in','owner-account','owner','read-only']) {
+  const page=load('app/asset-share/[token]/AssetShareView.tsx',{...mocks,
+   '../../../lib/asset-share-links':{getAssetSharePasswordState:async()=>({exists:true,ownerId,protected:true,unlocked:false,assetCount:2})},
+   '../../../lib/guest-leads':{readProtectedShareSenderName:async()=>'Sender',readLeadPage:()=>assert.fail('locked share content read')},
+   '../../../lib/external-lead-access':{externalLeadAccess:async lead=>{assert.equal(lead.ownerId,ownerId);return {access};}},
+  });
+  const landing=(await page.default({params:{token}})).props.children[1].props;
+  const allowed=access==='owner' || access==='read-only';
+  assert.equal(landing.access,allowed?'locked':access);
+  assert.equal(landing.passwordToken,allowed?token:undefined);
+  assert.equal(landing.children,undefined);
+ }
+});
+
 test('malformed asset share tokens stop before password or database checks',async()=>{
  let passwordChecks=0,leadReads=0;
  const page=load('app/asset-share/[token]/AssetShareView.tsx',{...mocks,
@@ -109,7 +125,7 @@ test('an Owner opening the shared inbox goes to Workspace before any inbox data 
     '../leads/shared-assets.module.css': {},
   });
   await assert.rejects(page.default(), {message: '/workspace'});
-  await assert.rejects(page.default({searchParams:{shareId}}), {message:'/asset-share/authorized-link'});
+  await assert.rejects(page.default({searchParams:{shareId}}), {message:'/workspace'});
   await assert.rejects(page.default({searchParams:{shareId:'invalid'}}), {message:'/workspace'});
   accountType = 'business';
   await assert.rejects(page.default(), {message: '/business'});
@@ -200,23 +216,16 @@ test('free Business login defaults to Shared enquiries while preserving explicit
  await assert.rejects(page.default({searchParams:{returnTo:'/asset-share/'+token+'?open=1'}}),{message:'/asset-share/'+token+'?open=1'});
 });
 
-test('guests can browse standard links while recipient and approval restrictions still apply', async()=>{
- for(const [details,publicView] of [
-  [null,true],[{accessMode:'signed-in',permissions:{}},true],
-  [{accessMode:'owner-approval'},false],[{accessMode:'signed-in',recipientUserId:'invited'},false],
-  [{recipientWhatsApp:'+27111111111'},false],[{recipientEmail:'invited@example.test'},false],
- ]) {
+test('standard, legacy and addressed links require sign-in before showing any assets', async()=>{
+ for(const details of [null,{accessMode:'signed-in',permissions:{}},{accessMode:'owner-approval'},
+   {accessMode:'signed-in',recipientUserId:'invited'},{recipientWhatsApp:'+27111111111'},{recipientEmail:'invited@example.test'}]) {
   const page=load('app/asset-share/[token]/AssetShareView.tsx',{...mocks,'../../../lib/guest-leads':{readLeadPage:async()=>({...lead,details})}});
-  const landing=await page.default({params:{token}});
-  if(publicView) assert.equal(landing.props.children[1].type,'Landing');
-  else assert.equal(landing.props.children[1].props.access,'sign-in');
-  const opened=await page.default({params:{token},searchParams:{open:'1'}});
-  if(publicView){
-   const cards=opened.props.children[1].props.children[1];
-   assert.equal(cards.props.share,lead.share);
-   assert.equal(opened.props.children[1].props.children[0].props.recordActivity,false);
-   if(details){assert.equal(cards.props.enquiry.access,'sign-in');assert.deepEqual(cards.props.enquiry.reports,[]);}
-  }else{assert.equal(opened.props.children[1].type,'Landing');}
+  for (const searchParams of [{},{open:'1'}]) {
+   const result=await page.default({params:{token},searchParams});
+   assert.equal(result.props.children[1].props.access,'sign-in');
+   assert.equal(result.props.children[1].props.children,undefined);
+   assert.doesNotMatch(JSON.stringify(result),/PRIVATE-SERIAL|Private tractor/);
+  }
  }
 });
 

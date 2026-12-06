@@ -22,9 +22,14 @@ export default async function AssetShareView({ resolved,params, searchParams, in
   const entryKey = JSON.stringify([params.token,selected,visibleIds?.slice().sort()]);
   const selection = selected ? (visibleIds ?? [selected]).filter(id => id === selected) : visibleIds;
   const passwordState = await getAssetSharePasswordState(params.token, selection);
-  if (passwordState.exists && passwordState.protected && !passwordState.unlocked) {
-    const senderName = await readProtectedShareSenderName(params.token);
+  if (passwordState.ownerId && passwordState.protected && !passwordState.unlocked) {
     if (embedded) return null;
+    const {access} = await externalLeadAccess({ownerId:passwordState.ownerId,details:null});
+    const senderName = await readProtectedShareSenderName(params.token);
+    if (access === 'owner-account' || access === 'sign-in') {
+      return <>{header}<SharedEnquiryLanding key={entryKey} returnTo={returnTo} access={access}
+        summary={{senderName,assetCount:passwordState.assetCount ?? 0}}/></>;
+    }
     return <>{header}<SharedEnquiryLanding key={entryKey} returnTo={returnTo} access="locked" passwordToken={params.token}
       summary={{senderName,assetCount:passwordState.assetCount ?? 0}}/></>;
   }
@@ -32,18 +37,14 @@ export default async function AssetShareView({ resolved,params, searchParams, in
   if (!opened) return <>{header}<SharedAssetCards share={null}/></>;
   const {lead,viewer:{access,user,business,recipientProfile}}=opened;
   const {share,details,reports}=lead;
-  // Standard links share the asset page. Identity checks still govern every protected action.
-  const standardLink = !details || (details.accessMode === 'signed-in' &&
-    !details.recipientUserId && !details.recipientEmail && !details.recipientWhatsApp && !details.recipientName);
-  const guestView = !user && access === 'sign-in' && standardLink;
-  const canOpen = guestView || ['owner','active','read-only'].includes(access);
+  const canOpen = ['owner','active','read-only'].includes(access);
   const visible = share.assets.filter(asset => !selection || selection.includes(asset.assetId || ''));
   const summary = {senderName:share.senderName || details?.replyName || '',assetCount:visible.length};
   if (!canOpen) return embedded ? null : <>{header}<SharedEnquiryLanding key={entryKey} returnTo={returnTo} access={access} summary={summary}/></>;
   function entry(content:ReactElement) {
     if (embedded) return content;
-    return <>{header}<SharedEnquiryLanding key={entryKey} returnTo={returnTo} access={guestView?'guest-view':access} summary={summary}>
-      <SharedEnquiryLive token={params.token} recordActivity={!guestView && access!=='owner'} guestOpening={guestView}/>
+    return <>{header}<SharedEnquiryLanding key={entryKey} returnTo={returnTo} access={access} summary={summary}>
+      <SharedEnquiryLive token={params.token} recordActivity={access!=='owner'}/>
       {content}
     </SharedEnquiryLanding></>;
   }
@@ -58,7 +59,7 @@ export default async function AssetShareView({ resolved,params, searchParams, in
   const audience=details?.audience;
   if (!visible.length) return <>{header}<SharedAssetCards share={null}/></>;
   const ids=visible.flatMap(asset=>asset.assetId?[asset.assetId]:[]);
-  const canDownload=details?.downloadReports === true && !guestView;
+  const canDownload=details?.downloadReports === true;
   const businessName = share.senderName || details?.replyName || '';
   const messages: SharedRegisterMessage[] = [];
   const request = details?.request?.trim();
@@ -90,13 +91,13 @@ export default async function AssetShareView({ resolved,params, searchParams, in
     const report=await buildAudienceReport(lead.ownerId,scopedIds,audience,new Date().toLocaleDateString('en-CA',{timeZone:'Africa/Johannesburg'}),{...details,token:params.token,actorId:user?.id,sharedValues:visible});
     return entry(<SharedAudienceRegister financeExportVersions={audience==='Financier' && details && canDownload
       ? Object.fromEntries(visible.map(asset=>[asset.assetId!,financeExportVersion(details,asset.photoUrls)])) : undefined} groups={groups} report={report} fieldRules={visible.map(asset=>asset.fieldRules)} readOnly={access==='read-only'}
-      businessName={businessName} umbrellaName={share.umbrellaName} messages={messages} ids={scopedIds} token={params.token} canDownload={canDownload} photos={visible.map(asset=>asset.photoUrls)} readOwner={!embedded && user && access!=='owner'?lead.ownerId:undefined} actions={details?.roleActions || []} showFiles={Boolean(details?.roleActions?.includes('viewDocuments') || details?.documentIds?.length || report.documents?.length)} guestReturnTo={guestView?returnTo:undefined}/>);
+      businessName={businessName} umbrellaName={share.umbrellaName} messages={messages} ids={scopedIds} token={params.token} canDownload={canDownload} photos={visible.map(asset=>asset.photoUrls)} readOwner={!embedded && user && access!=='owner'?lead.ownerId:undefined} actions={details?.roleActions || []} showFiles={Boolean(details?.roleActions?.includes('viewDocuments') || details?.documentIds?.length || report.documents?.length)}/>);
   }
   const dealerDetails:Record<string,Array<[string,string|number]>>={};
-  if(audience==='Dealer' && !guestView) {
+  if(audience==='Dealer') {
     const {dealerDetailLabels}=await import('../../../lib/dealer-asset-details');
     const report=await buildAudienceReport(lead.ownerId,ids,audience,new Date().toLocaleDateString('en-CA',{timeZone:'Africa/Johannesburg'}),{...details,token:params.token,actorId:user?.id,sharedValues:visible});
     report.rows.forEach((row,i)=>{dealerDetails[ids[i]]=dealerDetailLabels.flatMap(key=>row[key] ? [[key,row[key]] as [string,string|number]] : []);});
   }
-  return entry(<SharedAssetCards dealerDetails={dealerDetails} groups={groups} workspaceMessages={messages} roleAccess={audience?{audience,canDownload,readOnly:access==='read-only',actions:details?.roleActions || [],showFiles:Boolean(details?.documentIds?.length)}:undefined} readOwner={!embedded && user && access!=='owner'?lead.ownerId:undefined} initialAssetId={selected} trackViews={Boolean(user && business)} shareToken={params.token} creditToken={business ? params.token : undefined} guestReturnTo={guestView ? returnTo : undefined} share={selected || visibleIds ? {...share,assets:visible} : share} senderName={businessName} enquiry={details?{token:params.token,access,reports:guestView ? [] : reports,reply:!guestView && details.allowReply?{email:details.replyEmail,phone:details.replyPhone,name:details.replyName}:undefined,permissions:{...details.permissions,reports:leadAllows(lead,'reports'),documents:leadAllows(lead,'documents'),serialNumber:leadAllows(lead,'serialNumber'),replacementPrice:leadAllows(lead,'replacementPrice')}}:undefined}/>);
+  return entry(<SharedAssetCards dealerDetails={dealerDetails} groups={groups} workspaceMessages={messages} roleAccess={audience?{audience,canDownload,readOnly:access==='read-only',actions:details?.roleActions || [],showFiles:Boolean(details?.documentIds?.length)}:undefined} readOwner={!embedded && user && access!=='owner'?lead.ownerId:undefined} initialAssetId={selected} trackViews={Boolean(user && business)} shareToken={params.token} creditToken={business ? params.token : undefined} share={selected || visibleIds ? {...share,assets:visible} : share} senderName={businessName} enquiry={details?{token:params.token,access,reports,reply:details.allowReply?{email:details.replyEmail,phone:details.replyPhone,name:details.replyName}:undefined,permissions:{...details.permissions,reports:leadAllows(lead,'reports'),documents:leadAllows(lead,'documents'),serialNumber:leadAllows(lead,'serialNumber'),replacementPrice:leadAllows(lead,'replacementPrice')}}:undefined}/>);
 }

@@ -106,7 +106,7 @@ const evidence=path.join(root,'.next/admin-review-validation');
    if (process.env.ADMIN_ACCOUNT_EDITOR_QA && url.endsWith('/api/admin/users/manage')) {
      const input = JSON.parse(request.postData());
      if (input.email === user.email) return respond({error:'Email already exists.',existing:user},409);
-     return respond({user:{...user,userId:'manual',name:'Manual client',email:'manual@example.test',accountType:input.type==='middleman'?'dealer':input.type,accountSubtype:input.subtype,sharingPlan:input.type==='business'?'free':'desktop'}});
+     return respond({user:{...user,userId:'manual',name:'Manual client',email:'manual@example.test',accountType:input.role==='owner'?'owner':'business',accountSubtype:input.role==='owner'?'asset-owner':input.role,sharingPlan:input.role==='owner'?'desktop':'free'}});
    }
    if (process.env.ADMIN_ACCOUNT_EDITOR_QA && url.endsWith('/api/admin/users') && request.method()==='POST') {
      assert.equal(JSON.parse(request.postData()).action,'send_setup');
@@ -171,7 +171,9 @@ const evidence=path.join(root,'.next/admin-review-validation');
     async function choose(form, label) {
       await page.click(form+' [role=combobox]');
       await page.waitForSelector('[role=option]',{visible:true});
-      await page.$$eval('[role=option]',(nodes,text)=>nodes.find(n=>n.textContent.includes(text)).click(),label);
+      assert.deepEqual(await page.$$eval('[role=option]',nodes=>nodes.map(n=>n.firstElementChild.textContent)),
+        ['Dealer or Supplier','Insurance','Financier','Accounting','Owner','Licence Renewal Expert']);
+      await page.$$eval('[role=option]',(nodes,text)=>nodes.find(n=>n.firstElementChild.textContent===text).click(),label);
     }
     await page.click('button::-p-text(Add account)');
     await page.type(form+' input[name=name]','Manual client');
@@ -185,7 +187,7 @@ const evidence=path.join(root,'.next/admin-review-validation');
     await page.click('button::-p-text(Add account)');
     await page.type(form+' input[name=name]','Manual client');
     await page.type(form+' input[name=email]','manual@example.test');
-    await choose(form,'Business');
+    await choose(form,'Dealer or Supplier');
     await page.click(form+' button::-p-text(Create account)');
     await page.waitForSelector('button::-p-text(Send password setup email)');
     await page.click('button::-p-text(Send password setup email)');
@@ -195,16 +197,16 @@ const evidence=path.join(root,'.next/admin-review-validation');
     await page.click('button::-p-text(Done)');
     await page.click('[aria-label="Manage Manual client"]');
     await page.click('summary::-p-text(Change account type)');
-    await choose(editor,'Middleman');
+    await choose(editor,'Insurance');
     assert.equal(await page.$$eval(editor+' [role=combobox]',els=>els.length),1);
     const preview=await page.$eval('[aria-label="Account change preview"]',el=>el.innerText);
     assert.match(preview,/Business/);
-    assert.match(preview,/Middleman/);
+    assert.match(preview,/Insurance/);
     assert.match(preview,/Unavailable/);
-    await page.click(editor+' button::-p-text(Change to Middleman)');
-    await page.waitForFunction(()=>document.querySelector('[role=dialog] header')?.innerText.includes('Middleman'));
+    await page.click(editor+' button::-p-text(Save account type)');
+    await page.waitForFunction(()=>document.querySelector('summary') && [...document.querySelectorAll('summary')].some(el=>el.textContent.includes('Change account type') && el.textContent.includes('Insurance')));
     assert.deepEqual(errors,[]);
-    console.log('PASS duplicate recovery, invite retry, type preview and Middleman display');
+    console.log('PASS duplicate recovery, invite retry, six account roles and role changes on a free plan');
     return;
   }
   if (process.env.ADMIN_OWNER_STYLE_QA) {

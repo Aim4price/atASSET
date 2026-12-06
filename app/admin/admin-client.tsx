@@ -2,7 +2,7 @@
 import {isMiddlemanAccountSubtype} from '../../lib/middleman-account';
 
 import AccountInvitation from "./account-invitation";
-import { adminAccountLabel, adminCategoryLabel } from "../../lib/account-type-options";
+import { adminAccountLabel, adminRoleLabel } from "../../lib/account-type-options";
 import type { AdminUserRow } from "../../lib/admin-users";
 import OwnerTrialAdmin from './owner-trial-admin';
 import BusinessPlanAdmin from './business-plan-admin';
@@ -289,13 +289,6 @@ const PROVINCE_FILTER_OPTIONS: Array<{ value: ProvinceFilter; label: string }> =
 const formatDate = formatAdminAccountDate;
 const formatLastActive = formatAdminLastActive;
 
-function formatAccountValue(value: string): string {
-  return value
-    .split(/[-_]/g)
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(" ");
-}
-
 function formatStorageBytes(value: number): string {
   const bytes = Math.max(0, Math.round(value));
 
@@ -387,7 +380,7 @@ function matchesSearch(user: AdminUserRow, searchTerm: string): boolean {
     user.email,
     user.phone,
     adminAccountLabel(user.accountType, user.accountSubtype, user.paidBusiness),
-    adminCategoryLabel(user.accountSubtype, user.accountSubtype),
+    adminRoleLabel(user),
     user.province,
     formatProvince(user.province),
     user.introducedBy,
@@ -1745,8 +1738,9 @@ export default function AdminClient({
                     </td>
                     <td>
                       <div className={styles.accountTypeCell}>
-                        <strong>{adminAccountLabel(user.accountType, user.accountSubtype, user.paidBusiness)}</strong>
-                        <span>{adminCategoryLabel(user.accountSubtype, formatAccountValue(user.accountSubtype))}</span>
+                        <strong>{adminRoleLabel(user)}</strong>
+                        {(user.accountType === "business" || user.accountType === "dealer") && !isMiddlemanAccountSubtype(user.accountSubtype) &&
+                          <span>{adminAccountLabel(user.accountType, user.accountSubtype, user.paidBusiness)}</span>}
                       </div>
                     </td>
                     <td>
@@ -2271,11 +2265,11 @@ export default function AdminClient({
               setAccountActionModal(current => current?.userId === updated.userId ? updated : current);
             }}/>}
             {!isAim4priceAdminEmail(accountActionModal.email) && <details className={styles.accountDisclosure}>
-              <summary>Change account type <span>{adminCategoryLabel(accountActionModal.accountSubtype, formatAccountValue(accountActionModal.accountSubtype))}</span></summary>
+              <summary>Change account type <span>{adminRoleLabel(accountActionModal)}</span></summary>
               <AccountEditor key={`${accountActionModal.userId}:${accountActionModal.accountType}`} account={accountActionModal} onSaved={user => {
                 setUsers(current => current.map(item => item.userId === user.userId ? user : item));
                 setAccountActionModal(current => current?.userId === user.userId ? user : current);
-                setNotice({tone:"success",message:`${user.name} updated to ${adminAccountLabel(user.accountType, user.accountSubtype, user.paidBusiness)}.`});
+                setNotice({tone:"success",message:`${user.name} updated to ${adminRoleLabel(user)}.`});
               }}/>
             </details>}
             <details className={styles.accountDisclosure}>
@@ -2285,8 +2279,7 @@ export default function AdminClient({
                 <div>
                   <span>Account</span>
                   <strong>
-                    {adminAccountLabel(accountActionModal.accountType, accountActionModal.accountSubtype, accountActionModal.paidBusiness)} ·{" "}
-                    {adminCategoryLabel(accountActionModal.accountSubtype, formatAccountValue(accountActionModal.accountSubtype))}
+                    {adminRoleLabel(accountActionModal)}
                   </strong>
                 </div>
                 <div>

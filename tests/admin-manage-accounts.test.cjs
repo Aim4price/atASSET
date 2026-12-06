@@ -32,9 +32,9 @@ test('manual creation and workspace changes preserve the login, status and clien
     const post = (body,origin='https://www.aim4price.com') => route.POST(new Request('https://www.aim4price.com/api/admin/users/manage',{
       method:'POST', headers:{origin,'Content-Type':'application/json'},body:JSON.stringify(body),
     }));
-    const create = {action:'create',name:'Test client',email:'CLIENT@example.com',type:'business',subtype:'finance-services',status:'suspended'};
+    const create = {action:'create',name:'Test client',email:'CLIENT@example.com',plan:'free',role:'finance-services',status:'suspended'};
     assert.equal((await post(create,'https://example.com')).status,403);
-    assert.equal((await post({...create,subtype:'farmer'})).status,400);
+    assert.equal((await post({...create,role:'auctioneer'})).status,400);
     const response = await post(create);
     assert.equal(response.status,201);
     const {user:{user_id:id}} = await response.json();
@@ -43,8 +43,13 @@ test('manual creation and workspace changes preserve the login, status and clien
     assert.equal((await duplicate.json()).existing.user_id,id);
     await db.query('INSERT INTO saved_assets VALUES($1,$2)',['tractor',id]);
     let previousType = 'business', previousSubtype = 'finance-services';
-    for (const [type,subtype,stored] of [['middleman','equipment-middleman','dealer'],['owner','farmer','owner'],['dealer','auctioneer','dealer'],['business','contributor','business']]) {
-      const change = {action:'change_type',userId:id,type,subtype,previousType,previousSubtype};
+    for (const [role,plan,stored,subtype] of [
+      ['accounting-services','paid','business','accounting-services'],
+      ['owner','free','owner','asset-owner'],
+      ['maintenance-services','paid','dealer','maintenance-services'],
+      ['licensing-services','free','dealer','licensing-services'],
+    ]) {
+      const change = {action:'change_type',userId:id,role,plan,previousType,previousSubtype};
       const changed = await post(change);
       assert.equal(changed.status,200);
       const {user} = await changed.json();
@@ -56,11 +61,24 @@ test('manual creation and workspace changes preserve the login, status and clien
       previousSubtype=subtype;
     }
     assert.equal((await db.query('SELECT * FROM saved_assets')).rows[0].user_id,id);
-    assert.equal((await db.query('SELECT plan FROM sharing_account_access')).rows[0].plan,'free');
+    assert.equal((await db.query('SELECT plan FROM sharing_account_access')).rows[0].plan,'desktop');
     assert.equal((await db.query('SELECT * FROM business_workspaces')).rows.length,1);
     assert.equal((await db.query('SELECT * FROM sharing_admin_events')).rows.length,5);
     assert.equal((await post({...create,email:'kuyleratasset@gmail.com'})).status,409);
   } finally { await pg.close(); }
+});
+
+test('admin offers six roles and keeps existing dealer and owner classifications when unchanged', () => {
+  const {ADMIN_ACCOUNT_ROLES,adminRoleLabel,adminRoleAssignment} = load('lib/account-type-options.ts');
+  assert.deepEqual(ADMIN_ACCOUNT_ROLES.map(role => role.label), [
+    'Dealer or Supplier','Insurance','Financier','Accounting','Owner','Licence Renewal Expert',
+  ]);
+  for (const subtype of ['machinery-dealer','motor-dealer','auctioneer','contributor','maintenance-services']) {
+    const profile = {accountType:'dealer',accountSubtype:subtype};
+    assert.equal(adminRoleLabel(profile),'Dealer or Supplier');
+    assert.deepEqual(adminRoleAssignment('maintenance-services','free',profile),{type:'dealer',subtype});
+  }
+  assert.deepEqual(adminRoleAssignment('owner','free',{accountType:'owner',accountSubtype:'farmer'}),{type:'owner',subtype:'farmer'});
 });
 
 test('setup invitation uses the link for its recipient and surfaces delivery failures', async () => {

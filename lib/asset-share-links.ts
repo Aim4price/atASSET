@@ -120,7 +120,7 @@ export async function getAssetSharePasswordState(token:string, visibleIds?:strin
     assetCount = live.rows[0].count;
     if (!assetCount) return {exists:false,protected:false,unlocked:false};
   }
-  return {exists:true,protected:protectedLink,assetCount,unlocked:!protectedLink||await assetSharePasswordIsUnlocked(token,row.user_id,row.password_hash)};
+  return {exists:true,ownerId:String(row.user_id),protected:protectedLink,assetCount,unlocked:!protectedLink||await assetSharePasswordIsUnlocked(token,row.user_id,row.password_hash)};
 }
 export async function unlockAssetSharePassword(token:string,password:unknown) {
   await ensureAssetShareSchema();

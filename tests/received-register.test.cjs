@@ -31,7 +31,7 @@ test('recipient register retains messages while grants, activity and read receip
   try{
     await pg.exec(`
       CREATE TABLE "user"(id text PRIMARY KEY,email text,name text);
-      CREATE TABLE account_profiles(user_id text,display_name text,business_name text);
+      CREATE TABLE account_profiles(user_id text,display_name text,business_name text,account_type text);
       CREATE TABLE asset_register_items(id uuid PRIMARY KEY,user_id text,title text,serial_number text);
       CREATE TABLE asset_share_links(token text PRIMARY KEY,history_deleted_at timestamptz,user_id text,asset_ids uuid[],umbrella_id uuid,created_at timestamptz,lead_details jsonb,revoked_at timestamptz,removed_recipient_ids text[] DEFAULT '{}',password_hash text);
       CREATE TABLE asset_group_members(group_id uuid,asset_id uuid);
@@ -42,6 +42,7 @@ test('recipient register retains messages while grants, activity and read receip
       CREATE TABLE dealer_maintenance_access(dealer_user_id text,owner_user_id text,asset_register_item_id uuid,is_active boolean,updated_at timestamptz,revoked_at timestamptz);
       CREATE TABLE asset_maintenance_records(id uuid,user_id text,asset_register_item_id uuid,title text,status text,due_date date,due_usage numeric,usage_metric text,source_scan_event_id uuid,completed_at timestamptz,updated_at timestamptz,created_at timestamptz);
       CREATE TABLE asset_history_events(id uuid,owner_id text,asset_id uuid,actor_name text,created_at timestamptz,category text,operation text,record_table text,before_data jsonb,after_data jsonb);
+      INSERT INTO account_profiles(user_id,account_type) VALUES ('dealer','dealer'),('other','business'),('owner','owner');
       INSERT INTO "user"(id,email) VALUES ('dealer','recipient@example.test'),('other','other@example.test');
     `);
     await pg.exec(fs.readFileSync('database/migrations/174-received-register-updates.sql','utf8'));
@@ -100,6 +101,10 @@ test('recipient register retains messages while grants, activity and read receip
     const directDealer = randomUUID();
     await query('INSERT INTO asset_leads VALUES($1,$2,$3,$4,$5,null,$6,$2,$7,$8,$8)',
       [directDealer,'owner',viewer.id,bakkie,'2025-12-01','sent','Dealer enquiry',{}]);
+    await query("UPDATE account_profiles SET account_type='owner' WHERE user_id='dealer'");
+    assert.deepEqual(await grants.receivedGrants(viewer),[]);
+    assert.equal(await service.receivedRegisterEntry(viewer,'owner','asset-list'),null);
+    await query("UPDATE account_profiles SET account_type='dealer' WHERE user_id='dealer'");
     await invite('licence','2025-12-02',[tractor],'Licence renewal',{audience:'Licence renewal partner'});
     serviceType = 'licensing-services';
     const licensing = await service.receivedRegisterEntry(viewer,'owner');

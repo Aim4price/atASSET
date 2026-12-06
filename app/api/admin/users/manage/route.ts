@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { requireAdminApiAccess, adminApiError } from "../../../../../lib/admin-api-access";
 import { ACCOUNT_STATUS_VALUES, isAim4priceAdminEmail, normalizeEmail } from "../../../../../lib/account-constants";
 import { ensureAccountProfileColumns } from "../../../../../lib/account-profile";
-import { SIGNUP_ACCOUNT_TYPE_OPTIONS, SIGNUP_ACCOUNT_SUBTYPE_OPTIONS } from "../../../../../lib/account-type-options";
+import { ADMIN_ACCOUNT_ROLES, adminRoleAssignment } from "../../../../../lib/account-type-options";
 import { listAdminUsers } from "../../../../../lib/admin-users";
 import { ensureBusinessMembership, ensureBusinessWorkspaceSchema } from "../../../../../lib/business-workspaces";
 import { getDb, withDatabaseClient } from "../../../../../lib/db";
@@ -24,11 +24,11 @@ export async function POST(request: Request) {
   const input = await request.json().catch(() => null);
   const create = input?.action === "create";
   if (!create && input?.action !== "change_type") return adminApiError("Choose an account action.");
-  const type = SIGNUP_ACCOUNT_TYPE_OPTIONS.find(option => option.value === input.type)?.value;
-  if (!type || !SIGNUP_ACCOUNT_SUBTYPE_OPTIONS[type].some(option => option.value === input.subtype)) {
-    return adminApiError("Choose a valid account type and subtype.");
-  }
-  const storedType = type === "middleman" ? "dealer" : type;
+  const role = ADMIN_ACCOUNT_ROLES.find(option => option.value === input.role)?.value;
+  if (!role || (input.plan !== "free" && input.plan !== "paid")) return adminApiError("Choose a valid account type and plan.");
+  const current = create ? undefined : {accountType:input.previousType, accountSubtype:input.previousSubtype};
+  if (current && (typeof current.accountType !== "string" || typeof current.accountSubtype !== "string")) return adminApiError("Select an existing account.");
+  const {type, subtype} = adminRoleAssignment(role, input.plan, current);
   const name = typeof input.name === "string" ? input.name.trim() : "";
   const email = normalizeEmail(input.email);
   if (create && (!name || name.length > 200 || !isEmailLogin(email) || email.length > 254 || !ACCOUNT_STATUS_VALUES.includes(input.status))) {
@@ -58,7 +58,7 @@ export async function POST(request: Request) {
           return NextResponse.json({error:"An account already uses this email.",existing}, {status:409});
         }
         await db.query(`INSERT INTO account_profiles(user_id,display_name,account_type,account_subtype,account_status,introduced_by_option)
-          VALUES($1,$2,$3,$4,$5,'direct')`, [userId,name,storedType,input.subtype,input.status]);
+          VALUES($1,$2,$3,$4,$5,'direct')`, [userId,name,type,subtype,input.status]);
         if(input.billingHold===true){
           await db.query('insert into aim4price_billing_controls(user_id,held) values($1,true)',[userId]);
           await db.query("insert into aim4price_billing_agreement_events(user_id,actor_id,action,detail) values($1,$2,'billing_held',$3)",[userId,access.actor.userId,JSON.stringify({reason:'Created with billing on hold'})]);
@@ -80,9 +80,9 @@ export async function POST(request: Request) {
             WHEN account_type='owner' AND $2='owner' THEN discovery_participation_enabled
             WHEN account_type IN ('dealer','business') AND $2 IN ('dealer','business') THEN discovery_participation_enabled
             ELSE false END,
-          updated_at=now() WHERE user_id=$1`,[userId,storedType,input.subtype]);
+          updated_at=now() WHERE user_id=$1`,[userId,type,subtype]);
       }
-      if (type === "business" || previousType === "business") {
+      if (type !== previousType && (type === "business" || previousType === "business")) {
         const plan = type === "business" ? "free" : "desktop";
         await db.query(`INSERT INTO sharing_account_access(user_id,plan,updated_by) VALUES($1,$2,$3)
           ON CONFLICT(user_id) DO UPDATE SET plan=excluded.plan,updated_by=excluded.updated_by,updated_at=now()`,[userId,plan,access.actor.userId]);
@@ -91,7 +91,7 @@ export async function POST(request: Request) {
         throw new InvalidChange("Review the existing Business membership before switching this account.",409);
       }
       await db.query("INSERT INTO sharing_admin_events(actor_id,account_id,action,detail) VALUES($1,$2,$3,$4::jsonb)",
-        [access.actor.userId,userId,create ? "account_created" : "account_type_changed",JSON.stringify({previousType,previousSubtype:create ? null : input.previousSubtype,type,subtype:input.subtype})]);
+        [access.actor.userId,userId,create ? "account_created" : "account_type_changed",JSON.stringify({previousType,previousSubtype:create ? null : input.previousSubtype,type,subtype,role})]);
       const [user] = await withDatabaseClient(db, () => listAdminUsers(userId));
       await db.query("COMMIT");
       return NextResponse.json({user},{status:create ? 201 : 200});
