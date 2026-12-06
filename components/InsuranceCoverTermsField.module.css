@@ -24,17 +24,20 @@
   align-items: start;
 }
 .primary {
+  margin: 0;
   padding: 1rem;
   background: var(--app-surface-soft, #eef5f1);
   border: 1px solid var(--app-line, #becec5);
   border-radius: 1rem;
 }
-.primary > div:first-child, .grid > div {
+.primary > div {
   display: grid;
   align-content: start;
   gap: .5rem;
   min-width: 0;
 }
+.primary dt { font-weight: 750; text-transform: uppercase; font-size: .7rem; letter-spacing: .045em; }
+.primary dd { margin: 0; font-weight: 750; }
 .field { align-content: start; gap: .45rem; }
 .field > span:first-child {
   color: var(--app-text, #183e31);
@@ -61,12 +64,12 @@
   padding: .65rem .85rem;
   border: 1px solid var(--app-line, #afc4b9);
   border-radius: .8rem;
-  background: var(--app-surface, #fff);
+  background: var(--app-surface-soft, #eef5f1);
   color: var(--app-text, #173d32);
   font: inherit;
 }
 .figure input { padding-inline-start: 2.3rem; font-variant-numeric: tabular-nums; }
-.primary .figure input { min-height: 3.75rem; }
+.limits { align-content: start; }
 .field > textarea { resize: vertical; line-height: 1.45; }
 .field input[aria-invalid=true] { border-color: var(--app-danger, #a12828); }
 .form :is(input, textarea, summary):focus-visible { outline: 2px solid var(--app-accent, #237454); outline-offset: 2px; }
@@ -106,12 +109,12 @@
   padding: .6rem 1rem 1.1rem;
   gap: 1rem;
 }
-.groupBody .grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); }
+.groupBody .grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: .75rem; align-items: stretch; }
 .recordedSum { display: flex; align-items: baseline; flex-wrap: wrap; gap: .3rem .7rem; margin: 0; }
 .groupBody .field { gap: .5rem; }
 .groupBody .field textarea { min-height: 4.4rem; }
 .excessControl { position: relative; display: block; width: 100%; min-width: 0; }
-.excessControl > span { position: absolute; top: 50%; inset-inline-start: .9rem; transform: translateY(-50%); pointer-events: none; }
+.excessControl > span { color: var(--app-text, #173d32); font-weight: 800; position: absolute; top: 50%; inset-inline-start: .9rem; transform: translateY(-50%); pointer-events: none; }
 .excessControl input {
   box-sizing: border-box;
   width: 100%;

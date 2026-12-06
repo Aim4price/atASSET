@@ -86,7 +86,7 @@ test('confirming insurance, optional saving to the register, concurrent edits an
   const asset={kind:'tractor',title:'Tractor',specsJson:{insuranceStatus:'yes'}};
   try {
     await db.exec('CREATE TABLE asset_register_items(id uuid PRIMARY KEY,user_id text,lifecycle_state text,kind text); CREATE TABLE asset_share_links(token text PRIMARY KEY);');
-    for (const name of ['170-register-paperwork','175-asset-usual-locations','175-asset-usual-locations'])
+    for (const name of ['170-register-paperwork','179-insurance-schedule-members','175-asset-usual-locations','175-asset-usual-locations'])
       await db.exec(readFileSync('database/migrations/'+name+'.sql','utf8'));
     await db.query("INSERT INTO asset_register_items VALUES($1,$2,'active','tractor')",[id,owner]);
     const client={query:async(sql,args)=>{const result=await db.query(sql,args);return {...result,rowCount:result.rows.length};},release(){}};

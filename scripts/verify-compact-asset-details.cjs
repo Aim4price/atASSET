@@ -1257,6 +1257,14 @@ async function click(page, text) {
     const valuation='How does your policy value this asset?';
     await page.type('input[name="excess"]','10000');
     assert.equal(await page.$eval('input[name="excess"]', el => el.value), '10 000');
+    for (const key of ['excess','liabilityLimit']) {
+      const prefix=await page.$eval('input[name="'+key+'"]',input=>{
+        const mark=input.previousElementSibling;
+        return {text:mark?.textContent,weight:mark ? Number(getComputedStyle(mark).fontWeight) : 0};
+      });
+      assert.equal(prefix.text,'R');
+      assert.ok(prefix.weight>=700);
+    }
     await chooseAgriculturalDetail(valuation,'Market value');
     await click(page,'Use choice');
     await returnToOverview(page,'insurance');
@@ -1272,9 +1280,9 @@ async function click(page, text) {
       await page.waitForSelector('[data-insurance-overview]');
     }
     await openCoverLimit();
-    assert.match(await page.$eval(limitDialog,el=>el.textContent),/Valuation basis · Market value/);
-    assert.match(await page.$eval(limitDialog,el=>el.textContent),/Asset excess · R 10 000/);
-    assert.match(await page.$eval(limitDialog,el=>el.textContent),/Asset sum insured · R 700 000 incl\. VAT/);
+    assert.match(await page.$eval(limitDialog,el=>el.textContent),/Valuation basisMarket value/);
+    assert.match(await page.$eval(limitDialog,el=>el.textContent),/Asset excessR 10 000/);
+    assert.match(await page.$eval(limitDialog,el=>el.textContent),/Asset sum insuredR 700 000 incl\. VAT/);
     await chooseAgriculturalDetail(basis,'Full value');
     assert.match(await page.$eval(limitDialog+' details[open]',el=>el.textContent),/Recorded sum insured R 700 000 incl\. VAT/);
     await chooseAgriculturalDetail(basis,'First loss');

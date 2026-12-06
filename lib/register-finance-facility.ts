@@ -33,27 +33,36 @@ async function readLegacyGroup(db: QueryClient, owner: string, assetId: string) 
 }
 
 export async function readFinanceFacility(owner: string, assetId: string, db: QueryClient = getDb()) {
-  const {rows} = await db.query(`SELECT a.id, a.updated_at::text AS changed, a.agreement_name,
+  const {rows} = await db.query(`SELECT a.id, a.updated_at::text AS changed, a.agreement_name,a.agreement_reference,a.financier_name,
+    coalesce(a.start_date::text,legacy.answers->>'agreementStart') AS start_date,
+    coalesce(a.maturity_date::text,legacy.answers->>'agreementEnd') AS maturity_date,
     ARRAY(SELECT jsonb_build_object('id', i.id, 'specs', i.specs_json) FROM asset_finance_agreement_assets m
       JOIN asset_register_items i ON i.id=m.asset_register_item_id AND i.user_id=m.owner_user_id
       WHERE m.finance_agreement_id=a.id AND m.owner_user_id=$1 AND m.link_role<>'collateral_only'
         AND i.lifecycle_state='active' ORDER BY m.asset_register_item_id) AS members,
     s.id AS snapshot, s.outstanding_balance::text AS balance, s.outstanding_balance_date::text AS day
     FROM asset_finance_agreement_assets l JOIN asset_finance_agreements a ON a.id=l.finance_agreement_id AND a.owner_user_id=$1
+    LEFT JOIN LATERAL (SELECT r.answers FROM asset_finance_agreement_assets m
+      JOIN asset_paperwork_revisions r ON r.owner_id=m.owner_user_id AND r.asset_id=m.asset_register_item_id AND r.section='finance'
+      WHERE m.owner_user_id=$1 AND m.finance_agreement_id=a.id AND m.link_role<>'collateral_only'
+        AND (a.start_date IS NULL OR a.maturity_date IS NULL) AND r.answers->>'sharedFacility'='Yes'
+        AND coalesce(r.answers->>'financeReferenceNumber','')=coalesce(a.agreement_reference,'')
+      ORDER BY r.id DESC LIMIT 1) legacy ON true
     LEFT JOIN LATERAL (SELECT * FROM asset_finance_agreement_snapshots WHERE finance_agreement_id=a.id
       AND owner_user_id=$1 ORDER BY created_at DESC, id DESC LIMIT 1) s ON true
     WHERE l.owner_user_id=$1 AND l.asset_register_item_id=$2 AND l.link_role<>'collateral_only'
       AND a.agreement_status='active'`, [owner,assetId]);
   if (rows.length > 1) throw new FinanceFacilityError('This asset has several active agreements. Review its finance agreements first.');
   const row = rows[0];
-  if (!row) return readLegacyGroup(db, owner, assetId);
+  if (!row) return {...await readLegacyGroup(db, owner, assetId), details:undefined};
   const members: string[] = (row?.members ?? []).filter((entry: {id: string; specs: Record<string, unknown> | null}) => {
     const specs = entry.specs ?? {};
     const type = specs.financeType ?? specs.finance_type;
     // Older agreement links predate the per-asset status and type.
     return entry.id === assetId || (assetFinanceStatus({specsJson: specs, isFinanced: true}) === 'yes' && (!type || isGroupFinance(type)));
   }).map((entry: {id: string}) => entry.id);
-  return {id: String(row?.id ?? ''), members: members.length ? members : [assetId],
+  return {id: String(row.id), details:{financierName:String(row.financier_name ?? ''),financeReferenceNumber:String(row.agreement_reference ?? ''),
+    agreementStart:String(row.start_date ?? ''),agreementEnd:String(row.maturity_date ?? '')}, members: members.length ? members : [assetId],
     balance: String(row?.balance ?? ''), day: String(row?.day ?? ''),
     version: row ? createHash('sha256').update(JSON.stringify({...row,members})).digest('hex') : ''};
 }
@@ -91,7 +100,11 @@ export async function saveFinanceFacility(owner: string, input: UpdateAssetRegis
     } else {
       const name = ref || lender || String(assets.rows.find(row=>row.id===input.assetId)?.title || 'Finance agreement');
       const result = await db.query(`INSERT INTO asset_finance_agreements(owner_user_id,agreement_name,agreement_reference,financier_name,
-        agreement_status,created_by_user_id,updated_by_user_id) VALUES($1,$2,$3,$4,'active',$1,$1) RETURNING id`,[owner,name,ref || null,lender || null]);
+        agreement_status,created_by_user_id,updated_by_user_id,start_date,maturity_date)
+        SELECT $1,$2,$3,$4,'active',$1,$1,NULLIF(r.answers->>'agreementStart','')::date,NULLIF(r.answers->>'agreementEnd','')::date
+        FROM (SELECT 1) anchor LEFT JOIN LATERAL (SELECT answers FROM asset_paperwork_revisions
+          WHERE owner_id=$1 AND asset_id=$5 AND section='finance' ORDER BY id DESC LIMIT 1) r ON true RETURNING id`,
+        [owner,name,ref || null,lender || null,input.assetId]);
       facilityId = result.rows[0].id;
     }
     const removed = current.members.filter(id=>!ids.includes(id));
@@ -101,7 +114,7 @@ export async function saveFinanceFacility(owner: string, input: UpdateAssetRegis
       SELECT $1,$2,id,'directly_financed' FROM unnest($3::uuid[]) id
       ON CONFLICT(finance_agreement_id,asset_register_item_id) DO UPDATE SET link_role=CASE WHEN asset_finance_agreement_assets.link_role='collateral_only'
         THEN 'directly_financed' ELSE asset_finance_agreement_assets.link_role END`,[owner,facilityId,ids]);
-    if (selection.balance!==current.balance || selection.day!==current.day) {
+    if (Boolean(selection.balance)!==Boolean(current.balance) || Number(selection.balance)!==Number(current.balance) || selection.day!==current.day) {
       await db.query(`INSERT INTO asset_finance_agreement_snapshots(owner_user_id,finance_agreement_id,outstanding_balance,
         outstanding_balance_date,recorded_by_user_id,settlement_amount,settlement_valid_date)
         SELECT $1,$2,$3,$4,$1,s.settlement_amount,s.settlement_valid_date FROM (SELECT 1) anchor
@@ -120,7 +133,7 @@ export async function saveFinanceFacility(owner: string, input: UpdateAssetRegis
     for (const assetId of removed) {
       // Removing a facility link does not establish that the asset is paid off.
       linked.push(await updateAssetRegisterItemStatusDetails(owner,{assetId,specsJson:{financeType:'unknown',finance_type:'unknown',
-        financeReferenceNumber:'',finance_reference_number:''}},db));
+        financeReferenceNumber:'',finance_reference_number:'',financierName:'',financier_name:''}},db));
     }
     await db.query('COMMIT');
     return linked;

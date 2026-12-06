@@ -8550,6 +8550,14 @@ export default function AssetRegisterClient({
         if (!response.ok) throw Error(data.error || 'Could not load the facility.');
         if (!controller.signal.aborted) {
           setBulkFinanceAssetIds(data.members);
+          if (data.details) {
+            const saved=editingAsset && buildAssetStatusDraftFromAsset(editingAsset);
+            setAssetStatusDraft(draft=>({
+              ...draft,
+              financierName:draft.financierName===saved?.financierName ? data.details.financierName : draft.financierName,
+              financeReferenceNumber:draft.financeReferenceNumber===saved?.financeReferenceNumber ? data.details.financeReferenceNumber : draft.financeReferenceNumber,
+            }));
+          }
           setFacility({assetId:facilityAssetId,version:data.version,balance:data.balance,day:data.day,
             savedBalance:data.balance,savedDay:data.day,savedMembers:data.members});
         }
@@ -18291,7 +18299,8 @@ export default function AssetRegisterClient({
                         return saveAssetStatusSection('finance', true, includeFacility);
                       },
                       setSaving: setIsSavingAssetStatus,
-                      onSaved: (item, securityOnly) => {
+                      onSaved: (item, securityOnly, refreshMembers) => {
+                        if (refreshMembers) void handleRefreshAssetRegister(true);
                         setPaperworkSavedAt(Date.now());
                         // Pledge answers live in the paperwork revision. Keep any unsaved asset draft.
                         if (securityOnly) return;

@@ -23,4 +23,5 @@ export async function updateScheduleMembers(db:PoolClient,owner:string,assetId:s
   await db.query('DELETE FROM insurance_schedule_members WHERE owner_id=$1 AND entry_id=$2 AND NOT(asset_id=ANY($3::uuid[]))',[owner,entryId,ids]);
   await db.query(`INSERT INTO insurance_schedule_members(owner_id,entry_id,asset_id)
     SELECT $1,$2,unnest($3::uuid[]) ON CONFLICT(asset_id) DO NOTHING`,[owner,entryId,ids]);
+  return {entryId,ids,removed:current.ids.filter(id=>!ids.includes(id))};
 }

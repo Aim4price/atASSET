@@ -1,7 +1,8 @@
 import type {Answers} from './register-paperwork';
 
-// Without both policy identifiers the only safe scope is this asset.
+// Explicit schedule entries have a stable identity. Older unlinked records use policy identifiers.
 export function insuranceGroupScope(assetId: string, answers: Answers) {
+  if (answers.scheduleEntryId) return ['', '', '', 'schedule:'+answers.scheduleEntryId];
   const clean = (value: string | undefined) => (value || '').trim().toLowerCase();
   const insurer = clean(answers.insuranceInsurerName);
   const policy = clean(answers.insurancePolicyNumber);

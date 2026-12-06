@@ -63,7 +63,14 @@ export function audienceRow(asset:AssetRegisterItem,audience:Audience,answers:An
   }
   if (section) for (const field of paperworkFields[section].flat()) {
     if (field.key==='coverTerms') {
-      if (visibleQuestion(field,answers)) for (const term of coverTerms(answers.coverTerms)) row['Cover terms · '+term.cover]=describeCoverTerm(term);
+      if (visibleQuestion(field,answers)) {
+        const active=new Set((answers.cover || '').split('\n'));
+        const terms=coverTerms(answers.coverTerms).filter(term=>!answers.scheduleEntryId || active.has(term.cover));
+        for (const term of terms) row['Cover terms · '+term.cover]=describeCoverTerm(term);
+        for (const limit of coverTerms(answers.scheduleCoverLimits)) {
+          if (terms.some(term=>term.cover===limit.cover && term.scope!=='Group')) row['Group limit · '+limit.cover]=describeCoverTerm(limit);
+        }
+      }
       continue;
     }
     if (['financeStatus','groupLimit','scheduledAmount','financeCurrentOutstandingExVat','insuredValueExVat','licenseStatus','insuranceStatus','licenseRenewalDate','licenseRegistrationNumber','insuranceInsurerName','insurancePolicyNumber','insuranceRenewalDate','financierName','financeReferenceNumber','acquisitionCost','acquisitionDate'].includes(field.key)) continue;
