@@ -769,10 +769,23 @@ test('pledges survive reopening, release independently, and start fresh when ple
     await assert.rejects(save({pledged:'No'},version,'agreement'),/security release/);
     version=await save({securityAmountBasis:'No separate amount stated',securityPurpose:'An overdraft'},version,'agreement');
     let record=await read();assert.equal(record.securityAmount,'');assert.equal(record.securityPurposeOther,'');
+    const additional = {purpose:'This asset’s finance agreement',description:'',holder:'Bank B',reference:'TRACT-8'};
+    const patch = policy.validateAnswers('finance',{securityFacilities:JSON.stringify([additional])});
+    version=await save(patch,version,'agreement');
+    record=await read();
+    assert.equal(record.securityPurpose,'An overdraft');
+    assert.deepEqual(JSON.parse(record.securityFacilities),[additional]);
+    const report=audienceRow(asset,'Financier',record);
+    assert.equal(report['Secured facility 2'],'Finance for this asset');
+    assert.equal(report['Secured facility 2 · Reference'],'TRACT-8');
+    assert.equal(load('lib/finance-summary.ts').pledgeFollowUp({...report,Status:'Paid off'}),'Awaiting security release');
+    await assert.rejects(save({securityPurpose:additional.purpose},version),/already listed/);
+    await assert.rejects(save({securityPurpose:'Unsure'},version),/Choose the first facility/);
     version=await save({released:'2026-12-02'},version,'settle');
     record=await read();assert.equal(record.pledged,'No');assert.equal(record.financeStatus,'Financed');assert.equal(record.released,'2026-12-02');
     await save({pledged:'Yes'},version);
     record=await read();assert.equal(record.pledged,'Yes');assert.equal(record.released,'');assert.equal(record.securityHolder,'');assert.equal(record.facility,'');
+    assert.equal(record.securityFacilities,'');
     assert.ok((await db.query("SELECT id FROM asset_paperwork_revisions WHERE answers->>'securityAmount'='10000' AND actor_id='partner'")).rows.length);
   } finally {await db.close();}
 });

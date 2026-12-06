@@ -322,3 +322,24 @@
   min-width: 7rem;
   margin-inline-start: auto;
 }
+
+.securityDialog.securityDialog > header,
+.securityDialog.securityDialog > div,
+.securityDialog.securityDialog > footer {
+  padding-inline: clamp(1rem, calc(3 * var(--website-design-vw, 1vw)), 2rem);
+  padding-block: 1.25rem;
+}
+.securityDialog.securityDialog > div > label {
+  display: grid;
+  gap: .6rem;
+}
+.securityDialog.securityDialog > footer {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: .75rem;
+}
+.securityDialog.securityDialog > footer > button {
+  flex: 0 1 auto;
+  min-width: min(9rem, 100%);
+}

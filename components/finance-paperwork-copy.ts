@@ -13,10 +13,10 @@ export const financeChoiceCopy: Record<string, {subtitle: string; captions: Reco
     captions: {Yes: 'A lender holds security', No: 'No current pledge', Unknown: 'Check the lender’s records'},
   },
   securityPurpose: {
-    subtitle: 'Choose the agreement or facility this asset secures.',
+    subtitle: 'Choose the borrowing that lists this asset as security.',
     captions: {
-      [ownFinancePledge]: 'Secures its own finance agreement', 'An overdraft': 'Secures an overdraft facility',
-      'Another loan or facility': 'Secures a different agreement', Unsure: 'Confirm with the security holder',
+      [ownFinancePledge]: 'The agreement used to buy this asset, alone or with other assets.', 'An overdraft': 'This asset backs the overdraft on your bank account.',
+      'Another loan or facility': 'For example, a separate loan for farm operating costs.', Unsure: 'I’ll check the agreement or ask my lender.',
     },
   },
   securityAmountBasis: {

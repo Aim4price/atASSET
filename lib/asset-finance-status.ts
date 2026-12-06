@@ -44,7 +44,7 @@ export function isGroupFinance(value:unknown) {
 }
 
 export const ownFinancePledge = 'This asset’s finance agreement';
-export const pledgeQuestion = 'What is this asset pledged against?';
+export const pledgeQuestion = 'What is this asset used as security for?';
 export const pledgePurposes = [ownFinancePledge, 'An overdraft', 'Another loan or facility', 'Unsure'];
 
 // Older revisions stored a facility type and a separate, sometimes contradictory, agreement link.
@@ -64,7 +64,7 @@ export function financeQuestionApplies(key:string, status:string, group:boolean,
     case 'financeStatus': return status==='Unknown' && !group;
     case 'acquired': return acquisition && status !== financeLabels.outright;
     case 'pledged': return acquisition;
-    case 'securityHolder': case 'securityPurpose': case 'securityPurposeOther': case 'securityAmountBasis': case 'securityAmount':
+    case 'securityFacilities': case 'securityHolder': case 'securityPurpose': case 'securityPurposeOther': case 'securityAmountBasis': case 'securityAmount':
       return acquisition && (!security || security.pledged==='Yes');
     case 'financeNote': case 'agreementStart': return history;
     case 'paymentFrequency': case 'paymentFrequencyOther': case 'scheduledInstalment': return history && !group;
