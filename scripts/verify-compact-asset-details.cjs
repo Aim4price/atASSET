@@ -377,7 +377,7 @@ async function click(page, text) {
     let licenceVersion = '';
     let rejectAccountingSave=false;
     let rejectCoverSave=false;
-    let facilityFixture={members:['1','2'],version:'test',balance:'0',day:''};
+    let facilityFixture={members:['1'],version:'test',balance:'0',day:''};
     const bookHistory = new Map();
     let accountingAnswers = {available:'2026-12-01',treatment:'Fixed asset',depreciates:'Yes',method:'Straight-line',disposition:'Held'};
     const {buildFinanceSpecsUpdate} = require('../tests/helpers/load-ts.cjs')('lib/shared-asset-status-input.ts');
@@ -672,7 +672,7 @@ async function click(page, text) {
         await click(page,'Back');await checkTracking('pairing-back');await click(page,'Next');await checkTracking('pairing-return');
       }
     }
-    // A short viewport must page a large facility without losing selected members.
+    // A short viewport must scroll a large facility without losing selected members.
     assets[0].specsJson = {financeStatus:'yes', financeType:'bulk_group'};
     assets[0].isFinanced = true;
     await page.setViewport({width:1366,height:640});
@@ -687,21 +687,38 @@ async function click(page, text) {
     const financeDialog = '[role="dialog"][aria-label="Update asset"]';
     await openSectionTile(page,'Shared facility');
     await checkPaperworkScroll(page,financeDialog);
-    await page.waitForSelector('[data-finance-slide] button:not(:disabled) > strong');
-    await page.$eval('[data-finance-slide] button > strong',e=>e.click());
+    assert.equal(await page.$$eval('[data-facility-assets] svg', nodes => nodes.length), 0);
+    const [assetPanel, balanceBox, dateBox] = await page.$$eval('[aria-label="Shared facility"] > :is(div, label)', fields =>
+      fields.map(field => { const {width, y} = field.getBoundingClientRect(); return {width, y}; }));
+    assert.ok(Math.abs(balanceBox.y - dateBox.y) < 2 && balanceBox.y > assetPanel.y);
+    assert.ok(Math.abs(balanceBox.width - dateBox.width) < 2 && balanceBox.width > assetPanel.width * .47);
+    await click(page,'Choose another asset');
     const groupDialog = '[aria-labelledby="bulk-finance-assets-title"]';
     await page.waitForSelector(groupDialog+' [data-asset-choice-row]');
     assert.equal(await page.$(groupDialog+' nav'),null);
     await checkPaperworkScroll(page,groupDialog);
     const choices = await page.$$eval(groupDialog+' [data-asset-choice-copy] strong',nodes=>nodes.map(n=>n.textContent));
     assert.equal(new Set(choices).size,assets.length);
-    await click(page,'Select all');
+    assert.equal(await page.$eval(groupDialog+' input[type=checkbox]:disabled', input => input.checked),true);
+    await page.type(groupDialog+' [data-asset-choice-toolbar] input','SKB 25');
+    await page.click(groupDialog+' [data-asset-choice-row]');
+    await click(page,'Clear');
+    assert.equal(await page.$$eval(groupDialog+' [data-asset-choice-selected="true"]', rows => rows.length),2);
+    await click(page,'Cancel');
+    assert.equal(await page.$$eval('[data-facility-assets] li', nodes => nodes.length),1);
+    await click(page,'Choose another asset');
+    await click(page,'Select all shown');
     await click(page,'Done');
-    assert.match(await page.$eval('[data-finance-slide]',e=>e.textContent),/25 selected/);
+    await click(page,'Edit selection');
+    assert.equal(await page.$$eval(groupDialog+' [data-asset-choice-selected="true"]', rows => rows.length),25);
+    await click(page,'Clear selection');
+    await page.keyboard.press('Escape');
+    await page.waitForSelector(groupDialog,{hidden:true});
+    assert.match(await page.$eval('[data-finance-slide]',e=>e.textContent),/25 assets selected/);
     await returnToOverview(page);
     await checkPaperworkScroll(page,financeDialog);
     await openSectionTile(page,'Shared facility');
-    assert.match(await page.$eval('[data-finance-slide]',e=>e.textContent),/25 selected/);
+    assert.match(await page.$eval('[data-finance-slide]',e=>e.textContent),/25 assets selected/);
     assert.deepEqual(mutations,[...Array(4).fill('POST /api/asset-register/1/tracking'),'PATCH /api/asset-register/status'],'Only tracking pairing and the explicit facility save mutate data');
     assert.equal(facilityFixture.members.length,25);
     assets[0].kind = 'tractor';

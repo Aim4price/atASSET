@@ -6,6 +6,7 @@ import AssetChooseIcon from '../../components/AssetChooseIcon';
 import captureAttachmentStyles from '../../components/CaptureAttachment.module.css';
 import attachmentStyles from '../my-invoices/manual-cost-attachment.module.css';
 import CaptureUploadDropzone from '../../components/CaptureUploadDropzone';
+import SavedAssetPicker from '../../components/SavedAssetPicker';
 import AssetPickerDetail from '../../components/AssetPickerDetail';
 
 import WorkspaceViewSwitch from '../../components/WorkspaceViewSwitch';
@@ -4532,74 +4533,56 @@ export default function FuelClient({
       ) : null}
 
       {modalMode === 'fuel-slip' && (fuelSlipFlow === 'target-manual' || fuelSlipFlow === 'target-automatic') ? (
-        <div className={`${styles.fuelSlipFlowBackdrop} ${styles.accountFuelBackdrop}`} data-website-overlay role="dialog" aria-modal="true" aria-label={fuelSlipTargetPickerTitle}>
-          <div className={`${styles.assetModal} ${styles.accountFuelModal} ${accountStyles.modalTheme} ${pickerStyles.modal}`} data-asset-choice-surface="true" data-asset-choice-modal="true">
-            <div className={styles.modalHeader} data-asset-choice-header="true">
-              <div>
-                <h2>{fuelSlipTargetPickerTitle}</h2>
-                <p>Select an included asset or the storage tank this fuel slip belongs to.</p>
-              </div>
-              <button type="button" className={`${styles.closeButton} ${styles.accountFuelClose} ${accountStyles.modalCloseButton} ${accountStyles.passwordModalCloseButton}`} onClick={() => closeFuelSlipFlow()} aria-label="Close" data-modal-close="true"><span aria-hidden="true">×</span></button>
-            </div>
-            <div className={styles.modalDivider} />
-            <div className={styles.pickerToolbar} data-asset-choice-toolbar="true">
-              <input
-                value={fuelSlipPickerSearch}
-                onChange={(event) => setFuelSlipPickerSearch(event.target.value)}
-                placeholder="Search assets or storage tanks..."
-                aria-label="Search assets or storage tanks"
-              />
-              <button type="button" className={styles.secondaryButton} onClick={() => setFuelSlipPickerSearch('')}>Clear</button>
-            </div>
-            <div className={styles.assetList} data-asset-choice-list="true">
-              {isLoading ? (
-                <div className={styles.emptyState}>Loading assets and storage tanks...</div>
-              ) : filteredFuelSlipAssets.length || filteredFuelSlipStorages.length ? (
-                <>
-                  {filteredFuelSlipAssets.map((asset) => (
-                    <button
-                      type="button"
-                      key={`asset-${asset.id}`}
-                      className={styles.assetRow}
-                      data-asset-choice-row="true"
-                      onClick={() => selectFuelSlipTarget(`asset:${asset.id}`)}
-                    >
-                      <span className={styles.assetInfo} data-asset-choice-copy="true">
-                        <strong>{asset.title}</strong>
-                        {asset.detailLine && <small data-asset-choice-meta="true">{asset.detailLine}</small>}
-                        <AssetPickerDetail>{fuelSlipAssetDetail(asset)}</AssetPickerDetail>
-                        <AssetSerialNumber value={asset.serialNumber} />
-                      </span>
-                      <span className={styles.assetValue} data-asset-choice-value="true">
-                        <AssetChooseIcon />
-                      </span>
-                    </button>
-                  ))}
-                  {filteredFuelSlipStorages.map((storage) => (
-                    <button
-                      type="button"
-                      key={`storage-${storage.id}`}
-                      className={`${styles.assetRow} ${styles.storageTargetRow}`}
-                      data-asset-choice-row="true"
-                      onClick={() => selectFuelSlipTarget(`storage_tank:${storage.id}`)}
-                    >
-                      <span className={styles.assetInfo} data-asset-choice-copy="true">
-                        <strong>{storage.name}</strong>
-                        <small data-asset-choice-meta="true">{fuelSlipStorageMeta(storage)}</small>
-                        <AssetPickerDetail>Storage tank{storage.locationLabel ? ` · ${storage.locationLabel}` : ''}</AssetPickerDetail>
-                      </span>
-                      <span className={styles.assetValue} data-asset-choice-value="true">
-                        <AssetChooseIcon />
-                      </span>
-                    </button>
-                  ))}
-                </>
-              ) : <div className={styles.emptyState}>No matching assets or storage tanks found.</div>}
-            </div>
-            <div className={styles.modalFooter} data-asset-choice-footer="true">
-              <button type="button" className={styles.secondaryButton} onClick={() => closeFuelSlipFlow()}>Cancel</button>
-            </div>
-          </div>
+        <div className={`${styles.fuelSlipFlowBackdrop} ${styles.accountFuelBackdrop}`} data-website-overlay>
+          <SavedAssetPicker className={`${styles.assetModal} ${styles.accountFuelModal} ${accountStyles.modalTheme}`}
+            titleId="fuel-slip-target-title" title={fuelSlipTargetPickerTitle}
+            description="Select an included asset or the storage tank this fuel slip belongs to."
+            searchLabel="Search assets or storage tanks" search={fuelSlipPickerSearch} onSearch={setFuelSlipPickerSearch}
+            onCancel={() => closeFuelSlipFlow()}>
+            {isLoading ? (
+              <div className={styles.emptyState}>Loading assets and storage tanks...</div>
+            ) : filteredFuelSlipAssets.length || filteredFuelSlipStorages.length ? (
+              <>
+                {filteredFuelSlipAssets.map((asset) => (
+                  <button
+                    type="button"
+                    key={`asset-${asset.id}`}
+                    className={styles.assetRow}
+                    data-asset-choice-row="true"
+                    onClick={() => selectFuelSlipTarget(`asset:${asset.id}`)}
+                  >
+                    <span className={styles.assetInfo} data-asset-choice-copy="true">
+                      <strong>{asset.title}</strong>
+                      {asset.detailLine && <small data-asset-choice-meta="true">{asset.detailLine}</small>}
+                      <AssetPickerDetail>{fuelSlipAssetDetail(asset)}</AssetPickerDetail>
+                      <AssetSerialNumber value={asset.serialNumber} />
+                    </span>
+                    <span className={styles.assetValue} data-asset-choice-value="true">
+                      <AssetChooseIcon />
+                    </span>
+                  </button>
+                ))}
+                {filteredFuelSlipStorages.map((storage) => (
+                  <button
+                    type="button"
+                    key={`storage-${storage.id}`}
+                    className={`${styles.assetRow} ${styles.storageTargetRow}`}
+                    data-asset-choice-row="true"
+                    onClick={() => selectFuelSlipTarget(`storage_tank:${storage.id}`)}
+                  >
+                    <span className={styles.assetInfo} data-asset-choice-copy="true">
+                      <strong>{storage.name}</strong>
+                      <small data-asset-choice-meta="true">{fuelSlipStorageMeta(storage)}</small>
+                      <AssetPickerDetail>Storage tank{storage.locationLabel ? ` · ${storage.locationLabel}` : ''}</AssetPickerDetail>
+                    </span>
+                    <span className={styles.assetValue} data-asset-choice-value="true">
+                      <AssetChooseIcon />
+                    </span>
+                  </button>
+                ))}
+              </>
+            ) : <div className={styles.emptyState}>No matching assets or storage tanks found.</div>}
+          </SavedAssetPicker>
         </div>
       ) : null}
 
