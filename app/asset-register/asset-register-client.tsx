@@ -21,7 +21,7 @@ import { useMeteredManage } from '../../components/BusinessCreditControls';
 import AssetAverageUsage from '../../components/asset-register/AssetAverageUsage';
 import { PageHelpHeading } from '../../components/PageHelp';
 import MarketplacePublishReview from '../../components/MarketplacePublishReview';
-import AssetChooseIcon from '../../components/AssetChooseIcon';
+import SavedAssetPicker from '../../components/SavedAssetPicker';
 
 import AssetTrackingUsage from '../../components/asset-register/AssetTrackingUsage';
 import AssetPickerDetail from '../../components/AssetPickerDetail';
@@ -5830,7 +5830,7 @@ export default function AssetRegisterClient({
   const [facility, setFacility] = useState<{assetId:string; version:string; balance:string; day:string; savedBalance:string; savedDay:string; savedMembers:string[]} | null>(null);
   const [facilityAttempt, setFacilityAttempt] = useState(0);
   const [facilityLoadError, setFacilityLoadError] = useState('');
-  const [bulkFinanceAssetPickerOpen, setBulkFinanceAssetPickerOpen] = useState(false);
+  const [facilityPickerIds, setFacilityPickerIds] = useState<string[] | null>(null);
   const [bulkFinanceAssetSearch, setBulkFinanceAssetSearch] = useState('');
   const [editingAssetId, setEditingAssetId] = useState<string | null>(null);
   const [isAssetModalOpen, setIsAssetModalOpen] = useState(false);
@@ -9335,7 +9335,7 @@ export default function AssetRegisterClient({
     const returnOrigin = assetModalReturnRef.current;
     assetModalReturnRef.current = null;
     setIsAssetModalOpen(false);
-    setBulkFinanceAssetPickerOpen(false);
+    setFacilityPickerIds(null);
     setBulkFinanceAssetSearch('');
     setBulkFinanceAssetIds([]);
     resetEditor();
@@ -9409,7 +9409,7 @@ export default function AssetRegisterClient({
     setAssetStatusError('');
     setIsSavingAssetStatus(false);
     setBulkFinanceAssetIds([asset.id]);
-    setBulkFinanceAssetPickerOpen(false);
+    setFacilityPickerIds(null);
     setBulkFinanceAssetSearch('');
     setManualAssetStep(photoUrl ? 4 : 2);
     setHasManualAssetKindSelection(true);
@@ -9537,7 +9537,7 @@ export default function AssetRegisterClient({
     setAssetDraft(buildDraftFromAsset(asset));
     setAssetStatusDraft(buildAssetStatusDraftFromAsset(asset));
     setBulkFinanceAssetIds([asset.id]);
-    setBulkFinanceAssetPickerOpen(false);
+    setFacilityPickerIds(null);
     setBulkFinanceAssetSearch('');
     setAssetSettingsTypeDraft(savedAssetTypeChoice(asset));
     setAssetSettingsUsageInput(formatAssetSettingsUsageInput(asset, usageMode));
@@ -9622,7 +9622,7 @@ export default function AssetRegisterClient({
       : null;
     if (returnOrigin) assetModalReturnRef.current = null;
     setIsAssetSettingsModalOpen(false);
-    setBulkFinanceAssetPickerOpen(false);
+    setFacilityPickerIds(null);
     setBulkFinanceAssetSearch('');
     setBulkFinanceAssetIds([]);
     setIsManualConversionConfirmOpen(false);
@@ -10140,7 +10140,7 @@ export default function AssetRegisterClient({
     setAssetStatusDraftWithSync(current=>({...current,financeStatus:nextStatus}));
     if (nextStatus !== 'yes') {
       setBulkFinanceAssetIds(editingAsset ? [editingAsset.id] : []);
-      setBulkFinanceAssetPickerOpen(false);
+      setFacilityPickerIds(null);
     }
   }
 
@@ -10151,14 +10151,15 @@ export default function AssetRegisterClient({
       return;
     }
     setBulkFinanceAssetIds(editingAsset ? [editingAsset.id] : []);
-    setBulkFinanceAssetPickerOpen(false);
+    setFacilityPickerIds(null);
   }
 
   function toggleBulkFinanceAsset(assetId: string) {
     if (assetId === editingAsset?.id) return;
-    setBulkFinanceAssetIds((current) => current.includes(assetId)
-      ? current.filter((id) => id !== assetId)
-      : [...current, assetId]);
+    setFacilityPickerIds(current => {
+      if (!current) return null;
+      return current.includes(assetId) ? current.filter(id => id !== assetId) : [...current, assetId];
+    });
   }
 
   function setAssetInsuranceStatus(nextStatus: AssetStatusChoice) {
@@ -18365,15 +18366,25 @@ export default function AssetRegisterClient({
                       }))}
                     facilityReady={Boolean(facility && bulkFinanceAssetIds.length >= 2)}
                     bulkFinanceControl={facilityAssetId && editingAsset ? (
-                      <div className={styles.bulkFinanceLinkCard}>
-                        <span>{facility ? bulkFinanceAssetIds.length + ' selected' : 'Group assets'}</span>
-                        <button type="button" className={styles.bulkFinanceChooseButton} disabled={!facility}
-                          onClick={() => { setBulkFinanceAssetSearch(''); setBulkFinanceAssetPickerOpen(true);}}>
-                          <strong>Choose assets</strong><AssetChooseIcon />
+                      <div className={financeLayout.facilityAssets} data-facility-assets
+                        data-state={!facility ? 'loading' : bulkFinanceAssetIds.length >= 2 ? 'complete' : 'partial'}>
+                        <div>
+                          <strong>Assets on this agreement</strong>
+                          {facility ? <>
+                            <ul aria-label="Included assets">
+                              {bulkFinanceAssetIds.map(id => <li key={id}>{assetsById.get(id)?.title || 'Asset outside this register'}</li>)}
+                            </ul>
+                            <p>{bulkFinanceAssetIds.length < 2
+                              ? 'This asset is included. Choose at least one more asset.'
+                              : `${bulkFinanceAssetIds.length} assets selected`}</p>
+                          </> : facilityLoadError
+                            ? <p role="alert">{facilityLoadError} <button type="button" onClick={() => setFacilityAttempt(n => n + 1)}>Retry</button></p>
+                            : <p role="status">Loading facility…</p>}
+                        </div>
+                        <button type="button" className={styles.primaryButton} disabled={!facility}
+                          onClick={() => { setBulkFinanceAssetSearch(''); setFacilityPickerIds(bulkFinanceAssetIds); }}>
+                          {bulkFinanceAssetIds.length >= 2 ? 'Edit selection' : 'Choose another asset'}
                         </button>
-                        {facility && bulkFinanceAssetIds.length < 2 && <small>Choose at least two assets.</small>}
-                        {!facility && (facilityLoadError ? <p role="alert">{facilityLoadError} <button type="button" onClick={()=>setFacilityAttempt(n=>n+1)}>Retry</button></p>
-                          : <p role="status">Loading facility…</p>)}
                       </div>
                     ) : null}
                     facilityBalanceControl={facility && <AssetNetAmountField explainBasis className={financeLayout.field} label="Facility balance"
@@ -20489,60 +20500,46 @@ export default function AssetRegisterClient({
         </div>
       ) : null}
 
-      {bulkFinanceAssetPickerOpen && editingAsset ? (
+      {facilityPickerIds && editingAsset ? (
         <div className={`${styles.modalOverlay} ${styles.bulkFinancePickerOverlay}`} data-website-overlay>
-          <div className={styles.modalBackdrop} data-website-overlay onClick={() => setBulkFinanceAssetPickerOpen(false)} />
-          <div className={`${financeLayout.groupPicker} ${styles.modalCard} ${styles.exportModal} ${styles.exportAssetPickerModal} ${styles.bulkFinanceAssetPickerModal} ${pickerStyles.modal}`} data-asset-choice-modal="true" role="dialog" aria-modal="true" aria-labelledby="bulk-finance-assets-title" aria-describedby="bulk-finance-assets-help">
-            <div className={`${styles.modalHeader} ${styles.exportModalHeader}`} data-asset-choice-header="true">
-              <div className={styles.modalHeaderText}>
-                <h3 id="bulk-finance-assets-title">Choose assets</h3>
-                <p id="bulk-finance-assets-help">Choose the assets covered by this finance agreement.</p>
-
-              </div>
-              <button type="button" className={styles.modalCloseButton} onClick={() => setBulkFinanceAssetPickerOpen(false)} aria-label="Close bulk finance asset picker" data-modal-close="true">
-                <CloseIcon className={styles.buttonIcon} />
+          <div className={`${styles.modalBackdrop} ${pickerStyles.overlay}`} data-website-overlay onClick={() => setFacilityPickerIds(null)} />
+          <SavedAssetPicker className={styles.modalCard}
+            titleId="bulk-finance-assets-title" title="Choose Saved Assets"
+            description="Select the assets on this finance agreement. The current asset is already included."
+            searchLabel="Search assets" search={bulkFinanceAssetSearch} onSearch={setBulkFinanceAssetSearch}
+            onCancel={() => setFacilityPickerIds(null)}
+            selectionActions={<>
+              <span aria-live="polite">{facilityPickerIds.length} selected</span>
+              <button type="button" disabled={!visibleBulkFinanceAssets.length}
+                onClick={() => setFacilityPickerIds([...new Set([...facilityPickerIds, ...visibleBulkFinanceAssets.map(asset => asset.id)])])}>
+                Select all shown
               </button>
-            </div>
-            <div className={pickerStyles.contents}>
-              <div className={pickerStyles.contents}>
-                <section className={pickerStyles.contents} aria-label="Choose assets for bulk finance">
-                  <div className={styles.pdfAssetDownloadToolbar} data-asset-choice-toolbar="true">
-                    <input
-                      className={styles.pdfAssetSearchInput}
-                      type="search"
-                      value={bulkFinanceAssetSearch}
-                      onChange={event => setBulkFinanceAssetSearch(event.target.value)}
-                      placeholder="Search assets..."
-                      aria-label="Search assets for bulk finance"
-                    />
-                    <div className={styles.pdfAssetDownloadToolbarActions}>
-                      <button type="button" className={styles.secondaryButton} onClick={() => setBulkFinanceAssetIds(Array.from(new Set([...bulkFinanceAssetIds, editingAsset.id, ...visibleBulkFinanceAssets.map((asset) => asset.id)])))}>Select all</button>
-                      <button type="button" className={styles.secondaryButton} onClick={() => setBulkFinanceAssetIds([editingAsset.id])} disabled={bulkFinanceAssetIds.length <= 1}>Clear</button>
-                    </div>
-                  </div>
-                  <div className={styles.pdfAssetDownloadList} data-asset-choice-list="true">
-                    {visibleBulkFinanceAssets.length ? visibleBulkFinanceAssets.map((asset) => {
-                      const selected = bulkFinanceAssetIdSet.has(asset.id);
-                      const required = asset.id === editingAsset.id;
-                      return (
-                        <label data-asset-choice-row="true" data-asset-choice-selected={selected} key={asset.id} className={`${styles.pdfAssetDownloadRow} ${selected ? styles.pdfAssetDownloadRowSelected : ''} ${required ? styles.bulkFinanceCurrentAsset : ''}`}>
-                          <input className={pickerStyles.checkbox} type="checkbox" checked={selected} onChange={() => toggleBulkFinanceAsset(asset.id)} disabled={required} />
-                          <span className={styles.pdfAssetDownloadCopy} data-asset-choice-copy="true">
-                            <strong>{asset.title}</strong>
-                            <small data-asset-choice-meta="true">{asset.serialNumber || assetKindLabel(asset)}</small>
-                          </span>
-                          <span data-asset-choice-value="true"><span className={`${pickerStyles.select} ${pickerStyles.multi}`}><i aria-hidden="true">{selected ? '✓' : ''}</i><strong>{required ? 'Included' : selected ? 'Selected' : 'Select'}</strong></span></span>
-                        </label>
-                      );
-                    }) : <div className={styles.pdfAssetDownloadEmpty}>No assets match your search.</div>}
-                  </div>
-                </section>
-                <div className={`${styles.formActions} ${styles.exportActions} ${styles.pdfAssetDownloadActions}`} data-asset-choice-footer="true">
-                  <button type="button" className={styles.primaryButton} data-asset-choice-action="primary" onClick={() => setBulkFinanceAssetPickerOpen(false)}>Done · {bulkFinanceAssetIds.length}</button>
-                </div>
-              </div>
-            </div>
-          </div>
+              {facilityPickerIds.length > 1 && <button type="button" onClick={() => setFacilityPickerIds([editingAsset.id])}>Clear selection</button>}
+            </>}
+            confirmAction={<button type="button" data-asset-choice-action="primary" onClick={() => {
+              setBulkFinanceAssetIds(facilityPickerIds);
+              setFacilityPickerIds(null);
+            }}>Done</button>}>
+            {visibleBulkFinanceAssets.length ? visibleBulkFinanceAssets.map(asset => {
+              const selected = facilityPickerIds.includes(asset.id);
+              const required = asset.id === editingAsset.id;
+              return (
+                <label data-asset-choice-row="true" data-asset-choice-selected={selected} key={asset.id}>
+                  <input className={pickerStyles.checkbox} type="checkbox" checked={selected}
+                    onChange={() => toggleBulkFinanceAsset(asset.id)} disabled={required} />
+                  <span data-asset-choice-copy="true">
+                    <strong>{asset.title}</strong>
+                    <small data-asset-choice-meta="true">{buildAssetMeta(asset)}</small>
+                    <AssetPickerDetail>{assetKindLabel(asset)} · {methodLabel(asset.selectedMethod)}</AssetPickerDetail>
+                    <AssetSerialNumber value={asset.serialNumber} />
+                  </span>
+                  <span data-asset-choice-value="true"><span className={`${pickerStyles.select} ${pickerStyles.multi}`}>
+                    <i aria-hidden="true">{selected ? '✓' : ''}</i><strong>{required ? 'Included' : selected ? 'Selected' : 'Select'}</strong>
+                  </span></span>
+                </label>
+              );
+            }) : <p className={pickerStyles.empty}>No assets match your search.</p>}
+          </SavedAssetPicker>
         </div>
       ) : null}
 

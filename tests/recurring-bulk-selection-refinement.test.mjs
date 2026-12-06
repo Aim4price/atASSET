@@ -29,7 +29,8 @@ test('recurring commitment uses concise copy and the shared saved-asset picker',
 });
 
 test('owner group finance exposes card-based multi-asset selection', () => {
-  assert.match(ownerRegister, /Choose assets for bulk finance/);
+  assert.match(ownerRegister, /<SavedAssetPicker[\s\S]*?titleId="bulk-finance-assets-title"/);
+  assert.match(read('app/fuel/fuel-client.tsx'), /<SavedAssetPicker[\s\S]*?titleId="fuel-slip-target-title"/);
   assert.match(ownerRegister, /facility:\{members:bulkFinanceAssetIds/);
   assert.match(ownerRegister, /setBulkFinanceAssetIds\(data\.members\)/);
 
