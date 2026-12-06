@@ -87,3 +87,13 @@
     grid-template-columns: minmax(0, 1fr) !important;
   }
 }
+
+.paperworkHub .grid > [data-manage-action='finance'] { --action-colour: #c68a37; --action-ink: #93601b; }
+.paperworkHub .grid > [data-manage-action='insurance'] { --action-colour: #4889cd; --action-ink: #27669f; }
+.paperworkHub .grid > [data-manage-action='license'] { --action-colour: #9675c8; --action-ink: #71509e; }
+.paperworkHub .grid > [data-manage-action='accounting'] { --action-colour: #359d93; --action-ink: #22736c; }
+.paperworkHub .grid > [data-manage-action] > svg {
+  background: var(--action-tint) !important;
+  border: 1px solid var(--action-border);
+  border-radius: .7rem;
+}

@@ -25,7 +25,7 @@ export default function PaperworkSectionOverview<T extends string>({kind, tiles,
   const needsDetail = tiles.filter(tile=>tile.state==='partial');
   const waiting = tiles.filter(tile=>tile.state==='deferred');
   // A started first-loss record is particularly important to finish before sharing.
-  const next = needsDetail.find(tile=>tile.title==='Terms and limits') ?? needsDetail[0];
+  const next = needsDetail.find(tile=>tile.title==='Cover terms') ?? needsDetail[0];
   const deferredText = waiting.length+' '+(waiting.length===1 ? 'section' : 'sections')+' to confirm';
   const stateLabels = {complete:'Complete',partial:'Needs detail',deferred:'To confirm',optional:'Optional',ready:''};
   return <div className={ui.financeOverview} {...{['data-'+prefix+'-overview']:true}}>

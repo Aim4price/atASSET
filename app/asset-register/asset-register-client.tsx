@@ -18318,6 +18318,7 @@ export default function AssetRegisterClient({
                         assetDraft.documents.filter(doc=>doc.category === normalizeAssetDocumentCategory('accounting')).length,
                       queuedDocuments: stagedDocuments.filter(doc=>paperworkDocumentMatches('accounting',doc)).length,
                     } : undefined}
+                    insuranceAssets={editingAsset && !desktopAccess ? assets : undefined}
                     insuranceOverview={!desktopAccess && assetStatusEditView === 'insurance' ? {
                       draft: !editingAsset,
                       statusRecorded: Boolean(editingAsset && readSpecsText(editingAsset,['insuranceStatus','insurance_status','insuredStatus','insured_status'])),

@@ -423,6 +423,8 @@ async function click(page, text) {
             return request.respond({status:503,contentType:'application/json',body:JSON.stringify({error:'Could not save cover terms.'})});
           }
           Object.assign(insuranceAnswers,patch);
+          const members=JSON.parse(request.postData()).membership;
+          if (members) insuranceAnswers.groupAssetIds=members.ids.join(',');
           if (patch.insuranceStatus) assets[0].specsJson.insuranceStatus=patch.insuranceStatus;
           insuranceVersion = String(Number(insuranceVersion)+1);
           return request.respond({contentType:'application/json',body:JSON.stringify({answers:insuranceAnswers,version:insuranceVersion})});
@@ -1207,7 +1209,18 @@ async function click(page, text) {
     await page.type('[aria-label="Sum insured"] input[inputmode=decimal]','0');
     await returnToOverview(page,'insurance');
     assert.equal(insuranceAnswers.scheduledAmount,'0');
-    await chooseListing('Under a group');
+    await openSectionTile(page,'Policy schedule','insurance');
+    await page.click('button[aria-label^="How is it listed? —"]');
+    await click(page,'Listed together with other assets');
+    await click(page,'Save choice');
+    await click(page,'Choose assets');
+    const groupPicker='[role=dialog][aria-labelledby="insurance-schedule-assets"]';
+    assert.ok(await page.$(groupPicker+' input[type=checkbox]:checked:disabled'));
+    await page.type(groupPicker+' input[aria-label="Search assets"]','Vehicle 02');
+    await page.click(groupPicker+' input[type=checkbox]:enabled');
+    await click(page,'Use selection');
+    await returnToOverview(page,'insurance');
+    assert.equal(insuranceAnswers.groupAssetIds,'1,2');
     assert.ok((await tileNames()).includes('Group cover'));
     assert.ok(!(await tileNames()).includes('Sum insured'));
     await openSectionTile(page,'Group cover','insurance');
@@ -1225,17 +1238,28 @@ async function click(page, text) {
       await page.click('button[aria-label^="'+label+' —"]');
       await page.click('[role=group][aria-label="'+label+'"] button[title="'+choice+'"]');
     }
-    const level='Agricultural motor cover level', basis='Agricultural motor limit basis';
+    const level='Agricultural motor cover level', basis='What limit does the schedule show for this cover?';
     await chooseAgriculturalDetail(level,'Comprehensive');
-    await chooseAgriculturalDetail(basis,'First loss');
+    await click(page,'Save choice');
+    await page.waitForSelector('[data-insurance-overview]');
+    await openSectionTile(page,'Policy terms & limits','insurance');
+    const valuation='How does your policy value this asset?';
+    await chooseAgriculturalDetail(valuation,'Market value');
+    await click(page,'Use choice');
     await returnToOverview(page,'insurance');
-    assert.equal(await page.$eval('[data-insurance-section="Terms and limits"]',el=>el.dataset.state),'partial');
-    await openSectionTile(page,'Terms and limits','insurance');
-    const limitDialog='[role=dialog]:has(> footer button[type=submit][form])';
+    assert.equal(insuranceAnswers.basis,'Market value');
+    const limitDialog='[role=dialog]:has(> footer button[data-cover-terms-save])';
+    async function openCoverLimit() {
+      await openSectionTile(page,'Cover terms','insurance');
+      await page.click(limitDialog+' details:first-of-type summary');
+    }
     async function saveCoverToOverview() {
       await page.click('[data-cover-terms-save]');
       await page.waitForSelector('[data-insurance-overview]');
     }
+    await openCoverLimit();
+    assert.match(await page.$eval(limitDialog,el=>el.textContent),/Valuation basis · Market value/);
+    await chooseAgriculturalDetail(basis,'First loss');
     const amountInput=limitDialog+' input[name="limit"]';
     const percentInput=limitDialog+' input[name="percent"]';
     await page.waitForSelector(amountInput,{visible:true});
@@ -1270,8 +1294,7 @@ async function click(page, text) {
     await saveCoverToOverview();
     assert.deepEqual(JSON.parse(insuranceAnswers.coverTerms),[{cover:'Agricultural motor',basis:'First loss',percent:'12.5'}]);
     await page.setViewport({width:1920,height:1080});
-    await openSectionTile(page,'Policy schedule','insurance');
-    await click(page,'12.5%');
+    await openCoverLimit();
     assert.equal(await page.$eval(percentInput,el=>el.value),'12.5');
     assert.equal(await page.$(amountInput),null);
     await click(page,'Add a rand amount too');
@@ -1281,39 +1304,31 @@ async function click(page, text) {
     assert.equal(insuranceAnswers.agriculturalMotorLevel,'Comprehensive');
     assert.deepEqual(JSON.parse(insuranceAnswers.coverTerms),[{cover:'Agricultural motor',basis:'First loss',percent:'12.5',limit:'50000'}]);
     await openPaperwork('insurance');
-    await openSectionTile(page,'Policy schedule','insurance');
-    await page.waitForSelector('button[aria-label="'+basis+' — First loss"]');
-    await click(page,'R 50');
+    await openCoverLimit();
     assert.equal(await page.$eval(amountInput,el=>el.value),'50 000');
     assert.equal(await page.$eval(percentInput,el=>el.value),'12.5');
-    await page.click(limitDialog+' details:has(input[name="declared"]) summary');
-    await page.type(limitDialog+' input[name="declared"]','75000');
-    await page.click(limitDialog+' [data-modal-close]');
+    await page.type(limitDialog+' input[name="declared"]','60000');
     await chooseAgriculturalDetail(basis,'Full value');
     await click(page,'Keep existing limit');
-    await click(page,'R 50');
-    await page.click(limitDialog+' details:has(input[name="declared"]) summary');
-    await page.type(limitDialog+' input[name="declared"]','60000');
     await saveCoverToOverview();
     assert.deepEqual(JSON.parse(insuranceAnswers.coverTerms),[{cover:'Agricultural motor',basis:'Full value',percent:'12.5',limit:'50000',declared:'60000'}]);
-    await openPaperwork('insurance');
-    await openSectionTile(page,'Policy schedule','insurance');
-    await chooseAgriculturalDetail(basis,'First loss');
+    await openCoverLimit();
+    await chooseAgriculturalDetail(basis,'No separate limit shown');
     await click(page,'Clear existing limit');
+    await saveCoverToOverview();
+    assert.deepEqual(JSON.parse(insuranceAnswers.coverTerms),[{cover:'Agricultural motor',basis:'No separate limit shown'}]);
+    await openSectionTile(page,'Policy schedule','insurance');
     await chooseAgriculturalDetail(level,'Third party only');
-    assert.equal(await page.$('button[aria-label^="Agricultural motor limit basis"]'),null);
-    await returnToOverview(page,'insurance');
+    await click(page,'Save choice');
+    await page.waitForSelector('[data-insurance-overview]');
     assert.ok(!(await tileNames()).includes('Sum insured'),'Liability-only cover omits asset value');
-    await openSectionTile(page,'Terms and limits','insurance');
+    await openSectionTile(page,'Policy terms & limits','insurance');
     await financeInput('Liability limit');
-    await click(page,'Edit Agricultural motor terms');
-    const termDialog='[role=dialog]:has(> footer button[type=submit][form])';
-    await page.waitForSelector(termDialog+' summary');
-    assert.deepEqual(await page.$$eval(termDialog+' summary strong',nodes=>nodes.map(el=>el.textContent)),
-      ['Where and when the limit applies','Wording and excess','Schedule dates']);
-    assert.equal(await page.$(termDialog+' input[name="declared"]'),null);
-    await page.click(termDialog+' details:has(textarea[name="wording"]) summary');
-    await page.type(termDialog+' textarea[name="wording"]','Test wording');
+    await returnToOverview(page,'insurance');
+    await openSectionTile(page,'Cover terms','insurance');
+    assert.equal(await page.$(limitDialog+' input[name="declared"]'),null);
+    await page.click(limitDialog+' details:has(textarea[name="wording"]) summary');
+    await page.type(limitDialog+' textarea[name="wording"]','Test wording');
     await saveCoverToOverview();
     assert.deepEqual(JSON.parse(insuranceAnswers.coverTerms),[{cover:'Agricultural motor',wording:'Test wording'}]);
     await openPaperwork('insurance');
