@@ -688,6 +688,10 @@ async function click(page, text) {
     await openSectionTile(page,'Shared facility');
     await checkPaperworkScroll(page,financeDialog);
     assert.equal(await page.$$eval('[data-facility-assets] svg', nodes => nodes.length), 0);
+    const [panel, balance, statement] = await page.$$eval('[aria-label="Shared facility"] > :is(div, label)', fields =>
+      fields.map(field => { const {width, y} = field.getBoundingClientRect(); return {width, y}; }));
+    assert.ok(Math.abs(balance.y - statement.y) < 2 && balance.y > panel.y);
+    assert.ok(Math.abs(balance.width - statement.width) < 2 && balance.width > panel.width * .47);
     await click(page,'Choose another asset');
     const groupDialog = '[aria-labelledby="bulk-finance-assets-title"]';
     await page.waitForSelector(groupDialog+' [data-asset-choice-row]');

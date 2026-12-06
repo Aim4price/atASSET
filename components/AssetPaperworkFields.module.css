@@ -68,7 +68,7 @@
 }
 
 @container (min-width: 48rem) {
-  .fields:has(> .field:nth-child(3)):not(:has(> .field:nth-child(4))) {
+  .fields:has(> .field:nth-child(3)):not(:has(> .field:nth-child(4), > .facilityAssets)) {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }

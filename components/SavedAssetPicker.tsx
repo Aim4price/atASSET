@@ -36,6 +36,18 @@ export default function SavedAssetPicker({
           event.stopPropagation();
           event.preventDefault();
           onCancel();
+          return;
+        }
+        if (event.key !== 'Tab') return;
+        const controls = event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled)');
+        const first = controls[0];
+        const last = controls[controls.length - 1];
+        if (event.shiftKey && (event.target === first || event.target === heading.current)) {
+          event.preventDefault();
+          last?.focus();
+        } else if (!event.shiftKey && event.target === last) {
+          event.preventDefault();
+          first?.focus();
         }
       }}>
       <div data-asset-choice-header="true">
