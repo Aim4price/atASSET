@@ -284,6 +284,13 @@ export function actionFields(section:PaperworkSection,action:string):string[] {
   if(section==='license' && action==='licence')return fields.flat().map(f=>f.key);
   return section==='insurance' && action==='cover' ? fields.flat().map(f=>f.key).filter(key=>key!=='groupLimit') : [];
 }
+export function parseLicenceDocumentIds(value:unknown):string[] {
+  if (!Array.isArray(value) || value.some(id=>typeof id!=='string' || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id))) {
+    throw new Error('Choose valid licence documents.');
+  }
+  return [...new Set(value.map(id=>id.toLowerCase()))];
+}
+
 export function documentForAudience(audience:Audience,category:string,type:string|null) {
   if(audience==='Owner' || audience==='Dealer')return true;
   if(audience==='Accountant')return category==='tax-accounting'||type==='invoice-proof-of-purchase';

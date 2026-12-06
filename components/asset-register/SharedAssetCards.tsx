@@ -47,6 +47,7 @@ export type AudienceCardDetails = {
   accounting?: {row:ReportRow;needsBooks:boolean};
   photoCategory?: string;
   editorSubtitle?: string;
+  licenceDocumentCount?: number;
   summary: string;
   position?:string;
   pledge?:string;
@@ -176,7 +177,8 @@ export default function SharedAssetCards({
     const finance = roleAccess?.audience==='Financier' && !!audienceCard;
     const accounting=audienceCard?.accounting;
     const assetActions=audienceCard?.actions ?? roleAccess?.actions ?? [];
-    const canManage=!accounting || assetActions.length>0;
+    const licensing = roleAccess?.audience==='Licence renewal partner';
+    const canManage=(!accounting && !licensing) || assetActions.length>0;
     const canEdit=Boolean(shareToken && item.assetId && !roleAccess?.readOnly);
     const editFact=(editor:FactEditor,button:HTMLButtonElement)=>{trigger.current=button;void openManage(index,editor);};
     const accountingFacts=(purchase:boolean)=>accounting && <AccountantAssetFacts row={accounting.row} purchase={purchase}
@@ -332,7 +334,7 @@ export default function SharedAssetCards({
                   endpoint={`/api/asset-share-links/${enquiry?.token}/assets/${item.assetId}`} sourceId={`${enquiry?.token}:${item.assetId}`} externalShare={enquiry && item.assetId ? {token:enquiry.token,assetId:item.assetId}:undefined} directUpdates={enquiry?.access==='owner'||enquiry?.permissions.directUpdates} onSaved={()=>router.refresh()}/>
               </>}
             >
-              {roleAccess && shareToken && item.assetId && (accounting || roleAccess.showFiles || assetActions.includes('upload')) && <SharedAssetDocuments key={shareToken+item.assetId}
+              {roleAccess && shareToken && item.assetId && (accounting || (licensing ? Boolean(audienceCard?.licenceDocumentCount) : roleAccess.showFiles) || assetActions.includes('upload')) && <SharedAssetDocuments key={shareToken+item.assetId}
                 assetId={item.assetId} title={item.title} endpoint={`/api/asset-share-links/${shareToken}/assets/${item.assetId}/documents`}
                 audience={roleAccess.audience} canDownload={roleAccess.canDownload} canView canAdd={assetActions.includes('upload') && !roleAccess.readOnly}
                 guestReturnTo={guestReturnTo}/>}
@@ -355,7 +357,7 @@ export default function SharedAssetCards({
     trigger.current?.focus({preventScroll:true});
   }
   const uploadInManage = !roleAccess?.readOnly && (['Licence renewal partner','Financier','Accountant'].includes(roleAccess?.audience ?? ''));
-  const roleActions = asset && audienceCards && roleAccess && shareToken && asset.assetId && <RoleAssetActions token={shareToken} id={asset.assetId} title={asset.title} assetSubtitle={audienceCards[managed!]?.editorSubtitle || managedDetails} direct={directEditor} onDirectClose={directEditor ? closeManage : undefined} onDialogChange={directEditor ? undefined : setManageSuspended} {...roleAccess} canUploadDocuments={(audienceCards[managed!]?.actions ?? roleAccess.actions).includes('upload') && !roleAccess.readOnly} actions={audienceCards[managed!]?.actions ?? roleAccess.actions} guestReturnTo={guestReturnTo}/>;
+  const roleActions = asset && audienceCards && roleAccess && shareToken && asset.assetId && <RoleAssetActions token={shareToken} id={asset.assetId} title={asset.title} assetSubtitle={audienceCards[managed!]?.editorSubtitle || managedDetails} direct={directEditor} onDirectClose={directEditor ? closeManage : undefined} onDialogChange={directEditor ? undefined : setManageSuspended} {...roleAccess} licenceDocumentCount={audienceCards[managed!]?.licenceDocumentCount} canUploadDocuments={(audienceCards[managed!]?.actions ?? roleAccess.actions).includes('upload') && !roleAccess.readOnly} actions={audienceCards[managed!]?.actions ?? roleAccess.actions} guestReturnTo={guestReturnTo}/>;
   return (
     <>
 

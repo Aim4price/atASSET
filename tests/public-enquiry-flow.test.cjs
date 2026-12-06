@@ -16,6 +16,7 @@ function load(file, mocks = {}) {
     roleComponents['../../lib/public-site-url'] = loadTs('lib/public-site-url.ts');
     roleComponents['../../lib/register-paperwork'] = loadTs('lib/register-paperwork.ts');
     roleComponents['../asset-register/SpecialistPermissionPicker'] = load('components/asset-register/SpecialistPermissionPicker.tsx', {
+      './LicenceDocumentSelection':load('components/asset-register/LicenceDocumentSelection.tsx').default,
       '../../lib/register-paperwork':roleComponents['../../lib/register-paperwork'],
       '../DealerMaintenanceAccessSettings':mocks['../DealerMaintenanceAccessSettings'],
     }).default;

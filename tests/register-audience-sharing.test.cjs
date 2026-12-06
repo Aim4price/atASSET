@@ -180,11 +180,11 @@ test('both share creation routes bind the intended audience and internal account
 
 test('shared report endpoint fixes the audience and enforces membership, downloads and revocation',async()=>{
   const root='../../../../../lib/';
-  let lead,access='active',revokeDuringExport=false;
+  let lead,recipientProfile,access='active',revokeDuringExport=false;
   const records=[];
   const handler=load('app/api/asset-share-links/[token]/audience-report/route.ts',{
     [root+'guest-leads']:{readLeadPage:async()=>lead},
-    [root+'external-lead-access']:{externalLeadAccess:async()=>({user:access==='sign-in'?null:{id:'recipient'},access})},
+    [root+'external-lead-access']:{externalLeadAccess:async()=>({user:access==='sign-in'?null:{id:'recipient'},access,recipientProfile})},
     [root+'trusted-request-origin']:{isTrustedRequestOrigin:()=>true},
     [root+'register-audience-data']:{buildAudienceReport:async(owner,ids,audience,date)=>{records.push({ids,audience});return {audience,date,rows:[],summary:[]}}},
     [root+'register-audience-export']:{audienceExport:async()=>{if(revokeDuringExport)lead=null;return new Response('export')}}
@@ -200,6 +200,12 @@ test('shared report endpoint fixes the audience and enforces membership, downloa
     assert.equal((await call({ids:['unshared']})).status,403);
     for(const format of ['pdf','xlsx'])assert.equal((await call({format})).status,403);
     lead.details.downloadReports=true;
+    if (audience==='Licence renewal partner') {
+      recipientProfile={accountType:'insurance',accountSubtype:''};
+      assert.equal((await call()).status,403);
+      assert.equal((await call({format:'xlsx'})).status,403);
+      recipientProfile=undefined;
+    }
     assert.equal((await call({format:'pdf',summary:true,expectedSummary:[{Metric:'stale'}]})).status,409);
     assert.equal((await call({format:'xlsx'})).status,200);
     lead.details.accessMode='signed-in';

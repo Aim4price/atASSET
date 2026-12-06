@@ -11,11 +11,11 @@ import account from '../../app/account/page.module.css';
 type Props = {
   title:string; subtitle?:string; assetId:string; endpoint:string;
   accounting?:{action:string;field?:string}; finance?:{action:string;field?:string};
-  canUploadDocuments:boolean; canDownload:boolean;
+  licenceDocumentCount?:number; canUploadDocuments:boolean; canDownload:boolean;
   onDialogChange?:(open:boolean)=>void; onClose:(saved:boolean)=>void;
 };
 
-export default function SharedPaperworkDialog({title,subtitle,assetId,endpoint,finance,accounting,canUploadDocuments,canDownload,onDialogChange,onClose}:Props) {
+export default function SharedPaperworkDialog({title,subtitle,assetId,endpoint,finance,accounting,licenceDocumentCount=0,canUploadDocuments,canDownload,onDialogChange,onClose}:Props) {
   const exit = useRef<(()=>void)|null>(null);
   const saved = useRef(false);
   const [busy,setBusy] = useState(false);
@@ -29,8 +29,11 @@ export default function SharedPaperworkDialog({title,subtitle,assetId,endpoint,f
 
   const section = accounting ? 'accounting' : finance ? 'finance' : 'license';
   const name = section==='license' ? 'licence' : section;
-  const documents = canUploadDocuments && <SharedPaperworkDocuments section={section} assetId={assetId} assetTitle={title}
-    endpoint={endpoint+'/documents'} specialist canView allowDownload={canDownload}/>;
+  const [documentCount,setDocumentCount] = useState(licenceDocumentCount);
+  const licenceOverview = section==='license' ? {documents:documentCount,queuedDocuments:0,draft:false} : undefined;
+  const documents = (canUploadDocuments || (section==='license' && licenceDocumentCount>0)) && <SharedPaperworkDocuments section={section} assetId={assetId} assetTitle={title}
+    endpoint={endpoint+'/documents'} specialist canView canUpload={canUploadDocuments} allowDownload={canDownload}
+    onDocumentCount={section==='license' ? setDocumentCount : undefined} onUploaded={()=>{saved.current=true;}}/>;
   return <div className={styles.modalOverlay} data-website-overlay data-account-asset-modal>
     <div className={styles.modalBackdrop} data-website-overlay onClick={close}/>
     <section ref={dialog} tabIndex={-1} role="dialog" aria-modal="true" aria-label={'Update '+name+' details'}
@@ -46,7 +49,7 @@ export default function SharedPaperworkDialog({title,subtitle,assetId,endpoint,f
         <form className={`${styles.modalForm} ${styles.manualAssetForm} ${styles.manualStepForm}`} onSubmit={e=>e.preventDefault()}>
           <SharedPaperworkFields section={section} sharedRecord={{finance,accounting,endpoint:endpoint+'/role-paperwork?action='+encodeURIComponent(accounting?.action ?? finance?.action ?? 'licence'),
             setSaving:setBusy,returnToPaperwork:()=>onClose(saved.current),onPersisted:()=>{saved.current=true;}}}
-            documentControls={{[section]:documents}} exitRef={exit} isSavingAssetStatus={busy} footerHost={footer}/>
+            licenceOverview={licenceOverview} documentControls={{[section]:documents}} exitRef={exit} isSavingAssetStatus={busy} footerHost={footer}/>
         </form>
       </div>
       <div className={styles.assetUpdateFooter}>

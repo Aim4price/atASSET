@@ -21,7 +21,7 @@ import styles from '../app/asset-register/page.module.css';
 const licenceCards = {
   assetIdentity: {icon:'updateDetails', description:'Edit asset identity.'},
   yearModel: {icon:'yearModel', description:'Edit the model year.'},
-  licence: {icon:'details', description:'Set status and expiry.'},
+  licence: {icon:'details', description:'Edit licence paperwork.'},
   history: {icon:'history', description:'See past changes.'},
   upload: {icon:'documents', description:'Attach licence files.'},
   serialNumber: {icon:'serialNumber', description:'Edit the identifier.'},
@@ -56,8 +56,8 @@ function SpecialistActionCard({card,label,onClick}: {
   </button>;
 }
 
-export default function RoleAssetActions({token,id,title,assetSubtitle,onDialogChange,direct,onDirectClose,audience,actions,contact,guestReturnTo,canUploadDocuments=false,canDownload=false}:{
-  direct?:FactEditor;onDirectClose?:()=>void;token:string;id:string;title:string;assetSubtitle?:string;onDialogChange?:(open:boolean)=>void;audience:Audience;actions:string[];canUploadDocuments?:boolean;canDownload?:boolean;contact?:string;guestReturnTo?:string;
+export default function RoleAssetActions({token,id,title,assetSubtitle,onDialogChange,direct,onDirectClose,audience,actions,contact,guestReturnTo,licenceDocumentCount,canUploadDocuments=false,canDownload=false}:{
+  direct?:FactEditor;onDirectClose?:()=>void;token:string;id:string;title:string;assetSubtitle?:string;onDialogChange?:(open:boolean)=>void;audience:Audience;actions:string[];licenceDocumentCount?:number;canUploadDocuments?:boolean;canDownload?:boolean;contact?:string;guestReturnTo?:string;
 }) {
   const [view,setView]=useState(direct ? (guestReturnTo ? 'sign-in' : direct.action) : '');
   const [history,setHistory]=useState<{id:string;recorded_at:string;name:string;answers:Record<string,string>}[]>([]);
@@ -125,7 +125,7 @@ export default function RoleAssetActions({token,id,title,assetSubtitle,onDialogC
     {(isLicence || isFinance) && view==='addPhotos' && actions.includes(view) && <SharedAssetContributionDialog
       kind="photos" endpoint={endpoint+(isFinance ? '/photos?specialist=1' : '/photos?licence=1')} assetTitle={title} onClose={close}/>}
     {section==='license' && view==='licence' && actions.includes(view) && <SharedPaperworkDialog title={title} subtitle={assetSubtitle}
-      assetId={id} endpoint={endpoint} canUploadDocuments={canUploadDocuments} canDownload={canDownload} onDialogChange={onDialogChange}
+      assetId={id} endpoint={endpoint} licenceDocumentCount={licenceDocumentCount} canUploadDocuments={canUploadDocuments} canDownload={canDownload} onDialogChange={onDialogChange}
       onClose={saved=>{close();if(saved)router.refresh();}}/>}
     {isAccounting && ['classify','books','dispose'].includes(view) && actions.includes(view) && <SharedPaperworkDialog
       title={title} subtitle={assetSubtitle} assetId={id} endpoint={endpoint} accounting={{action:view,field:direct?.paperworkKey}}

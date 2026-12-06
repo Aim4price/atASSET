@@ -435,3 +435,14 @@
 /* Anchor the bulk toggle to the bottom of the reports column for every recipient. */
 .permissionGroup:last-child { display: flex; flex-direction: column; }
 .permissionGroup .permissionToolbar { margin-top: auto; padding-top: .5rem; }
+
+.licenceDocuments {
+  margin-top: 1rem;
+  border-top: 1px solid var(--app-border, #d8e4df);
+  padding-top: .8rem;
+}
+.licenceDocuments summary { cursor: pointer; font-weight: 650; }
+.licenceDocuments summary span { margin-inline-start: .5rem; color: var(--app-text-muted, #536c64); font-size: .85em; }
+.licenceDocumentList { display: grid; gap: .4rem; border: 0; padding: 0; margin: .75rem 0 0; }
+.licenceDocumentList legend { padding: 0 0 .4rem; }
+.licenceDocumentList label { overflow-wrap: anywhere; }

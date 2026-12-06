@@ -1,5 +1,5 @@
 import {currentSourceAssets} from './received-grants';
-import { licenceShareActions, specialistActions, audiences, type Audience } from './register-paperwork';
+import { licenceShareActions, parseLicenceDocumentIds, specialistActions, audiences, type Audience } from './register-paperwork';
 import { EMPTY_EXTERNAL_PERMISSIONS } from './external-share-permissions';
 import { ensureSharingFoundation, recordDeliveredAssets, recordSharingUsage } from './sharing-foundation';
 import { assetLinkPermissions, normalizeExternalPermissions, type ExternalSharePermissions } from './external-share-permissions';
@@ -32,7 +32,9 @@ export function validateLeadDetails(input:Record<string,unknown>):LeadDetails{
  if(audience==='Financier' && input.includeFinanceFigures===false && roleActions.includes('balance'))
    throw Error('Enable finance figures to record a balance or quote.');
  const registerName=typeof input.registerName==='string' ? input.registerName.trim().slice(0,200) : '';
- const details={...(input.hasOpeningMessage===true ? {hasOpeningMessage:true} : {}),...(audience?{audience,...(registerName ? {registerName} : {}),roleActions,...(audience==='Financier' ? {includeFinanceFigures:input.includeFinanceFigures===true || roleActions.includes('balance')} : {}),includeGroupFigures:input.includeGroupFigures===true,downloadReports:input.downloadReports===true}:{}),...(ownerApproval?{accessMode:input.accessMode as 'owner-approval'|'signed-in'}:{}),recipientName:businessText(input.recipientName),recipientEmail:businessText(input.recipientEmail)?businessEmail(input.recipientEmail):'',recipientWhatsApp:businessText(input.recipientWhatsApp).replace(/[\s()-]/g,''),allowSubmissions:input.allowSubmissions===true,request:String(input.request||'').trim(),replyName:businessText(input.replyName),replyEmail:businessEmail(input.replyEmail),replyPhone:businessText(input.replyPhone),allowReply:input.allowReply===true};
+ const selectedDocuments = audience==='Licence renewal partner' && input.documentIds!==undefined
+   ? {documentIds:parseLicenceDocumentIds(input.documentIds)} : {};
+ const details={...selectedDocuments,...(input.hasOpeningMessage===true ? {hasOpeningMessage:true} : {}),...(audience?{audience,...(registerName ? {registerName} : {}),roleActions,...(audience==='Financier' ? {includeFinanceFigures:input.includeFinanceFigures===true || roleActions.includes('balance')} : {}),includeGroupFigures:input.includeGroupFigures===true,downloadReports:input.downloadReports===true}:{}),...(ownerApproval?{accessMode:input.accessMode as 'owner-approval'|'signed-in'}:{}),recipientName:businessText(input.recipientName),recipientEmail:businessText(input.recipientEmail)?businessEmail(input.recipientEmail):'',recipientWhatsApp:businessText(input.recipientWhatsApp).replace(/[\s()-]/g,''),allowSubmissions:input.allowSubmissions===true,request:String(input.request||'').trim(),replyName:businessText(input.replyName),replyEmail:businessEmail(input.replyEmail),replyPhone:businessText(input.replyPhone),allowReply:input.allowReply===true};
  if(!details.request||details.request.length>3000||!details.replyName||details.replyName.length>150||details.recipientName.length>200||details.replyPhone.length>40)throw new Error('Enter your request, name and valid contact details.');
  if(!ownerApproval&&!details.recipientEmail&&!details.recipientWhatsApp)throw new Error('Enter a recipient email or confirmed WhatsApp number.');
  if(details.recipientWhatsApp&&!/^\+[1-9]\d{7,14}$/.test(details.recipientWhatsApp))throw new Error('Enter the confirmed WhatsApp number with country code, for example +27821234567.');
@@ -65,6 +67,10 @@ export async function createGuestLead(ownerId:string,idsInput:unknown,includePho
  reports.forEach(sharedReportContentType);
  const assets=await getAssetRegisterItemsByRefs(ids.map(assetId=>({userId:ownerId,assetId})),true);
  if(assets.length!==ids.length)throw new Error('This account does not own all the selected assets.');
+ if(safe.documentIds?.length) {
+   const {validateLicenceDocumentSelection}=await import('./register-share-documents');
+   await validateLicenceDocumentSelection(ownerId,ids,safe.documentIds,assets);
+ }
  await ensureGuestLeadSchema();await ensureSharingFoundation();const passwordHash=password===undefined?null:await hashAssetSharePassword(password);const db=await getDb().connect(),token=randomBytes(32).toString('base64url');
  try{await db.query('BEGIN');
  if (safe.recipientEmail || recipientId) {
