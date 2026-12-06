@@ -4211,18 +4211,27 @@ function toRoundedNumber(value: number | null): number | null {
 
 /** Append under the caller's transaction so concurrent contributions never replace photos. */
 export async function appendSharedAssetPhotos(client: import('pg').PoolClient, userId: string, assetId: string, urls: string[]) {
-  const schema = await getAssetRegisterSchema();
-  const result = await client.query(`SELECT ${buildSelectList(schema)} FROM asset_register_items WHERE user_id=$1 AND id=$2 FOR UPDATE`,[userId,assetId]);
-  if (!result.rows[0]) throw new Error('This asset is no longer available.');
-  const asset = mapAssetRegisterRow(result.rows[0]);
-  const photos = Array.from(new Set([...asset.photos,...urls]));
+  const asset = await readSharedPhotoAsset(client, userId, assetId, true);
+  const photos = Array.from(new Set([...asset.photos, ...urls]));
   if (photos.length > 12) throw new Error('This asset can have up to 12 photos.');
+  if (urls.length) await saveSharedPhotoList(client, userId, assetId, photos);
+  return {...asset, photos};
+}
+
+export async function readSharedPhotoAsset(client: import('pg').PoolClient, userId: string, assetId: string, forUpdate: boolean) {
+  const schema = await getAssetRegisterSchema();
+  const result = await client.query(`SELECT ${buildSelectList(schema)} FROM asset_register_items WHERE user_id=$1 AND id=$2 FOR ${forUpdate ? 'UPDATE' : 'SHARE'}`,[userId,assetId]);
+  if (!result.rows[0]) throw new Error('This asset is no longer available.');
+  return mapAssetRegisterRow(result.rows[0]);
+}
+
+export async function saveSharedPhotoList(client: import('pg').PoolClient, userId: string, assetId: string, photos: string[]) {
+  const schema = await getAssetRegisterSchema();
   const fields: SqlField[] = [];
   pushPhotoField(fields,schema,photos);
   pushField(fields,schema,['updated_at','modified_at','updatedon'],new Date());
   const update = buildUpdateSetClause(fields);
   await client.query(`UPDATE asset_register_items SET ${update.clause} WHERE user_id=$1 AND id=$2`,[userId,assetId,...update.values]);
-  return {...asset,photos};
 }
 
 /** Restricted shared edits use the same normalization and stale-valuation rules as owner edits. */

@@ -273,7 +273,8 @@ export async function buildAudienceReport(owner:string,ids:string[],audience:Aud
       audienceSummary(roleByTopic[topic.name],topic.rows,date).map(row=>({...row,Section:topic.name})));
     return {audience,date,rows,businessName,documents,topics,summary:[...overview,...topicMetrics,...summary.filter(row=>row.Section!=='Values')]};
   }
-  const photoCategories = audience === 'Financier' && scope && !historical
+  const sharePhotoCategory = audience === 'Financier' || (audience === 'Licence renewal partner' && scope?.roleActions?.includes('addPhotos'));
+  const photoCategories = sharePhotoCategory && scope && !historical
     ? Object.fromEntries(assets.map(asset => [asset.id, assetPhotoCategory(asset)]))
     : undefined;
   return {audience,date,rows,businessName,documents,facilitiesByAsset,photoCategories,summary:audience==='Financier' ? financeSummaryRows(rows,date,facilities,scope?.includeFinanceFigures!==false) : audience==='Insurer' || audience==='Accountant' ? recordSummaryRows(audience,summary,rows) : summary};

@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import AssetDetailIcon from '../asset-register/AssetDetailIcon';
+import cardLayout from '../asset-register/AssetCardDetails.module.css';
 import financeLayout from "./FinanceDetails.module.css";
 import assetStyles from "../../app/asset-register/page.module.css";
 import styles from "../../app/leads/page.module.css";
@@ -40,6 +42,7 @@ export default function LeadAssetDetails({
   photoIndex,
   familyLabel = "Asset",
   ownerEmptyPhoto = false,
+  showPhotoCategory = false,
   onUploadPhotos,
   onPhotoIndexChange,
   onOpenPhoto,
@@ -55,6 +58,7 @@ export default function LeadAssetDetails({
   photoIndex: number;
   familyLabel?: string;
   ownerEmptyPhoto?: boolean;
+  showPhotoCategory?: boolean;
   onUploadPhotos?: (button: HTMLButtonElement) => void;
   onPhotoIndexChange: (index: number) => void;
   onOpenPhoto: (index: number) => void;
@@ -127,16 +131,17 @@ export default function LeadAssetDetails({
               aria-label={showOwnerPlaceholder ? `No shared photos for ${title}. ${familyLabel}` : undefined}
               className={`${assetStyles.previewPlaceholder} ${showOwnerPlaceholder ? financeLayout.ownerPlaceholder : styles.leadPreviewPlaceholder}`}
             >
+              {showPhotoCategory && <AssetDetailIcon kind="cube" className={cardLayout.emptyPhotoCube}/>}
               <div className={assetStyles.previewPlaceholderBadges}>
                 <span
                   className={`${assetStyles.badge} ${assetStyles.badgeNeutral} ${assetStyles.previewPlaceholderBadge}`}
                 >
-                  {showOwnerPlaceholder ? "No shared photos" : familyLabel}
+                  {showOwnerPlaceholder && !showPhotoCategory ? "No shared photos" : familyLabel}
                 </span>
               </div>
             </div>
           )}
-          {showOwnerPlaceholder && onUploadPhotos && (
+          {(showOwnerPlaceholder || showPhotoCategory) && onUploadPhotos && (
             <button type="button" className={assetStyles.previewUploadPill}
               onClick={event => onUploadPhotos(event.currentTarget)}>
               <span aria-hidden="true">＋</span> Upload photos

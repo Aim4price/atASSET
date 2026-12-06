@@ -7,7 +7,7 @@ import { ensureDealerMaintenanceTrackerTables } from './dealer-maintenance-track
 import { requireLiveSharedAsset, lockLiveSharedAsset } from './live-shared-asset-access';
 import { ExternalLeadAccessError } from './external-lead-access';
 import { ensurePartnerAccessTables, getAssetLeadForPartner } from './partner-access';
-import { appendSharedAssetPhotos } from './asset-register-db';
+import { appendSharedAssetPhotos, readSharedPhotoAsset } from './asset-register-db';
 import { createAssetRegisterUpload, ALLOWED_ASSET_REGISTER_IMAGE_TYPES, MAX_ASSET_REGISTER_UPLOAD_BYTES, MAX_ASSET_REGISTER_DOCUMENT_UPLOAD_BYTES } from './asset-register-uploads';
 import { createMyInvoice, createInvoiceDocumentRecord, type MyInvoiceDraftInput } from './my-invoices';
 import { ensureSharingFoundation, recordSharingUsage } from './sharing-foundation';
@@ -72,12 +72,12 @@ export async function addSharedPhotos(target:ContributionTarget, files:File[], k
   const client = await getDb().connect();
   try {
     await client.query('BEGIN');
+    const current = await readSharedPhotoAsset(client,scope.ownerId,scope.assetId,true);
     await scope.lock(client);
     await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',[`${scope.user.id}:${requestId}`]);
     const existing = await client.query(`SELECT id FROM sharing_usage_events WHERE account_id=$1 AND metric='contribution' AND event_key=$2`,[scope.user.id,`${scope.assetId}:photos:${requestId}`]);
     if (existing.rows.length) { await client.query('COMMIT'); return; }
     // Lock and check capacity before storing files. The append helper checks again under the same lock.
-    const current = await appendSharedAssetPhotos(client,scope.ownerId,scope.assetId,[]);
     if (current.photos.length + files.length > 12) throw new Error('This asset can have up to 12 photos.');
     const uploads = [];
     for (const file of files) uploads.push(await createAssetRegisterUpload({userId:scope.ownerId,file,category:'shared-asset-photo'}));
