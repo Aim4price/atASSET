@@ -1,3 +1,5 @@
+import {formatInsuranceExcess} from './insurance-excess';
+
 export const coverTermChoices = {
   basis:['Full value','First loss','No separate limit shown','Other','To confirm'],
   scope:['This item','Group','Location'],
@@ -40,7 +42,7 @@ export function replaceCoverTerm(terms: CoverTerm[], draft: CoverTerm) {
 export function describeCoverTerm(term:CoverTerm) {
   const rand=(amount:string)=>'R '+Number(amount).toLocaleString('en-ZA',{maximumFractionDigits:2}).replace(/[,\u00a0\u202f]/g,' ');
   return [term.basis,term.basisWording,term.limit && rand(term.limit),term.percent && term.percent+'%'+(term.percentOf ? ' of '+term.percentOf : ''),term.scope,term.period,
-    term.declared && 'Declared value '+rand(term.declared),term.excess && 'Excess '+term.excess,term.wording,
+    term.declared && 'Declared value '+rand(term.declared),term.excess && 'Excess '+formatInsuranceExcess(term.excess),term.wording,
     term.effective && 'Effective '+term.effective,term.confirmed && 'Confirmed '+term.confirmed].filter(Boolean).join(' · ');
 }
 

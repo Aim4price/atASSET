@@ -15,6 +15,21 @@ type Props = {
   confirmAction?: ReactNode;
 };
 
+export function SavedAssetSelectionRow({ selected, included, onToggle, children }: {
+  selected: boolean; included: boolean; onToggle: () => void; children: ReactNode;
+}) {
+  return <label data-asset-choice-row="true" data-asset-choice-selected={selected}>
+    <input className={styles.checkbox} type="checkbox" checked={selected} disabled={included} onChange={onToggle} />
+    <span data-asset-choice-copy="true">{children}</span>
+    <span data-asset-choice-value="true">
+      <span className={styles.select + ' ' + styles.multi}>
+        <i aria-hidden="true">{selected ? '✓' : ''}</i>
+        <strong>{included ? 'Included' : selected ? 'Selected' : 'Select'}</strong>
+      </span>
+    </span>
+  </label>;
+}
+
 export default function SavedAssetPicker({
   titleId, title, description, searchLabel, search, onSearch, onCancel,
   className, children, selectionActions, confirmAction,

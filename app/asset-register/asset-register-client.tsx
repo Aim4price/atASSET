@@ -21,7 +21,7 @@ import { useMeteredManage } from '../../components/BusinessCreditControls';
 import AssetAverageUsage from '../../components/asset-register/AssetAverageUsage';
 import { PageHelpHeading } from '../../components/PageHelp';
 import MarketplacePublishReview from '../../components/MarketplacePublishReview';
-import SavedAssetPicker from '../../components/SavedAssetPicker';
+import SavedAssetPicker, { SavedAssetSelectionRow } from '../../components/SavedAssetPicker';
 
 import AssetTrackingUsage from '../../components/asset-register/AssetTrackingUsage';
 import AssetPickerDetail from '../../components/AssetPickerDetail';
@@ -20522,25 +20522,15 @@ export default function AssetRegisterClient({
               setBulkFinanceAssetIds(facilityPickerIds);
               setFacilityPickerIds(null);
             }}>Done</button>}>
-            {visibleBulkFinanceAssets.length ? visibleBulkFinanceAssets.map(asset => {
-              const selected = facilityPickerIds.includes(asset.id);
-              const required = asset.id === editingAsset.id;
-              return (
-                <label data-asset-choice-row="true" data-asset-choice-selected={selected} key={asset.id}>
-                  <input className={pickerStyles.checkbox} type="checkbox" checked={selected}
-                    onChange={() => toggleBulkFinanceAsset(asset.id)} disabled={required} />
-                  <span data-asset-choice-copy="true">
-                    <strong>{asset.title}</strong>
-                    <small data-asset-choice-meta="true">{buildAssetMeta(asset)}</small>
-                    <AssetPickerDetail>{assetKindLabel(asset)} · {methodLabel(asset.selectedMethod)}</AssetPickerDetail>
-                    <AssetSerialNumber value={asset.serialNumber} />
-                  </span>
-                  <span data-asset-choice-value="true"><span className={`${pickerStyles.select} ${pickerStyles.multi}`}>
-                    <i aria-hidden="true">{selected ? '✓' : ''}</i><strong>{required ? 'Included' : selected ? 'Selected' : 'Select'}</strong>
-                  </span></span>
-                </label>
-              );
-            }) : <p className={pickerStyles.empty}>No assets match your search.</p>}
+            {visibleBulkFinanceAssets.length ? visibleBulkFinanceAssets.map(asset => (
+              <SavedAssetSelectionRow key={asset.id} selected={facilityPickerIds.includes(asset.id)} included={asset.id === editingAsset.id}
+                onToggle={() => toggleBulkFinanceAsset(asset.id)}>
+                <strong>{asset.title}</strong>
+                <small data-asset-choice-meta="true">{buildAssetMeta(asset)}</small>
+                <AssetPickerDetail>{assetKindLabel(asset)} · {methodLabel(asset.selectedMethod)}</AssetPickerDetail>
+                <AssetSerialNumber value={asset.serialNumber} />
+              </SavedAssetSelectionRow>
+            )) : <p className={pickerStyles.empty}>No assets match your search.</p>}
           </SavedAssetPicker>
         </div>
       ) : null}
