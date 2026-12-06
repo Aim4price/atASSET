@@ -20,6 +20,7 @@ export default function SavedAssetPicker({
   className, children, selectionActions, confirmAction,
 }: Props) {
   const heading = useRef<HTMLHeadingElement>(null);
+  const dialog = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const trigger = document.activeElement;
     heading.current?.focus({ preventScroll: true });
@@ -28,28 +29,35 @@ export default function SavedAssetPicker({
     };
   }, []);
 
+  useEffect(() => {
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        event.preventDefault();
+        onCancel();
+        return;
+      }
+      if (event.key !== 'Tab' || !dialog.current) return;
+      const controls = dialog.current.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled)');
+      const first = controls[0];
+      const last = controls[controls.length - 1];
+      const focus = document.activeElement;
+      const outside = !dialog.current.contains(focus);
+      if (event.shiftKey && (outside || focus === first || focus === heading.current)) {
+        event.preventDefault();
+        last?.focus();
+      } else if (!event.shiftKey && (outside || focus === last)) {
+        event.preventDefault();
+        first?.focus();
+      }
+    };
+    document.addEventListener('keydown', handleKey, true);
+    return () => document.removeEventListener('keydown', handleKey, true);
+  }, [onCancel]);
+
   return (
-    <div className={className + ' ' + styles.modal} data-asset-choice-surface="true" data-asset-choice-modal="true"
-      role="dialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={titleId + '-help'}
-      onKeyDown={event => {
-        if (event.key === 'Escape') {
-          event.stopPropagation();
-          event.preventDefault();
-          onCancel();
-          return;
-        }
-        if (event.key !== 'Tab') return;
-        const controls = event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled)');
-        const first = controls[0];
-        const last = controls[controls.length - 1];
-        if (event.shiftKey && (event.target === first || event.target === heading.current)) {
-          event.preventDefault();
-          last?.focus();
-        } else if (!event.shiftKey && event.target === last) {
-          event.preventDefault();
-          first?.focus();
-        }
-      }}>
+    <div ref={dialog} className={className + ' ' + styles.modal} data-asset-choice-surface="true" data-asset-choice-modal="true"
+      role="dialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={titleId + '-help'}>
       <div data-asset-choice-header="true">
         <div>
           <h2 id={titleId} tabIndex={-1} ref={heading}>{title}</h2>
