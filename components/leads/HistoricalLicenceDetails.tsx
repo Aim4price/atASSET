@@ -1,6 +1,7 @@
 'use client';
 import {useId,useRef,useState,type ReactNode} from 'react';
 import LeadPhotoViewerModal from '../LeadPhotoViewerModal';
+import LicenceCardHeader from './LicenceCardHeader';
 import LeadAssetCard from './LeadAssetCard';
 import LeadAssetDetails from './LeadAssetDetails';
 import FinanceAssetFacts from './FinanceAssetFacts';
@@ -35,7 +36,7 @@ export default function HistoricalLicenceDetails({title,photos,facts,finance,chi
       {!expanded && finance.pledge && <p>{finance.pledge}</p>}
       {expanded ? finance.balanceAsAt && <p>Balance as at {finance.balanceAsAt}</p> : finance.position && <p>{finance.position}</p>}
       {finance.gap?.caption && !(expanded && finance.gap.field==='Outstanding balance excl. VAT') && <p>{finance.gap.caption}</p>}
-    </>} aside={<><FinanceCardValue value={finance.assetValue}/>{toggle}</>}>{body}</LeadAssetCard> : <>{toggle}{body}</>}
+    </>} aside={<><FinanceCardValue value={finance.assetValue}/>{toggle}</>}>{body}</LeadAssetCard> : <LeadAssetCard registerLayout expanded={expanded} header={<LicenceCardHeader title={title} facts={facts} actions={toggle}/>}>{body}</LeadAssetCard>}
     {opened!==null && <LeadPhotoViewerModal assetKey={id} title={title} urls={photos} initialIndex={opened}
       onClose={()=>{setOpened(null);trigger.current?.focus();}}/>}
   </>;

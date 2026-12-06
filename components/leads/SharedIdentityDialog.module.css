@@ -9,3 +9,6 @@
 .form > div, .form > label:first-of-type { grid-column: 1 / -1; }
 .form label { min-width: 0; }
 .yearField { width: min(100%, 24rem); }
+
+.compactActions > footer { display: flex; justify-content: flex-end; flex-wrap: wrap; }
+.compactActions > footer > button { flex: 0 1 auto; width: auto; min-width: min(7rem, 100%); }

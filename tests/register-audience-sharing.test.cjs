@@ -1108,3 +1108,39 @@ test('accounting card uses the applicable dated record and keeps draft VAT separ
     assert.ok(accountingRows(row).more.some(fact=>fact.key==='Disposal proceeds' && fact.value==='R 0 · No VAT'));
   }
 });
+
+test('licence history and its PDF use only the visible licence changes and current download permission',async()=>{
+  const root='../../../../../../../lib/';
+  const {licenceHistoryEntries}=load('lib/licence-history.ts');
+  const rows=[{id:'1',recorded_at:'2026-12-06T22:15:00Z',name:'Renewal expert',
+    answers:{licenseStatus:'Licensed',licenseRenewalDate:'2027-12-17',licenseNote:'Disc posted',financeNote:'private'},
+    previous:{licenseStatus:'Unknown',licenseNote:'Hidden note',licenseRenewalDate:'2025-03-01'}}];
+  let download=false, revokeDuringRender=false, exported;
+  const handler=load('app/api/asset-share-links/[token]/assets/[assetId]/role-paperwork/route.ts',{
+    [root+'register-share-access']:{registerShareAccess:async()=>({owner:'owner',user:{id:'expert'},section:'license',
+      lead:{share:{assets:[{assetId:id,title:'Tractor'}]},details:{downloadReports:download}}})},
+    [root+'db']:{getDb:()=>({query:async()=>({rows})})},
+    [root+'licence-history-report']:{licenceHistoryPdf:async(title,history,params)=>{
+      exported=licenceHistoryEntries(history,params.get('category'),params.get('search'));
+      if(revokeDuringRender)download=false;
+      return new Response('pdf',{headers:{'Content-Type':'application/pdf'}});
+    }},
+  });
+  async function get(params=''){
+    const request=new Request('https://example.test/paperwork?action=history'+params);
+    request.nextUrl=new URL(request.url);
+    return handler.GET(request,{params:{token:'token',assetId:id}});
+  }
+  const {history}=await (await get()).json();
+  assert.deepEqual(history[0].before,{licenseStatus:'Unknown'});
+  assert.equal(history[0].answers.financeNote,undefined);
+  const pdf='&format=pdf&category=Licence+details&search=17+Dec';
+  assert.equal((await get(pdf)).status,403);
+  download=true;
+  assert.equal((await get(pdf)).headers.get('content-type'),'application/pdf');
+  assert.equal(exported.length,1);
+  assert.deepEqual(exported[0].changes,[{group:'Licence details',label:'Licence disc expiry date',value:'17 Dec 2027',before:undefined}]);
+  assert.match(exported[0].time,/07 Dec 2026.*00:15/);
+  revokeDuringRender=true;
+  assert.equal((await get(pdf)).status,403);
+});

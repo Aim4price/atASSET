@@ -67,6 +67,7 @@ test('public enquiry renders an expandable Leads card for every selected asset',
     }),
     '../leads/SharedAssetControls':load('components/leads/SharedAssetControls.tsx').default,
     '../leads/LeadAssetCard':load('components/leads/LeadAssetCard.tsx').default,
+    '../leads/LicenceCardHeader':()=>{throw new Error('A general enquiry must use the standard asset header');},
     '../leads/LeadAssetDetails':load('components/leads/LeadAssetDetails.tsx').default,
     // Outside sharing is covered by verify-shared-asset-export.cjs.
     '../leads/SharedAssetExport':()=>React.createElement('button',null,'Share'),

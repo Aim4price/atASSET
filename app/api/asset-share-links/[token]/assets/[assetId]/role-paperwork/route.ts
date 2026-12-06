@@ -1,4 +1,3 @@
-import {licenceShowsRegistration,parseLicenceStatus} from '../../../../../../../lib/licence-share-readiness';
 import {coverTerms} from '../../../../../../../lib/insurance-cover-terms';
 import {siteContextKeys} from '../../../../../../../lib/asset-site';
 import {financeQuestionApplies} from '../../../../../../../lib/asset-finance-status';
@@ -30,6 +29,9 @@ async function handle(request:NextRequest,{params}:Context) {
         {headers:{'Cache-Control':'private, no-store'}});
     }
     if(action==='history' && request.method==='GET'){
+      const exportPdf=request.nextUrl.searchParams.get('format')==='pdf';
+      if(exportPdf && (section!=='license' || !lead?.details?.downloadReports))return new Response(null,{status:403});
+      const licenceFields=paperworkFields.license.flat();
       const rows=await getDb().query(`SELECT r.id::text,r.recorded_at,coalesce(u.name,r.actor_id) AS name,r.answers,
         lag(r.answers) OVER (ORDER BY r.id) AS previous FROM asset_paperwork_revisions r LEFT JOIN "user" u ON u.id=r.actor_id
         WHERE owner_id=$1 AND asset_id=$2 AND section=$3 ORDER BY r.id DESC LIMIT 100`,[owner,params.assetId,section]);
@@ -37,15 +39,31 @@ async function handle(request:NextRequest,{params}:Context) {
         const {previous,answers,...event}=row;
         const changes=Object.fromEntries(Object.entries(answers).filter(([key,value])=>{
           if((!showFigures && financeFigureField(key)) || isRetiredPaperworkField(section,key))return false;
-          if(section==='license' && key==='licenseNote' && !licenceShowsRegistration(parseLicenceStatus(answers.licenseStatus) ?? 'unknown'))return false;
+          if(section==='license') {
+            const field=licenceFields.find(f=>f.key===key);
+            if(!field || !visibleQuestion(field,answers))return false;
+          }
           if(section==='insurance' && (key==='requested' || key==='coverTerms'))return false;
           if(['legacySecuredFacilities','bookDraft','groupLimit','sharedFacility','showBookFigures','showPaymentTerms','showSettlementQuote','financeStatusConfirmed'].includes(key))return false;
           if(key==='financeCurrentOutstandingExVat' && answers.sharedFacility==='Yes')return false;
           if(key==='insuredValueExVat' && answers.listing==='Under a group')return false;
           return value!==(previous?.[key] ?? '');
         }));
+        if(section==='license' && previous) {
+          const before=Object.fromEntries(licenceFields.filter(f=>Object.hasOwn(changes,f.key) && previous[f.key] && visibleQuestion(f,previous))
+            .map(f=>[f.key,previous[f.key]]));
+          return {...event,answers:changes,before};
+        }
         return {...event,answers:changes};
       }).filter(event=>Object.keys(event.answers).length);
+      if(exportPdf) {
+        const asset=lead.share.assets.find(a=>a.assetId===params.assetId)!;
+        const {licenceHistoryPdf}=await import('../../../../../../../lib/licence-history-report');
+        const file=await licenceHistoryPdf(asset.title,history,request.nextUrl.searchParams);
+        const current=await registerShareAccess(params.token,params.assetId,'history');
+        if(current.section!=='license' || !current.lead.details?.downloadReports)return new Response(null,{status:403});
+        return file;
+      }
       return NextResponse.json({history},{headers:{'Cache-Control':'private, no-store'}});
     }
     const keys=actionFields(section,action).filter(key=>showFigures || !financeFigureField(key));
