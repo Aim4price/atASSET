@@ -1,5 +1,7 @@
 import type {Answers} from '../lib/register-paperwork';
 import {agriculturalMotor, liabilityOnly} from '../lib/asset-insurance-cover';
+import {formatInsuranceExcess} from '../lib/insurance-excess';
+import {scheduleVatLabel} from '../lib/insurance-schedule';
 import {coverTerms} from '../lib/insurance-cover-terms';
 import type {SectionSummary, SectionTile} from './PaperworkSectionOverview';
 
@@ -44,14 +46,14 @@ export function insuranceTile(title: InsuranceSection, a: Answers, recorded: boo
         if (!a.scheduledAmount) return partial('Add this asset’s scheduled amount');
         if (a.vatBasis==='Unknown') return deferred('Sum insured VAT basis to confirm');
         if (!a.vatBasis) return partial('Confirm the VAT basis');
-        return complete(rand(a.scheduledAmount)+' · '+a.vatBasis);
+        return complete(rand(a.scheduledAmount)+' '+scheduleVatLabel(a.vatBasis));
       case 'Group cover':
         if (!a.group) return partial('Add the group reference');
         return complete(a.group+(a.groupLimit ? ' · Group limit '+rand(a.groupLimit) : ''));
       case 'Policy terms & limits':
         if (liabilityOnly(a) && !a.liabilityLimit) return partial('Add the liability limit from the schedule');
         if (a.basis==='Unsure') return deferred('Valuation basis to confirm');
-        return a.basis || a.excess || a.liabilityLimit ? complete([a.basis,a.excess && 'Excess '+a.excess,a.liabilityLimit && 'Liability limit '+rand(a.liabilityLimit)].filter(Boolean).join(' · ')) : ready('Add valuation basis, excess or liability limit');
+        return a.basis || a.excess || a.liabilityLimit ? complete([a.basis,a.excess && 'Excess '+formatInsuranceExcess(a.excess),a.liabilityLimit && 'Liability limit '+rand(a.liabilityLimit)].filter(Boolean).join(' · ')) : ready('Add valuation basis, excess or liability limit');
       case 'Cover terms': {
         const terms=coverTerms(a.coverTerms).filter(term=>covers.includes(term.cover));
         const valueTerms=terms.filter(t=>!liabilityOnly({...a,cover:t.cover}));

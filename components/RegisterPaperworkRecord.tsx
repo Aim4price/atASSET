@@ -8,6 +8,7 @@ import AssetVatPicker from './asset-register/AssetVatPicker';
 import AssetNetAmountField from './asset-register/AssetNetAmountField';
 import AssetChoiceCards from './asset-register/AssetChoiceCards';
 import {PaperworkMoneyField, AccountingTreatmentField, accountingHints, accountingChoiceCaption} from './AccountingPaperworkField';
+import InsuranceExcessInput from './InsuranceExcessInput';
 import InsuranceValuationBasisField from './InsuranceValuationBasisField';
 import InsuranceCoverTermsField, {type CoverTermSaveControls} from './InsuranceCoverTermsField';
 import InsuranceCoverField from './InsuranceCoverField';
@@ -172,6 +173,10 @@ export function RegisterPaperworkField({ field, value, onChange, coverProfile, a
       singleLine wrapDescriptions subtitle={agriculturalMotorLevelCopy.subtitle} placeholder="Choose the cover level"
       confirmLabel="Save choice" options={field.options!.map(value=>({value,label:value,description:agriculturalMotorLevelCopy.captions[value]}))}/>;
   }
+  if (insurance && field.key==='excess') return <label className={ui.field}>
+    <span>{field.label}</span>
+    <InsuranceExcessInput value={value} maxLength={2000} onChange={onChange} disabled={disabled}/>
+  </label>;
   if (insurance && field.key==='basis') return <InsuranceValuationBasisField value={value} profile={coverProfile} onChange={onChange}/>;
   if (field.key === 'cover') return <InsuranceCoverField label={coverProfile==='tractor' ? 'Policy sections and covers' : field.label} value={value} profile={coverProfile} onChange={onChange} />;
   if (field.basisFor || field.key==='vatBasis') return <div className={ui.field}><span>{field.label}</span>

@@ -1,3 +1,4 @@
+import {formatInsuranceExcess} from './insurance-excess';
 import {additionalFacilities, pledgeLabels, readFinanceSecurity} from './secured-facilities';
 import {coverTerms,describeCoverTerm} from './insurance-cover-terms';
 import {pledgeFollowUp} from './finance-summary';
@@ -70,7 +71,7 @@ export function audienceRow(asset:AssetRegisterItem,audience:Audience,answers:An
     if (field.key === 'insuranceNote' || section==='finance' && field.key.startsWith('finance')) continue;
     if (section === 'finance' && !financeQuestionApplies(field.key,financeStatus,shared,answers)) continue;
     if (visibleQuestion(field,answers)) {
-      const value=answers[field.key];
+      const value = field.key === 'excess' ? formatInsuranceExcess(answers.excess || '') : answers[field.key];
       row[field.label]=display(field.key==='cover' ? value?.split('\n').map(name=>
         name===agriculturalMotor && answers.agriculturalMotorLevel ? name+' ('+answers.agriculturalMotorLevel+')' : name
       ).join(' · ') : value);

@@ -220,6 +220,10 @@
   color: var(--app-text, #173d32);
   background: var(--app-surface-soft, #f0f6f2);
 }
+.facilityAssets.insuranceAssets {
+  background: var(--app-info-soft, #e8f2fa);
+  border-color: var(--app-info-line, #a7c6dc);
+}
 .facilityAssets[data-state="partial"] {
   background: var(--app-warning-soft, #fff5de);
   border-color: var(--app-warning-line, #cc9a43);

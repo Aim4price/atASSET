@@ -227,6 +227,27 @@ test('changing insurance status preserves history and keeps group limits attache
   } finally {await db.close();}
 });
 
+test('cover terms retain the schedule amount and basis when the register rounds its net value',()=>{
+  const {insuranceSchedule, scheduledAmountExVat, scheduleVatLabel}=load('lib/insurance-schedule.ts');
+  const saved={listing:'Individually',scheduledAmount:'700000',vatBasis:'Including VAT',insuredValueExVat:scheduledAmountExVat('700000','Including VAT')};
+  const gross=insuranceSchedule(saved,608696);
+  assert.deepEqual(gross,{scheduledAmount:'700000',vatBasis:'Including VAT'});
+  assert.equal(scheduleVatLabel(gross.vatBasis),'incl. VAT');
+  const net=insuranceSchedule({...saved,scheduledAmount:'608696',insuredValueExVat:'608696',vatBasis:'Excluding VAT'},608696);
+  assert.deepEqual(net,{scheduledAmount:'608696',vatBasis:'Excluding VAT'});
+  assert.equal(scheduleVatLabel(net.vatBasis),'excl. VAT');
+  assert.deepEqual(insuranceSchedule(saved,650000),{scheduledAmount:'650000',vatBasis:'Excluding VAT'});
+  assert.deepEqual(insuranceSchedule(saved,null),{scheduledAmount:'',vatBasis:''});
+});
+
+test('fixed excess uses rand grouping while the percentage and policy wording are preserved',()=>{
+  const {formatInsuranceExcess}=load('lib/insurance-excess.ts');
+  for (const [value, expected] of [['10000','R 10 000'],['R 10 000','R 10 000'],['2500.50','R 2 500.50'],
+    ['0','R 0'],['',''],['5%','5%'],['5% of the claim, minimum R 2 500','5% of the claim, minimum R 2 500'],['Nil','Nil']]) {
+    assert.equal(formatInsuranceExcess(value),expected);
+  }
+});
+
 test('individual insurance schedules preserve their basis and contribute only a known exclusive amount',()=>{
   const asset={...tractor,insuredValueExVat:11500,specsJson:{insuranceStatus:'yes'}};
   const legacy={listing:'Individually',vatBasis:'Including VAT',insuredValueExVat:'11500'};

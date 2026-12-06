@@ -5,8 +5,10 @@ import type {Answers} from './register-paperwork';
 export function insuranceSchedule(saved: Answers, liveAmount: string | number | null | undefined) {
   const live = liveAmount == null ? '' : String(liveAmount);
   const previous = saved.insuredValueExVat;
+  // The register stores whole rand. Rounding the saved net amount is not an edit to the schedule.
+  const matchesLive = Number(previous) === Number(live) || Math.round(Number(previous)) === Number(live);
   const changedElsewhere = previous !== undefined && (
-    (previous === '') !== (live === '') || Number(previous) !== Number(live)
+    (previous === '') !== (live === '') || !matchesLive
   );
   const scheduledAmount = changedElsewhere ? live : saved.scheduledAmount ?? live;
   const vatBasis = changedElsewhere && saved.listing !== 'Under a group'
@@ -18,4 +20,11 @@ export function insuranceSchedule(saved: Answers, liveAmount: string | number | 
 export function scheduledAmountExVat(amount: string, basis: string) {
   if (!amount || !['Including VAT', 'Excluding VAT', 'No VAT'].includes(basis)) return '';
   return basis === 'Including VAT' ? purchaseExVat(amount) : amount;
+}
+
+export function scheduleVatLabel(basis: string) {
+  if (basis === 'Including VAT') return 'incl. VAT';
+  if (basis === 'Excluding VAT') return 'excl. VAT';
+  if (basis === 'No VAT') return 'no VAT';
+  return 'VAT basis to confirm';
 }
