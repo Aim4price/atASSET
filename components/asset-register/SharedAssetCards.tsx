@@ -8,7 +8,8 @@ import {useReceivedMember} from './ReceivedRegisterMember';
 import SharedRegisterWorkspace, {type WorkspaceAsset} from './SharedRegisterWorkspace';
 import type {SharedRegisterMessage} from '../../lib/shared-register-messages';
 import {sharedFactEditor,type FactEditor} from '../../lib/shared-fact-editor';
-import AccountantAssetFacts from '../leads/AccountantAssetFacts';
+import type {AccountantIdentityFact} from '../../lib/accountant-card';
+import AccountantAssetFacts, {AccountantAssetIdentity} from '../leads/AccountantAssetFacts';
 import type {ReportRow} from '../../lib/register-audience-report';
 import FinanceAssetFacts, {type FinanceFactSection} from "../leads/FinanceAssetFacts";
 import LicenceCardHeader from '../leads/LicenceCardHeader';
@@ -45,7 +46,7 @@ const cardDate = new Intl.DateTimeFormat('en-ZA', {
 
 export type AudienceCardDetails = {
   actions?: string[];
-  accounting?: {row:ReportRow;needsBooks:boolean;classification:string;status:string};
+  accounting?: {row:ReportRow;identity:AccountantIdentityFact[];needsBooks:boolean;classification:string;status:string};
   photoCategory?: string;
   editorSubtitle?: string;
   licenceDocumentCount?: number;
@@ -186,8 +187,6 @@ export default function SharedAssetCards({
     const editFact=(editor:FactEditor,button:HTMLButtonElement)=>{trigger.current=button;void openManage(index,editor);};
     const accountingFacts=(purchase:boolean)=>accounting && <AccountantAssetFacts row={accounting.row} purchase={purchase}
       actions={canEdit ? assetActions : []} onEdit={editFact}/>;
-    const bookValue=accounting && audienceCard && <><strong>{audienceCard.value}</strong>
-      {audienceCard.date && <span className={styles.bookBasis}>{audienceCard.date}</span>}</>;
     const isOpen = opened === index;
     const audienceFacts = (section?:FinanceFactSection) => {
       if (!audienceCard || !roleAccess) return null;
@@ -247,7 +246,28 @@ export default function SharedAssetCards({
         className={`${assetStyles.assetCardRow} ${sharedStyles.registerRow}`}
       >
         <LeadAssetCard registerLayout expanded={showDetails}
-            header={licensing && audienceCard ? <LicenceCardHeader title={item.title} facts={audienceCard.facts} actions={cardActions}/> : undefined}
+            header={licensing && audienceCard ? <LicenceCardHeader title={item.title} facts={audienceCard.facts} actions={cardActions}/>
+              : accounting && audienceCard ? <header className={styles.accountingHeader}>
+                <div className={styles.accountingOverview}>
+                  <div className={assetStyles.assetTitleBlock}>
+                    <h2>{item.title}</h2>
+                    <div className={styles.accountingIdentity}>
+                      {accounting.classification && <span><AssetDetailIcon kind="replacement"/>{accounting.classification}</span>}
+                      {accounting.status && <strong data-active={accounting.status==='In use' || accounting.status.includes('Still in use')}>{accounting.status}</strong>}
+                    </div>
+                  </div>
+                  <div className={`${assetStyles.valueBlock} ${assetStyles.assetValueVatText} ${styles.accountingValue}`}>
+                    {canEdit && Object.hasOwn(accounting.row,'Carrying amount') && (assetActions.includes('books') || assetActions.includes('bookFigures'))
+                      ? <button type="button" className={styles.bookEdit} aria-label={accounting.needsBooks ? 'Add net book value' : 'Edit net book value'}
+                          onClick={event=>editFact({action:'accountingPaperwork',accountingTopic:'Value in your accounts'},event.currentTarget)}>
+                          <strong>{audienceCard.value}</strong>{accounting.needsBooks && <span>+ Add net book value</span>}
+                        </button>
+                      : <strong>{audienceCard.value}</strong>}
+                    <span>{[audienceCard.valueLabel,audienceCard.date].filter(Boolean).join(' · ')}</span>
+                  </div>
+                </div>
+                <div className={styles.accountingActions}>{cardActions}</div>
+              </header> : undefined}
             identity={
               <>
                 <h2>{item.title}</h2>
@@ -255,10 +275,7 @@ export default function SharedAssetCards({
                   <p>{audienceCard.expandedSummary}</p>
                   {audienceCard.balanceAsAt && <p>Balance as at {audienceCard.balanceAsAt}</p>}
                 </> : <>
-                  {accounting ? <div className={styles.accountingIdentity}>
-                    {accounting.classification && <span><AssetDetailIcon kind="replacement"/>{accounting.classification}</span>}
-                    {accounting.status && <strong data-active={accounting.status==='In use' || accounting.status.includes('Still in use')}>{accounting.status}</strong>}
-                  </div> : details && <p>{details}</p>}
+                  {details && <p>{details}</p>}
                   {audienceCard?.pledge && <p>{audienceCard.pledge}</p>}
                   {audienceCard?.position && <p>{audienceCard.position}</p>}
                 </>}
@@ -275,15 +292,7 @@ export default function SharedAssetCards({
             }
             aside={
               <>
-                {accounting && audienceCard ? <div className={`${assetStyles.valueBlock} ${assetStyles.assetValueVatText} ${styles.accountingValue}`}>
-                  <span>{audienceCard.valueLabel}</span>
-                  {canEdit && Object.hasOwn(accounting.row,'Carrying amount') && (assetActions.includes('books') || assetActions.includes('bookFigures')) ? <button type="button" className={styles.bookEdit}
-                    aria-label={accounting.needsBooks ? 'Add net book value' : 'Edit net book value'}
-                    onClick={e=>editFact({action:'accountingPaperwork',accountingTopic:'Value in your accounts'},e.currentTarget)}>
-                    {bookValue}
-                    {accounting.needsBooks && <span>+ Add net book value</span>}
-                  </button> : bookValue}
-                </div> : finance ? <FinanceCardValue value={item.valueExVat}/> : audienceCard ? <div className={assetStyles.valueBlock}>
+                {finance ? <FinanceCardValue value={item.valueExVat}/> : audienceCard ? <div className={assetStyles.valueBlock}>
                   <div className={assetStyles.assetValueVatText}>
                     {audienceCard.value && <><strong>{audienceCard.value}</strong><span>{audienceCard.valueLabel}</span></>}
                     {audienceCard.date && <span>{audienceCard.date}</span>}
@@ -317,9 +326,9 @@ export default function SharedAssetCards({
                   photoIndex: next,
                 });
               }}
-              financeDetails={accounting ? accountingFacts(true) : finance && audienceFacts("finance")}
+              financeDetails={accounting ? <AccountantAssetIdentity facts={accounting.identity}/> : finance && audienceFacts("finance")}
               positionDetails={finance && audienceFacts("position")}
-              accountingLayout={Boolean(accounting)} photoDetailsLabel={accounting ? "Acquisition details" : undefined}
+              accountingLayout={Boolean(accounting)} photoDetailsLabel={accounting ? "Asset details" : undefined}
               details={accounting ? accountingFacts(false) : audienceCard && roleAccess ? audienceFacts(finance ? "asset" : undefined) : <>
                 {enquiry && item.assetId && (enquiry.permissions.loggedProblems || enquiry.access === 'owner') && ['owner','active','read-only'].includes(enquiry.access) && <SharedProblems endpoint={`/api/asset-share-links/${enquiry.token}/assets/${item.assetId}/problems`} assetTitle={item.title} notesOnly canWrite={enquiry.access !== 'read-only'}/>}
 
@@ -345,6 +354,7 @@ export default function SharedAssetCards({
                 assetId={item.assetId} title={item.title} endpoint={`/api/asset-share-links/${shareToken}/assets/${item.assetId}/documents`}
                 audience={roleAccess.audience} canDownload={roleAccess.canDownload} canView canAdd={assetActions.includes('upload') && !roleAccess.readOnly}
                 guestReturnTo={guestReturnTo}/>}
+              {accounting && <section aria-label="Acquisition details">{accountingFacts(true)}</section>}
               {enquiry && (enquiry.reply || enquiry.access==='owner' || guestReturnTo) && item.assetId && <SharedAssetSend creditTarget={creditToken?{token:creditToken,assetKey:item.assetId}:undefined} enquiry={enquiry} assetId={item.assetId} assetTitle={`${item.title}${senderName ? ` · ${senderName}` : ""}`}/>}
             </LeadAssetDetails>}
           </LeadAssetCard>

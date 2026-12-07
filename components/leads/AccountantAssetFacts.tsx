@@ -1,4 +1,4 @@
-import {accountingRows} from '../../lib/accountant-card';
+import {accountingRows, type AccountantIdentityFact} from '../../lib/accountant-card';
 import type {ReportRow} from '../../lib/register-audience-report';
 import {sharedFactEditor,type FactEditor} from '../../lib/shared-fact-editor';
 import AssetDetailIcon from '../asset-register/AssetDetailIcon';
@@ -11,6 +11,26 @@ const topicFor:Record<string,FactEditor['accountingTopic']> = {
   'Useful life in years':'Depreciation terms','Residual value':'Depreciation terms','Accounting note':'Notes',
   'Disposal date':'Disposal details','Disposal proceeds':'Disposal details','Disposal reference':'Disposal details',
 };
+
+function DisclosureHeading({label, icon, pulse = false}: {label: string; icon: string; pulse?: boolean}) {
+  return <summary className={styles.disclosureHeading}>
+    <span className={owner.detailLabel}><AssetDetailIcon kind={icon}/>{label}</span>
+    <span className={pulse ? styles.pulseIndicator : styles.indicator} aria-hidden="true"><i className={styles.chevron}/></span>
+  </summary>;
+}
+
+export function AccountantAssetIdentity({facts}: {facts: AccountantIdentityFact[]}) {
+  if (!facts.length) return null;
+  return <details className={styles.identityDisclosure} open>
+    <DisclosureHeading label="Asset details" icon="cube"/>
+    <div className={styles.compactFacts}>
+      {facts.map(fact => <div key={fact.icon} className={styles.row}>
+        <span className={owner.detailLabel}><AssetDetailIcon kind={fact.icon}/>{fact.label}</span>
+        <strong>{fact.value || 'Not recorded'}</strong>
+      </div>)}
+    </div>
+  </details>;
+}
 
 export default function AccountantAssetFacts({row,purchase,actions,onEdit}: {
   row:ReportRow; purchase:boolean; actions:string[];
@@ -29,11 +49,10 @@ export default function AccountantAssetFacts({row,purchase,actions,onEdit}: {
     }
     return <div key={fact.key} className={styles.row}>{label}<strong>{fact.value || 'Not recorded'}</strong></div>;
   }
-  return <div className={styles.facts}>
+  return <div className={purchase ? styles.compactFacts : styles.facts}>
     {(purchase ? rows.purchase : rows.primary).map(render)}
     {!purchase && <details className={styles.disclosure}>
-      <summary className={styles.row}><span className={owner.detailLabel}><AssetDetailIcon kind="info"/>More accounting details</span>
-        <strong><span className={styles.chevron} aria-hidden="true"/></strong></summary>
+      <DisclosureHeading label="See more accounting details" icon="info" pulse/>
       <div className={styles.facts}>{rows.more.length ? rows.more.map(render) : <p>No further accounting details recorded.</p>}</div>
     </details>}
   </div>;

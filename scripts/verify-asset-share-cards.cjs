@@ -1038,7 +1038,11 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
      const answers={treatment:'Fixed asset',supplier:'Example Agri',reference:'',depreciates:'Yes',method:'Diminishing balance',life:'10'};
      const previous=window.fetch;
      const render=(readOnly=false,actions=width===390 ? ['classify','books','dispose','history','upload'] : ['accountingDetails','depreciation','bookFigures','disposal','history','upload'])=>window.fixtureRoot.render(React.createElement(require('components/SharedAudienceRegister').default,{
-       key:'accounting-'+width,ids,token:'accounting',report:{audience:'Accountant',date:'2026-12-04',rows},photos:[['https://photo.test/red.png']],
+       key:'accounting-'+width,ids,token:'accounting',report:{audience:'Accountant',date:'2026-12-04',rows,
+         cardDetails:{jd:[
+           {icon:'year',label:'Year model',value:'2022'}, {icon:'usage',label:'Usage',value:'1 400 hours'},
+           {icon:'condition',label:'Condition',value:'Good'}, {icon:'serial',label:'Serial / VIN',value:fixed['Serial / VIN']},
+         ], stock:[{icon:'condition',label:'Condition',value:''}]}},photos:[['https://photo.test/red.png']],
        actions,readOnly,canDownload:false,showFiles:true,
      }));
      window.fetch=async(url,options)=>{
@@ -1091,7 +1095,41 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
    await open('jd');
    const columns=await page.$eval(card('jd'),el=>[...el.querySelectorAll('[aria-label="Acquisition details"],[aria-label="Asset details"]')].map(s=>s.getBoundingClientRect().left));
    assert.equal(Math.abs(columns[0]-columns[1])<2,width===390);
-   await page.click(card('jd')+' summary');
+   const identity=card('jd')+' [aria-label="Asset details"]';
+   const accounting=card('jd')+' [aria-label="Accounting details"]';
+   assert.deepEqual(await page.$$eval(identity+' details div [data-detail-icon]',icons=>icons.map(i=>i.dataset.detailIcon)),['year','usage','condition','serial']);
+   assert.match(await page.$eval(identity,r=>r.innerText),/1 400 hours/);
+   assert.equal(await page.$eval(accounting+' summary',s=>s.innerText),'See more accounting details');
+   if (width===1440) {
+     const layout=await page.$eval(card('jd'),el=>{
+       const box=selector=>el.querySelector(selector).getBoundingClientRect();
+       return {topDifference:Math.abs(box('header h2').top-box('[aria-label="Edit net book value"] strong').top),
+         actionTop:box('header button[aria-expanded]').top, captionBottom:box('header [aria-label="Edit net book value"] + span').bottom,
+         photoLeft:box('[data-finance-photo]').left, identityLeft:box('[aria-label="Asset details"]').left,
+         purchaseTop:box('[aria-label="Acquisition details"]').top, documentsBottom:box('[data-asset-return-action="add-document"]').bottom};
+     });
+     assert.ok(layout.topDifference<10 && layout.actionTop>layout.captionBottom,'Aligned headline figures above the action row');
+     assert.equal(layout.photoLeft,layout.identityLeft);
+     assert.ok(layout.purchaseTop>layout.documentsBottom);
+   } else {
+     await page.setViewport({width:320,height:844});
+     assert.ok(await page.$eval(card('jd'),el=>el.scrollWidth<=el.clientWidth+1),'Narrow accounting card fits the available width');
+     await page.setViewport({width,height:844});
+   }
+   await page.click(identity+' summary');
+   assert.equal(await page.$eval(identity+' details',e=>e.open),false);
+   assert.equal(await page.$eval(accounting+' details',e=>e.open),false);
+   const indicator=accounting+' summary > [aria-hidden]';
+   const animation=()=>page.$eval(indicator,el=>getComputedStyle(el).animationName);
+   assert.notEqual(await animation(),'none');
+   await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);
+   assert.equal(await animation(),'none');
+   await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'no-preference'}]);
+   await page.click(accounting+' summary');
+   assert.equal(await animation(),'none');
+   assert.equal(await page.$eval(identity+' details',e=>e.open),false);
+   assert.doesNotMatch(await page.$eval(accounting,r=>r.innerText),/JD6135B-024/);
+   await page.click(identity+' summary');
    assert.match(await body('jd'),/10%/);
    await page.click('button[aria-label="Add reference"]');
    const purchase='[role=dialog] fieldset[aria-label="Acquisition details"]';
@@ -1152,6 +1190,9 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
    await page.keyboard.press('Escape');
    await open('stock');
    assert.doesNotMatch(await body('stock'),/Accumulated depreciation|Useful life/);
+   const stockIdentity=await page.$eval(card('stock')+' [aria-label="Asset details"]',s=>s.innerText);
+   assert.match(stockIdentity,/Condition[\s\S]*Not recorded/);
+   assert.doesNotMatch(stockIdentity,/Year model|Serial|hours/);
    await page.click(card('stock')+' button[aria-label="Add net book value"]');
    await page.waitForSelector('[role=dialog] fieldset[aria-label="Value in your accounts"]');
    assert.match(await page.$eval('[role=dialog]',el=>el.innerText),/Copy the reporting date and net book value/);
@@ -1162,7 +1203,7 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
    await page.waitForSelector('[data-accounting-overview]');
    await click('Done');
    await open('disposed');
-   await page.click(card('disposed')+' summary');
+   await page.click(card('disposed')+' [aria-label="Accounting details"] summary');
    assert.match(await body('disposed'),/Not applicable/);
    assert.match(await body('disposed'),/SALE-09/);
    assert.doesNotMatch(await body('disposed'),/Add net book value|Depreciation method/);
