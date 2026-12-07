@@ -3724,18 +3724,30 @@ button.storyHeroLogo:focus-visible, .featureCountdown button:focus-visible { out
 :global(html[data-background='dark']) .featureCountdown > span { color: #d7e6de; }
 :global(html[data-background='dark']) .featureNarrativeCount strong { color: #98dec0; }
 :global(html[data-background='dark']) .storyHeroLogoImage { color: #fff; }
-/* Keep the cue legible over the photo, including its interactive states. */
 :global(html[data-background='dark']) .storyScrollCue {
+  --cue-glow: rgb(143 244 196 / 40%);
   color: #effbf5;
-  background-color: #19382f;
-  border: 1px solid #588170;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
 }
-:global(html[data-background='dark']) .storyScrollCue svg { color: #a5edcb; }
-:global(html[data-background='dark']) .storyScrollCue:is(:hover, :focus-visible) {
-  background-color: #264e40;
-  border-color: #9ddabb;
+:global(html[data-background='dark']) .storyScrollCue .scrollCueLabel {
+  text-shadow: 0 1px 2px #11271e, 0 0 6px var(--cue-glow);
 }
-:global(html[data-background='dark']) .storyScrollCue:focus-visible { outline-color: #a5edcb; }
+:global(html[data-background='dark']) .storyScrollCue svg {
+  color: #b9ffdb;
+  filter: drop-shadow(0 0 3px var(--cue-glow));
+}
+:global(html[data-background='dark']) .storyScrollCue:is(:hover, :focus-visible, :active) {
+  --cue-glow: rgb(158 255 210 / 75%);
+  background: transparent;
+  box-shadow: none;
+}
+:global(html[data-background='dark']) .storyScrollCue:focus-visible { outline: none; }
+:global(html[data-background='dark']) .storyScrollCue:focus-visible .scrollCueLabel {
+  text-decoration: underline 2px;
+  text-underline-offset: 0.25em;
+}
 
 @media (prefers-reduced-motion: no-preference) {
   .heroSection[data-partner-views] .storyHeroGrid {
