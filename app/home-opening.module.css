@@ -140,18 +140,12 @@
   filter: var(--icon-light, none);
   transition: transform 180ms ease-out, filter 180ms ease-out;
 }
-.panel button:is(:focus-visible, :active, [aria-pressed='true']) {
+.panel button:is(:hover, :focus-visible, :active, [aria-pressed='true']) {
   --icon-light: drop-shadow(0 0 0.5rem var(--partner-glow));
 }
 .panel button:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
-@media (hover: hover) {
-  .panel button:hover { --icon-light: drop-shadow(0 0 0.55rem var(--partner-glow)); }
-}
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .panel button:hover { --icon-lift: translateY(-0.18rem) scale(1.10); }
-}
 @media (prefers-reduced-motion: no-preference) {
-  .panel button:focus-visible { --icon-lift: translateY(-0.18rem) scale(1.10); }
+  .panel button:is(:hover, :focus-visible) { --icon-lift: translateY(-0.18rem) scale(1.10); }
 }
 :global(html[data-background='dark']) .panel { --partner-glow: rgb(139 255 203 / 65%); }
 .tile svg { width: 61%; height: 61%; }
