@@ -36,6 +36,7 @@
   width: 100%;
   height: clamp(20rem, calc(var(--website-visible-height, 100dvh) * 0.6), 30rem);
   container-type: size;
+  --partner-glow: rgb(14 154 98 / 48%);
   --hub-size: min(15cqw, 23cqh, 6.25rem);
   --tile-size: clamp(2.25rem, 10.5cqh, 2.85rem);
   isolation: isolate;
@@ -118,6 +119,41 @@
   box-shadow: 0 3px 10px rgb(20 62 44 / 8%);
   margin-bottom: 0.22rem;
 }
+.panel button:is(.hub, .option) {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.option {
+  display: grid;
+  justify-items: center;
+  gap: 0.18rem;
+}
+.hubIcon { display: block; height: 100%; }
+.tile, .hubIcon {
+  transform: var(--icon-lift, none);
+  filter: var(--icon-light, none);
+  transition: transform 180ms ease-out, filter 180ms ease-out;
+}
+.panel button:is(:focus-visible, :active, [aria-pressed='true']) {
+  --icon-light: drop-shadow(0 0 0.5rem var(--partner-glow));
+}
+.panel button:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+@media (hover: hover) {
+  .panel button:hover { --icon-light: drop-shadow(0 0 0.55rem var(--partner-glow)); }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .panel button:hover { --icon-lift: translateY(-0.18rem) scale(1.10); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .panel button:focus-visible { --icon-lift: translateY(-0.18rem) scale(1.10); }
+}
+:global(html[data-background='dark']) .panel { --partner-glow: rgb(139 255 203 / 65%); }
 .tile svg { width: 61%; height: 61%; }
 .partners strong { font-weight: 740; }
 .detail { color: var(--secondary); font-size: 0.86rem; line-height: 1.25; font-weight: 520; }

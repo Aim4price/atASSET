@@ -143,12 +143,20 @@ async function check(browser, url) {
   await page.waitForFunction(() => document.querySelector('[data-story-step]')?.dataset.storyStep === 'promise');
   const partnerViews = await page.$eval('ul[aria-label="Business partners"]', list => ({
     labels: [...list.children].map(item => item.querySelector('strong').textContent),
-    details: [...list.children].map(item => item.lastElementChild.textContent),
+    details: [...list.children].map(item => item.querySelector('button').lastElementChild.textContent),
     controls: list.querySelectorAll('a,button,[tabindex]').length,
   }));
   assert.deepEqual(partnerViews.labels, ['Insurance', 'Finance', 'Business & Suppliers', 'Licence Renewal', 'Accounting']);
   assert.deepEqual(partnerViews.details, ['Sum insured', 'Outstanding balance', 'Parts and servicing', 'Expiry date', 'Book value']);
-  assert.equal(partnerViews.controls, 0, 'Partner views are display-only');
+  assert.equal(partnerViews.controls, 5);
+  for (const name of [...partnerViews.labels, 'Owner overview']) {
+    await page.evaluate(label => {
+      const button = [...document.querySelectorAll('[data-expanded="true"] button')]
+        .find(node => node.querySelector('strong')?.textContent === label);
+      button.click();
+    }, name);
+    await page.waitForFunction(label => document.querySelector('[data-expanded="true"] button[aria-pressed="true"] strong')?.textContent === label, {}, name);
+  }
   await page.click('button[aria-label="Scroll down to explore atASSET"]');
   // Feature navigation is mounted only after the opening story reaches a card.
   await page.waitForSelector('#home-asset-question-worth', { visible: true });
