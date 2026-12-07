@@ -459,7 +459,7 @@ function PaperworkEditor(props: EditorProps) {
           Agreement:'Agreement details', Acquisition:'Agreement details', 'Agreement terms':'Payment terms', Repayments:'Payment terms',
           Security:'Security', Balance:'Balance', 'Settlement quote':'Settlement quote', 'Finance notes':'Notes',
         } as Record<string,SharedFinanceTopic>)[title] : undefined,
-        topic: board ? (title === 'Agreement terms' ? 'Agreement details' : title as FinanceSection) : undefined,
+        topic: board ? title as FinanceSection : undefined,
         title, fields: fields.map(({key,node}) => <Fragment key={key}>{node}</Fragment>),
         requiresFacility: fields.some(({key}) => key === 'groupAssets'),
       });
@@ -473,6 +473,16 @@ function PaperworkEditor(props: EditorProps) {
     if (active || paid) financeGroup(board ? 'Agreement details' : 'Agreement',
       ...(board && active ? ['financeType'] : []), ...(board && paid ? ['settled'] : []), 'financierName','financeReferenceNumber',
       ...(!board && active && !groupFinance && !partner ? ['showPaymentTerms'] : []));
+    if (partner || (active && (board ? individual : !groupFinance && includeTerms))) {
+      financeGroup('Agreement terms','financeOriginalAmountExVat','financeInterestRatePercent','agreementStart','financeTermMonths','agreementEnd');
+      const instalment = ownerPaperwork && record.answers.paymentFrequency!=='Monthly' && (record.answers.paymentFrequency || !values?.financeMonthlyPaymentExVat)
+        ? 'scheduledInstalment' : 'financeMonthlyPaymentExVat';
+      if (!(board && ownerContext)) financeGroup('Repayments',...(board ? balanceKeys : []),'paymentFrequency','paymentFrequencyOther',instalment,'nextPayment','financeBalloonPaymentExVat');
+    }
+    if (active && board && groupFinance) {
+      if (!facilityTerms) groups.push({topic:'Agreement terms',title:'Agreement terms',fields:<p className={ui.sectionHelp}>Choose the assets in Shared facility to enter the terms for this agreement.</p>});
+      else financeGroup('Agreement terms','facilityOriginal','facilityRate','agreementStart','agreementEnd');
+    }
     if (active && board && ownerContext && (individual || groupFinance)) groups.push({topic:'Repayments',title:'Repayments',fields:null});
     if (partner) financeGroup('Acquisition','acquired');
     if (!board) financeGroup('Balance',...balanceKeys);
@@ -494,15 +504,6 @@ function PaperworkEditor(props: EditorProps) {
       if (!both || eventChoice==='released') financeGroup('Security release','released');
     }
 
-    if (partner || (active && (board ? individual : !groupFinance && includeTerms))) {
-      financeGroup('Agreement terms','financeOriginalAmountExVat','financeInterestRatePercent','agreementStart','financeTermMonths','agreementEnd');
-      const instalment = ownerPaperwork && record.answers.paymentFrequency!=='Monthly' && (record.answers.paymentFrequency || !values?.financeMonthlyPaymentExVat)
-        ? 'scheduledInstalment' : 'financeMonthlyPaymentExVat';
-      if (!(board && ownerContext)) financeGroup('Repayments',...(board ? balanceKeys : []),'paymentFrequency','paymentFrequencyOther',instalment,'nextPayment','financeBalloonPaymentExVat');
-    }
-    if (active && board && groupFinance && facilityTerms) {
-      financeGroup('Agreement terms','facilityOriginal','facilityRate','agreementStart','agreementEnd');
-    }
     if (partner) financeGroup('Settlement quote','quote','quoteExpiry');
     if (partner) financeGroup('Finance notes','financeNote');
   } else if (section === 'insurance' && form && draft) {
@@ -965,9 +966,7 @@ function PaperworkEditor(props: EditorProps) {
         {accountingBoard && openTopic && <p className={ui.sectionHelp}>{accountingSectionHelp(openTopic as AccountingSection)}</p>}
         {insuranceBoard && record.answers.groupAssetIds?.includes(',') && ['Policy details','Policy schedule','Group cover'].includes(openTopic || '') &&
           <p className={ui.sectionHelp}>Policy details, schedule details and the group limit apply to all {record.answers.groupAssetIds.split(',').length} selected assets. Each asset keeps its own insured value and excess.</p>}
-        {board && openTopic==='Agreement details' && groupFinance && board.facility && !facilityTerms &&
-          <p className={ui.sectionHelp}>Choose the assets in Shared facility to enter the original loan amount and interest rate for the agreement.</p>}
-        {board && (board.facility?.members ?? 0)>1 && ['Agreement details','Shared facility'].includes(openTopic || '') &&
+        {board && (board.facility?.members ?? 0)>1 && ['Agreement details','Agreement terms','Shared facility'].includes(openTopic || '') &&
           <p className={ui.sectionHelp}>These agreement details apply to all {board.facility?.members} selected assets.</p>}
         {showPurchaseUpload && !loading && <button type="button" className={ui.textAction} disabled={busy}
           onClick={()=>{
@@ -1003,7 +1002,7 @@ function PaperworkEditor(props: EditorProps) {
               insuranceNote:draft.insuranceNote, scheduledAmount:draft.insuredScheduleAmount ?? draft.insuredValueExVat, vatBasis:draft.insuredScheduleVatBasis || 'Excluding VAT', insuranceStatus:insuranceStatus || '',
             }, insuranceRecorded, insuranceBoard))}/>
           : editingRepayments && ownerContext ? record.repayments ? <FinanceRepayments ref={repaymentEditor} data={record.repayments} footer={footerHost}
-              busy={sectionBlocked} close={returnToOverview} openAgreement={()=>openBoardTopic('Agreement details')} onSave={async(version,action)=>{
+              busy={sectionBlocked} close={returnToOverview} openTerms={()=>openBoardTopic('Agreement terms')} onSave={async(version,action)=>{
                 setSavingSection(true);
                 try {
                   const item=await record.saveRepaymentAction(version,action);

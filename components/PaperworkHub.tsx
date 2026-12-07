@@ -43,7 +43,7 @@ export default function PaperworkHub({assetId,draft,summaries,showLicence,busy,o
     if (status==='yes' || status==='paid') topics.push('Agreement details');
     if (financeQuestionApplies('pledged',financeLabels[status],draft.financeType==='bulk_group')) topics.push('Security');
     if (status==='yes' && draft.financeType==='bulk_group') topics.push('Shared facility');
-    if (status==='yes' && ['asset_specific','bulk_group'].includes(draft.financeType)) topics.push('Repayments');
+    if (status==='yes' && ['asset_specific','bulk_group'].includes(draft.financeType)) topics.push('Agreement terms','Repayments');
     hints.finance = nextAction(topics.map(topic=>financeSectionSummary(topic,draft,status,finance.saved,{
       ...noDocuments,savedDraft:draft,statusRecorded:status!=='unknown',...financeContext,repayments:finance.repayments,
     })));

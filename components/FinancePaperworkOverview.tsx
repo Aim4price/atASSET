@@ -7,7 +7,7 @@ import type {AssetStatusDraft} from './AssetPaperworkFields';
 import PaperworkSectionOverview, {type SectionSummary} from './PaperworkSectionOverview';
 
 const sections = {
-  'Finance status': 'receipt', 'Agreement details': 'briefcase', 'Shared facility': 'box',
+  'Finance status': 'receipt', 'Agreement details': 'briefcase', 'Agreement terms': 'receipt', 'Shared facility': 'box',
   Security: 'key', Repayments: 'clock', Notes: 'receipt', Documents: 'box',
 } as const;
 export type FinanceSection = keyof typeof sections;
@@ -39,8 +39,18 @@ export function financeSectionSummary(section: FinanceSection, draft: AssetStatu
     case 'Agreement details':
       if (status==='yes' && !coverage) return draft.financeType==='unknown' ? deferred('Agreement scope to confirm') : partial('Choose which assets the agreement covers');
       if (!lender) return partial('Add the financier name');
-      if (pending(['financierName','financeReferenceNumber','financeType','financeOriginalAmountExVat','financeInterestRatePercent','financeTermMonths'])) return partial('Agreement details awaiting save');
+      if (pending(['financierName','financeReferenceNumber','financeType'])) return partial('Agreement details awaiting save');
       return complete([lender, draft.financeReferenceNumber].filter(Boolean).join(' · '));
+    case 'Agreement terms': {
+      if (context.repayments?.needsFacility) return deferred('Choose the assets on the shared facility');
+      const plan = context.repayments?.plan;
+      const original = group ? plan?.original : draft.financeOriginalAmountExVat;
+      const rate = group ? plan?.rate : draft.financeInterestRatePercent;
+      const caption = [original && rand(original.replace(/\s/g,'')), rate && Number(rate)+'% interest'].filter(Boolean).join(' · ');
+      if (caption) return complete(caption);
+      if (a.agreementStart || a.agreementEnd || (!group && draft.financeTermMonths)) return complete('Agreement terms recorded');
+      return optional('Add the original loan amount, interest rate and dates');
+    }
     case 'Shared facility': {
       const facility = context.facility;
       if (!facility) return ready('Open shared facility details');

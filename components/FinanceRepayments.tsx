@@ -11,12 +11,12 @@ import ui from './AssetPaperworkFields.module.css';
 import styles from '../app/asset-register/page.module.css';
 
 export type RepaymentEditor={hasEdits:()=>boolean};
-type Props={data:RepaymentData; busy:boolean; footer?:HTMLElement|null; close:()=>void; openAgreement:()=>void;
+type Props={data:RepaymentData; busy:boolean; footer?:HTMLElement|null; close:()=>void; openTerms:()=>void;
   onSave:(version:string,action:RepaymentAction)=>Promise<void>};
 const frequencyHints=['Every month','Every week','Every three months','Every six months','Once a year','Payments on seasonal dates','Enter the dates from your agreement'];
 const displayDay=(day:string)=>day.split('-').reverse().join('/');
 
-export default forwardRef<RepaymentEditor,Props>(function FinanceRepayments({data,busy,footer,close,openAgreement,onSave},ref) {
+export default forwardRef<RepaymentEditor,Props>(function FinanceRepayments({data,busy,footer,close,openTerms,onSave},ref) {
   const [view,setView]=useState<'review'|'schedule'|'statement'>('review');
   const [asAt,setAsAt]=useState(localFinanceDay);
   const [plan,setPlan]=useState(data.plan);
@@ -70,7 +70,7 @@ export default forwardRef<RepaymentEditor,Props>(function FinanceRepayments({dat
           <div className={ui.estimate}><div className={ui.estimateCopy}>
             <strong>Estimated balance{asAt && ' · '+displayDay(asAt)}</strong>
             {'amount' in estimate ? <><strong>{rand(estimate.amount)} excl. VAT</strong><small>Based on {estimate.source.toLowerCase()}. Assumes scheduled payments were made, with daily simple interest and no extra fees.</small></> : <span>{estimate.issue} {(!data.plan.rate || (!data.statement.amount && (!data.plan.original || !data.plan.start))) && !data.plan.revolving &&
-              <button type="button" className={ui.textAction} onClick={openAgreement}>Open agreement details</button>}</span>}
+              <button type="button" className={ui.textAction} onClick={openTerms}>Open agreement terms</button>}</span>}
           </div></div>
           {data.statement.amount && <p className={ui.fieldHelp+' '+ui.wide}>Lender statement · {rand(data.statement.amount)}{data.statement.day && ' · '+displayDay(data.statement.day)}</p>}
           {data.agreed && <p className={ui.fieldHelp+' '+ui.wide}>Last agreed estimate · {rand(data.agreed.amount)} · {displayDay(data.agreed.day)}</p>}

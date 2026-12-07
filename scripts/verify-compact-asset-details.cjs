@@ -1142,12 +1142,15 @@ async function click(page, text) {
     await openPaperwork('finance');
     await openSectionTile(page,'Agreement details');
     const agreementForm=()=>page.$eval('[data-finance-slide]',el=>el.textContent);
-    assert.match(await agreementForm(),/Original loan amount/);
+    assert.doesNotMatch(await agreementForm(),/Original loan amount|Interest rate|Agreement start date/i);
     assert.doesNotMatch(await agreementForm(),/Outstanding balance|Balance as at|Settlement quote/);
     // Editing the agreement cannot overwrite a statement posted after the form opened.
     assets[0].specsJson.financeCurrentOutstandingExVat=12654.32;
     const response=()=>page.waitForResponse(r=>r.url().endsWith('/api/asset-register/status') && r.request().method()==='PATCH');
     await (await financeInput('Financier')).type('Example bank');
+    await Promise.all([response(),page.click('[data-paperwork-save]')]);
+    await openSectionTile(page,'Agreement terms');
+    assert.doesNotMatch(await agreementForm(),/What does this agreement cover|Financier|Agreement reference/i);
     await (await financeInput('Original loan amount')).type('80000');
     await Promise.all([response(),page.click('[data-paperwork-save]')]);
     assert.ok(!Object.hasOwn(financeWrites.at(-1),'financeCurrentOutstandingExVat'));
@@ -1155,7 +1158,7 @@ async function click(page, text) {
     await page.waitForSelector('[data-finance-overview]');
     assert.match(await page.$eval('[data-finance-section="Repayments"]',el=>el.textContent),/Add the statement date/);
     assert.doesNotMatch(await page.$eval('[data-finance-section="Agreement details"]',el=>el.textContent),/statement date/);
-    await openSectionTile(page,'Agreement details');
+    await openSectionTile(page,'Agreement terms');
     assert.equal(await (await financeInput('Original loan amount')).evaluate(input=>input.value),'80 000');
     await returnToOverview(page);
     await openSectionTile(page,'Repayments');
@@ -1173,7 +1176,7 @@ async function click(page, text) {
     Object.assign(financeAnswers,{pledged:'Yes',securityPurpose:'An overdraft',securityAmountBasis:'No separate amount stated',
       showPaymentTerms:'Yes',showSettlementQuote:'Yes',paymentFrequency:'Seasonal',scheduledInstalment:'4500'});
     const financeSlide = '[data-finance-slide] fieldset';
-    const topics = ['Agreement details','Repayments','Security','Notes','Documents'];
+    const topics = ['Agreement details','Agreement terms','Repayments','Security','Notes','Documents'];
     const visitedFinance = new Set();
     for (const width of [1920,390]) {
       await page.setViewport({width,height:width===1920 ? 1080 : 844});
@@ -1292,7 +1295,7 @@ async function click(page, text) {
     // Facility details can be newer than the asset's cached copy. Discarding an edit is read-only.
     facilityFixture.details={financierName:'Group lender',financeReferenceNumber:'Group reference'};
     await openPaperwork('finance');
-    await openSectionTile(page,'Agreement details');
+    await openSectionTile(page,'Agreement terms');
     const groupLoan=await financeInput('Original loan amount');
     await groupLoan.type('150000');
     await returnToOverview(page);
