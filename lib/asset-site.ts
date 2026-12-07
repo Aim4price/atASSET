@@ -10,7 +10,7 @@ export const siteQuestions = {
   property: 'Where is this property?',
   installed: 'Where is it installed?',
   fixedSite: 'Where is this asset located?',
-  parked: 'Where is it usually parked?',
+  parked: 'Where is it usually stored?',
   boat: 'Where is it moored or stored?',
   kept: 'Where is it usually kept?',
   premises: 'Which premises is it kept at?',

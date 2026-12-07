@@ -16,12 +16,21 @@ async function main() {
   browser=await puppeteer.launch({executablePath:process.env.CANVAS_BROWSER_PATH||await require('@sparticuz/chromium').executablePath(),args:['--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--no-zygote'],headless:true});
   const page=await browser.newPage(), errors=[];let requests=0, fail=false, held=null, hold=false;
   const asset={id:'map-fixture',registerId:'register-fixture',registerName:'Fixture farm',registerLabel:'Fixture farm',title:'2019 Toyota Hilux',kind:'vehicle',assetTypeLabel:'Vehicles',plateLabel:'',publicAssetCode:'MAP-001',qrStatus:'active',condition:'fair',financeStatus:'unknown',insuranceStatus:'unknown',licenseStatus:'unknown',licenseRegistrationNumber:'',value:10000,selectedMethod:'manual',replacementPriceExVat:null,hours:0,lifeWorkedPercent:null,usageMetric:'km',usageDisplay:'0 km',fuelPercent:null,serialNumber:'',brandName:'Toyota',modelName:'Hilux',typedModelName:'',yearModel:2019,lastScannedAtIso:null,lastKnownLat:-34.02,lastKnownLng:22.38,lastKnownLocationText:'Farm',updatedAtIso:'2026-11-15T10:00:00Z',photos:["/brand/home-asset-hilux.webp","/brand/home-asset-hilux-thumb-side.webp"]};
+  const siteContext = {siteProfile:'parked', siteFixed:'no', siteAllowsNoBase:'yes', assetSite:'', savedSite:'Farm'};
   const land={...asset,id:'farm-land',publicAssetCode:'MAP-003',kind:'property',title:'Farm land',fixedLocation:true,hasSavedPins:true,hasPastRoutes:true,brandName:'',modelName:'',lastKnownLng:22.44,photos:[]};
   page.on('pageerror',e=>errors.push(e.message));
   await page.setRequestInterception(true);
   const response=()=>({status:fail?503:200,contentType:'application/json',body:JSON.stringify(fail?{ok:false,error:'Fixture refresh failed'}:{ok:true,assets:[{...asset,lastKnownLat:-34.02-requests/1000},{...asset,id:"pump",publicAssetCode:"MAP-002",title:"Pump station",fixedLocation:true,lastKnownLng:22.41,brandName:"",modelName:"",photos:[]},land],registerFilters:[]})});
   page.on('request',r=>{const u=new URL(r.url());if(u.pathname==='/api/asset-map'){requests++;if(hold){held=r;return;}return r.respond(response());}if(u.pathname.endsWith('/tracking') && u.searchParams.get('view')==='movement')
     return r.respond({status:200,contentType:'application/json',body:JSON.stringify({fixedLocation:u.pathname.includes('/pump/'),confirmed:true,hasTracker:false})});
+  if (u.pathname === '/api/asset-register/map-fixture/usual-site') {
+    if (r.method() === 'PUT') {
+      const update = JSON.parse(r.postData());
+      assert.equal(update.expected, siteContext.assetSite);
+      siteContext.assetSite = update.site;
+    }
+    return r.respond({status:200, contentType:'application/json', body:JSON.stringify(siteContext)});
+  }
   if(u.pathname.startsWith('/api/'))return r.respond({status:200,contentType:'application/json',body:JSON.stringify({ok:true,items:[],user:null})});if(u.hostname!=='127.0.0.1')return r.abort();return r.continue();});
   await page.evaluateOnNewDocument(()=>{
    Object.defineProperty(window,'outerWidth',{configurable:true,get:()=>innerWidth});localStorage.setItem('aim4price.website-canvas.v2.intro','seen');window.tileRedraws=0;
@@ -178,12 +187,40 @@ async function main() {
   const metrics=await page.evaluate(()=>{const editor=document.querySelector('[data-location-view]'),dialog=editor.closest('[role="dialog"]');return {width:parseFloat(getComputedStyle(dialog).width),weight:getComputedStyle(editor.querySelector('[data-location-action] strong')).fontWeight,overflow:editor.scrollWidth>editor.clientWidth+1};});
   assert(metrics.width>=950,'Location chooser has the umbrella-style 60rem layout');assert.equal(metrics.weight,'800');assert.equal(metrics.overflow,false);
   await page.screenshot({path:'/tmp/map-location-choices.png'});
+  const siteGroup = '[role="group"][aria-label="Where is it usually stored?"]';
+  await click('Set usual site');
+  await page.waitForSelector(siteGroup);
+  const descriptions = await page.$$eval(siteGroup + ' button', choices => choices.map(choice => choice.querySelector('small')?.innerText.trim()));
+  assert.equal(descriptions.length, 4);
+  assert(descriptions.every(Boolean), 'Every storage option has a visible subheader');
+  await click('Enter a site or address');
+  await page.type('[role="dialog"] input[maxlength="2000"]', 'North shed');
+  await click('Save location');
+  await page.waitForFunction(() => document.querySelector('[data-location-action="base"] small')?.textContent === 'North shed');
+  await page.click('[aria-label="Close Update location"]');
+  await click('More');await click('Update location');
+  await page.waitForSelector('[data-location-action="base"] [data-saved-site]');
+  assert.equal(await page.$eval('[data-location-action="base"] small', el => el.textContent), 'North shed');
+
   await click('Current location');
-  await page.waitForSelector('[data-location-view="methods"]');
+  const methods = '[data-location-view="methods"]';
+  await page.waitForSelector(methods);
+  for (const width of [1440, 390]) {
+    await page.setViewport({width,height:900});
+    await page.waitForFunction(selector => {
+      const view = document.querySelector(selector);
+      const cards = [...view.querySelectorAll('[data-location-action]')].map(card => card.getBoundingClientRect());
+      const back = view.querySelector('footer button').getBoundingClientRect();
+      return back.top >= Math.max(...cards.map(card => card.bottom)) && Math.abs(back.right - Math.max(...cards.map(card => card.right))) < 3;
+    }, {}, methods);
+  }
+  await page.setViewport({width:1440,height:1000});
+  await click('Back');
+  await click('Current location');
   await click('Enter coordinates');assert.equal(await page.$eval('[data-location-view] input',e=>getComputedStyle(e).fontWeight),'500');await page.screenshot({path:'/tmp/map-location-coordinates.png'});
   await page.setViewport({width:390,height:844});await page.screenshot({path:'/tmp/map-location-phone.png'});
   assert(await page.$eval('[role="dialog"]',e=>e.scrollWidth<=e.clientWidth+1),'No dialog horizontal overflow on phone');
-  assert.deepEqual(errors,[]);console.log('PASS map pane layout, gallery, pin and list selection, History, Tracking, refresh request, duplicate guard, register update invalidation, usage modes, failure/retry, retained search, tile redraw and location typography/layout');
+  assert.deepEqual(errors,[]);console.log('PASS map pane layout, gallery, pin and list selection, History, Tracking, refresh request, duplicate guard, register update invalidation, usage modes, failure/retry, retained search, tile redraw, storage options and location footer layout');
  } finally {
   if(browser)await browser.close();if(server&&server.exitCode===null){server.kill('SIGTERM');await new Promise(resolve=>server.once('exit',resolve));}
   await fs.rm(fixture,{recursive:true,force:true});await fs.rm(path.join(root,'.next/types/app/map-refresh-validation'),{recursive:true,force:true});

@@ -7,6 +7,7 @@ import type {AssetMovementSetting} from '../lib/asset-tracking';
 import AssetUsualSiteControl from './AssetUsualSiteControl';
 import AssetLocationPickerMap from './AssetLocationPickerMap';
 import editorStyles from './AssetLocationEditor.module.css';
+import choiceStyles from './asset-register/AssetChoiceCards.module.css';
 import mapStyles from './AssetLocationPickerMap.module.css';
 import AssetActionIcon from './asset-register/AssetActionIcon';
 import advancedStyles from './asset-register/AdvancedSettings.module.css';
@@ -148,8 +149,8 @@ export default function AssetLocationEditor({location, onSave, siteEndpoint, sho
            <span><strong>{option.label}</strong><small>{option.description}</small></span>
          </button>)}
        </div>
-       {setting?.confirmed && <div className={editorStyles.movementActions}>
-         <button type="button" disabled={busy} onClick={() => returnToChoices(true)}>Back</button>
+       {setting?.confirmed && <div className={editorStyles.footer}>
+         <button type="button" className={choiceStyles.back} disabled={busy} onClick={() => returnToChoices(true)}>Back</button>
        </div>}
      </>}
      {busy && <p role="status">Saving movement setting…</p>}
@@ -181,9 +182,7 @@ export default function AssetLocationEditor({location, onSave, siteEndpoint, sho
        <small>{setting?.hasTracker ? 'View paired tracker.' : 'Connect a tracker.'}</small></span>
    </button>}
  </div> : <>
-   {hasMenu && <div className={mapStyles.toolbar}>
-     <button type="button" disabled={busy} onClick={() => returnToChoices()}>Back</button><h4 ref={heading} tabIndex={-1}>{pinLabel}</h4>
-   </div>}
+   {hasMenu && <h4 ref={heading} tabIndex={-1}>{pinLabel}</h4>}
    <div data-movement-menu={hasMenu || undefined} className={gridClass}>
      {([['device','Use device location','Use this device’s GPS.'],['map','Choose on map','Drop a pin.'],['manual','Enter coordinates','Latitude & longitude.']] as const).map(([method,label,description]) =>
        <button type="button" className={styles.assetSettingsOptionButton} disabled={busy} data-location-action={method} key={method}
@@ -193,12 +192,19 @@ export default function AssetLocationEditor({location, onSave, siteEndpoint, sho
        </button>)}
    </div>
  </>}
- </> : <><div className={mapStyles.toolbar}><button type="button" disabled={busy} onClick={() => navigate('methods')}>Back</button><span>{view==='map'?'Choose the asset’s position':'Enter the asset’s coordinates'}</span></div>
+ </> : <><div className={mapStyles.toolbar}><span>{view==='map'?'Choose the asset’s position':'Enter the asset’s coordinates'}</span></div>
  {view==='map'&&<AssetLocationPickerMap latitude={lat} longitude={lng} onChange={(a,b)=>{setLat(a);setLng(b);setSaved(false);}}/>}
  <div className={styles.assetSettingsStaticGrid}><label className={styles.assetSettingsField}><span>Latitude</span><input value={lat} inputMode="decimal" onChange={e=>{setLat(e.target.value);setSaved(false)}} onPaste={e=>{const pair=e.clipboardData.getData('text').trim().match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/);if(pair){e.preventDefault();setLat(pair[1]);setLng(pair[2])}}} placeholder="-33.924869"/></label><label className={styles.assetSettingsField}><span>Longitude</span><input value={lng} inputMode="decimal" onChange={e=>{setLng(e.target.value);setSaved(false)}} placeholder="18.424055"/></label></div>
  <label className={styles.assetSettingsField}><span>Optional location note</span><textarea rows={2} maxLength={180} value={note} onChange={e=>{setNote(e.target.value);setSaved(false)}} placeholder="Example: Main shed, north camp, client yard"/></label>
- <div className={styles.assetSettingsActions}><button className={styles.primaryButton} type="button" disabled={busy} data-keyboard-action onClick={manualSave}>{busy?'Saving…':'Save location'}</button></div></>}
+ </>}
  {error&&<p role="alert" className={styles.assetSettingsError}>{error}</p>}{saved&&<p role="status" className={styles.assetSettingsLocationSuccess}>Location saved to the asset.</p>}
+ {((screen === 'methods' && hasMenu) || screen === 'manual' || screen === 'map') && <footer className={editorStyles.footer}>
+   <button type="button" className={choiceStyles.back} disabled={busy}
+     onClick={() => screen === 'methods' ? returnToChoices() : navigate('methods')}>Back</button>
+   {screen !== 'methods' && <button className={styles.primaryButton} type="button" disabled={busy} data-keyboard-action onClick={manualSave}>
+     {busy ? 'Saving…' : 'Save location'}
+   </button>}
+ </footer>}
  </section>;
 }
 
