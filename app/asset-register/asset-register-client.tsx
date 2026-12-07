@@ -18825,7 +18825,7 @@ export default function AssetRegisterClient({
                 </section>
               ) : null}
 
-              {assetSettingsView === 'usage' && <details className={advancedStyles.trackingDetails}>
+              {assetSettingsView === 'usage' && settingsUsageMode !== 'hours' && <details className={advancedStyles.trackingDetails}>
                 <summary><AssetDetailIcon kind="recurring"/>Automatic usage updates<ChevronDownIcon className={advancedStyles.disclosureIcon}/></summary>
                 <AssetTrackingUsage key={editingAsset.id} assetId={editingAsset.id}/>
               </details>}

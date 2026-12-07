@@ -51,7 +51,10 @@ const detailsCode=ts.transpileModule(detailsSource,{compilerOptions:{target:ts.S
 const details=new Function('isAssetSettingsBusy','isSavedAim4priceAsset','editingAsset','getAssetSettingsUsageMode','setAssetSettingsView','setIsAssetSettingsModalOpen','setAssetSettingsUsageInput','formatAssetSettingsUsageInput','setAssetSettingsError','clearAssetSettingsLocationFeedback',detailsCode+';return openAssetSettingsUsageView;')(false,()=>true,{id:'asset'},()=> 'hours',view=>calls.push(view),open=>calls.push(open),()=>{},()=> '2600',()=>{},()=>{});
 details();assert.deepEqual(calls,['usage','price','usage',true]);
 assert(client.includes('onClick={openAssetSettingsUsageView} aria-label={`Update ${usageFieldLabel.toLowerCase()}`}'));
-const section=client.slice(client.indexOf("              {assetSettingsView === 'usage' && isSavedAim4priceAsset(editingAsset) ? ("),client.indexOf("              {assetSettingsView === 'usage' && <details"));
+const sectionStart=client.indexOf("              {assetSettingsView === 'usage' && isSavedAim4priceAsset(editingAsset) ? (");
+const sectionEnd=client.indexOf('              {assetSettingsError ?',sectionStart);
+assert(sectionStart>=0 && sectionEnd>sectionStart);
+const section=client.slice(sectionStart,sectionEnd);
 const footer=client.slice(client.indexOf("            {assetSettingsView === 'usage' && isSavedAim4priceAsset(editingAsset) && settingsUsageMode !== 'none'"),client.indexOf("            {assetSettingsView !== 'menu' && assetSettingsView !== 'usage'"));
 const request=client.slice(client.indexOf('  function requestAim4priceUsageOverrideSetting()'),client.indexOf('  function cancelAim4priceUsageOverrideConfirmation()'));
 const helpers=client.slice(client.indexOf('function assetSettingsUsageHeading('),client.indexOf('function getAssetSettingsUsageSuccessMessage('));
@@ -60,6 +63,7 @@ const fixture=`import React,{useState} from 'react';
 import styles from 'app/asset-register/page.module.css';
 import advancedStyles from 'components/asset-register/AdvancedSettings.module.css';
 import AssetDetailIcon from 'components/asset-register/AssetDetailIcon';
+const AssetTrackingUsage=()=>null, ChevronDownIcon=()=>null;
 const formatLifetimePercentPlain=v=>String(v), formatUsageAmountInput=v=>String(v).replace(/[^0-9 ]/g,''), ASSET_SETTINGS_USAGE_COPY='Enter the reading shown on your asset’s meter.';
 const normalizeSettingsUsageAmountInput=v=>String(v).trim()!==''&&Number.isFinite(Number(String(v).replace(/ /g,'')))&&Number(String(v).replace(/ /g,''))>=0?Number(String(v).replace(/ /g,'')):null;
 const normalizeSettingsLifeWorkedInput=v=>{const n=normalizeSettingsUsageAmountInput(v);return n!==null&&n<=100?n:null};
@@ -74,7 +78,6 @@ export default function Fixture({mode='hours'}) {
  return <div role="dialog" className={styles.modalCard+' '+styles.assetSettingsModal+' '+advancedStyles.dialog} style={{margin:'16px auto'}}>
  <div><h3>{assetSettingsUsageHeading(mode)}</h3><p>2022 John Deere 6135B</p></div>
  <div className={styles.assetSettingsBody+' '+advancedStyles.body}>${section}
- <details className={advancedStyles.trackingDetails}><summary>Automatic usage updates</summary><p>Automatic hours settings</p></details>
  {assetSettingsError&&<p role="alert">{assetSettingsError}</p>}{pending&&<output>{JSON.stringify(pending)}</output>}
  </div>${footer}</div>;
 }`;
@@ -91,6 +94,7 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
  await page.addScriptTag({content:react});await page.addScriptTag({content:reactDOM});
  await page.addScriptTag({content:runtime+`const root=ReactDOM.createRoot(document.getElementById('app'));window.mount=mode=>root.render(React.createElement(require('fixture').default,{mode,key:mode}));mount('hours');`});
  await page.waitForSelector('input');
+ assert.equal(await page.$('[role=dialog] details'),null,'Machine hours only shows the manual correction');
  for(const width of [1366,768,390]){
  await page.setViewport({width,height:width===390?740:768});
  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'horizontal overflow '+width);
@@ -102,7 +106,9 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
  assert(await page.$$eval('button',els=>els.find(e=>e.textContent==='Review change').disabled));
  await fill('');await click('Review change');await page.waitForSelector('[role=alert]');
  await fill('2400');await click('Review change');await page.waitForSelector('output');assert.deepEqual(JSON.parse(await page.$eval('output',e=>e.textContent)),{mode:'hours',value:2400});
- await page.evaluate(()=>mount('km'));await page.waitForFunction(()=>document.querySelector('h3').textContent==='Correct kilometres');await fill('3000');await click('Review change');await page.waitForSelector('output');assert.equal(JSON.parse(await page.$eval('output',e=>e.textContent)).mode,'km');
+ await page.evaluate(()=>mount('km'));await page.waitForFunction(()=>document.querySelector('h3').textContent==='Correct kilometres');
+ assert.equal(await page.$eval('details summary',el=>el.textContent),'Automatic usage updates');
+ await fill('3000');await click('Review change');await page.waitForSelector('output');assert.equal(JSON.parse(await page.$eval('output',e=>e.textContent)).mode,'km');
  await page.evaluate(()=>mount('percent'));await page.waitForFunction(()=>document.querySelector('input').type==='number');await fill('101');await click('Review change');await page.waitForSelector('[role=alert]');assert.equal(await page.$('output'),null);
  await fill('30');await click('Review change');await page.waitForSelector('output');assert.deepEqual(JSON.parse(await page.$eval('output',e=>e.textContent)),{mode:'percent',value:30});
  await click('Cancel');assert(await page.evaluate(()=>window.cancelled));assert.deepEqual(errors,[]);
