@@ -11,12 +11,12 @@ import ui from './AssetPaperworkFields.module.css';
 import styles from '../app/asset-register/page.module.css';
 
 export type RepaymentEditor={hasEdits:()=>boolean};
-type Props={data:RepaymentData; busy:boolean; footer?:HTMLElement|null; close:()=>void;
+type Props={data:RepaymentData; busy:boolean; footer?:HTMLElement|null; close:()=>void; openAgreement:()=>void;
   onSave:(version:string,action:RepaymentAction)=>Promise<void>};
 const frequencyHints=['Every month','Every week','Every three months','Every six months','Once a year','Payments on seasonal dates','Enter the dates from your agreement'];
 const displayDay=(day:string)=>day.split('-').reverse().join('/');
 
-export default forwardRef<RepaymentEditor,Props>(function FinanceRepayments({data,busy,footer,close,onSave},ref) {
+export default forwardRef<RepaymentEditor,Props>(function FinanceRepayments({data,busy,footer,close,openAgreement,onSave},ref) {
   const [view,setView]=useState<'review'|'schedule'|'statement'>('review');
   const [asAt,setAsAt]=useState(localFinanceDay);
   const [plan,setPlan]=useState(data.plan);
@@ -66,10 +66,11 @@ export default forwardRef<RepaymentEditor,Props>(function FinanceRepayments({dat
       {data.needsFacility ? <p className={ui.sectionHelp}>Save the shared facility and choose its assets first.</p> : <>
         {data.shared && <p className={ui.sectionHelp+' '+ui.wide}>One repayment schedule and balance apply to all assets on this facility.</p>}
         {view==='review' && <>
-          {date('Balance as at',asAt,setAsAt)}
+          {date('Estimate as at',asAt,setAsAt)}
           <div className={ui.estimate}><div className={ui.estimateCopy}>
             <strong>Estimated balance{asAt && ' · '+displayDay(asAt)}</strong>
-            {'amount' in estimate ? <><strong>{rand(estimate.amount)} excl. VAT</strong><small>Based on {estimate.source.toLowerCase()}. Assumes scheduled payments were made, with daily simple interest and no extra fees.</small></> : <span>{estimate.issue}</span>}
+            {'amount' in estimate ? <><strong>{rand(estimate.amount)} excl. VAT</strong><small>Based on {estimate.source.toLowerCase()}. Assumes scheduled payments were made, with daily simple interest and no extra fees.</small></> : <span>{estimate.issue} {(!data.plan.rate || (!data.statement.amount && (!data.plan.original || !data.plan.start))) && !data.plan.revolving &&
+              <button type="button" className={ui.textAction} onClick={openAgreement}>Open agreement details</button>}</span>}
           </div></div>
           {data.statement.amount && <p className={ui.fieldHelp+' '+ui.wide}>Lender statement · {rand(data.statement.amount)}{data.statement.day && ' · '+displayDay(data.statement.day)}</p>}
           {data.agreed && <p className={ui.fieldHelp+' '+ui.wide}>Last agreed estimate · {rand(data.agreed.amount)} · {displayDay(data.agreed.day)}</p>}
@@ -77,8 +78,8 @@ export default forwardRef<RepaymentEditor,Props>(function FinanceRepayments({dat
           <button type="button" className={styles.secondaryButton} onClick={()=>open('statement')}>Enter statement balance</button>
         </>}
         {view==='statement' && <>
-          {amount('Lender statement balance',statement.amount,value=>setStatement({...statement,amount:value}))}
-          {date('Statement date',statement.day,value=>setStatement({...statement,day:value}))}
+          {amount('Outstanding balance',statement.amount,value=>setStatement({...statement,amount:value}))}
+          {date('Balance as at',statement.day,value=>setStatement({...statement,day:value}))}
         </>}
         {view==='schedule' && <>
           <label className={ui.wide}><input type="checkbox" checked={plan.revolving} onChange={e=>edit('revolving',e.target.checked)}/> Revolving facility or overdraft</label>
@@ -97,15 +98,8 @@ export default forwardRef<RepaymentEditor,Props>(function FinanceRepayments({dat
               {amount('Instalment',plan.instalment,value=>edit('instalment',value))}
               {date('First scheduled payment',plan.due,value=>edit('due',value))}
             </>}
-            <details className={ui.wide} open={!plan.rate || (!data.statement.amount && !plan.original) || undefined}>
-              <summary>Agreement figures</summary><div className={ui.fields}>
-                {amount('Original loan amount',plan.original,value=>edit('original',value))}
-                <label className={ui.field}><span>Annual interest rate (%)</span><input type="number" min="0" step="any" value={plan.rate} onChange={e=>edit('rate',e.target.value)}/></label>
-                {date('Agreement start date',plan.start,value=>edit('start',value))}
-                {date('Agreement end date',plan.end,value=>edit('end',value))}
-                {amount('Additional final balloon',plan.balloon,value=>edit('balloon',value))}
-                {Number(plan.balloon)>0 && date('Balloon due date',plan.balloonDate,value=>edit('balloonDate',value))}
-              </div></details>
+            {amount('Additional final balloon',plan.balloon,value=>edit('balloon',value))}
+            {Number(plan.balloon)>0 && date('Balloon due date',plan.balloonDate,value=>edit('balloonDate',value))}
           </>}
         </>}
       </>}

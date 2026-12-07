@@ -423,7 +423,7 @@ async function click(page, text) {
           financeWrites.push(patch);
           if (patch.facility) {
             if (patch.facility.version!==facilityFixture.version) return request.respond({status:409,body:'{"error":"Facility version changed"}'});
-            facilityFixture={...patch.facility,version:facilityFixture.version+'-next'};
+            facilityFixture={...facilityFixture,...patch.facility,version:facilityFixture.version+'-next'};
           }
           Object.assign(assets[0].specsJson, buildFinanceSpecsUpdate(patch, patch.financeStatus));
           return request.respond({contentType:'application/json',body:JSON.stringify({ok:true,item:assets[0]})});
@@ -466,7 +466,14 @@ async function click(page, text) {
           if (body.repaymentAction) {
             const action=body.repaymentAction;
             if (action.kind==='agree') repayments.agreed={day:action.day,amount:action.amount};
-            if (action.kind==='statement') repayments.statement=action.statement;
+            if (action.kind==='statement') {
+              repayments.statement=action.statement;
+              if (repayments.shared) Object.assign(facilityFixture,{balance:action.statement.amount,day:action.statement.day});
+              else {
+                assets[0].specsJson.financeCurrentOutstandingExVat=Number(action.statement.amount);
+                financeAnswers.balanceDate=action.statement.day;
+              }
+            }
             if (action.kind==='schedule') repayments.plan=action.plan;
             return request.respond({contentType:'application/json',body:JSON.stringify({answers:financeAnswers,repayments,item:assets[0],version:'updated'})});
           }
@@ -478,6 +485,9 @@ async function click(page, text) {
         if (request.method() === 'GET' && url.pathname === '/api/asset-register/1/paperwork') {
           if (url.searchParams.has('bookDate')) return request.respond({contentType:'application/json',
             body:JSON.stringify({figures:bookHistory.get(url.searchParams.get('bookDate')) || null})});
+          repayments.shared=assets[0].specsJson.financeType==='bulk_group';
+          repayments.statement=repayments.shared ? {amount:facilityFixture.balance,day:facilityFixture.day} :
+            {amount:String(assets[0].specsJson.financeCurrentOutstandingExVat ?? ''),day:financeAnswers.balanceDate || ''};
           const answers = {license:licenceAnswers, insurance: insuranceAnswers,
             accounting: accountingAnswers, finance: financeAnswers}[url.searchParams.get('section')];
           return request.respond({contentType: 'application/json', body: JSON.stringify({answers, repayments:url.searchParams.get('section')==='finance' ? repayments : undefined, version:url.searchParams.get('section')==='insurance' ? insuranceVersion : url.searchParams.get('section')==='license' ? licenceVersion : 'test'})});
@@ -753,10 +763,7 @@ async function click(page, text) {
     await openSectionTile(page,'Shared facility');
     await checkPaperworkScroll(page,financeDialog);
     assert.equal(await page.$$eval('[data-facility-assets] svg', nodes => nodes.length), 0);
-    const [assetPanel, balanceBox, dateBox] = await page.$$eval('[aria-label="Shared facility"] > :is(div, label)', fields =>
-      fields.map(field => { const {width, y} = field.getBoundingClientRect(); return {width, y}; }));
-    assert.ok(Math.abs(balanceBox.y - dateBox.y) < 2 && balanceBox.y > assetPanel.y);
-    assert.ok(Math.abs(balanceBox.width - dateBox.width) < 2 && balanceBox.width > assetPanel.width * .47);
+    assert.doesNotMatch(await page.$eval('[aria-label="Shared facility"]',el=>el.textContent),/Facility balance|Statement date/);
     await click(page,'Choose another asset');
     const groupDialog = '[aria-labelledby="bulk-finance-assets-title"]';
     await page.waitForSelector(groupDialog+' [data-asset-choice-row]');
@@ -811,7 +818,7 @@ async function click(page, text) {
     const hub = '[data-asset-paperwork] [data-manage-action]';
     await page.waitForFunction(selector=>Array.from(document.querySelectorAll(selector)).some(card=>
       card.textContent.includes('Insured for R 700 000 incl. VAT')),{},hub);
-    await page.waitForFunction(selector=>document.querySelector(selector+'[data-manage-action="finance"]').textContent.includes('Add the statement date'),{},hub);
+    await page.waitForFunction(selector=>document.querySelector(selector+'[data-manage-action="finance"]').textContent.includes('Add the financier name'),{},hub);
     assert.deepEqual(await page.$$eval(hub+' small i',dots=>dots.map(dot=>dot.closest('button').dataset.manageAction)),['license']);
     await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'no-preference'}]);
     assert.equal(await page.$eval(hub+' small i',dot=>getComputedStyle(dot).animationIterationCount),'2');
@@ -1134,31 +1141,39 @@ async function click(page, text) {
     console.log('PASS licence status, disc expiry, application, deregistration, notes, documents and reopen');
     await openPaperwork('finance');
     await openSectionTile(page,'Agreement details');
-    const balance=await financeInput('Outstanding balance');
-    assert.equal(await balance.evaluate(input=>input.value),'12 345.67');
-    // A lender updates the balance after the owner has opened this form.
+    const agreementForm=()=>page.$eval('[data-finance-slide]',el=>el.textContent);
+    assert.match(await agreementForm(),/Original loan amount/);
+    assert.doesNotMatch(await agreementForm(),/Outstanding balance|Balance as at|Settlement quote/);
+    // Editing the agreement cannot overwrite a statement posted after the form opened.
     assets[0].specsJson.financeCurrentOutstandingExVat=12654.32;
     const response=()=>page.waitForResponse(r=>r.url().endsWith('/api/asset-register/status') && r.request().method()==='PATCH');
-    const lender=await financeInput('Financier');
-    await lender.type('Example bank');
+    await (await financeInput('Financier')).type('Example bank');
+    await (await financeInput('Original loan amount')).type('80000');
     await Promise.all([response(),page.click('[data-paperwork-save]')]);
     assert.ok(!Object.hasOwn(financeWrites.at(-1),'financeCurrentOutstandingExVat'));
     assert.equal(assets[0].specsJson.financeCurrentOutstandingExVat,12654.32);
+    await page.waitForSelector('[data-finance-overview]');
+    assert.match(await page.$eval('[data-finance-section="Repayments"]',el=>el.textContent),/Add the statement date/);
+    assert.doesNotMatch(await page.$eval('[data-finance-section="Agreement details"]',el=>el.textContent),/statement date/);
     await openSectionTile(page,'Agreement details');
-    await page.waitForFunction(()=>document.querySelector('[data-finance-slide] input[inputmode="decimal"]')?.value==='12 654.32');
+    assert.equal(await (await financeInput('Original loan amount')).evaluate(input=>input.value),'80 000');
+    await returnToOverview(page);
+    await openSectionTile(page,'Repayments');
+    await click(page,'Enter statement balance');
     const editedBalance=await financeInput('Outstanding balance');
+    assert.equal(await editedBalance.evaluate(input=>input.value),'12 654.32');
     await editedBalance.click({clickCount:3});
     await editedBalance.type('12345,67');
-    await Promise.all([response(),page.click('[data-paperwork-save]')]);
-    assert.equal(financeWrites.at(-1).financeCurrentOutstandingExVat,12345.67);
-    await openPaperwork('finance');
-    await openSectionTile(page,'Agreement details');
-    assert.equal(await (await financeInput('Outstanding balance')).evaluate(input=>input.value),'12 345.67');
-    console.log('PASS owner finance balance round trip, concurrent lender update and licence expiry notice');
+    await page.type('[data-finance-slide] input[placeholder="DD/MM/YYYY"]','01/01/2026');
+    await click(page,'Save statement balance');
+    await click(page,'Done');
+    assert.equal(assets[0].specsJson.financeCurrentOutstandingExVat,12345.67);
+    assert.equal(financeAnswers.balanceDate,'2026-01-01');
+    console.log('PASS independent agreement and dated statement balances, including concurrent lender updates');
     Object.assign(financeAnswers,{pledged:'Yes',securityPurpose:'An overdraft',securityAmountBasis:'No separate amount stated',
       showPaymentTerms:'Yes',showSettlementQuote:'Yes',paymentFrequency:'Seasonal',scheduledInstalment:'4500'});
     const financeSlide = '[data-finance-slide] fieldset';
-    const topics = ['Agreement details','Security','Repayments','Notes','Documents'];
+    const topics = ['Agreement details','Repayments','Security','Notes','Documents'];
     const visitedFinance = new Set();
     for (const width of [1920,390]) {
       await page.setViewport({width,height:width===1920 ? 1080 : 844});
@@ -1167,15 +1182,17 @@ async function click(page, text) {
       if (width===1920) {
         assert.deepEqual(await page.$$eval('[data-finance-section]',els=>els.map(el=>el.dataset.financeSection)),['Finance status',...topics]);
         assert.equal(await page.$eval('[data-finance-section="Security"]',el=>el.dataset.state),'complete');
-        assert.match(await page.$eval('[data-finance-section="Agreement details"]',el=>el.textContent),/Add the statement date/);
+        assert.match(await page.$eval('[data-finance-section="Agreement details"]',el=>el.textContent),/Example bank/);
       }
       for (const topic of topics) {
         await openSectionTile(page,topic);
         await page.waitForSelector(financeSlide);
         await checkPaperworkScroll(page,financeDialog);
+        if (topic==='Agreement details') assert.doesNotMatch(await agreementForm(),/Outstanding balance|Balance as at|Settlement quote/i);
         if (topic==='Repayments') {
           await click(page,'Edit repayment schedule');
           await page.waitForSelector('button[aria-label^="How often do you pay?"]');
+          assert.doesNotMatch(await agreementForm(),/Original loan amount|Annual interest rate|Agreement start date/);
           await click(page,'Cancel');
           await click(page,'Done');
           continue;
@@ -1196,7 +1213,7 @@ async function click(page, text) {
       }
     }
     for (const label of ['What does this agreement cover?','Pledged as security?',
-      'What is this asset used as security for?','Amount secured by this asset','Outstanding balance VAT']) assert.ok(visitedFinance.has(label),label);
+      'What is this asset used as security for?','Amount secured by this asset','Original loan amount VAT']) assert.ok(visitedFinance.has(label),label);
     console.log('PASS finance section navigation, mobile layout, separate notes and documents, and option captions');
     await page.setViewport({width:1920,height:1080});
     await openPaperwork('finance');
@@ -1244,9 +1261,10 @@ async function click(page, text) {
     await page.waitForFunction(()=>document.body.textContent.includes('Enter statement balance'));
     assert.equal(repayments.plan.frequency,'Monthly');
     await click(page,'Enter statement balance');
-    const statementAmount=await financeInput('Lender statement balance');
+    const statementAmount=await financeInput('Outstanding balance');
     await statementAmount.click({clickCount:3});
     await statementAmount.type('42500');
+    await page.type('[data-finance-slide] input[placeholder="DD/MM/YYYY"]','01/01/2026');
     await click(page,'Save statement balance');
     await click(page,'Agree & save');
     await page.waitForSelector('[data-finance-overview]');
@@ -1260,28 +1278,39 @@ async function click(page, text) {
     await click(page,'Save type');
     await returnToOverview(page);
     await openSectionTile(page,'Shared facility');
-    const facilityBalance=await financeInput('Facility balance');
+    assert.doesNotMatch(await agreementForm(),/Facility balance|Statement date/);
+    await returnToOverview(page);
+    await openSectionTile(page,'Repayments');
+    await click(page,'Enter statement balance');
+    const facilityBalance=await financeInput('Outstanding balance');
     await facilityBalance.click({clickCount:3});
     await facilityBalance.type('9500');
-    await returnToOverview(page);
-    assert.equal(facilityFixture.balance,'9500','Facility is persisted before Done');
-    await openPaperwork('finance');
-    await openSectionTile(page,'Shared facility');
-    assert.equal(await (await financeInput('Facility balance')).evaluate(input=>input.value),'9 500');
-    // A facility can have newer lender details than the asset's cached copy. Reading or
-    // discarding those details must never trigger the general asset autosave on the way out.
+    await page.type('[data-finance-slide] input[placeholder="DD/MM/YYYY"]','02/01/2026');
+    await click(page,'Save statement balance');
+    await click(page,'Done');
+    assert.equal(facilityFixture.balance,'9500');
+    // Facility details can be newer than the asset's cached copy. Discarding an edit is read-only.
     facilityFixture.details={financierName:'Group lender',financeReferenceNumber:'Group reference'};
     await openPaperwork('finance');
-    await openSectionTile(page,'Shared facility');
-    const balanceToDiscard = await financeInput('Facility balance');
+    await openSectionTile(page,'Agreement details');
+    const groupLoan=await financeInput('Original loan amount');
+    await groupLoan.type('150000');
+    await returnToOverview(page);
+    assert.equal(facilityFixture.terms.original,'150000');
+    await openSectionTile(page,'Repayments');
+    await click(page,'Enter statement balance');
+    const balanceToDiscard=await financeInput('Outstanding balance');
+    assert.equal(await balanceToDiscard.evaluate(input=>input.value),'9 500');
     const beforeDiscard = mutations.length;
     await balanceToDiscard.click({clickCount:3});
     await balanceToDiscard.type('12000');
     await page.click('button[aria-label="Back to paperwork"]');
     await click(page,'Discard changes');
-    await openSectionTile(page,'Shared facility');
-    assert.equal(await (await financeInput('Facility balance')).evaluate(input=>input.value),'9 500');
-    await page.click('button[aria-label="Back to paperwork"]');
+    await openSectionTile(page,'Repayments');
+    await click(page,'Enter statement balance');
+    assert.equal(await (await financeInput('Outstanding balance')).evaluate(input=>input.value),'9 500');
+    await click(page,'Cancel');
+    await click(page,'Done');
     await page.waitForSelector('[data-finance-overview]');
     await page.click('button[aria-label="Back to paperwork"]');
     await page.waitForSelector('[data-asset-paperwork] [data-manage-action="finance"]');

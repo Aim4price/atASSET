@@ -75,7 +75,6 @@ import {PaperworkMoneyField} from '../../components/AccountingPaperworkField';
 import {insuredAmountCaption} from '../../components/insurance-paperwork-overview';
 import {insuranceSchedule, scheduledAmountExVat} from '../../lib/insurance-schedule';
 import AssetVatPicker, {type AssetVatBasis} from '../../components/asset-register/AssetVatPicker';
-import AssetNetAmountField from '../../components/asset-register/AssetNetAmountField';
 import AssetChoiceCards, { AssetChoiceDialog } from '../../components/asset-register/AssetChoiceCards';
 import AssetDetailChoiceField from '../../components/AssetDetailChoiceField';
 import AssetRegisterGuide from '../../components/asset-register/AssetRegisterGuide';
@@ -5833,7 +5832,7 @@ export default function AssetRegisterClient({
   const [assetStatusError, setAssetStatusError] = useState('');
   const [isSavingAssetStatus, setIsSavingAssetStatus] = useState(false);
   const [bulkFinanceAssetIds, setBulkFinanceAssetIds] = useState<string[]>([]);
-  const [facility, setFacility] = useState<{assetId:string; version:string; balance:string; day:string; savedBalance:string; savedDay:string; savedMembers:string[]; agreement?:Pick<AssetStatusDraft,'financierName'|'financeReferenceNumber'>} | null>(null);
+  const [facility, setFacility] = useState<{assetId:string; version:string; terms:{original:string;rate:string}; savedTerms:{original:string;rate:string}; savedMembers:string[]; agreement?:Pick<AssetStatusDraft,'financierName'|'financeReferenceNumber'>} | null>(null);
   const [facilityAttempt, setFacilityAttempt] = useState(0);
   const [facilityLoadError, setFacilityLoadError] = useState('');
   const [facilityPickerIds, setFacilityPickerIds] = useState<string[] | null>(null);
@@ -8564,8 +8563,8 @@ export default function AssetRegisterClient({
               financeReferenceNumber:draft.financeReferenceNumber===saved?.financeReferenceNumber ? data.details.financeReferenceNumber : draft.financeReferenceNumber,
             }));
           }
-          setFacility({assetId:facilityAssetId,version:data.version,balance:data.balance,day:data.day,
-            savedBalance:data.balance,savedDay:data.day,savedMembers:data.members,
+          const terms=data.terms ?? {original:'',rate:''};
+          setFacility({assetId:facilityAssetId,version:data.version,terms,savedTerms:terms,savedMembers:data.members,
             agreement:data.details && {financierName:data.details.financierName,financeReferenceNumber:data.details.financeReferenceNumber}});
         }
       }).catch(error => { if (!controller.signal.aborted) setFacilityLoadError(error.message); });
@@ -8586,14 +8585,14 @@ export default function AssetRegisterClient({
 
   const groupMembersChanged = Boolean(facility && (facility.savedMembers.length !== bulkFinanceAssetIds.length ||
     facility.savedMembers.some(id => !bulkFinanceAssetIdSet.has(id))));
-  const facilityTermsChanged = Boolean(facility && (facility.balance !== facility.savedBalance || facility.day !== facility.savedDay || groupMembersChanged));
+  const facilityTermsChanged = Boolean(facility && (facility.terms.original !== facility.savedTerms.original || facility.terms.rate !== facility.savedTerms.rate));
   const savedFinanceFields = useMemo(() => {
     if (!editingAsset || assetStatusEditView !== 'finance') return {};
     const saved = {...buildAssetStatusDraftFromAsset(editingAsset), ...(facilityAssetId && facility?.assetId===facilityAssetId ? facility.agreement : {})};
     return Object.fromEntries(Object.entries(saved).filter(([key])=>key.startsWith('finance') || key==='financierName'));
   },[editingAsset,assetStatusEditView,facilityAssetId,facility?.assetId,facility?.agreement]);
   const financeFieldsChanged = Object.entries(savedFinanceFields).some(([key,value])=>assetStatusDraft[key as keyof AssetStatusDraft]!==value);
-  const groupFinanceDirty = Boolean(facilityAssetId && (facilityTermsChanged || financeFieldsChanged));
+  const groupFinanceDirty = Boolean(facilityAssetId && (facilityTermsChanged || groupMembersChanged || financeFieldsChanged));
 
   const currentAssetAutosaveSignature = useMemo(
     () => buildAssetAutosaveSignature(assetDraft, assetStatusDraft, pendingPhotoFiles, [], mainPhotoSelection),
@@ -10310,7 +10309,7 @@ export default function AssetRegisterClient({
       const hasFinanceHistory = draft.financeStatus === 'yes' || draft.financeStatus === 'paid';
       const balance = parseFinanceMoney(draft.financeCurrentOutstandingExVat);
       const savedBalance = readSpecsNumber(asset, ['financeCurrentOutstandingExVat', 'finance_current_outstanding_ex_vat']);
-      const balanceChanged = draft.financeStatus === 'yes' && (balance !== savedBalance || readFinanceStatusChoice(asset) !== 'yes');
+      const balanceChanged = !editingOwnerFinance && draft.financeStatus === 'yes' && (balance !== savedBalance || readFinanceStatusChoice(asset) !== 'yes');
       return {
         assetId: asset.id,
         section,
@@ -10400,7 +10399,8 @@ export default function AssetRegisterClient({
 
     try {
       const data = await patchAssetStatus({...buildAssetStatusPayload(section, normalizedStatusDraft, editingAsset),
-        ...(grouped && facility ? {facility:{members:bulkFinanceAssetIds,version:facility.version,balance:facility.balance,day:facility.day}} : {})});
+        ...(grouped && facility ? {facility:{members:bulkFinanceAssetIds,version:facility.version,
+          ...(facilityTermsChanged ? {terms:facility.terms} : {})}} : {})});
       setPaperworkSavedAt(Date.now());
       const linkedBulkAssets = data.items ?? [];
       syncSettingsUpdatedAsset(data.item);
@@ -18336,7 +18336,7 @@ export default function AssetRegisterClient({
                         setAssetStatusDraft(current => ({...current,...savedFinanceFields}));
                         if (facility) {
                           setBulkFinanceAssetIds(facility.savedMembers);
-                          setFacility({...facility,balance:facility.savedBalance,day:facility.savedDay});
+                          setFacility({...facility,terms:facility.savedTerms});
                         }
                         setAssetStatusError('');
                       },
@@ -18396,8 +18396,7 @@ export default function AssetRegisterClient({
                         assetDraft.documents.filter(doc => doc.category === normalizeAssetDocumentCategory('finance')).length,
                       queuedDocuments: stagedDocuments.filter(doc => paperworkDocumentMatches('finance',doc)).length,
                       facility: facility ? {
-                        members: bulkFinanceAssetIds.length, balance: facility.balance, day: facility.day,
-                        changed: facilityTermsChanged,
+                        members: bulkFinanceAssetIds.length, changed: groupMembersChanged,
                       } : undefined,
                     } : undefined}
                     footerHost={paperworkFooter}
@@ -18452,10 +18451,9 @@ export default function AssetRegisterClient({
                         </button>
                       </div>
                     ) : null}
-                    facilityBalanceControl={facility && <AssetNetAmountField explainBasis className={financeLayout.field} label="Facility balance"
-                      value={facility.balance} onChange={balance=>setFacility({...facility,balance})}/>}
-                    facilityDateControl={facility && <label className={financeLayout.field}><span>Statement date</span>
-                      <DateInput calendarHint="Use the date on the shared facility statement." value={facility.day} onValueChange={day=>setFacility({...facility,day})}/></label>}
+                    facilityTerms={facility && facility.savedMembers.length>=2 ? {
+                      ...facility.terms, change:(key,value)=>setFacility({...facility,terms:{...facility.terms,[key]:value}}),
+                    } : undefined}
                   />
                 ) : null}
 
