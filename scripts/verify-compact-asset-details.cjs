@@ -1269,7 +1269,7 @@ async function click(page, text) {
     await statementAmount.type('42500');
     await page.type('[data-finance-slide] input[placeholder="DD/MM/YYYY"]','01/01/2026');
     await click(page,'Save statement balance');
-    await click(page,'Agree & save');
+    await click(page,'Confirm balance');
     await page.waitForSelector('[data-finance-overview]');
     assert.ok(repayments.agreed.day && Number(repayments.agreed.amount)>=0);
     assert.equal(repayments.statement.amount,'42500');
