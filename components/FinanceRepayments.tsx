@@ -1,7 +1,7 @@
 'use client';
 
 import {forwardRef,useImperativeHandle,useMemo,useRef,useState} from 'react';
-import {calculatedInstalment, suggestedFirstDue, estimateBalance, isDated, localFinanceDay, rand, repaymentFrequencies, scheduleIssue,
+import {calculatedInstalment, monthlyInstalmentProposal, suggestedFirstDue, estimateBalance, isDated, localFinanceDay, rand, repaymentFrequencies, scheduleIssue,
   type RepaymentAction, type RepaymentData, type RepaymentPlan} from '../lib/finance-repayments';
 import DateInput from './DateInput';
 import AssetNetAmountField from './asset-register/AssetNetAmountField';
@@ -25,6 +25,10 @@ export default forwardRef<RepaymentEditor,Props>(function FinanceRepayments({dat
   const saving=useRef(false);
   const estimate=estimateBalance(data,asAt);
   const suggested=useMemo(()=>view==='schedule' ? calculatedInstalment(plan) : '',[plan,view]);
+  const monthly=useMemo(()=>!data.plan.frequency || data.plan.frequency==='Monthly' ?
+    monthlyInstalmentProposal(data.plan) : null,[data.plan]);
+  const offerMonthly=monthly && (!data.firstDueConfirmed || !data.plan.instalment ||
+    Number(monthly.instalment)!==Number(data.plan.instalment));
   const scheduled=Boolean(data.plan.frequency || data.plan.revolving);
   const hasEstimate='amount' in estimate;
   function chooseFrequency(frequency:string) {
@@ -39,14 +43,15 @@ export default forwardRef<RepaymentEditor,Props>(function FinanceRepayments({dat
   useImperativeHandle(ref,()=>({hasEdits:()=>dirty}),[dirty]);
   function edit(key:keyof RepaymentPlan,value:string|boolean) {setPlan(current=>({...current,[key]:value}));setError('');}
   function open(next:typeof view) {
-    setPlan(data.plan);setStatement(data.statement);setView(next);setError('');
+    setPlan(next==='schedule' && monthly && !data.plan.frequency ?
+      {...data.plan,frequency:'Monthly',due:monthly.due} : data.plan);setStatement(data.statement);setView(next);setError('');
   }
   async function save(action:RepaymentAction) {
     if (busy || saving.current) return;
     saving.current=true;
     setError('');
     try {
-      if (action.kind==='schedule') { const issue=scheduleIssue(plan);if (issue) throw Error(issue); }
+      if (action.kind==='schedule') { const issue=scheduleIssue(action.plan);if (issue) throw Error(issue); }
       await onSave(data.version,action);
       if (action.kind==='agree') close();
       else {setView('review');if (action.kind==='statement') setAsAt(localFinanceDay());}
@@ -88,9 +93,23 @@ export default forwardRef<RepaymentEditor,Props>(function FinanceRepayments({dat
             </div>
             {date('Estimate as at',asAt,setAsAt)}
           </div>
+          {offerMonthly && monthly && <div className={ui.repaymentSummary}>
+            <div className={ui.estimateCopy}>
+              <strong>Estimated monthly instalment</strong>
+              <strong className={ui.repaymentFigure}>{rand(monthly.instalment)} excl. VAT</strong>
+              <small>First monthly payment · {displayDay(monthly.due)}{data.plan.instalment &&
+                ' · Recorded instalment '+rand(data.plan.instalment)}</small>
+            </div>
+            <button type="button" className={styles.primaryButton} onClick={()=>void save({kind:'schedule',plan:monthly})}>
+              Confirm monthly instalment
+            </button>
+          </div>}
           {data.statement.amount && <p className={ui.fieldHelp+' '+ui.wide}>Lender statement · {rand(data.statement.amount)}{data.statement.day && ' · '+displayDay(data.statement.day)}</p>}
+          {data.plan.frequency==='Monthly' && data.plan.instalment && !offerMonthly && <p className={ui.fieldHelp+' '+ui.wide}>
+            Monthly instalment · {rand(data.plan.instalment)} excl. VAT
+          </p>}
           {data.agreed && <p className={ui.fieldHelp+' '+ui.wide}>Last agreed estimate · {rand(data.agreed.amount)} · {displayDay(data.agreed.day)}</p>}
-          <div className={ui.repaymentActions}><button type="button" className={scheduled || hasEstimate ? styles.secondaryButton : styles.primaryButton} onClick={()=>open('schedule')}>{data.plan.frequency || data.plan.revolving ? 'Edit repayment schedule' : 'Set up repayments'}</button>
+          <div className={ui.repaymentActions}><button type="button" className={scheduled || hasEstimate || offerMonthly ? styles.secondaryButton : styles.primaryButton} onClick={()=>open('schedule')}>{data.plan.frequency || data.plan.revolving ? 'Edit repayment schedule' : 'Set up repayments'}</button>
           <button type="button" className={styles.secondaryButton} onClick={()=>open('statement')}>Enter statement balance</button></div>
         </>}
         {view==='statement' && <>

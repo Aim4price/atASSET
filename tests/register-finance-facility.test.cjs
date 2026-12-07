@@ -180,3 +180,19 @@ test('calculated instalments clear the loan on its actual calendar with an addit
   for(const changes of [{revolving:true},{rate:''},{frequency:'Seasonal'},{term:''}])
     assert.equal(calculatedInstalment({...inputs,...changes}),'');
 });
+
+test('agreement terms preview carries the same monthly instalment and first date into repayments',()=>{
+  const {monthlyInstalmentProposal,calculatedInstalment,agreementEndFromTerm}=load('lib/finance-repayments.ts');
+  const terms={...plan,frequency:'',instalment:'',due:'',start:'2024-12-05',original:'1200000',rate:'11',term:'60'};
+  const preview=monthlyInstalmentProposal(terms);
+  assert.equal(preview.due,'2025-01-05');
+  assert.equal(preview.frequency,'Monthly');
+  assert.equal(preview.instalment,calculatedInstalment(preview));
+  assert.equal(estimateBalance({plan:preview,statement:empty,firstDueConfirmed:true},'2029-12-05').amount,'0.00');
+  assert.equal(agreementEndFromTerm(terms.start,terms.term),'2029-12-05');
+  assert.ok(Number(monthlyInstalmentProposal({...terms,term:'36'}).instalment)>Number(preview.instalment));
+  assert.ok(Number(monthlyInstalmentProposal({...terms,balloon:'100000'}).instalment)<Number(preview.instalment));
+  assert.equal(monthlyInstalmentProposal({...preview,due:'2025-01-15'}).due,'2025-01-15');
+  assert.equal(monthlyInstalmentProposal({...terms,rate:''}),null);
+  assert.equal(monthlyInstalmentProposal({...terms,revolving:true}),null);
+});

@@ -3,6 +3,7 @@ import { assetFinanceStatus, normalizeFinanceStatusChoice, ownFinancePledge, fin
 import { licenceExpiryNotice } from '../lib/licence-summary';
 import { licenceLabels, licenceCanRenew, licenceShowsRegistration, parseLicenceStatus } from '../lib/licence-share-readiness';
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import {agreementEndFromTerm, monthlyInstalmentProposal, rand} from '../lib/finance-repayments';
 import {financeDateHints} from './finance-paperwork-copy';
 import {depreciationStatus, depreciationStatusChoices} from '../lib/accounting-paperwork';
 import {financeAnswerText} from '../lib/secured-facilities';
@@ -281,7 +282,14 @@ function PaperworkEditor(props: EditorProps) {
     const numeric = kind === 'percent' || kind === 'months';
     function change(value: string) {
       if (kind === 'registration') update(key, value.toUpperCase());
-      else update(key, value);
+      else {
+        update(key, value);
+        if (key==='financeTermMonths' && board && ownerContext && record.answers.agreementEnd &&
+            record.answers.agreementEnd===agreementEndFromTerm(record.answers.agreementStart,draft?.financeTermMonths || '')) {
+          const end=agreementEndFromTerm(record.answers.agreementStart,value);
+          if (end) record.change('agreementEnd',end);
+        }
+      }
     }
     return (
       <label className={`${styles.field} ${ui.field}`}>
@@ -442,6 +450,23 @@ function PaperworkEditor(props: EditorProps) {
         case 'financeInterestRatePercent': return field(key,'Interest rate %',{kind:'percent'});
         case 'financeTermMonths': return field(key,'Finance term (months)',{kind:'months'});
         case 'financeBalloonPaymentExVat': return field(key,'Balloon excl. VAT',{kind:'amount'});
+        case 'monthlyEstimate': {
+          if (!board || !ownerContext || openTopic!=='Agreement terms') return null;
+          const saved=record.repayments?.plan;
+          if (!saved || saved.revolving) return null;
+          const proposal=monthlyInstalmentProposal({...saved,
+            original:(groupFinance ? facilityTerms?.original : draft?.financeOriginalAmountExVat) || '',
+            rate:(groupFinance ? facilityTerms?.rate : draft?.financeInterestRatePercent) || '',
+            start:record.answers.agreementStart || '',end:record.answers.agreementEnd || '',
+            term:groupFinance ? saved.term : draft?.financeTermMonths || '',
+          });
+          return <div className={ui.fieldBox}>
+            <strong>Estimated monthly instalment</strong>
+            <output aria-live="polite">{proposal ? rand(proposal.instalment)+' excl. VAT' : '—'}</output>
+            <small>{proposal ? 'First monthly payment · '+proposal.due.split('-').reverse().join('/') :
+              'Enter the loan amount, annual rate, start date and term or end date.'}</small>
+          </div>;
+        }
         case 'agreementEnd': if (!ownerPaperwork) return date('financeSettlementDate','Agreement end'); break;
       }
       const [question] = questionFields(key);
@@ -474,14 +499,14 @@ function PaperworkEditor(props: EditorProps) {
       ...(board && active ? ['financeType'] : []), ...(board && paid ? ['settled'] : []), 'financierName','financeReferenceNumber',
       ...(!board && active && !groupFinance && !partner ? ['showPaymentTerms'] : []));
     if (partner || (active && (board ? individual : !groupFinance && includeTerms))) {
-      financeGroup('Agreement terms','financeOriginalAmountExVat','financeInterestRatePercent','agreementStart','financeTermMonths','agreementEnd');
+      financeGroup('Agreement terms','financeOriginalAmountExVat','financeInterestRatePercent','agreementStart','financeTermMonths','agreementEnd','monthlyEstimate');
       const instalment = ownerPaperwork && record.answers.paymentFrequency!=='Monthly' && (record.answers.paymentFrequency || !values?.financeMonthlyPaymentExVat)
         ? 'scheduledInstalment' : 'financeMonthlyPaymentExVat';
       if (!(board && ownerContext)) financeGroup('Repayments',...(board ? balanceKeys : []),'paymentFrequency','paymentFrequencyOther',instalment,'nextPayment','financeBalloonPaymentExVat');
     }
     if (active && board && groupFinance) {
       if (!facilityTerms) groups.push({topic:'Agreement terms',title:'Agreement terms',fields:<p className={ui.sectionHelp}>Choose the assets in Shared facility to enter the terms for this agreement.</p>});
-      else financeGroup('Agreement terms','facilityOriginal','facilityRate','agreementStart','agreementEnd');
+      else financeGroup('Agreement terms','facilityOriginal','facilityRate','agreementStart','agreementEnd','monthlyEstimate');
     }
     if (active && board && ownerContext && (individual || groupFinance)) groups.push({topic:'Repayments',title:'Repayments',fields:null});
     if (partner) financeGroup('Acquisition','acquired');
