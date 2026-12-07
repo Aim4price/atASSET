@@ -1222,7 +1222,26 @@ async function click(page, text) {
     await openPaperwork('finance');
     await openSectionTile(page,'Shared facility');
     assert.equal(await (await financeInput('Facility balance')).evaluate(input=>input.value),'9 500');
-    console.log('PASS progressive finance sections and persistence on reopening');
+    // A facility can have newer lender details than the asset's cached copy. Reading or
+    // discarding those details must never trigger the general asset autosave on the way out.
+    facilityFixture.details={financierName:'Group lender',financeReferenceNumber:'Group reference'};
+    await openPaperwork('finance');
+    await openSectionTile(page,'Shared facility');
+    const balanceToDiscard = await financeInput('Facility balance');
+    const beforeDiscard = mutations.length;
+    await balanceToDiscard.click({clickCount:3});
+    await balanceToDiscard.type('12000');
+    await page.click('button[aria-label="Back to paperwork"]');
+    await click(page,'Discard changes');
+    await openSectionTile(page,'Shared facility');
+    assert.equal(await (await financeInput('Facility balance')).evaluate(input=>input.value),'9 500');
+    await page.click('button[aria-label="Back to paperwork"]');
+    await page.waitForSelector('[data-finance-overview]');
+    await page.click('button[aria-label="Back to paperwork"]');
+    await page.waitForSelector('[data-asset-paperwork] [data-manage-action="finance"]');
+    await delay(1500);
+    assert.equal(mutations.length,beforeDiscard,'Discarding a shared facility must not save to the asset or its peers');
+    console.log('PASS progressive finance sections, explicit saves and shared facility discard');
     insuranceAnswers = {insuranceStatus:'Not insured',coverProfile:'tractor',...siteContext(assets[0],'')};
     await openPaperwork('insurance');
     const tileNames=()=>page.$$eval('[data-insurance-section]',els=>els.map(el=>el.dataset.insuranceSection));

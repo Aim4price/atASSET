@@ -8606,15 +8606,8 @@ export default function AssetRegisterClient({
     return editingAsset?.valuationRunId ? editingAsset.kind : normalizeDraftKind(assetDraft.kind);
   }, [assetDraft.kind, editingAsset]);
 
-  const financeEditAwaitingSave = useMemo(() => {
-    if (desktopAccess || !editingAsset || manualAssetStep !== 3 || assetStatusEditView !== 'finance') return false;
-    const originalStatus = buildAssetStatusDraftFromAsset(editingAsset);
-    const financeFields = Object.entries(assetStatusDraft).filter(([key]) => key.startsWith('finance') || key === 'financierName');
-    if (!financeFieldsChanged) return false;
-    const status = {...originalStatus,...Object.fromEntries(financeFields)};
-    const draft = applyStatusDraftToAssetDraft(buildDraftFromAsset(editingAsset),status,assetFormKind);
-    return buildAssetAutosaveSignature(draft,status) === currentAssetAutosaveSignature;
-  },[desktopAccess,editingAsset,manualAssetStep,assetStatusEditView,assetStatusDraft,assetFormKind,currentAssetAutosaveSignature,financeFieldsChanged]);
+  const editingOwnerFinance = !desktopAccess && Boolean(editingAsset) && manualAssetStep===3 && assetStatusEditView==='finance';
+  const financeEditAwaitingSave = editingOwnerFinance && financeFieldsChanged;
 
   const assetFormUsesPercentUsage = assetDraft.usageMetric === 'percentage';
   const assetFormUsageNotApplicable = needsNoUsageReading(assetDraft.usageMetric);
@@ -10153,6 +10146,11 @@ export default function AssetRegisterClient({
   }
 
   function setAssetStatusDraftWithSync(updater: (current: AssetStatusDraft) => AssetStatusDraft) {
+    if (editingOwnerFinance) {
+      // The finance form publishes its draft to the asset only after an explicit save.
+      setAssetStatusDraft(updater);
+      return;
+    }
     setAssetStatusDraft((current) => {
       const nextStatusDraft = updater(current);
       setAssetDraft((draft) => applyStatusDraftToAssetDraft(draft, nextStatusDraft, assetFormKind));
@@ -18321,7 +18319,7 @@ export default function AssetRegisterClient({
                         if (facilityAssetId && facility?.agreement) {
                           // The facility can supply newer display values than the asset. Leaving is a read-only action.
                           const saved = buildAssetStatusDraftFromAsset(editingAsset);
-                          setAssetStatusDraftWithSync(current=>({...current,financierName:saved.financierName,financeReferenceNumber:saved.financeReferenceNumber}));
+                          setAssetStatusDraft(current=>({...current,financierName:saved.financierName,financeReferenceNumber:saved.financeReferenceNumber}));
                         }
                         setAssetStatusEditView('hub');
                       },
@@ -18332,7 +18330,7 @@ export default function AssetRegisterClient({
                       saveFinanceStatus: status => saveAssetStatusSection('finance', true, false, {...assetStatusDraft,financeStatus:status}),
                       financeDirty: financeEditAwaitingSave || groupFinanceDirty,
                       discardFinanceEdits: () => {
-                        setAssetStatusDraftWithSync(current => ({...current,...savedFinanceFields}));
+                        setAssetStatusDraft(current => ({...current,...savedFinanceFields}));
                         if (facility) {
                           setBulkFinanceAssetIds(facility.savedMembers);
                           setFacility({...facility,balance:facility.savedBalance,day:facility.savedDay});
