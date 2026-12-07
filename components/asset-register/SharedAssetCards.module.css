@@ -102,8 +102,6 @@
   color: #fff;
 }
 
-.financePosition { display:flex; align-items:center; gap:.4rem; flex-wrap:wrap; }
-.financePosition svg { width:1.1em; height:1.1em; flex:none; }
 .financeGap {
   display:inline-flex; align-self:start; justify-self:start; width:fit-content; max-width:100%; align-items:center; gap:.35rem; margin-top:.5rem; padding:.35rem .75rem;
   border:1px solid var(--app-line,#a7c3b7); border-radius:999px;
@@ -134,3 +132,19 @@
 @container dealer-lead (max-width: 40rem) {
   .accountingValue { justify-items: start; text-align: start; }
 }
+
+.accountingIdentity, .accountingIdentity > span {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .45rem;
+}
+.accountingIdentity { margin-block-start: .4rem; color: var(--app-muted); font-weight: 650; }
+.accountingIdentity svg { width: 1rem; height: 1rem; }
+.accountingIdentity strong {
+  border-radius: .5rem;
+  padding: .12rem .55rem;
+  font-size: .88em;
+  background: var(--app-surface-soft);
+}
+.accountingIdentity strong[data-active=true] { background: #dff1e3; color: #155638; }

@@ -32,7 +32,7 @@ export function validateLeadDetails(input:Record<string,unknown>):LeadDetails{
  if(audience==='Financier' && input.includeFinanceFigures===false && roleActions.includes('balance'))
    throw Error('Enable finance figures to record a balance or quote.');
  const registerName=typeof input.registerName==='string' ? input.registerName.trim().slice(0,200) : '';
- const selectedDocuments = audience==='Licence renewal partner' && input.documentIds!==undefined
+ const selectedDocuments = (audience==='Licence renewal partner' || audience==='Accountant') && input.documentIds!==undefined
    ? {documentIds:parseLicenceDocumentIds(input.documentIds)} : {};
  const details={...selectedDocuments,...(input.hasOpeningMessage===true ? {hasOpeningMessage:true} : {}),...(audience?{audience,...(registerName ? {registerName} : {}),roleActions,...(audience==='Financier' ? {includeFinanceFigures:input.includeFinanceFigures===true || roleActions.includes('balance')} : {}),includeGroupFigures:input.includeGroupFigures===true,downloadReports:input.downloadReports===true}:{}),...(ownerApproval?{accessMode:input.accessMode as 'owner-approval'|'signed-in'}:{}),recipientName:businessText(input.recipientName),recipientEmail:businessText(input.recipientEmail)?businessEmail(input.recipientEmail):'',recipientWhatsApp:businessText(input.recipientWhatsApp).replace(/[\s()-]/g,''),allowSubmissions:input.allowSubmissions===true,request:String(input.request||'').trim(),replyName:businessText(input.replyName),replyEmail:businessEmail(input.replyEmail),replyPhone:businessText(input.replyPhone),allowReply:input.allowReply===true};
  if(!details.request||details.request.length>3000||!details.replyName||details.replyName.length>150||details.recipientName.length>200||details.replyPhone.length>40)throw new Error('Enter your request, name and valid contact details.');
@@ -69,7 +69,7 @@ export async function createGuestLead(ownerId:string,idsInput:unknown,includePho
  if(assets.length!==ids.length)throw new Error('This account does not own all the selected assets.');
  if(safe.documentIds?.length) {
    const {validateLicenceDocumentSelection}=await import('./register-share-documents');
-   await validateLicenceDocumentSelection(ownerId,ids,safe.documentIds,assets);
+   await validateLicenceDocumentSelection(ownerId,ids,safe.documentIds,assets,safe.audience);
  }
  await ensureGuestLeadSchema();await ensureSharingFoundation();const passwordHash=password===undefined?null:await hashAssetSharePassword(password);const db=await getDb().connect(),token=randomBytes(32).toString('base64url');
  try{await db.query('BEGIN');

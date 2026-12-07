@@ -252,7 +252,7 @@ export function unsharedBusinessDetails(profile: {accountType:string; accountSub
 export const specialistActions: Partial<Record<Audience,Record<string,string>>> = {
   Insurer:{cover:'Update insurance details',upload:'Upload insurance documents',history:'View insurance history'},
   Financier:{confirmStatus:'Confirm finance status',agreement:'Update agreement',balance:'Balance or quote',settle:'Settlement or release',assetIdentity:'Update asset identity',serialNumber:'Update serial / VIN',viewDocuments:'View finance documents',upload:'Upload finance documents',addPhotos:'Add photos',history:'View finance history'},
-  Accountant:{classify:'Update acquisition and classification',books:'Update value in accounts',dispose:'Record disposal details',upload:'Upload accounting documents',history:'View accounting history'},
+  Accountant:{accountingDetails:'Update accounting details',depreciation:'Update depreciation',bookFigures:'Update book figures',disposal:'Update disposal',addPhotos:'Add photos',classify:'Update acquisition and classification',books:'Update value in accounts',dispose:'Record disposal details',upload:'Upload accounting documents',history:'View accounting history'},
   'Licence renewal partner':{assetIdentity:'Update asset identity',yearModel:'Update year model',licence:'Update licence details',upload:'Upload licence documents',history:'View licence history',serialNumber:'Update serial / VIN',addPhotos:'Add photos'},
 };
 export function licenceShareActions(value: unknown): string[] {
@@ -272,6 +272,10 @@ export function financeFigureField(key:string) {
 export function actionFields(section:PaperworkSection,action:string):string[] {
   const fields=paperworkFields[section];
   if(section==='accounting') {
+    if(action==='accountingDetails')return [...fields[0].map(f=>f.key),'inUse','note'];
+    if(action==='depreciation')return fields[1].map(f=>f.key).filter(key=>key!=='inUse');
+    if(action==='bookFigures')return bookFields.map(f=>f.key);
+    if(action==='disposal')return fields[2].map(f=>f.key).filter(key=>key!=='note');
     if(action==='classify')return fields[0].map(f=>f.key);
     if(action==='books')return [...fields[1].map(f=>f.key),...bookFields.map(f=>f.key)];
     if(action==='dispose')return [...fields[2].map(f=>f.key)];
@@ -285,6 +289,10 @@ export function actionFields(section:PaperworkSection,action:string):string[] {
   if(section==='license' && action==='licence')return fields.flat().map(f=>f.key);
   return section==='insurance' && action==='cover' ? fields.flat().map(f=>f.key).filter(key=>key!=='groupLimit') : [];
 }
+export function accountingEditFields(actions:readonly string[] = []) {
+  return [...new Set(actions.flatMap(action=>actionFields('accounting',action)))];
+}
+
 export function parseLicenceDocumentIds(value:unknown):string[] {
   if (!Array.isArray(value) || value.some(id=>typeof id!=='string' || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id))) {
     throw new Error('Choose valid licence documents.');

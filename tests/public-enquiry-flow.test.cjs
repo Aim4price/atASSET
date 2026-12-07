@@ -75,6 +75,7 @@ test('public enquiry renders an expandable Leads card for every selected asset',
     '../leads/SharedAssetValueDialog':()=>null,
     '../leads/SharedCardValue':({value})=>React.createElement('span',null,value),
     '../leads/SharedAssetFacts':()=>{throw new Error('Closed cards must not mount asset facts');},
+    '../../lib/register-paperwork':{accountingEditFields:()=>[]},
     '../leads/AccountantAssetFacts':()=>{throw new Error('Closed cards must not mount accounting facts');},
     '../leads/FinanceAssetFacts':()=>{throw new Error('Closed cards must not mount finance facts');},
     'next/navigation':{useRouter:()=>({refresh:()=>{}})},
@@ -192,6 +193,7 @@ test('Send link creates protected read-only enquiries, requires consent and hand
    assert.equal(view.props.financeStep,true);
    view.props.onSelect('Accountant');render(['asset-b']);
    walk(view,n=>n.type==='dialog').props.onViewOnly();render();
+   button('Continue').props.onClick();render();
    walk(view,n=>n.type===ShareLinkPasswordStep).props.onChoiceChange('set');render();
    assert.equal(button('Continue').props.disabled,true);
    walk(view,n=>n.type===ShareLinkPasswordStep).props.onPasswordChange('fixture-pass');render();

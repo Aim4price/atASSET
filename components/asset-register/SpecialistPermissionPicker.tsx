@@ -11,7 +11,7 @@ const specialistSections: Record<SpecialistAudience, {
 }> = {
   Financier: {details: 'Finance agreement', secondary: 'Balances and settlements',
     secondaryActions: ['balance', 'settle'], disclosure: 'Include shared facility balances'},
-  Accountant: {details: 'Acquisition and disposal', secondary: 'Value in your accounts', secondaryActions: ['books']},
+  Accountant: {details: 'Accounting paperwork', secondary: 'Book figures and disposal', secondaryActions: ['bookFigures','disposal']},
   Insurer: {details: 'Insurance details', secondary: 'Group insurance', secondaryActions: [], disclosure: 'Include group insurance limits'},
   'Licence renewal partner': {details: 'Licence details', secondaryActions: []},
 };
@@ -33,7 +33,8 @@ export default function SpecialistPermissionPicker({ audience, actions, onAction
 }) {
   const labels = specialistActions[audience]!;
   const section = specialistSections[audience];
-  const actionKeys = Object.keys(labels);
+  const individualFiles = audience==='Licence renewal partner' || audience==='Accountant';
+  const actionKeys = Object.keys(labels).filter(key=>audience!=='Accountant' || !['classify','books','dispose'].includes(key) || actions.includes(key));
   const detailKeys = actionKeys.filter(key => key !== 'upload' && key !== 'history' && key !== 'addPhotos' && !section.secondaryActions.includes(key));
   function actionChoice(key: string) {
     return {
@@ -69,9 +70,9 @@ export default function SpecialistPermissionPicker({ audience, actions, onAction
     {title: section.details, choices: detailKeys.map(actionChoice)},
     ...(section.secondary ? [{title: section.secondary, choices: section.secondaryActions.map(actionChoice),
       disclosure: section.disclosure && onGroupFiguresChange ? {label: section.disclosure, checked: !!includeGroupFigures, onChange: onGroupFiguresChange} : undefined}] : []),
-    {title: audience==='Licence renewal partner' ? 'Documents and photos' : 'Documents', choices: [
+    {title: individualFiles ? 'Documents and photos' : 'Documents', choices: [
       actionChoice('upload'),
-      ...(audience==='Licence renewal partner' ? [
+      ...(individualFiles ? [
         ...(onPhotosChange ? [{label:'Show asset photos',checked:!!includePhotos,onChange:onPhotosChange}] : []),
         actionChoice('addPhotos'),
       ] : []),
@@ -85,6 +86,6 @@ export default function SpecialistPermissionPicker({ audience, actions, onAction
     onDownloadReportsChange(checked);
     onPhotosChange?.(checked);
   }} />
-    {audience==='Licence renewal partner' && licenceDocuments && <LicenceDocumentSelection {...licenceDocuments}/>}
+    {individualFiles && licenceDocuments && <LicenceDocumentSelection {...licenceDocuments} audience={audience}/>}
   </>;
 }

@@ -216,7 +216,7 @@ function FinanceOption({title, caption, checked, onChange}: {
   </label>;
 }
 
-type EditorControls = Pick<Props,'documentControls'|'licenceOverview'|'isSavingAssetStatus'|'footerHost'|'exitRef'|'onReturn'>;
+type EditorControls = Pick<Props,'documentControls'|'accountingOverview'|'licenceOverview'|'isSavingAssetStatus'|'footerHost'|'exitRef'|'onReturn'> & {overviewActions?:ReactNode; initialAccountingTopic?:AccountingSection};
 type SharedPaperworkRecord = Pick<NonNullable<Props['ownerPaperwork']>, 'returnToPaperwork'|'setSaving'> & {
   endpoint:string; onPersisted:()=>void; accounting?:{action:string;field?:string}; finance?:{action:string; field?:string};
 };
@@ -242,19 +242,22 @@ function PaperworkEditor(props: EditorProps) {
   const ownerPaperwork = sharedRecord ?? ownerContext;
   const board = section === 'finance' ? form?.financeOverview : undefined;
   const insuranceBoard = section === 'insurance' ? form?.insuranceOverview : undefined;
-  const accountingBoard = section === 'accounting' && ownerContext ? form?.accountingOverview : undefined;
+  const accountingBoard = section === 'accounting' ? ('form' in props ? props.form : props).accountingOverview : undefined;
   const licenceBoard = section === 'license' ? ('form' in props ? props.form : props).licenceOverview : undefined;
   const hasBoard = Boolean(board || insuranceBoard || accountingBoard || licenceBoard);
   const [chooseTreatment,setChooseTreatment] = useState(false);
   const [savingSection,setSavingSection] = useState(false);
-  const [openTopic,setOpenTopic] = useState<BoardTopic>();
+  const [openTopic,setOpenTopic] = useState<BoardTopic | undefined>('initialAccountingTopic' in props ? props.initialAccountingTopic : undefined);
   const [statusSelection,setStatusSelection] = useState<FinanceStatusChoice|''>();
   const [choosingHistory,setChoosingHistory] = useState(false);
   const [statusConfirmed,setStatusConfirmed] = useState(false);
   const bookEditor = useRef<BookValueEditor>(null);
   const [bookSaveBlocked,setBookSaveBlocked] = useState(false);
+  const mayEstimateBooks = !accounting || record.allowedFields?.includes('carrying') &&
+    Object.hasOwn(record.answers,'acquisitionCost') && (!accountingBoard ||
+      record.allowedFields.includes('life') && (record.answers.disposition!=='Disposed' || record.allowedFields.includes('disposalDate')));
   const straightLineBooks = section === 'accounting' && usesStraightLine(record.answers) &&
-    Boolean(accountingBoard || (accounting?.action==='books' && Object.hasOwn(record.answers,'acquisitionCost')));
+    Boolean((accountingBoard || accounting?.action==='books') && mayEstimateBooks);
   const lastTopic = useRef<BoardTopic>();
   const [termsChoice, setTermsChoice] = useState<boolean>();
   const selected = (key:string, fallback:boolean) => record.answers[key] ? record.answers[key] === 'Yes' : fallback;
@@ -657,7 +660,7 @@ function PaperworkEditor(props: EditorProps) {
     </label>});
   }
 
-  if (documentControls?.[section] && (!accounting || (!accounting.field && groups.length>0)) && (!partner || (groups.length>0 && !partner.field && partner.action!=='settle'))) {
+  if (documentControls?.[section] && (!accounting || accountingBoard || (!accounting.field && groups.length>0)) && (!partner || (groups.length>0 && !partner.field && partner.action!=='settle'))) {
     groups.push({topic:'Documents',licenceTopic:'Documents',insuranceTopic:'Documents',accountingTopic:'Documents',title:section === 'accounting' || section === 'finance' || insuranceBoard || licenceBoard ? 'Documents' : 'Choose files', fields:<div className={ui.wide}>{documentControls[section]}</div>});
   }
 
@@ -694,8 +697,8 @@ function PaperworkEditor(props: EditorProps) {
     groups = groups.filter(group=>group.licenceTopic===openTopic);
   }
   const accountingTopics = accountingBoard ? accountingSections.filter(topic=>
-    topic==='Accounting treatment' || groups.some(group=>group.accountingTopic===topic) &&
-      (record.saved.treatment || hasAccountingDetails(topic,record.saved,accountingBoard))) : [];
+    (topic==='Accounting treatment' && (!accounting || record.allowedFields?.includes('treatment'))) || groups.some(group=>group.accountingTopic===topic) &&
+      (accounting || record.saved.treatment || hasAccountingDetails(topic,record.saved,accountingBoard))) : [];
   const documentsGroupData = groups.find(item=>item.title==='Documents');
   if (accountingBoard) groups = groups.filter(group=>group.accountingTopic===openTopic);
   const atOverview = hasBoard && !openTopic;
@@ -929,8 +932,8 @@ function PaperworkEditor(props: EditorProps) {
           : <p role="status"><span aria-hidden="true" className={ui.spinner} />Loading paperwork…</p>
           : licenceBoard && atOverview ? <PaperworkSectionOverview kind="Licence" busy={sectionBlocked} onOpen={openBoardTopic} lastSection={lastTopic.current}
             tiles={licenceTopics.map(topic=>licenceTile(topic,licenceStatus,licenceRecorded,licenceAnswers,licenceBoard))}/>
-          : accountingBoard && atOverview ? <PaperworkSectionOverview kind="Accounting" busy={sectionBlocked} onOpen={openBoardTopic} lastSection={lastTopic.current}
-            tiles={accountingTopics.map(topic=>accountingTile(topic,record.saved,accountingBoard))}/>
+          : accountingBoard && atOverview ? <><PaperworkSectionOverview kind="Accounting" busy={sectionBlocked} onOpen={openBoardTopic} lastSection={lastTopic.current}
+            tiles={accountingTopics.map(topic=>accountingTile(topic,record.saved,accountingBoard))}/>{'overviewActions' in props && props.overviewActions}</>
           : board && draft && atOverview ? <FinancePaperworkOverview topics={topics} draft={draft} status={statusChoice}
             answers={record.answers} context={{...board,statusRecorded:financeStatusRecorded}} busy={sectionBlocked} onOpen={openBoardTopic} lastSection={lastTopic.current}/>
           : insuranceBoard && draft && atOverview ? <PaperworkSectionOverview kind="Insurance" busy={sectionBlocked} onOpen={openBoardTopic} lastSection={lastTopic.current}
@@ -942,7 +945,7 @@ function PaperworkEditor(props: EditorProps) {
               ref={group===documentsGroupData ? documentsGroup : undefined} tabIndex={group===documentsGroupData ? -1 : undefined}
               disabled={isSavingAssetStatus || savingSection} aria-label={group.title}>
               {group.title!==editorTitle && <legend className={ui.groupHeading}>{group.title}</legend>}
-              {accounting && group.accountingTopic && <p className={ui.sectionHelp+' '+ui.wide}>{accountingSectionHelp(group.accountingTopic)}</p>}
+              {accounting && !accountingBoard && group.accountingTopic && <p className={ui.sectionHelp+' '+ui.wide}>{accountingSectionHelp(group.accountingTopic)}</p>}
               {group.fields}
             </fieldset>)}
       </div>

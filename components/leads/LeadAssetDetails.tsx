@@ -49,7 +49,7 @@ export default function LeadAssetDetails({
   details,
   financeDetails,
   positionDetails,
-  photoDetailsLabel="Finance details",
+  accountingLayout=false, photoDetailsLabel="Finance details",
   children,
 }: {
   id: string;
@@ -65,7 +65,7 @@ export default function LeadAssetDetails({
   details: ReactNode;
   financeDetails?: ReactNode;
   positionDetails?: ReactNode;
-  photoDetailsLabel?: string;
+  accountingLayout?: boolean; photoDetailsLabel?: string;
   children?: ReactNode;
 }) {
   const photo = photos[photoIndex] ?? "";
@@ -191,7 +191,7 @@ export default function LeadAssetDetails({
     <div className={financeLayout.footer}>{children}</div>
   </div>;
   if (financeDetails) return <div id={id} className={financeLayout.container}>
-    <div className={financeLayout.grid}>
+    <div className={financeLayout.grid} data-accounting-layout={accountingLayout || undefined}>
       <div className={financeLayout.column}>
         <div className={financeLayout.photo} data-finance-photo>
           {photo || ownerEmptyPhoto ? gallery : <div className={financeLayout.emptyPhoto}>{familyLabel}</div>}

@@ -14,13 +14,13 @@ export default function ShareLinkSettings({ token, subject, initialPermissions, 
   subject: string;
   initialPermissions: ExternalSharePermissions;
   initialProtected?: boolean;
-  specialist?: { audience:'Licence renewal partner'|'Financier';assetIds:string[];documentIds:string[];includeFinanceFigures:boolean;includeGroupFigures:boolean;roleActions: string[]; downloadReports: boolean; includePhotos:boolean };
+  specialist?: { audience:'Licence renewal partner'|'Financier'|'Accountant';assetIds:string[];documentIds:string[];includeFinanceFigures:boolean;includeGroupFigures:boolean;roleActions: string[]; downloadReports: boolean; includePhotos:boolean };
   onClose: () => void;
   onSaved: (permissions: ExternalSharePermissions, protectedLink: boolean) => void;
 }) {
   const [permissions, setPermissions] = useState(() => normalizeExternalPermissions(initialPermissions));
   const [documentIds,setDocumentIds]=useState<string[]>(specialist?.documentIds ?? []);
-  const [roleActions,setRoleActions] = useState(() => specialist?.audience==='Financier' ? specialist.roleActions : licenceShareActions(specialist?.roleActions));
+  const [roleActions,setRoleActions] = useState(() => specialist && specialist.audience!=='Licence renewal partner' ? specialist.roleActions : licenceShareActions(specialist?.roleActions));
   const [downloadReports,setDownloadReports] = useState(specialist?.downloadReports === true);
   const [includePhotos,setIncludePhotos] = useState(specialist?.includePhotos === true);
   const [includeFinanceFigures,setIncludeFinanceFigures]=useState(specialist?.includeFinanceFigures===true);
@@ -45,7 +45,7 @@ export default function ShareLinkSettings({ token, subject, initialPermissions, 
       const response = await fetch('/api/asset-share-links/history', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token, ...(specialist ? {roleActions,downloadReports,includePhotos,...(specialist.audience==='Financier' ? {audience:specialist.audience,includeFinanceFigures,includeGroupFigures} : documentsChanged ? {documentIds} : {})} : {permissions}), ...passwordUpdate }),
+        body: JSON.stringify({ token, ...(specialist ? {roleActions,downloadReports,includePhotos,audience:specialist.audience,...(specialist.audience==='Financier' ? {includeFinanceFigures,includeGroupFigures} : documentsChanged ? {documentIds} : {})} : {permissions}), ...passwordUpdate }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Unable to update access. Please try again.');

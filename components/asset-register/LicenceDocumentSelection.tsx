@@ -3,17 +3,19 @@ import {useEffect,useState,type Dispatch,type SetStateAction} from 'react';
 import styles from '../DealerMaintenanceAccessSettings.module.css';
 
 export type LicenceDocumentSelectionProps = {
+  audience?:'Accountant'|'Licence renewal partner';
   assetIds:string[];
   selected:string[];
   onChange:Dispatch<SetStateAction<string[]>>;
 };
 
 type DocumentOption = {id:string;title:string;assetId:string;assetTitle:string};
-export default function LicenceDocumentSelection({assetIds,selected,onChange}:LicenceDocumentSelectionProps) {
+export default function LicenceDocumentSelection({assetIds,selected,onChange,audience='Licence renewal partner'}:LicenceDocumentSelectionProps) {
   const [options,setOptions]=useState<DocumentOption[]>();
   const [error,setError]=useState(false);
   const [attempt,setAttempt]=useState(0);
-  const requestBody=JSON.stringify({assetIds});
+  const kind=audience==='Accountant' ? 'accounting' : 'licence';
+  const requestBody=JSON.stringify({assetIds,audience});
   useEffect(()=>{
     const controller=new AbortController();
     setOptions(undefined);
@@ -45,10 +47,10 @@ export default function LicenceDocumentSelection({assetIds,selected,onChange}:Li
     else documents.set(doc.id,{title:doc.title,assets:[doc.assetTitle]});
   }
   return <details className={styles.licenceDocuments}>
-    <summary>Choose licence documents to share <span>{selected.length} selected</span></summary>
-    {error ? <p role="alert">Could not load licence documents. <button type="button" onClick={()=>setAttempt(value=>value+1)}>Try again</button></p>
-      : !options ? <p role="status">Loading licence documents…</p>
-      : !documents.size ? <p>No licence documents attached to the selected assets.</p>
+    <summary>Choose {kind} documents to share <span>{selected.length} selected</span></summary>
+    {error ? <p role="alert">Could not load {kind} documents. <button type="button" onClick={()=>setAttempt(value=>value+1)}>Try again</button></p>
+      : !options ? <p role="status">Loading {kind} documents…</p>
+      : !documents.size ? <p>No {kind} documents attached to the selected assets.</p>
       : <fieldset className={styles.licenceDocumentList}><legend>Documents the recipient can open</legend>
         {Array.from(documents,([id,doc])=><label key={id} className={selected.includes(id) ? styles.permission+' '+styles.permissionEnabled : styles.permission}>
           <input type="checkbox" checked={selected.includes(id)} onChange={event=>{

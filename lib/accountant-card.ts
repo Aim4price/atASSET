@@ -28,10 +28,12 @@ export function accountantCard(row:ReportRow) {
   if (!disposed && row['Still in use?']==='Yes') status=row['Fully depreciated?']==='Yes' ? 'Fully depreciated · Still in use' : 'In use';
   if (!disposed && row['Still in use?']==='No') status='No longer in use';
   return {
+    classification:[savedDetail(row['Accounting treatment']),savedDetail(row['Asset class'])].filter(Boolean).join(' · '),
+    status,
     summary:[savedDetail(row['Accounting treatment']),savedDetail(row['Asset class']),status].filter(Boolean).join(' · '),
     valueLabel:draftOnly ? 'Draft carrying amount' : 'Carrying amount',
     value:complete || (draftOnly ? draft || 'Draft · Amount missing' : applies ? 'Not recorded' : 'Not applicable'),
-    date:[basis,date && licenceDisplayDate(date)].filter(Boolean).join(' · '),
+    date:[basis,date && 'As at '+licenceDisplayDate(date)].filter(Boolean).join(' · '),
     needsBooks:applies && !complete,
   };
 }
@@ -48,14 +50,14 @@ export function accountingRows(row:ReportRow) {
     fact('Acquisition date','Acquired','year',acquired && licenceDisplayDate(acquired)),
     fact('Supplier','Supplier','sharedBy'),fact('Accounting reference','Accounting reference','registration'),
   ];
-  const primary=[fact('Serial / VIN','Serial / VIN','serial'),fact('Acquisition cost excl. VAT','Acquisition cost','finance',acquisition)];
+  const primary=[fact('Acquisition cost excl. VAT','Acquisition cost','finance',acquisition)];
   if (Object.hasOwn(row,'Accumulated depreciation')) primary.push(fact('Accumulated depreciation','Accumulated depreciation','finance',amount(row,'Accumulated depreciation','Depreciation VAT basis')));
   if (Object.hasOwn(row,'Depreciation method')) primary.push(fact('Depreciation method','Depreciation method','calculator',
     row['Depreciation method']==='Other' ? savedDetail(row['Method name']) || 'Other' : savedDetail(row['Depreciation method'])));
   const life=savedDetail(row['Useful life in years']);
   if (Object.hasOwn(row,'Useful life in years')) primary.push(fact('Useful life in years','Useful life','year',life && life+(Number(life)===1?' year':' years')));
   const extra = [
-    'Does depreciation apply?','Available for use','Depreciation start date','Annual rate (%)','Expected lifetime units','Unit of measure',
+    'Serial / VIN','Does depreciation apply?','Available for use','Depreciation start date','Annual rate (%)','Expected lifetime units','Unit of measure',
     'Residual value','Purchase figure','Disposal date','Disposal proceeds','Disposal reference','Accounting note','Book figure status',
     'Draft reporting date','Draft carrying amount','Draft accumulated depreciation',
   ];

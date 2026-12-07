@@ -4,7 +4,7 @@ import { readSharedPhotoAsset, saveSharedPhotoList } from './asset-register-db';
 import { buildAssetRegisterUploadUrl, deleteUnreferencedAssetRegisterUploads, isBucketOnlyAssetRegisterUploadId, listInternalAssetRegisterUploadIds } from './asset-register-uploads';
 import { setAssetHistoryActor } from './asset-history-schema';
 import { ExternalLeadAccessError } from './external-lead-access';
-import { licenceIdentityAccess } from './register-share-access';
+import { specialistIdentityAccess } from './register-share-access';
 import { ensureSharingFoundation } from './sharing-foundation';
 
 async function uploadedPhotoNames(client: PoolClient, owner: string, ids: string[]) {
@@ -21,7 +21,8 @@ async function uploadedPhotoNames(client: PoolClient, owner: string, ids: string
 }
 
 export async function licencePhotoUploads(token: string, assetId: string, removeId?: string) {
-  const scope = await licenceIdentityAccess(token, assetId, 'addPhotos');
+  const scope = await specialistIdentityAccess(token, assetId, 'addPhotos');
+  if(scope.audience!=='Licence renewal partner' && scope.audience!=='Accountant') throw new ExternalLeadAccessError('Photo management unavailable.',403);
   await ensureSharingFoundation();
   let removedUrl: string | undefined;
   const client = await getDb().connect();

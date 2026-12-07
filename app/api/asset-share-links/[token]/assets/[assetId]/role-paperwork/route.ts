@@ -2,7 +2,7 @@ import {coverTerms} from '../../../../../../../lib/insurance-cover-terms';
 import {siteContextKeys} from '../../../../../../../lib/asset-site';
 import {financeQuestionApplies} from '../../../../../../../lib/asset-finance-status';
 import {NextRequest,NextResponse} from 'next/server';
-import {PaperworkValidationError, actionFields,financeFigureField,isRetiredPaperworkField,validateAnswers,paperworkFields,bookFields,visibleQuestion} from '../../../../../../../lib/register-paperwork';
+import {PaperworkValidationError, actionFields,accountingEditFields,financeFigureField,isRetiredPaperworkField,validateAnswers,paperworkFields,bookFields,visibleQuestion} from '../../../../../../../lib/register-paperwork';
 import {usesStraightLine} from '../../../../../../../lib/straight-line-estimate';
 import {bookFiguresOnDate,readPaperwork,savePaperwork} from '../../../../../../../lib/register-paperwork-db';
 import {registerShareAccess} from '../../../../../../../lib/register-share-access';
@@ -19,9 +19,11 @@ async function handle(request:NextRequest,{params}:Context) {
     const {owner,user,section,lock,lead}=await registerShareAccess(params.token,params.assetId,action);
     if(!section)return new Response(null,{status:403});
     const showFigures=section!=='finance' || lead?.details?.includeFinanceFigures!==false;
+    const board = section==='accounting' && action==='accountingPaperwork';
+    const keys=(board ? accountingEditFields(lead.details?.roleActions) : actionFields(section,action)).filter(key=>showFigures || !financeFigureField(key));
     const date=request.nextUrl.searchParams.get('bookDate');
     if(date!==null && request.method==='GET') {
-      if(section!=='accounting' || action!=='books') return new Response(null,{status:403});
+      if(section!=='accounting' || !keys.includes('bookDate')) return new Response(null,{status:403});
       const {answers}=await readPaperwork(owner,params.assetId,section);
       const figures=await bookFiguresOnDate(owner,params.assetId,date);
       const visible=bookFields.filter(field=>visibleQuestion(field,answers));
@@ -30,8 +32,8 @@ async function handle(request:NextRequest,{params}:Context) {
     }
     if(action==='history' && request.method==='GET'){
       const exportPdf=request.nextUrl.searchParams.get('format')==='pdf';
-      if(exportPdf && (section!=='license' || !lead?.details?.downloadReports))return new Response(null,{status:403});
-      const licenceFields=paperworkFields.license.flat();
+      if(exportPdf && (!['license','accounting'].includes(section) || !lead?.details?.downloadReports))return new Response(null,{status:403});
+      const historyFields=section==='accounting' ? [...paperworkFields.accounting.flat(),...bookFields] : paperworkFields.license.flat();
       const rows=await getDb().query(`SELECT r.id::text,r.recorded_at,coalesce(u.name,r.actor_id) AS name,r.answers,
         lag(r.answers) OVER (ORDER BY r.id) AS previous FROM asset_paperwork_revisions r LEFT JOIN "user" u ON u.id=r.actor_id
         WHERE owner_id=$1 AND asset_id=$2 AND section=$3 ORDER BY r.id DESC LIMIT 100`,[owner,params.assetId,section]);
@@ -39,8 +41,8 @@ async function handle(request:NextRequest,{params}:Context) {
         const {previous,answers,...event}=row;
         const changes=Object.fromEntries(Object.entries(answers).filter(([key,value])=>{
           if((!showFigures && financeFigureField(key)) || isRetiredPaperworkField(section,key))return false;
-          if(section==='license') {
-            const field=licenceFields.find(f=>f.key===key);
+          if(section==='license' || section==='accounting') {
+            const field=historyFields.find(f=>f.key===key);
             if(!field || !visibleQuestion(field,answers))return false;
           }
           if(section==='insurance' && (['requested','coverTerms','scheduleEntryId','scheduleCoverLimits'].includes(key)))return false;
@@ -49,8 +51,8 @@ async function handle(request:NextRequest,{params}:Context) {
           if(key==='insuredValueExVat' && answers.listing==='Under a group')return false;
           return value!==(previous?.[key] ?? '');
         }));
-        if(section==='license' && previous) {
-          const before=Object.fromEntries(licenceFields.filter(f=>Object.hasOwn(changes,f.key) && previous[f.key] && visibleQuestion(f,previous))
+        if((section==='license' || section==='accounting') && previous) {
+          const before=Object.fromEntries(historyFields.filter(f=>Object.hasOwn(changes,f.key) && previous[f.key] && visibleQuestion(f,previous))
             .map(f=>[f.key,previous[f.key]]));
           return {...event,answers:changes,before};
         }
@@ -59,14 +61,13 @@ async function handle(request:NextRequest,{params}:Context) {
       if(exportPdf) {
         const asset=lead.share.assets.find(a=>a.assetId===params.assetId)!;
         const {licenceHistoryPdf}=await import('../../../../../../../lib/licence-history-report');
-        const file=await licenceHistoryPdf(asset.title,history,request.nextUrl.searchParams);
+        const file=await licenceHistoryPdf(asset.title,history,request.nextUrl.searchParams,section==='accounting');
         const current=await registerShareAccess(params.token,params.assetId,'history');
-        if(current.section!=='license' || !current.lead.details?.downloadReports)return new Response(null,{status:403});
+        if(current.section!==section || !current.lead.details?.downloadReports)return new Response(null,{status:403});
         return file;
       }
       return NextResponse.json({history},{headers:{'Cache-Control':'private, no-store'}});
     }
-    const keys=actionFields(section,action).filter(key=>showFigures || !financeFigureField(key));
     if(!keys.length)return new Response(null,{status:403});
     async function projectedRecord(scope:NonNullable<typeof section>) {
       const value=await readPaperwork(owner,params.assetId,scope);
@@ -75,6 +76,12 @@ async function handle(request:NextRequest,{params}:Context) {
           (value.answers.disposition!=='Disposed' || lead.details.roleActions.includes('dispose'))) {
         readOnlyKeys.push('acquisitionDate','acquisitionCost','vatBasis');
         if (lead.details.roleActions.includes('dispose')) readOnlyKeys.push('disposition','disposalDate');
+      }
+      if(board) {
+        if(keys.includes('depreciates') || keys.includes('bookDate') || keys.includes('inUse')) readOnlyKeys.push('treatment');
+        if(keys.includes('bookDate')) readOnlyKeys.push('depreciates');
+        if(keys.includes('carrying') && keys.includes('acquisitionCost') && keys.includes('life')) readOnlyKeys.push('disposition');
+        if(keys.includes('treatment'))readOnlyKeys.push('specialistTreatment');
       }
       const fields=[...paperworkFields[scope].flat(),...bookFields];
       const answers=Object.fromEntries(Object.entries(value.answers).filter(([key])=>(keys.includes(key) && ((scope==='license' && key!=='licenseNote') || visibleQuestion(fields.find(field=>field.key===key)!,value.answers)) && (scope!=='finance' || financeQuestionApplies(key,value.answers.financeStatus,value.answers.sharedFacility==='Yes',value.answers)) || readOnlyKeys.includes(key) || (action==='books' && key==='treatment')) && !(value.answers.sharedFacility==='Yes' && key==='financeCurrentOutstandingExVat') && !(value.answers.listing==='Under a group' && key==='insuredValueExVat')));

@@ -14,6 +14,7 @@ test('owner can edit a live link in place, preserving recipient and non-editable
   await pg.query('INSERT INTO asset_share_links(token,user_id,revoked_at,history_deleted_at,lead_details) VALUES($1,$2,NULL,NULL,$3)',[token,'owner',details]);
   await pg.query('INSERT INTO asset_share_links(token,user_id,revoked_at,history_deleted_at,lead_details) VALUES($1,$2,now(),NULL,$3),($4,$2,NULL,now(),$3)',[revoked,'owner',details,deleted]);
   const assetId='ba9d0000-0000-4000-8000-000000000001',disc='ba9d0000-0000-4000-8000-000000000002';
+  const invoice='ba9d0000-0000-4000-8000-000000000003';
   let session={user:{id:'owner'}};
   const route=load('app/api/asset-share-links/history/route.ts',{
    'next/server':require('next/server'),
@@ -21,9 +22,9 @@ test('owner can edit a live link in place, preserving recipient and non-editable
    '../../../../lib/asset-register-account-access':{getAssetRegisterAccountAccess:async()=>true},
    '../../../../lib/guest-lead-schema':{ensureGuestLeadSchema:async()=>{}},
    '../../../../lib/db':{getDb:()=>pg},
-   '../../../../lib/register-share-documents':{validateLicenceDocumentSelection:async(owner,assets,documents)=>{
+   '../../../../lib/register-share-documents':{validateLicenceDocumentSelection:async(owner,assets,documents,_loaded,audience)=>{
      assert.equal(owner,'owner');assert.deepEqual(assets,[assetId]);
-     if(documents.some(id=>id!==disc)) throw Error('Choose a licence document.');
+     if(documents.some(id=>id!==(audience==='Accountant' ? invoice : disc))) throw Error('Choose a licence document.');
    }},
    '../../../../lib/asset-share-snapshot':{parseShareAssetIds:()=>[]},
    '../../../../lib/business-network-api':{businessBody:r=>r.json(),requireBusinessOrigin:r=>{if(r.headers.get('origin')!=='https://aim4price.test')throw Error('origin');}},
@@ -66,6 +67,17 @@ test('owner can edit a live link in place, preserving recipient and non-editable
   assert.deepEqual(new Set(financeRow.lead_details.roleActions),new Set(financeSettings.roleActions));
   assert.equal((await call({...financeSettings,roleActions:['balance']})).status,400);
   assert.equal((await call({...financeSettings,token})).status,409);
+  const accounting='k'.repeat(43);
+  await pg.query('INSERT INTO asset_share_links(token,user_id,asset_ids,lead_details) VALUES($1,$2,$3,$4)',[accounting,'owner',[assetId],{...details,audience:'Accountant',roleActions:['books']}]);
+  const accountingSettings={token:accounting,audience:'Accountant',roleActions:['books'],downloadReports:false,includePhotos:false,documentIds:[invoice]};
+  assert.equal((await call(accountingSettings)).status,200);
+  assert.equal((await call({...accountingSettings,documentIds:[disc]})).status,400);
+  const stored=async()=>(await pg.query('SELECT lead_details FROM asset_share_links WHERE token=$1',[accounting])).rows[0].lead_details;
+  assert.deepEqual((await stored()).roleActions,['books']);
+  assert.deepEqual((await stored()).documentIds,[invoice]);
+  assert.equal((await call({...accountingSettings,roleActions:['depreciation','upload','addPhotos'],documentIds:[]})).status,200);
+  assert.deepEqual((await stored()).documentIds,[]);
+  assert.equal((await call({...accountingSettings,token:finance})).status,409);
   const licenceDetails={...details,audience:'Licence renewal partner',roleActions:['renew','licence','upload'],downloadReports:true};
   await pg.query('INSERT INTO asset_share_links(token,user_id,lead_details) VALUES($1,$2,$3)',[licence,'owner',licenceDetails]);
   const changeLicence={token:licence,roleActions:['upload','history'],downloadReports:false};

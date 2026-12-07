@@ -42,7 +42,7 @@ export default function SharedAudienceRegister({report,ids,token,canDownload,pho
       : rawValue === 'Not available' ? rawValue : savedDetail(rawValue);
     return {
       photoCategory:report.photoCategories?.[ids[index]],
-      licenceDocumentCount:audience==='Licence renewal partner' ? (report.documents ?? []).filter(doc=>doc.assetId===ids[index]).length : undefined,
+      licenceDocumentCount:(audience==='Licence renewal partner' || audience==='Accountant') ? (report.documents ?? []).filter(doc=>doc.assetId===ids[index]).length : undefined,
       editorSubtitle:audience==='Licence renewal partner' && savedDetail(row.Year) ? `Year model: ${row.Year}` : undefined,
       actions:readOnly ? actions.filter(action=>action==='history') : audience==='Licence renewal partner' ? actions.filter(action=>
         (action!=='yearModel' || fieldRules?.[index]?.year!==false) && (action!=='serialNumber' || fieldRules?.[index]?.serial!==false)) : audience==='Financier' ? actions.filter(action=>{
@@ -50,8 +50,14 @@ export default function SharedAudienceRegister({report,ids,token,canDownload,pho
         if (action==='balance' && !Object.hasOwn(row,'Outstanding balance excl. VAT')) return false;
         const keys=actionFields('finance',action);
         return !keys.length || keys.some(key=>financeQuestionApplies(key,String(row.Status),row['Finance type']==='Shared facility',{pledged:pledged?'Yes':'No',released:released || ''}));
-      }) : audience==='Accountant' && !Object.hasOwn(row,'Carrying amount') ? actions.filter(action=>action!=='books') : undefined,
-      accounting:accounting && {row,needsBooks:accounting.needsBooks},
+      }) : audience==='Accountant' ? actions.filter(action=>{
+        const hasBooks=Object.hasOwn(row,'Carrying amount');
+        const hasDepreciation=Object.hasOwn(row,'Does depreciation apply?');
+        if(action==='bookFigures')return hasBooks;
+        if(action==='depreciation')return hasDepreciation;
+        return action!=='books' || hasBooks || hasDepreciation || Object.hasOwn(row,'Still in use?');
+      }) : undefined,
+      accounting:accounting && {row,needsBooks:accounting.needsBooks,classification:accounting.classification,status:accounting.status},
       summary:accounting?.summary ?? finance?.summary ?? summary.filter(Boolean).join(' · '), position:finance?.position,pledge:finance?.pledge,
       expandedSummary:finance?.expandedSummary,balanceAsAt:finance?.balanceAsAt,gap:finance?.gap,value:accounting?.value ?? value,valueLabel:accounting?.valueLabel ?? valueLabel,
       date:accounting?.date || '',

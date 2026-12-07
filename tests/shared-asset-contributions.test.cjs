@@ -93,7 +93,7 @@ test('licence photo upload appends once, grants only photos, and rechecks revoke
  } finally {await x.pg.close();}
 });
 
-test('licence recipients can reopen and delete their own live photo uploads',async()=>{
+for(const audience of ['Accountant','Licence renewal partner']) test(audience+' recipients can reopen and delete their own live photo uploads',async()=>{
  const x=await setup();
  const prefix='/api/asset-register/uploads/';
  const mine=randomUUID(),bucket='bkt-'+randomUUID(),other=randomUUID(),differentShare=randomUUID(),removed=randomUUID();
@@ -113,7 +113,7 @@ test('licence recipients can reopen and delete their own live photo uploads',asy
    const {licencePhotoUploads}=load('lib/shared-licence-photos.ts',{
      './asset-register-db':x.assetDb,'./db':{getDb:()=>x.db},'./sharing-foundation':x.foundation,
      './external-lead-access':{ExternalLeadAccessError:x.AccessError},
-     './register-share-access':{licenceIdentityAccess:async()=>({owner:'owner',user:x.state.user,lock:async()=>{if(!x.state.allow)throw new x.AccessError('Permission changed.',403);}})},
+     './register-share-access':{specialistIdentityAccess:async()=>({audience,owner:'owner',user:x.state.user,lock:async()=>{if(!x.state.allow)throw new x.AccessError('Permission changed.',403);}})},
      './asset-register-uploads':{buildAssetRegisterUploadUrl:id=>prefix+id,isBucketOnlyAssetRegisterUploadId:id=>id.startsWith('bkt-'),
        listInternalAssetRegisterUploadIds:urls=>urls.filter(url=>url.startsWith(prefix)).map(url=>url.slice(prefix.length)),
        deleteUnreferencedAssetRegisterUploads:async({uploadIds})=>cleaned.push(...uploadIds)},
