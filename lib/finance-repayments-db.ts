@@ -28,7 +28,7 @@ async function repaymentState(db:Db,owner:string,assetId:string,answers:Answers)
     start:answers.agreementStart || '',end:answers.agreementEnd || '',term:(shared ? extra.term : answers.financeTermMonths) || '',
     rate:(shared ? agreement?.interest_rate : answers.financeInterestRatePercent) || '',
     balloon:(shared ? agreement?.balloon_amount : answers.financeBalloonPaymentExVat) || '',
-    balloonDate:(shared ? agreement?.balloon_date : extra.balloonDate) || '',
+    balloonDate:Number(shared ? agreement?.balloon_amount : answers.financeBalloonPaymentExVat)>0 ? (shared ? agreement?.balloon_date : extra.balloonDate) || '' : '',
     description:(shared ? extra.description : answers.paymentFrequencyOther) || '',due,dated:extra.dated || [],
   };
   const statement={amount:(shared ? facility?.balance : answers.financeCurrentOutstandingExVat) || '',day:(shared ? facility?.day : answers.balanceDate) || ''};

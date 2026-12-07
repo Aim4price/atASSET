@@ -1,7 +1,7 @@
 'use client';
 
 import {forwardRef,useImperativeHandle,useMemo,useRef,useState} from 'react';
-import {calculatedInstalment, monthlyInstalmentProposal, suggestedFirstDue, estimateBalance, isDated, localFinanceDay, rand, repaymentFrequencies, scheduleIssue,
+import {balloonSummary, calculatedInstalment, monthlyInstalmentProposal, suggestedFirstDue, estimateBalance, isDated, localFinanceDay, rand, repaymentFrequencies, scheduleIssue,
   type RepaymentAction, type RepaymentData, type RepaymentPlan} from '../lib/finance-repayments';
 import DateInput from './DateInput';
 import AssetNetAmountField from './asset-register/AssetNetAmountField';
@@ -93,6 +93,7 @@ export default forwardRef<RepaymentEditor,Props>(function FinanceRepayments({dat
             </div>
             {date('Estimate as at',asAt,setAsAt)}
           </div>
+          {!data.plan.revolving && <p className={ui.fieldHelp+' '+ui.wide}>Final balloon · {balloonSummary(data.plan)}</p>}
           {offerMonthly && monthly && <div className={ui.repaymentSummary}>
             <div className={ui.estimateCopy}>
               <strong>Estimated monthly instalment</strong>
