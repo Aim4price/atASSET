@@ -1,6 +1,6 @@
 'use client';
 import {financeAnswerText} from '../lib/secured-facilities';
-import {useEffect,useState} from 'react';
+import {useEffect,useState,type ComponentProps} from 'react';
 import {useRouter} from 'next/navigation';
 import AssetActionIcon from './asset-register/AssetActionIcon';
 import ManageActionGrid from './leads/ManageActionGrid';
@@ -15,6 +15,7 @@ import LeadActionDialog from './leads/LeadActionDialog';
 import {createPortal} from './WebsitePortal';
 import SharedEnquiryAccess from './SharedEnquiryAccess';
 import RegisterPaperworkDialog from './RegisterPaperworkDialog';
+import type {AccountingSection} from './accounting-paperwork-overview';
 import {accountingEditFields,specialistActions,paperworkFields,bookFields,type Audience} from '../lib/register-paperwork';
 import {specialistSection} from '../lib/register-audience-report';
 import styles from '../app/asset-register/page.module.css';
@@ -39,17 +40,32 @@ const financeCards = {
   upload:{icon:'documents',description:'Attach finance files.'},
 } as const;
 
+const acquisitionCard = {label:'Update acquisition and classification', icon:'details', description:'Edit the purchase and classification.'} as const;
+const bookCard = {label:'Update value in accounts', icon:'finance', description:'Record the date and net book value.'} as const;
+const disposalCard = {label:'Record disposal details', icon:'release', description:'Record disposal proceeds and reference.'} as const;
+
+const accountingFlows:Record<string,readonly AccountingSection[]> = {
+  accountingDetails:['Acquisition details','Accounting treatment','Asset status','Notes'],
+  classify:['Acquisition details','Accounting treatment','Asset status'],
+  depreciation:['Depreciation setup','Depreciation terms'],
+  bookFigures:['Value in your accounts'],
+  books:['Value in your accounts','Depreciation setup','Depreciation terms','Asset status'],
+  disposal:['Disposal details','Asset status'],
+  dispose:['Disposal details','Asset status','Notes'],
+};
+
 const accountingCards = {
   addPhotos:licenceCards.addPhotos,
-  classify:{icon:'details',description:'Edit the purchase and classification.'},
-  books:{icon:'finance',description:'Record the date and net book value.'},
-  dispose:{icon:'release',description:'Record disposal proceeds and reference.'},
+  accountingDetails:acquisitionCard, classify:acquisitionCard,
+  depreciation:{icon:'calculator',description:'Edit the depreciation method and terms.'},
+  bookFigures:bookCard, books:bookCard,
+  disposal:disposalCard, dispose:disposalCard,
   upload:{icon:'documents',description:'Attach accounting files.'},
   history:licenceCards.history,
 } as const;
 
 function SpecialistActionCard({card,label,onClick}: {
-  card:(typeof licenceCards)[keyof typeof licenceCards] | (typeof financeCards)[keyof typeof financeCards]; label:string; onClick:()=>void;
+  card:{icon:ComponentProps<typeof AssetActionIcon>['action'];description:string}; label:string; onClick:()=>void;
 }) {
   const {icon,description} = card;
   return <button type="button" data-manage-action={icon} className={`${styles.optionActionButton} ${styles.ownerCommandAction}`} onClick={onClick}>
@@ -61,11 +77,8 @@ function SpecialistActionCard({card,label,onClick}: {
 export default function RoleAssetActions({token,id,title,assetSubtitle,onDialogChange,direct,onDirectClose,audience,actions,contact,guestReturnTo,licenceDocumentCount,canUploadDocuments=false,canDownload=false}:{
   direct?:FactEditor;onDirectClose?:()=>void;token:string;id:string;title:string;assetSubtitle?:string;onDialogChange?:(open:boolean)=>void;audience:Audience;actions:string[];licenceDocumentCount?:number;canUploadDocuments?:boolean;canDownload?:boolean;contact?:string;guestReturnTo?:string;
 }) {
-  const board = audience==='Accountant' && accountingEditFields(actions).length>0;
-  const initialView = direct?.action ?? (board ? 'accountingPaperwork' : '');
+  const initialView = direct?.action ?? '';
   const [view,setView]=useState(initialView && guestReturnTo ? 'sign-in' : initialView);
-  const [returnToBoard,setReturnToBoard]=useState(false);
-  const [initialTopic,setInitialTopic]=useState(direct?.accountingTopic);
   const [history,setHistory]=useState<{id:string;recorded_at:string;name:string;answers:Record<string,string>}[]>([]);
   const [loadingHistory,setLoadingHistory]=useState(false);
   const [error,setError]=useState('');
@@ -86,15 +99,21 @@ export default function RoleAssetActions({token,id,title,assetSubtitle,onDialogC
   },[view,endpoint]);
   const open = (action:string) => setView(guestReturnTo ? 'sign-in' : action);
   const close = () => {
-    if(returnToBoard) {setReturnToBoard(false);setView('accountingPaperwork');}
-    else {setView('');onDirectClose?.();}
+    setView('');
+    onDirectClose?.();
   };
   const fieldLabels=section ? [...paperworkFields[section].flat(),...bookFields] : [];
   const isLicence = audience==='Licence renewal partner';
   const isFinance = audience==='Financier';
   const isAccounting = audience==='Accountant';
   const cards = isAccounting ? accountingCards : isFinance ? financeCards : licenceCards;
-  const menuActions=Object.entries(cards).filter(([key])=>actions.includes(key));
+  const accountingFlow = isAccounting && actions.includes(view) ? accountingFlows[view] : undefined;
+  const hasAccountingEditor = isAccounting && (accountingFlow || (view==='accountingPaperwork' && accountingEditFields(actions).length>0));
+  const menuActions=Object.entries(cards).filter(([key])=>actions.includes(key) && !(isAccounting && (
+    (key==='classify' && actions.includes('accountingDetails')) ||
+    (key==='bookFigures' && actions.includes('books')) ||
+    (key==='disposal' && actions.includes('dispose'))
+  )));
   useEffect(()=>{
     if (!(isFinance || isAccounting || (isLicence && view==='history')) || !view || !onDialogChange) return;
     onDialogChange(true);
@@ -105,14 +124,14 @@ export default function RoleAssetActions({token,id,title,assetSubtitle,onDialogC
   const contactOwner = contact && (guestReturnTo
     ? <button type="button" className={styles.optionActionButton} onClick={()=>open('sign-in')}>Contact owner</button>
     : <a className={styles.optionActionButton} href={'mailto:'+encodeURIComponent(contact)}>Contact owner</a>);
-  return <>{!board && !direct && (isLicence || isFinance || isAccounting ? <div className={styles.optionsContent}>
+  return <>{!direct && (isLicence || isFinance || isAccounting ? <div className={styles.optionsContent}>
     <ManageActionGrid className={`${styles.optionsGrid} ${styles.assetOptionsGrid} ${styles.ownerCommandGrid} ${registerActions.menu}`}>
       {menuActions.map(([action,card])=>action==='upload'
         ? canUploadDocuments && <SharedAssetDocuments key={action} assetId={id} title={title}
           endpoint={endpoint+'/documents'} audience={audience} canAdd guestReturnTo={guestReturnTo}
           renderUploadAction={onClick=><SpecialistActionCard card={card} label={options.upload} onClick={onClick}/>}
           onSaved={()=>router.refresh()}/>
-        : <SpecialistActionCard key={action} card={card} label={action==='assetIdentity' ? 'Update asset' : options[action]} onClick={()=>open(action)}/>)}
+        : <SpecialistActionCard key={action} card={card} label={'label' in card ? card.label : action==='assetIdentity' ? 'Update asset' : options[action]} onClick={()=>open(action)}/>)}
       {contactOwner}
     </ManageActionGrid>
   </div> : section && <div className={styles.optionsGrid}>
@@ -138,15 +157,10 @@ export default function RoleAssetActions({token,id,title,assetSubtitle,onDialogC
     {section==='license' && view==='licence' && actions.includes(view) && <SharedPaperworkDialog title={title} subtitle={assetSubtitle}
       assetId={id} endpoint={endpoint} licenceDocumentCount={licenceDocumentCount} canUploadDocuments={canUploadDocuments} canDownload={canDownload} onDialogChange={onDialogChange}
       onClose={saved=>{close();if(saved)router.refresh();}}/>}
-    {board && view==='accountingPaperwork' && <SharedPaperworkDialog title={title} subtitle={assetSubtitle} assetId={id} endpoint={endpoint}
-      accounting={{action:view}} initialAccountingTopic={initialTopic} licenceDocumentCount={licenceDocumentCount}
-      overviewActions={<ManageActionGrid className={styles.optionsGrid}>{(['history','addPhotos'] as const).filter(key=>actions.includes(key)).map(key=>
-        <SpecialistActionCard key={key} card={accountingCards[key]} label={options[key]} onClick={()=>{setInitialTopic(undefined);setReturnToBoard(true);open(key);}}/>)}
-        {contactOwner}</ManageActionGrid>} canUploadDocuments={canUploadDocuments} canDownload={canDownload}
+    {hasAccountingEditor && <SharedPaperworkDialog title={title} subtitle={assetSubtitle} assetId={id} endpoint={endpoint}
+      accounting={{action:'accountingPaperwork',scope:accountingFlow ? view : undefined}} initialAccountingTopic={direct?.accountingTopic} accountingFlow={accountingFlow}
+      licenceDocumentCount={licenceDocumentCount} canUploadDocuments={canUploadDocuments} canDownload={canDownload}
       onClose={saved=>{close();if(saved)router.refresh();}}/>}
-    {isAccounting && ['classify','books','dispose'].includes(view) && actions.includes(view) && <SharedPaperworkDialog
-      title={title} subtitle={assetSubtitle} assetId={id} endpoint={endpoint} accounting={{action:view,field:direct?.paperworkKey}}
-      canUploadDocuments={canUploadDocuments} canDownload={canDownload} onClose={saved=>{close();if(saved)router.refresh();}}/>}
     {section && section!=='accounting' && section!=='license' && actions.includes(view) && !['files','history','upload','assetIdentity','yearModel','serialNumber','addPhotos','viewDocuments'].includes(view) && <RegisterPaperworkDialog asset={{id,title}} subtitle={assetSubtitle} section={section}
       share={{token,action:view,field:direct?.paperworkKey}} canUploadDocuments={canUploadDocuments} canDownload={canDownload} onClose={close} onSaved={()=>{close();router.refresh();}}/>}
   </>, document.body)}

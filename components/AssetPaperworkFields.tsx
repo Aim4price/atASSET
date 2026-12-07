@@ -218,9 +218,9 @@ function FinanceOption({title, caption, checked, onChange}: {
   </label>;
 }
 
-type EditorControls = Pick<Props,'documentControls'|'accountingOverview'|'licenceOverview'|'isSavingAssetStatus'|'footerHost'|'exitRef'|'onReturn'> & {overviewActions?:ReactNode; initialAccountingTopic?:AccountingSection};
+type EditorControls = Pick<Props,'documentControls'|'accountingOverview'|'licenceOverview'|'isSavingAssetStatus'|'footerHost'|'exitRef'|'onReturn'> & {accountingFlow?:readonly AccountingSection[]; initialAccountingTopic?:AccountingSection};
 type SharedPaperworkRecord = Pick<NonNullable<Props['ownerPaperwork']>, 'returnToPaperwork'|'setSaving'> & {
-  endpoint:string; onPersisted:()=>void; accounting?:{action:string;field?:string}; finance?:{action:string; field?:string};
+  endpoint:string; onPersisted:()=>void; accounting?:{action:string;field?:string;scope?:string}; finance?:{action:string; field?:string};
 };
 type EditorProps = {section:PaperworkSection; form:Props} |
   (EditorControls & {section:'license'|'finance'|'accounting'; sharedRecord:SharedPaperworkRecord});
@@ -240,6 +240,7 @@ function PaperworkEditor(props: EditorProps) {
   const endpoint = sharedRecord?.endpoint ?? (ownerContext && `/api/asset-register/${encodeURIComponent(ownerContext.assetId)}/paperwork?section=${section}`);
   const partner = sharedRecord?.finance;
   const accounting = sharedRecord?.accounting;
+  const accountingScope = accounting?.scope ? actionFields('accounting',accounting.scope) : undefined;
   const record = usePaperworkRecord(endpoint, section, Boolean(partner), Boolean((form?.insuranceOverview || form?.licenceOverview) && ownerContext));
   const ownerPaperwork = sharedRecord ?? ownerContext;
   const board = section === 'finance' ? form?.financeOverview : undefined;
@@ -247,6 +248,7 @@ function PaperworkEditor(props: EditorProps) {
   const accountingBoard = section === 'accounting' ? ('form' in props ? props.form : props).accountingOverview : undefined;
   const licenceBoard = section === 'license' ? ('form' in props ? props.form : props).licenceOverview : undefined;
   const hasBoard = Boolean(board || insuranceBoard || accountingBoard || licenceBoard);
+  const accountingFlow = 'accountingFlow' in props ? props.accountingFlow : undefined;
   const [chooseTreatment,setChooseTreatment] = useState(false);
   const [savingSection,setSavingSection] = useState(false);
   const [openTopic,setOpenTopic] = useState<BoardTopic | undefined>('initialAccountingTopic' in props ? props.initialAccountingTopic : undefined);
@@ -325,7 +327,7 @@ function PaperworkEditor(props: EditorProps) {
     return keys.flatMap(key => {
       const field = definitions.find(field => field.key === key);
       if (section === 'finance' && !financeApplies(key)) return [];
-      if (accounting && !record.allowedFields?.includes(key)) return [];
+      if (accounting && (!record.allowedFields?.includes(key) || (accountingScope && !accountingScope.includes(key)))) return [];
       if (!field || !visibleQuestion(field, record.answers, Boolean(insuranceBoard || (licenceBoard && !sharedRecord)))) return [];
       if (accountingBoard && key==='depreciates') {
         return <AssetChoiceCards key={key} label="Depreciation status" className={ui.field}
@@ -698,13 +700,25 @@ function PaperworkEditor(props: EditorProps) {
     }
     groups = groups.filter(group=>group.licenceTopic===openTopic);
   }
-  const accountingTopics = accountingBoard ? accountingSections.filter(topic=>
-    (topic==='Accounting treatment' && (!accounting || record.allowedFields?.includes('treatment'))) || groups.some(group=>group.accountingTopic===topic) &&
+  const accountingTopics = accountingBoard ? (accountingFlow ?? accountingSections).filter(topic=>
+    (topic==='Accounting treatment' && (!accounting || record.allowedFields?.includes('treatment') && (!accountingScope || accountingScope.includes('treatment')))) || groups.some(group=>group.accountingTopic===topic) &&
       (accounting || record.saved.treatment || hasAccountingDetails(topic,record.saved,accountingBoard))) : [];
+  // Opening a Manage action starts at the first applicable owner screen. For example,
+  // a held asset needs a disposal status before it can have proceeds or a disposal date.
+  const [enteredFlow,setEnteredFlow] = useState(false);
+  const entryTopic = accountingTopics[0];
+  useEffect(()=>{
+    if (!accountingFlow || enteredFlow || !record.loaded) return;
+    setEnteredFlow(true);
+    if (entryTopic==='Accounting treatment') setChooseTreatment(true);
+    else setOpenTopic(entryTopic);
+  },[accountingFlow,enteredFlow,record.loaded,entryTopic]);
+
   const documentsGroupData = groups.find(item=>item.title==='Documents');
   if (accountingBoard) groups = groups.filter(group=>group.accountingTopic===openTopic);
   const atOverview = hasBoard && !openTopic;
   function returnToOverview() {
+    if (accountingFlow?.length===1) { finish(); return; }
     setChooseTreatment(false);
     setStatusSelection(undefined);
     setOpenTopic(undefined);
@@ -828,6 +842,8 @@ function PaperworkEditor(props: EditorProps) {
   const navigation = (
     <div className={styles.assetUpdateFooterActions}>
       {ownerContext?.retryAssetSave && <button type="button" className={styles.secondaryButton} onClick={ownerContext.retryAssetSave}>Retry save</button>}
+      {accountingFlow && openTopic && accountingTopics.length>1 && <button type="button" className={styles.secondaryButton}
+        disabled={sectionBlocked} onClick={exitSection}>Back to sections</button>}
       {((!hasBoard && exitRef) || (hasBoard && loading)) && <button type="button" className={styles.secondaryButton} disabled={busy || ownerContext?.assetSavePending} onClick={exitSection}>Exit</button>}
       {!hasBoard && !sharedEditor && onReturn && <button type="button" className={styles.secondaryButton} disabled={busy} onClick={()=>void navigate(onReturn)}>Back to paperwork</button>}
       {!hasBoard && eventChoice && <button type="button" className={styles.secondaryButton} disabled={busy} onClick={()=>{
@@ -934,8 +950,8 @@ function PaperworkEditor(props: EditorProps) {
           : <p role="status"><span aria-hidden="true" className={ui.spinner} />Loading paperwork…</p>
           : licenceBoard && atOverview ? <PaperworkSectionOverview kind="Licence" busy={sectionBlocked} onOpen={openBoardTopic} lastSection={lastTopic.current}
             tiles={licenceTopics.map(topic=>licenceTile(topic,licenceStatus,licenceRecorded,licenceAnswers,licenceBoard))}/>
-          : accountingBoard && atOverview ? <><PaperworkSectionOverview kind="Accounting" busy={sectionBlocked} onOpen={openBoardTopic} lastSection={lastTopic.current}
-            tiles={accountingTopics.map(topic=>accountingTile(topic,record.saved,accountingBoard))}/>{'overviewActions' in props && props.overviewActions}</>
+          : accountingBoard && atOverview ? <PaperworkSectionOverview kind="Accounting" busy={sectionBlocked} onOpen={openBoardTopic} lastSection={lastTopic.current}
+            tiles={accountingTopics.map(topic=>accountingTile(topic,record.saved,accountingBoard))}/>
           : board && draft && atOverview ? <FinancePaperworkOverview topics={topics} draft={draft} status={statusChoice}
             answers={record.answers} context={{...board,statusRecorded:financeStatusRecorded}} busy={sectionBlocked} onOpen={openBoardTopic} lastSection={lastTopic.current}/>
           : insuranceBoard && draft && atOverview ? <PaperworkSectionOverview kind="Insurance" busy={sectionBlocked} onOpen={openBoardTopic} lastSection={lastTopic.current}
