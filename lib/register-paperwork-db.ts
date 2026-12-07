@@ -207,6 +207,9 @@ async function writePaperwork(db:PoolClient,owner:string,assetId:string,actor:st
     const bookUpdate = section === 'accounting' && bookFields.some(field=>Object.hasOwn(answers,field.key));
     if (section === 'insurance' || section === 'accounting') {
       const next = {...current.answers,...answers};
+      if (section === 'insurance' && next.insuranceStatus === 'Insured' && next.listing === 'Under a group' &&
+          (Object.hasOwn(answers,'group') || Object.hasOwn(answers,'groupLimit')) &&
+          next.groupLimit && !next.group?.trim()) throw Error('Enter the group reference before saving a group limit.');
       // Accept the field used for schedule entry by earlier clients.
       if (section === 'insurance' && answers.insuredValueExVat !== undefined && answers.scheduledAmount === undefined) {
         next.scheduledAmount = answers.insuredValueExVat;

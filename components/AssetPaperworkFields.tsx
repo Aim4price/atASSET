@@ -4,12 +4,11 @@ import { licenceExpiryNotice } from '../lib/licence-summary';
 import { licenceLabels, licenceCanRenew, licenceShowsRegistration, parseLicenceStatus } from '../lib/licence-share-readiness';
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import {financeDateHints} from './finance-paperwork-copy';
-import {depreciationStatus, depreciationStatusChoices, treatmentLabel} from '../lib/accounting-paperwork';
+import {depreciationStatus, depreciationStatusChoices} from '../lib/accounting-paperwork';
 import {financeAnswerText} from '../lib/secured-facilities';
+import PaperworkDiscardDialog from './PaperworkDiscardDialog';
 import SettlementConfirmation from './SettlementConfirmation';
-import AssetUpdateSectionIcon from './asset-register/AssetUpdateSectionIcon';
-import RegisterActionButton from './asset-register/RegisterActionButton';
-import actionStyles from './leads/ManageActionGrid.module.css';
+import PaperworkHub from './PaperworkHub';
 import { createPortal } from './WebsitePortal';
 import ui from './AssetPaperworkFields.module.css';
 import DateInput from './DateInput';
@@ -144,6 +143,7 @@ type Props = {
     retryAssetSave?: () => void;
     assetSavePending: boolean;
     financeDirty: boolean;
+    discardFinanceEdits: () => void;
     saveFinanceSection: (topic: BoardTopic) => Promise<boolean>;
     saveFinanceStatus: (status:FinanceStatusChoice) => Promise<boolean>;
   };
@@ -151,13 +151,6 @@ type Props = {
   onReturn?: () => void;
   footerHost?: HTMLElement | null;
 };
-
-function AccountingSummary({assetId}: {assetId:string}) {
-  const record = usePaperworkRecord('/api/asset-register/'+encodeURIComponent(assetId)+'/paperwork?section=accounting','accounting');
-  if (!record.loaded) return <small>{record.error ? 'Open to review' : 'Loading…'}</small>;
-  const {treatment,customTreatment} = record.answers;
-  return <small>{treatment === 'Needs review' ? 'Ask my accountant' : treatmentLabel(treatment,customTreatment) || 'Choose treatment'}</small>;
-}
 
 function PaperworkPanel({section,children}: {section:Props['assetStatusEditView']; children:ReactNode}) {
   return <section data-asset-paperwork data-finance-slide={section !== 'hub' || undefined}
@@ -172,26 +165,10 @@ export default function AssetPaperworkFields(props: Props) {
     <PaperworkPanel section={assetStatusEditView}>
       {assetStatusError && <p role="alert" className={styles.assetStatusError}>{assetStatusError}</p>}
       {assetStatusEditView === 'hub' ? (
-        <div className={`${styles.assetUpdateMenuBody} ${styles.ownerCommandModal} ${actionStyles.paperworkHub}`}>
-          <div className={`${styles.optionsGrid} ${styles.assetOptionsGrid} ${styles.ownerCommandGrid} ${actionStyles.grid}`} data-manage-actions>
-            {(['finance', 'insurance', 'license'] as const)
-              .filter(section => section !== 'license' || assetLicenseApplicable)
-              .map(section => (
-                <RegisterActionButton key={section} className={`${styles.optionActionButton} ${styles.ownerCommandAction}`}
-                  data-manage-action={section} onClick={() => openAssetStatusEditView(section)} disabled={isSavingAssetStatus}>
-                  <AssetUpdateSectionIcon section={section} className={styles.buttonIcon} />
-                  <span><strong>{PAPERWORK_LABELS[section]}</strong><small>{summaries[section]}</small></span>
-                </RegisterActionButton>
-              ))}
-            {props.ownerPaperwork && (
-              <RegisterActionButton className={`${styles.optionActionButton} ${styles.ownerCommandAction}`}
-                data-manage-action="accounting" onClick={props.ownerPaperwork.openAccounting} disabled={isSavingAssetStatus}>
-                <AssetUpdateSectionIcon section="accounting" className={styles.buttonIcon} />
-                <span><strong>Accounting</strong><AccountingSummary key={props.ownerPaperwork.assetId} assetId={props.ownerPaperwork.assetId} /></span>
-              </RegisterActionButton>
-            )}
-          </div>
-        </div>
+        <PaperworkHub key={props.ownerPaperwork?.assetId} assetId={props.ownerPaperwork?.assetId}
+          financeContext={props.financeOverview} insuranceContext={props.insuranceOverview}
+          draft={props.assetStatusDraft} summaries={summaries} showLicence={assetLicenseApplicable} busy={isSavingAssetStatus}
+          onOpen={section=>section==='accounting' ? props.ownerPaperwork?.openAccounting() : openAssetStatusEditView(section)}/>
       ) : (assetStatusEditView !== 'license' || assetLicenseApplicable) && (
         <PaperworkEditor key={`${props.ownerPaperwork?.assetId ?? ''}/${assetStatusEditView}`} form={props} section={assetStatusEditView} />
       )}
@@ -250,6 +227,8 @@ function PaperworkEditor(props: EditorProps) {
   const hasBoard = Boolean(board || insuranceBoard || accountingBoard || licenceBoard);
   const accountingFlow = 'accountingFlow' in props ? props.accountingFlow : undefined;
   const [chooseTreatment,setChooseTreatment] = useState(false);
+  const [discardDestination,setDiscardDestination] = useState<(()=>void) | null>(null);
+  const [addingGroupLimit,setAddingGroupLimit] = useState(false);
   const [savingSection,setSavingSection] = useState(false);
   const [openTopic,setOpenTopic] = useState<BoardTopic | undefined>('initialAccountingTopic' in props ? props.initialAccountingTopic : undefined);
   const [statusSelection,setStatusSelection] = useState<FinanceStatusChoice|''>();
@@ -328,7 +307,9 @@ function PaperworkEditor(props: EditorProps) {
       const field = definitions.find(field => field.key === key);
       if (section === 'finance' && !financeApplies(key)) return [];
       if (accounting && (!record.allowedFields?.includes(key) || (accountingScope && !accountingScope.includes(key)))) return [];
-      if (!field || !visibleQuestion(field, record.answers, Boolean(insuranceBoard || (licenceBoard && !sharedRecord)))) return [];
+      const addingLimit = key === 'groupLimit' && ownerContext && insuranceBoard && (addingGroupLimit || record.saved.groupLimit) &&
+        record.answers.insuranceStatus === 'Insured' && record.answers.listing === 'Under a group';
+      if (!field || (!addingLimit && !visibleQuestion(field, record.answers, Boolean(insuranceBoard || (licenceBoard && !sharedRecord))))) return [];
       if (accountingBoard && key==='depreciates') {
         return <AssetChoiceCards key={key} label="Depreciation status" className={ui.field}
           subtitle="What is this asset’s depreciation status in your books?" singleLine wrapDescriptions confirmLabel="Save choice"
@@ -524,8 +505,17 @@ function PaperworkEditor(props: EditorProps) {
         insuranceSection('Policy schedule','Agricultural motor','agriculturalMotorLevel');
         insuranceSection('Policy details','Policy details','insuranceInsurerName','insurancePolicyNumber','insuranceStartDate','insuranceRenewalDate');
         insuranceSection('Sum insured','Sum insured','scheduledAmount');
-        insuranceSection('Group cover','Group cover','group','assetGroupAmount');
-        insuranceSection('Group cover','Group limit','groupLimit');
+        insuranceSection('Group cover','Group cover','assetGroupAmount');
+        if (insured && record.answers.listing === 'Under a group') {
+          const showLimit = addingGroupLimit || Boolean(record.saved.groupLimit);
+          groups.push({insuranceTopic:'Group cover',title:'Group limit',fields:<>
+            {questionFields('group')}
+            {showLimit ? <>
+              {questionFields('groupLimit')}
+              <p className={ui.sectionHelp+' '+ui.wide}>Use the group reference from the policy schedule to identify which assets share this limit.</p>
+            </> : <button type="button" className={styles.secondaryButton} onClick={()=>setAddingGroupLimit(true)}>Add a group limit</button>}
+          </>});
+        }
         insuranceSection('Policy terms & limits','Policy terms & limits','basis','excess','liabilityLimit');
         insuranceSection('Cover terms','Cover terms','coverTerms');
         insuranceSection('Usual location','Usual location','usualLocation');
@@ -718,6 +708,7 @@ function PaperworkEditor(props: EditorProps) {
   if (accountingBoard) groups = groups.filter(group=>group.accountingTopic===openTopic);
   const atOverview = hasBoard && !openTopic;
   function returnToOverview() {
+    setAddingGroupLimit(false);
     if (accountingFlow?.length===1) { finish(); return; }
     setChooseTreatment(false);
     setStatusSelection(undefined);
@@ -808,8 +799,18 @@ function PaperworkEditor(props: EditorProps) {
     } finally { navigating.current=false; }
   }
 
+  function leaveOwnerEditor(destination:()=>void) {
+    if (record.dirty || (section==='finance' && ownerContext?.financeDirty) || bookEditor.current?.hasEdits()) {
+      setDiscardDestination(()=>destination);
+    } else destination();
+  }
+
   function exitSection() {
     if (busy || ownerContext?.assetSavePending) return;
+    if (ownerContext && !loading) {
+      leaveOwnerEditor(openTopic ? returnToOverview : ownerContext.returnToPaperwork);
+      return;
+    }
     if (loading) ownerPaperwork?.returnToPaperwork();
     else if (hasBoard && openTopic) {
       if (hasPendingEdits) void navigate(returnToOverview,undefined,false,openTopic);
@@ -861,6 +862,12 @@ function PaperworkEditor(props: EditorProps) {
   );
   return (
     <>
+      {discardDestination && <PaperworkDiscardDialog onKeep={()=>setDiscardDestination(null)} onDiscard={()=>{
+        record.discardEdits();
+        if (section === 'finance' && ownerContext?.financeDirty) ownerContext.discardFinanceEdits();
+        setDiscardDestination(null);
+        discardDestination();
+      }}/>}
       {accountingBoard && chooseTreatment && <AccountingTreatmentDialog answers={record.saved} busy={sectionBlocked} error={record.error}
         onClose={()=>{record.discardChange('treatment');record.discardChange('customTreatment');setChooseTreatment(false);}}
         onSave={(value,custom)=>{
@@ -935,9 +942,8 @@ function PaperworkEditor(props: EditorProps) {
           <p className={ui.sectionHelp}>The lender, agreement reference, balance and statement date apply to all {board.facility?.members} selected assets.</p>}
         {showPurchaseUpload && !loading && <button type="button" className={ui.textAction} disabled={busy}
           onClick={()=>{
-            if (accountingBoard) void navigate(()=>{
-              openBoardTopic('Documents');
-            },undefined,false,openTopic);
+            if (accountingBoard && ownerContext) leaveOwnerEditor(()=>openBoardTopic('Documents'));
+            else if (accountingBoard) void navigate(()=>openBoardTopic('Documents'),undefined,false,openTopic);
             else documentsGroup.current?.focus();
           }}>Attach a purchase document</button>}
         {ownerPaperwork && record.error && <p role="alert" className={styles.assetStatusError}>{record.error}</p>}

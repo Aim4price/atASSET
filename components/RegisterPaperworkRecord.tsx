@@ -80,7 +80,12 @@ export function usePaperworkRecord(endpoint: string | undefined, section: Paperw
     const updates = Object.fromEntries(Object.entries({ ...changes, ...overrides })
       .filter(([key]) => !includeField || includeField(key)));
     const next = { ...record.answers, ...updates };
+    if (section === 'insurance' && next.insuranceStatus === 'Insured' && next.listing === 'Under a group' && next.groupLimit && !next.group?.trim() &&
+        (Object.hasOwn(updates, 'groupLimit') || Object.hasOwn(updates, 'group'))) {
+      throw Error('Enter the group reference from the policy schedule to save this limit.');
+    }
     for (const field of [...paperworkFields[section].flat(), ...(section==='accounting' ? bookFields : [])]) {
+      if (section==='insurance' && field.key==='groupLimit' && updates.groupLimit==='' && next.listing==='Under a group') continue;
       if (!visibleQuestion(field,next,ownerNotes) || section==='finance' && field.key.startsWith('security') && next.pledged!=='Yes' && !record.answers.released) delete updates[field.key];
     }
     const updateAssetSite = saveSiteToAsset && (!includeField || includeField('usualLocation')) && section==='insurance' && next.insuranceStatus==='Insured' && Boolean(edits.usualLocation);
@@ -156,7 +161,13 @@ export function usePaperworkRecord(endpoint: string | undefined, section: Paperw
     setConflicts([]);
     setError('');
   }
-  return { discardChange, hasRevision:Boolean(record?.version), allowedFields:record?.allowedFields,conflicts,resolveConflicts,saved:record?.answers || {}, loaded: Boolean(record), answers, changeSite, dirtyKeys, dirty: dirtyKeys.length > 0 || saveSiteToAsset, error, setError, change, save, retry: () => setAttempt(n => n + 1) };
+  function discardEdits() {
+    setEdits({});
+    setSaveSiteToAsset(false);
+    setConflicts([]);
+    setError('');
+  }
+  return { discardEdits, discardChange, hasRevision:Boolean(record?.version), allowedFields:record?.allowedFields,conflicts,resolveConflicts,saved:record?.answers || {}, loaded: Boolean(record), answers, changeSite, dirtyKeys, dirty: dirtyKeys.length > 0 || saveSiteToAsset, error, setError, change, save, retry: () => setAttempt(n => n + 1) };
 }
 
 export function RegisterPaperworkField({ field, value, onChange, coverProfile, accounting, finance, insurance, disabled, pagedChoices = false }: {
@@ -212,14 +223,15 @@ export function RegisterPaperworkField({ field, value, onChange, coverProfile, a
   </label>;
   const note = field.key === 'financeNote' || field.key === 'note' || field.key === 'licenseNote' || field.key === 'insuranceNote';
   const term=accounting ? termCopy[field.key] : undefined;
+  const needsReference = field.key === 'group' && Boolean(insurance?.answers.groupLimit);
   const shortLabels: Record<string,string> = {
     insuranceRenewalDate:'Renewal date',section:'Schedule item',available:'Date ready for use'};
   return <label className={`${styles.field} ${ui.field} ${note ? ui.wide : ''}`}>
     <span>{shortLabels[field.key] || field.label}</span>
     {field.type === 'date' ? <DateInput calendarHint={accounting ? accountingHints[field.key] : finance ? financeDateHints[field.key] : insurance && field.key==='insuranceRenewalDate' ? 'Use the renewal date on the current policy schedule.' : licenceDateHints[field.key]} value={value} onValueChange={onChange} /> : note
       ? <textarea rows={3} value={value} maxLength={2000} placeholder="Optional" onChange={event => onChange(event.target.value)} />
-      : <input value={value} inputMode={field.type ? 'decimal' : 'text'} maxLength={2000}
-        placeholder={term?.[0] || (field.key === 'securityHolder' ? 'e.g. ABSA + Nedbank' : field.key === 'assetClass' ? 'e.g. Plant and machinery' : 'Optional')} onChange={event => onChange(field.key === 'licenseRegistrationNumber' ? event.target.value.toUpperCase() : event.target.value)} />}
+      : <input value={value} aria-required={needsReference || undefined} inputMode={field.type ? 'decimal' : 'text'} maxLength={2000}
+        placeholder={needsReference ? 'Required for a group limit' : term?.[0] || (field.key === 'securityHolder' ? 'e.g. ABSA + Nedbank' : field.key === 'assetClass' ? 'e.g. Plant and machinery' : 'Optional')} onChange={event => onChange(field.key === 'licenseRegistrationNumber' ? event.target.value.toUpperCase() : event.target.value)} />}
     {term && <small className={ui.fieldHelp}>{term[1]}</small>}
   </label>;
 }
