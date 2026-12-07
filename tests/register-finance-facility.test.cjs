@@ -163,3 +163,20 @@ test('owners agree to a dated estimate independently of lender statements; a fac
     await assert.rejects(store.saveRepayment('other',ids[0],'',{kind:'schedule',plan}),/unavailable/);
   } finally {await pg.close();}
 });
+
+test('calculated instalments clear the loan on its actual calendar with an additional balloon',()=>{
+  const {calculatedInstalment,suggestedFirstDue}=load('lib/finance-repayments.ts');
+  const inputs={...plan,due:'2024-02-01',term:'12',instalment:'',balloon:'2400'};
+  assert.equal(calculatedInstalment(inputs),'800.00');
+  assert.equal(suggestedFirstDue('2024-01-31','Monthly'),'2024-02-29');
+  assert.equal(suggestedFirstDue('2024-01-31','Weekly'),'2024-02-07');
+  for(const frequency of ['Monthly','Weekly','Quarterly','Twice yearly','Annually']){
+    const loan={...inputs,frequency,rate:'12',due:suggestedFirstDue(inputs.start,frequency)};
+    const instalment=calculatedInstalment(loan);
+    assert.ok(Number(instalment)>0);
+    assert.equal(estimate('2025-01-01',{...loan,instalment}).amount,'0.00');
+    assert.ok(Number(estimate('2025-01-01',{...loan,instalment:(Number(instalment)-0.01).toFixed(2)}).amount)>0);
+  }
+  for(const changes of [{revolving:true},{rate:''},{frequency:'Seasonal'},{term:''}])
+    assert.equal(calculatedInstalment({...inputs,...changes}),'');
+});
