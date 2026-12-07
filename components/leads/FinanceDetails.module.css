@@ -162,7 +162,15 @@ details[open] > .disclosureHeading .chevron { transform: rotate(-45deg); }
   to { box-shadow: 0 0 0 .45rem transparent; }
 }
 
-.toConfirm { display: block; width: fit-content; padding: .1rem .35rem; margin-block-start: .12rem; border-radius: .35rem; color: #694613; background: #fff0cd; }
+.container:has(> [data-finance-layout]) {
+  border-top: 0;
+  margin-top: .75rem;
+  padding-top: 0;
+}
+.grid[data-finance-layout] .photo:has(.emptyGallery) {
+  aspect-ratio: auto;
+  height: clamp(8.5rem, 15cqi, 11rem);
+}
 .compactFacts:empty { display: none; }
 .grid[data-finance-layout] .photo {
   position: relative;

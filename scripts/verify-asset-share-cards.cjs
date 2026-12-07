@@ -871,7 +871,7 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
  assert.match(await page.$eval(financePanel,el=>el.innerText),/Agreement reference/);
  assert.ok(await page.$(docsButton));
  assert.ok(await page.$(financePanel+' button[aria-label="Add reference"]'));
- assert.match(await page.$eval(financePanel,el=>el.innerText),/Pledged for overdraft/i);
+ assert.match(await page.$eval(financePanel,el=>el.innerText),/Security\s+Pledged\s+Secures\s+A bank overdraft/i);
  await page.click('button[aria-label="Show next photo"]');
  await page.waitForSelector('[data-finance-photo] img[alt="Landini Super 110 photo 2"]');
  for (const width of [1440,820,390,320]) {
@@ -950,6 +950,32 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
  assert.match(await page.$eval('[data-finance-photo]',el=>el.innerText),/Tractors/i);
  await page.click('[data-finance-photo] button');
  await page.waitForSelector('input[aria-label="Choose asset photos"]');
+ // A scoped facility amount belongs on the main card. Its statement date stays in the disclosure.
+ await page.evaluate(()=>{
+   const render=permitted=>window.fixtureRoot.render(React.createElement(require('components/SharedAudienceRegister').default,{
+     key:'group-finance-'+permitted,ids:['group'],token:'fixture',photos:[[]],actions:[],readOnly:true,
+     report:{audience:'Financier',date:'2026-12-01',rows:[{Asset:'Facility tractor',Status:'Financed',
+       'Finance type':'Shared facility','Pledged as security?':'Yes',Agreement:'001ABSA',Financier:'ABSA'}],
+       facilitiesByAsset:permitted ? {group:[{name:'Fleet',balance:500000,date:'2026-11-12'}]} : {}},
+   }));
+   window.renderFacility=render;
+   render(true);
+ });
+ await page.waitForFunction(()=>document.querySelector('h2')?.textContent==='Facility tractor');
+ assert.match(await expandedText(),/Shared facility balance R 500 000/);
+ assert.doesNotMatch(await expandedText(),/12 Nov 2026/);
+ await click('View details');
+ await page.waitForSelector(financePanel);
+ assert.match(await expandedText(),/Security\s+Pledged\s+Secures\s+To confirm/);
+ assert.equal((await expandedText()).split('500 000').length-1,1);
+ assert.doesNotMatch(await expandedText(),/12 Nov 2026/);
+ await page.click(positionPanel+' summary');
+ assert.match(await expandedText(),/Facility statement date\s+12 Nov 2026/);
+ await page.evaluate(()=>ReactDOM.flushSync(()=>window.renderFacility(false)));
+ await click('View details');
+ await page.waitForSelector(financePanel);
+ await page.click(positionPanel+' summary');
+ assert.doesNotMatch(await expandedText(),/500 000|Facility statement date|12 Nov 2026/);
  // Each specialist amount or expiry must retain its visible meaning on the collapsed card.
  for (const [audience,label,value] of [
    ['Insurer','Individual sum insured excl. VAT',0],['Financier','Excl. VAT',400],
@@ -1037,6 +1063,7 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
      const render=(readOnly=false,actions=width===390 ? ['classify','books','dispose','history','upload'] : ['accountingDetails','depreciation','bookFigures','disposal','history','upload'])=>window.fixtureRoot.render(React.createElement(require('components/SharedAudienceRegister').default,{
        key:'accounting-'+width,ids,token:'accounting',report:{audience:'Accountant',date:'2026-12-04',rows,
          cardDetails:{jd:[
+           {icon:'cube',label:'Make',value:'John Deere'}, {icon:'market',label:'Model',value:'6135B'},
            {icon:'year',label:'Year model',value:'2022'}, {icon:'usage',label:'Usage',value:'1 400 hours'},
            {icon:'condition',label:'Condition',value:'Good'}, {icon:'serial',label:'Serial / VIN',value:fixed['Serial / VIN']},
          ], stock:[{icon:'condition',label:'Condition',value:''}]}},photos:[['https://photo.test/red.png']],
@@ -1094,7 +1121,7 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
    assert.equal(Math.abs(columns[0]-columns[1])<2,width===390);
    const identity=card('jd')+' [aria-label="Asset details"]';
    const accounting=card('jd')+' [aria-label="Accounting details"]';
-   assert.deepEqual(await page.$$eval(identity+' details div [data-detail-icon]',icons=>icons.map(i=>i.dataset.detailIcon)),['year','usage','condition','serial']);
+   assert.deepEqual(await page.$$eval(identity+' details div [data-detail-icon]',icons=>icons.map(i=>i.dataset.detailIcon)),['cube','market','year','usage','condition','serial']);
    assert.match(await page.$eval(identity,r=>r.innerText),/1 400 hours/);
    assert.equal(await page.$eval(accounting+' summary',s=>s.innerText),'See more accounting details');
    if (width===1440) {

@@ -41,7 +41,7 @@ export function accountantCard(row:ReportRow) {
 }
 
 export type AccountantIdentityFact = {
-  icon: 'year' | 'usage' | 'condition' | 'serial';
+  icon: 'cube' | 'market' | 'year' | 'usage' | 'condition' | 'serial';
   label: string;
   value: string;
 };
@@ -50,6 +50,10 @@ export function accountantIdentityFacts(asset: AssetRegisterItem): AccountantIde
   const rules = assetFieldRules(asset.kind, asset.specsJson);
   const saved = new Map(registerAssetFacts(asset).map(fact => [fact.key, fact.value]));
   const facts: AccountantIdentityFact[] = [];
+  if (rules.serial) {
+    facts.push({icon:'cube',label:'Make',value:savedDetail(asset.brandName)},
+      {icon:'market',label:'Model',value:savedDetail(asset.modelName) || savedDetail(asset.typedModelName)});
+  }
   if (rules.year) facts.push({icon: 'year', label: rules.yearLabel === 'Year' ? 'Year model' : rules.yearLabel, value: saved.get('year') || ''});
   if (rules.usage) facts.push({icon: 'usage', label: 'Usage', value: saved.get('usage') || ''});
   if (rules.condition) facts.push({icon: 'condition', label: 'Condition', value: saved.get('condition') || ''});

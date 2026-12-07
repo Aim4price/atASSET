@@ -1028,11 +1028,22 @@ test('finance cards keep individual balances, facility balances and status-only 
   assert.equal(assetBalance.status,'Financed');
   assert.equal(assetBalance.classification,'Farm Bank');
   const visible=financeCardDetails(group,[{name:'Fleet',balance:400,date:'2026-11-01'}]);
-  assert.match(visible.position,/Shared facility balance.*400/);
+  assert.equal(visible.position,'Shared facility balance R 400');
+  assert.equal(Object.fromEntries(visible.facts)['Shared facility balance'],'R 400');
+  assert.equal(Object.fromEntries(visible.facts)['Facility statement date'],'1 Nov 2026');
+  assert.equal(Object.hasOwn(Object.fromEntries(financeCardDetails(group).facts),'Shared facility balance'),false);
   assert.match(visible.expandedSummary,/Financed · Shared facility balance.*400/);
   assert.doesNotMatch(visible.expandedSummary,/outstanding/);
   assert.equal(visible.balanceAsAt,'1 Nov 2026');
   assert.ok(visible.facts.every(([field])=>field!=='Outstanding balance excl. VAT'));
+});
+
+test('Secures shows recorded purposes independently of pledge status and holder',()=>{
+  const {financeSecuredPurpose}=load('lib/finance-summary.ts');
+  assert.equal(financeSecuredPurpose({'Security holder':'ABSA'}),'To confirm');
+  assert.equal(financeSecuredPurpose({'What does it secure?':'Overdraft'}),'A bank overdraft');
+  assert.equal(financeSecuredPurpose({'What is this asset used as security for?':'Another loan or facility',
+    'Describe the facility':'Equipment loan','Secured facility 2':'A bank overdraft'}),'Equipment loan · A bank overdraft');
 });
 
 test('finance disclosure filters report rows, summaries, editable fields and revision history on the server',async()=>{
@@ -1141,9 +1152,9 @@ test('the shared accounting board returns only granted fields and saves only wit
 
 test('accountant card identity includes only applicable owner facts and keeps a zero reading',()=>{
   const {accountantIdentityFacts}=load('lib/accountant-card.ts');
-  const tractor=accountantIdentityFacts({...item,yearModel:null,hours:0,condition:'good',specsJson:{usageBasis:'reading'}});
+  const tractor=accountantIdentityFacts({...item,brandName:'Landini',typedModelName:'Super 110',yearModel:null,hours:0,condition:'good',specsJson:{usageBasis:'reading'}});
   assert.deepEqual(tractor.map(f=>[f.icon,f.label,f.value]),[
-    ['year','Year model',''],['usage','Usage','0 hours'],['condition','Condition','Good'],['serial','Serial / VIN','L-1'],
+    ['cube','Make','Landini'],['market','Model','Super 110'],['year','Year model',''],['usage','Usage','0 hours'],['condition','Condition','Good'],['serial','Serial / VIN','L-1'],
   ]);
   const stock=accountantIdentityFacts({...item,kind:'stock',specsJson:{stockAssetSubtype:'parts_spares',stockCondition:'used'}});
   assert.deepEqual(stock,[{icon:'condition',label:'Condition',value:'Used'}]);
