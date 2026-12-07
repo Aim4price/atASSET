@@ -3748,6 +3748,38 @@ button.storyHeroLogo:focus-visible, .featureCountdown button:focus-visible { out
   transition: transform 45ms linear;
 }
 button.storyHeroLogo:disabled { cursor: default; }
+.openingVisual {
+  position: relative;
+  display: block;
+}
+.openingArtwork {
+  position: absolute;
+  inset: 0 -14%;
+  opacity: 0;
+  background: center / contain no-repeat;
+  pointer-events: none;
+}
+.openingArtwork[data-artwork='register'] { background-image: url('/home/intro/register.webp'); }
+.openingArtwork[data-artwork='share'] { background-image: url('/home/intro/share.webp'); }
+.openingArtwork[data-artwork='details'] { background-image: url('/home/intro/details.webp'); }
+.openingArtwork[data-artwork='integrations'] {
+  inset: -14% -18%;
+  background-image: url('/home/intro/integrations.webp');
+}
+:global(html[data-background='dark']) .openingArtwork {
+  filter: invert(1) hue-rotate(172deg) saturate(0.78);
+}
+:global(html[data-background='dark']) .openingArtwork[data-artwork='integrations'] {
+  background-image: url('/home/intro/integrations-dark.webp');
+  filter: none;
+}
+.openingArtwork[data-active] { opacity: 1; }
+.storyHeroLogoImage[data-concealed] { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .openingArtwork, .openingVisual .storyHeroLogoImage {
+    transition: opacity 220ms ease-in-out;
+  }
+}
 .exploreViewsCue {
   position: absolute;
   top: calc(100% + 0.55rem);

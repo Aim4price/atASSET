@@ -15,7 +15,7 @@ import {
   type ComponentType,
 } from 'react';
 import HomeAssetPreview, { type QuestionKey } from './home-asset-preview';
-import HomePartnerViews, { nextOpeningMessage, openingDescription, openingFrame, openingLength, openingStops } from './home-opening';
+import HomePartnerViews, { nextOpeningMessage, openingArtworks, openingDescription, openingFrame, openingLength, openingStops } from './home-opening';
 import styles from './page.module.css';
 
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
@@ -213,6 +213,9 @@ export default function HomeHeroExperience({ variant, Preview = HomeAssetPreview
       if (!supportsStory) {
         setIsAutoplaying(false);
         setIsManuallyControlled(true);
+        if (!variant) {
+          setManualMessage(openingStops.findIndex(end => end >= openingCountRef.current));
+        }
         updateStoryStep(FEATURE_START_INDEX);
       }
     };
@@ -223,7 +226,7 @@ export default function HomeHeroExperience({ variant, Preview = HomeAssetPreview
     return () => {
       reducedMotionMedia.removeEventListener('change', syncStoryCapability);
     };
-  }, [updateStoryStep]);
+  }, [updateStoryStep, variant]);
 
   useEffect(() => {
     const syncVisibility = () => setIsPageVisible(!document.hidden);
@@ -504,7 +507,10 @@ export default function HomeHeroExperience({ variant, Preview = HomeAssetPreview
   };
 
   const openPartners = () => {
-    if (isDesktopStory && openingCount < openingLength) return;
+    if (openingCount < openingLength) {
+      if (!isDesktopStory) setManualMessage(nextOpeningMessage(openingCount, 1));
+      return;
+    }
     focusPartnerHeading.current = true;
     if (!isDesktopStory) {
       setStaticPartnersOpen(true);
@@ -590,7 +596,9 @@ export default function HomeHeroExperience({ variant, Preview = HomeAssetPreview
     storyStepIndex < 2 ? 'opening' : storyStepIndex === 2 ? 'preview' : 'features';
 
   const showPartners = !variant && (isDesktopStory ? storyStepIndex === 1 : staticPartnersOpen);
-  const openingReady = !isDesktopStory || openingCount >= openingLength;
+  const openingReady = openingCount >= openingLength;
+  const activeArtwork = variant ? null : frame.artwork;
+  const staticNext = !variant && !isDesktopStory && !openingReady;
 
   return (
     <section
@@ -628,7 +636,9 @@ export default function HomeHeroExperience({ variant, Preview = HomeAssetPreview
                 <>
                   <div className={styles.heroCopyDeck}>
                     {!variant && (storyStep === 'brand' || !isDesktopStory) ? (
-                      <p className={styles.heroA11yTitle}>{openingDescription}</p>
+                      <p className={styles.heroA11yTitle} aria-live={isDesktopStory ? undefined : 'polite'}>
+                        {isDesktopStory ? openingDescription : frame.rows.join(' ').trim()}
+                      </p>
                     ) : null}
                     <div
                       className={[styles.storyCopyLayer, styles.heroBrandCopy].join(' ')}
@@ -689,18 +699,26 @@ export default function HomeHeroExperience({ variant, Preview = HomeAssetPreview
                   </div>
 
                   <button type="button" className={styles.storyHeroLogo} data-story-start
-                    disabled={!variant && !openingReady}
-                    aria-label={variant ? 'Start homepage animation' : 'Explore the views'}
+                    disabled={!variant && !openingReady && !staticNext}
+                    aria-label={variant ? 'Start homepage animation' : staticNext ? 'Next introduction slide' : 'Explore the views'}
                     onClick={variant ? startStory : openPartners}>
-                    <svg className={styles.storyHeroLogoImage} viewBox="0 0 300 299" aria-hidden="true" focusable="false">
-                      <defs>
-                        <mask id="home-brand-cutout" maskUnits="userSpaceOnUse" x="0" y="0" width="300" height="299">
-                          <image href="/brand/atasset-icon-inverse.png" width="300" height="299" />
-                        </mask>
-                      </defs>
-                      <rect width="300" height="299" fill="currentColor" mask="url(#home-brand-cutout)" />
-                    </svg>
+                    <span className={styles.openingVisual} aria-hidden="true">
+                      <svg className={styles.storyHeroLogoImage} data-concealed={activeArtwork ? true : undefined}
+                        viewBox="0 0 300 299" focusable="false">
+                        <defs>
+                          <mask id="home-brand-cutout" maskUnits="userSpaceOnUse" x="0" y="0" width="300" height="299">
+                            <image href="/brand/atasset-icon-inverse.png" width="300" height="299" />
+                          </mask>
+                        </defs>
+                        <rect width="300" height="299" fill="currentColor" mask="url(#home-brand-cutout)" />
+                      </svg>
+                      {!variant && openingArtworks.map(artwork => (
+                        <span key={artwork} className={styles.openingArtwork} data-artwork={artwork}
+                          data-active={artwork === activeArtwork || undefined} />
+                      ))}
+                    </span>
                     {!variant && openingReady ? <span className={styles.exploreViewsCue}>Explore the views</span> : null}
+                    {staticNext ? <span className={styles.exploreViewsCue}>Next</span> : null}
                   </button>
                 </>
               )}

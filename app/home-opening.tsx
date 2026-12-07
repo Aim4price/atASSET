@@ -4,26 +4,29 @@ import styles from './home-opening.module.css';
 // Each phrase occupies the original two subtitle rows. Reserve an empty row
 // for shorter phrases so the wordmark, underline and logo stay still.
 const messages = [
-  ['Asset management software', 'built for South Africa.'],
-  ['Build your digital', 'asset register.'],
-  ['Connect your accounting,', 'tracking and AI tools.'],
-  ['Share your asset records', 'with your business partners.'],
-  ['Colour in the details together.', ''],
+  { rows: ['Asset management software', 'built for South Africa.'], artwork: null },
+  { rows: ['Build your digital', 'asset register.'], artwork: 'register' },
+  { rows: ['Connect your accounting,', 'tracking and AI tools.'], artwork: 'integrations' },
+  { rows: ['Share your asset records', 'with your business partners.'], artwork: 'share' },
+  { rows: ['Colour in the details together.', ''], artwork: 'details' },
 ] as const;
 
-export const openingDescription = messages.map(rows => rows.join(' ').trim()).join(' ');
+export const openingArtworks = messages.flatMap(({ artwork }) => artwork ? [artwork] : []);
+export const openingDescription = messages.map(({ rows }) => rows.join(' ').trim()).join(' ');
 
 const typingSpeed = 45;
 const readingTime = 1800;
 const blankTime = 240;
 
 // One extra tick between phrases clears the subtitle before typing resumes.
-export const openingStops = messages.reduce<number[]>((stops, rows) => {
+const messageStops = messages.reduce<number[]>((stops, { rows }) => {
   const previous = stops[stops.length - 1] ?? -1;
   stops.push(previous + 1 + rows[0].length + rows[1].length);
   return stops;
 }, []);
-export const openingLength = openingStops[openingStops.length - 1];
+// The last message gets its full reading time before the brand action appears.
+export const openingLength = messageStops[messageStops.length - 1] + 1;
+export const openingStops = [...messageStops, openingLength];
 
 export function nextOpeningMessage(count: number, direction: -1 | 1) {
   if (direction === 1) return openingStops.findIndex(end => end > count);
@@ -34,16 +37,16 @@ export function nextOpeningMessage(count: number, direction: -1 | 1) {
 
 export function openingFrame(count: number) {
   let visible = count;
-  for (const rows of messages) {
+  for (const { rows, artwork } of messages) {
     const length = rows[0].length + rows[1].length;
     if (visible <= length) {
       const delay = visible === length ? readingTime : visible === 0 ? blankTime : typingSpeed;
-      return { rows, visible, delay };
+      return { rows, artwork, visible, delay };
     }
     visible -= length + 1;
   }
-  const rows = messages[messages.length - 1];
-  return { rows, visible: rows.join('').length, delay: 0 };
+  const { rows } = messages[messages.length - 1];
+  return { rows, artwork: null, visible: rows.join('').length, delay: 0 };
 }
 
 const partners = [

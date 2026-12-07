@@ -98,6 +98,7 @@ function mountHero({ reducedMotion = false } = {}) {
     gesture(direction) { stepGesture(direction); flush(); advance(20); },
     subtitle: () => find(n => n.props.className === 'heroBrandTitle').props.children[1]
       .map(row => row.props.children[1].props.children).join(' ').trim(),
+    artwork: () => find(n => n.props['data-active'] && n.props['data-artwork'])?.props['data-artwork'] ?? 'brand',
     branched: () => Boolean(find(n => n.type === opening.default)),
     expand() { click('Explore the views'); },
     step: () => tree.props['data-story-step'], playing: () => tree.props['data-autoplay'],
@@ -147,6 +148,12 @@ test('native scrolling still takes control after Play and reduced motion never a
   h.scroll(1300); assert.equal(h.step(), 'worth');
   const reduced = mountHero({ reducedMotion: true });
   assert.equal(reduced.branched(), false);
+  for (const artwork of ['brand', 'register', 'integrations', 'share', 'details']) {
+    reduced.advance(30000);
+    assert.equal(reduced.artwork(), artwork);
+    reduced.click('Next introduction slide');
+  }
+  assert.equal(reduced.artwork(), 'brand');
   reduced.expand(); assert.equal(reduced.branched(), true);
   reduced.select(4); reduced.advance(90000);
   assert.equal(reduced.step(), 'attention'); assert.equal(reduced.playing(), 'false');
@@ -161,21 +168,25 @@ const expected = [
   'Colour in the details together.',
 ];
 
-test('one subtitle types in the brand frame, clears completely and then unlocks the logo on the fifth message', () => {
+const artworks = ['brand', 'register', 'integrations', 'share', 'details'];
+
+test('each typed subtitle has matching artwork and the logo unlocks after the final reading pause', () => {
   const h = mountHero();
   const logo = () => h.find(n => n.props['aria-label'] === 'Explore the views');
   for (const [index, text] of expected.entries()) {
     assert.equal(h.subtitle(), '');
+    assert.equal(h.artwork(), artworks[index]);
     assert.equal(logo().props.disabled, true);
     const characters = text.length - (index === 4 ? 0 : 1); // fixed row break
     h.advance(240 + (characters - 1) * 45);
     assert.equal(h.subtitle(), text);
-    assert.equal(logo().props.disabled, index !== 4);
-    if (index < 4) {
-      h.advance(1799); assert.equal(h.subtitle(), text);
-      h.advance(1); assert.equal(h.subtitle(), '');
-    }
+    assert.equal(logo().props.disabled, true);
+    h.advance(1799); assert.equal(h.subtitle(), text);
+    assert.equal(h.artwork(), artworks[index]);
+    h.advance(1);
   }
+  assert.equal(h.artwork(), 'brand');
+  assert.equal(logo().props.disabled, false);
   h.expand(); assert.equal(h.branched(), true);
 });
 
@@ -190,17 +201,21 @@ test('scroll completes the current phrase and steps both ways without restarting
   for (let index = 1; index < expected.length; index++) {
     h.gesture(1);
     assert.equal(h.subtitle(), expected[index]);
-    assert.equal(h.find(n => n.props['aria-label'] === 'Explore the views').props.disabled, index < 4);
+    assert.equal(h.artwork(), artworks[index]);
+    assert.equal(h.find(n => n.props['aria-label'] === 'Explore the views').props.disabled, true);
   }
   h.gesture(-1); assert.equal(h.subtitle(), expected[3]);
   h.click('Scroll down to explore atASSET'); assert.equal(h.subtitle(), expected[4]);
+  h.gesture(1); assert.equal(h.artwork(), 'brand');
+  assert.equal(h.find(n => n.props['aria-label'] === 'Explore the views').props.disabled, false);
   h.gesture(1); assert.equal(h.branched(), true);
   h.gesture(-1); assert.equal(h.subtitle(), expected[4]);
+  h.gesture(-1); assert.equal(h.artwork(), 'details');
 });
 
 test('scrollbar positions within the intro select full phrases and resume from the selected one', () => {
   const h = mountHero();
-  h.scroll(220); assert.equal(h.subtitle(), expected[2]);
+  h.scroll(180); assert.equal(h.subtitle(), expected[2]);
   h.gesture(1); assert.equal(h.subtitle(), expected[3]);
   h.scroll(15); assert.equal(h.subtitle(), expected[0]);
   h.advance(6000); assert.equal(h.subtitle(), expected[0]);
