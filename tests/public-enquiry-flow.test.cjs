@@ -67,6 +67,7 @@ test('public enquiry renders an expandable Leads card for every selected asset',
     }),
     '../leads/SharedAssetControls':load('components/leads/SharedAssetControls.tsx').default,
     '../leads/LeadAssetCard':load('components/leads/LeadAssetCard.tsx').default,
+    '../leads/FinanceCardHeader':()=>{throw new Error('A general enquiry must not mount a financier header');},
     '../leads/LicenceCardHeader':()=>{throw new Error('A general enquiry must use the standard asset header');},
     '../leads/LeadAssetDetails':load('components/leads/LeadAssetDetails.tsx',{'../asset-register/AssetDetailIcon':load('components/asset-register/AssetDetailIcon.tsx').default}).default,
     // Outside sharing is covered by verify-shared-asset-export.cjs.
