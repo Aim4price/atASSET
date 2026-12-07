@@ -76,7 +76,7 @@ export function financeCardDetails(row:ReportRow, facilities:FacilityBalance[] =
     if (Object.hasOwn(row,'Financier') && !savedDetail(row.Financier)) gap={field:'Financier',prompt:'Add financier',caption:''};
     else if (Object.hasOwn(row,'Agreement') && !savedDetail(row.Agreement)) gap={field:'Agreement',prompt:'Add agreement reference',caption:''};
   }
-  if (balanceAsAt) position+=' · As at '+balanceAsAt;
+  if (!grouped && balanceAsAt) position+=' · As at '+balanceAsAt;
   const ordered=['Asset valuation excl. VAT','Replacement price excl. VAT','Valuation date','Serial / VIN','Status','Financier','Agreement',settlementField,'Finance type',balanceField,'Balance as at',
     'Monthly instalment excl. VAT','Instalment excl. VAT','Payment frequency','Payment schedule','Agreement end date',
     'Settlement quote amount','Settlement quote expiry'];
@@ -95,8 +95,11 @@ export function financeCardDetails(row:ReportRow, facilities:FacilityBalance[] =
     } else if (/date|as at|expiry|payment due/i.test(key) && reportDay(cell)!==null) value=displayDate(cell);
     facts.push([key,value]);
   }
-  const additionalFacilities=facilities.map(f=>['Facility · '+f.name,cardAmount(f.balance)+(f.date ? ' · '+displayDate(f.date) : '')] as [string,string]);
-  facts.splice(Math.min(5,facts.length),0,...additionalFacilities);
+  for (const facility of facilities) {
+    const suffix=facilities.length===1 ? '' : ' · '+facility.name;
+    facts.push(['Shared facility balance'+suffix,cardAmount(facility.balance)]);
+    if (facility.date) facts.push(['Facility statement date'+suffix,displayDate(facility.date)]);
+  }
   const classification=[savedDetail(row.Financier),savedDetail(row['Finance type'])].filter(Boolean).join(' · ');
   return {classification,status:statusLabel,summary,pledge:pledgeCaption(row),position,expandedSummary,balanceAsAt,gap,facts};
 }
@@ -104,6 +107,15 @@ export function financeCardDetails(row:ReportRow, facilities:FacilityBalance[] =
 function reportedPledgePurpose(row: ReportRow) {
   const purpose = savedDetail(row[pledgeQuestion]) || savedDetail(row['What is this asset pledged against?']) || savedDetail(row['What does it secure?']);
   return pledgePurpose(purpose, savedDetail(row['Which agreement does it secure?']));
+}
+
+export function financeSecuredPurpose(row:ReportRow) {
+  const purpose=reportedPledgePurpose(row);
+  const primary=purpose==='Another loan or facility' && savedDetail(row['Describe the facility'])
+    || (purpose==='Unsure' ? '' : pledgeLabels[purpose] || purpose);
+  const additional=Object.entries(row).filter(([key])=>/^Secured facility \d+$/.test(key))
+    .map(([key,value])=>savedDetail(row[key+' · Description']) || savedDetail(value));
+  return [...new Set([primary,...additional].filter(Boolean))].join(' · ') || 'To confirm';
 }
 
 export function pledgeFollowUp(row:ReportRow) {

@@ -249,7 +249,7 @@ export default function SharedAssetCards({
       >
         <LeadAssetCard registerLayout expanded={showDetails}
             header={licensing && audienceCard ? <LicenceCardHeader title={item.title} facts={audienceCard.facts} actions={cardActions}/>
-              : audienceCard?.finance ? <FinanceCardHeader title={item.title} {...audienceCard.finance} position={audienceCard.position}
+              : audienceCard?.finance ? <FinanceCardHeader title={item.title} {...audienceCard.finance} position={showDetails && audienceCard.facts.some(([key,value])=>key==='Finance type' && value==='Shared facility') ? undefined : audienceCard.position}
                   value={item.valueExVat} followUp={gapAction || gap?.caption} actions={cardActions}/>
               : accounting && audienceCard ? <header className={styles.accountingHeader}>
                 <div className={styles.accountingOverview}>

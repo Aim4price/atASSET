@@ -2,16 +2,16 @@ import {savedDetail} from '../../lib/asset-display-details';
 import type {AccountantIdentityFact} from '../../lib/accountant-card';
 import {DisclosureHeading} from './AccountantAssetFacts';
 import {pledgeQuestion} from '../../lib/asset-finance-status';
-import {pledgeCaption} from '../../lib/finance-summary';
+import {financeSecuredPurpose} from '../../lib/finance-summary';
 import type {FactEditor} from '../../lib/shared-fact-editor';
 import AssetDetailIcon from '../asset-register/AssetDetailIcon';
 import owner from '../asset-register/AssetCardDetails.module.css';
 import styles from './FinanceDetails.module.css';
 
-const assetFields = ['Make','Model','Year','Registration','Serial / VIN'];
+const assetFields = ['Serial / VIN','Registration','Make','Model','Year'];
 const balanceField = 'Outstanding balance excl. VAT';
 const securityField = 'Pledged as security?';
-const primaryFields = new Set([...assetFields,'Status','Financier','Agreement',securityField,'Finance type',balanceField,
+const primaryFields = new Set([...assetFields,'Status','Agreement',securityField,balanceField,
   'Valuation date','Asset valuation excl. VAT']);
 const icons:Record<string,string> = {
   Make:'replacement', Model:'replacement', Year:'year', Registration:'registration',
@@ -42,7 +42,7 @@ export default function FinanceAssetFacts({facts,identity=[],section,editorFor,o
   });
   const agreement = values.Status==='Financed' || values.Status==='Paid off';
 
-  function row(key:string, label=key.replace(/ excl\. VAT$/,''), display?:string, icon=fieldIcon(key),note?:string) {
+  function row(key:string, label=key.replace(/ excl\. VAT$/,''), display?:string, icon=fieldIcon(key)) {
     if (!Object.hasOwn(values,key)) return null;
     const raw = values[key];
     const value = savedDetail(display ?? raw);
@@ -51,7 +51,7 @@ export default function FinanceAssetFacts({facts,identity=[],section,editorFor,o
     const action = value ? 'Edit' : key==='Agreement' ? 'Add reference' : 'Add '+label.toLowerCase();
     const content = <>
       <span className={owner.detailLabel}><AssetDetailIcon kind={icon}/>{label}</span>
-      <strong>{value ? <span>{value}{note && <small className={styles.toConfirm}>{note}</small>}{key.endsWith(' excl. VAT') && <small className={styles.unit}> excl. VAT</small>}</span>
+      <strong>{value ? <span>{value}{key.endsWith(' excl. VAT') && <small className={styles.unit}> excl. VAT</small>}</span>
         : missing ?? (editor && onEdit ? <span className={styles.gapAction}>+ {action}</span> : 'Not recorded')}</strong>
     </>;
     return editor && onEdit
@@ -61,28 +61,33 @@ export default function FinanceAssetFacts({facts,identity=[],section,editorFor,o
   }
 
   if (section==='asset') {
-    const rows = projectedIdentity.length
-      ? [row('Make'),row('Model'),...projectedIdentity.map(f=>row(f.key,f.label,undefined,f.icon)),row('Registration')]
-      : assetFields.map(key=>row(key));
+    const remaining=projectedIdentity.filter(f=>!assetFields.includes(f.key));
+    const rows=[...assetFields.map(key=>{
+      const fact=projectedIdentity.find(f=>f.key===key);
+      return row(key,fact?.label,undefined,fact?.icon);
+    }),...remaining.map(f=>row(f.key,f.label,undefined,f.icon))];
     return <details className={styles.identityDisclosure} open>
       <DisclosureHeading label="Asset details" icon="cube"/>
       <div className={styles.compactFacts}>{rows}</div>
     </details>;
   }
 
-  const pledged = pledgeCaption(values,true);
   const released = savedDetail(values['Security release date']);
-  const security = released ? 'Released · '+released : pledged || (values[securityField]==='No' ? 'Not pledged' : '');
-  const needsPurpose = !released && values[securityField]==='Yes' &&
-    ![pledgeQuestion,'What is this asset pledged against?','What does it secure?'].some(key=>savedDetail(values[key])) &&
-    !facts.some(([key,value])=>/^Secured facility \d+$/.test(key) && savedDetail(value));
-  const more = facts.filter(([key])=>!primaryFields.has(key));
+  const pledged = values[securityField]==='Yes';
+  const security = released ? 'Released · '+released : pledged ? 'Pledged' : values[securityField]==='No' ? 'Not pledged' : '';
+  const facilityRows=facts.filter(([key])=>key==='Shared facility balance' || key.startsWith('Shared facility balance · '));
+  const purposeKeys=[pledgeQuestion,'What is this asset pledged against?','What does it secure?','Which agreement does it secure?','Describe the facility'];
+  const more = facts.filter(([key])=>!primaryFields.has(key) && !facilityRows.some(([label])=>label===key) &&
+    !(pledged && !released && (purposeKeys.includes(key) || /^Secured facility \d+( · Description)?$/.test(key))));
   return <div className={styles.facts}>
     <div className={styles.facts}>
-      {agreement && row('Financier')}
       {agreement && row('Agreement','Agreement reference')}
-      {agreement && row('Finance type')}
-      {row(securityField,'Security',security,'insurance',needsPurpose ? 'What it secures: To confirm' : undefined)}
+      {facilityRows.map(([label])=>row(label,label,undefined,'finance'))}
+      {row(securityField,'Security',security,'insurance')}
+      {pledged && !released && <div className={styles.row}>
+        <span className={owner.detailLabel}><AssetDetailIcon kind="insurance"/>Secures</span>
+        <strong>{financeSecuredPurpose(values)}</strong>
+      </div>}
     </div>
     <details className={styles.disclosure}>
       <DisclosureHeading label="See more finance details" icon="finance" pulse/>
