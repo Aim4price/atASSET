@@ -326,3 +326,25 @@
   min-width: 7rem;
   margin-inline-start: auto;
 }
+
+.paperworkPanel [data-manage-actions] [data-manage-action] .hubCaption {
+  white-space: normal !important;
+  overflow-wrap: anywhere;
+}
+
+.priorityDot {
+  display: inline-block;
+  width: .5rem;
+  height: .5rem;
+  margin-inline-end: .4rem;
+  vertical-align: .08em;
+  border-radius: 50%;
+  background: #b77a16;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .priorityDot { animation: paperworkAttention 850ms ease-out 2; }
+}
+@keyframes paperworkAttention {
+  from { box-shadow: 0 0 0 0 rgb(183 122 22 / 45%); }
+  to { box-shadow: 0 0 0 .38rem rgb(183 122 22 / 0%); }
+}

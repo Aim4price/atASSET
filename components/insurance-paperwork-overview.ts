@@ -1,6 +1,7 @@
 import type {Answers} from '../lib/register-paperwork';
 import {agriculturalMotor, liabilityOnly} from '../lib/asset-insurance-cover';
 import {formatInsuranceExcess} from '../lib/insurance-excess';
+import {formatCurrencyInput} from '../lib/grouped-currency';
 import {scheduleVatLabel} from '../lib/insurance-schedule';
 import {coverTerms} from '../lib/insurance-cover-terms';
 import type {SectionSummary, SectionTile} from './PaperworkSectionOverview';
@@ -16,7 +17,11 @@ const ready = (caption:string):SectionSummary=>({state:'optional',caption});
 const deferred = (caption:string):SectionSummary=>({state:'deferred',caption});
 const partial = (caption:string):SectionSummary=>({state:'partial',caption});
 const complete = (caption:string):SectionSummary=>({state:'complete',caption});
-const rand = (value:string) => 'R '+Number(value.replace(/\s/g,'')).toLocaleString('en-ZA',{maximumFractionDigits:2});
+const rand = (value:string) => 'R '+formatCurrencyInput(value);
+
+export function insuredAmountCaption(amount:string, basis:string) {
+  return 'Insured for '+rand(amount)+' '+scheduleVatLabel(basis);
+}
 
 export function insuranceTile(title: InsuranceSection, a: Answers, recorded: boolean, context:InsuranceOverviewContext): SectionTile<InsuranceSection> {
   const covers = (a.cover || '').split('\n').filter(Boolean);
@@ -48,8 +53,10 @@ export function insuranceTile(title: InsuranceSection, a: Answers, recorded: boo
         if (!a.vatBasis) return partial('Confirm the VAT basis');
         return complete(rand(a.scheduledAmount)+' '+scheduleVatLabel(a.vatBasis));
       case 'Group cover':
-        if (!a.group) return partial('Add the group reference');
-        return complete(a.group+(a.groupLimit ? ' · Group limit '+rand(a.groupLimit) : ''));
+        if (a.groupLimit && !a.group?.trim()) return partial('Add the reference for the group limit');
+        if (a.group) return complete(a.group+(a.groupLimit ? ' · Group limit '+rand(a.groupLimit) : ''));
+        if (a.groupAssetIds?.includes(',')) return complete(a.groupAssetIds.split(',').length+' assets listed together');
+        return ready('Add an asset share or group limit');
       case 'Policy terms & limits':
         if (liabilityOnly(a) && !a.liabilityLimit) return partial('Add the liability limit from the schedule');
         if (a.basis==='Unsure') return deferred('Valuation basis to confirm');

@@ -23,7 +23,7 @@ const deferred = (caption:string):SectionSummary => ({state:'deferred',caption})
 const partial = (caption: string): SectionSummary => ({state:'partial', caption});
 const complete = (caption: string): SectionSummary => ({state:'complete', caption});
 
-function describe(section: FinanceSection, draft: AssetStatusDraft, status: AssetFinanceStatus, a: Answers, context: FinanceOverviewContext): SectionSummary {
+export function financeSectionSummary(section: FinanceSection, draft: AssetStatusDraft, status: AssetFinanceStatus, a: Answers, context: FinanceOverviewContext): SectionSummary {
   const group = draft.financeType === 'bulk_group';
   const saved = context.savedDraft;
   const balance = draft.financeCurrentOutstandingExVat.trim();
@@ -98,6 +98,6 @@ export default function FinancePaperworkOverview({topics, draft, status, answers
   topics: FinanceSection[]; draft: AssetStatusDraft; status: AssetFinanceStatus; answers: Answers; context: FinanceOverviewContext;
   busy: boolean; onOpen: (topic: FinanceSection) => void; lastSection?: string;
 }) {
-  const tiles = topics.map(title=>({title, icon:sections[title], ...describe(title,draft,status,answers,context)}));
+  const tiles = topics.map(title=>({title, icon:sections[title], ...financeSectionSummary(title,draft,status,answers,context)}));
   return <PaperworkSectionOverview kind="Finance" tiles={tiles} busy={busy} onOpen={onOpen} lastSection={lastSection}/>;
 }

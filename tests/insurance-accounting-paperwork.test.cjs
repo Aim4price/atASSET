@@ -185,6 +185,7 @@ test('changing insurance status preserves history and keeps group limits attache
     assert.equal(live.insuredValueExVat,'');
     await assert.rejects(save({cover:'Fire'},version),/does not apply/);
     version=await save({insuranceStatus:'Insured',listing:'Under a group',group:'Fleet A',groupLimit:'120000'},version);
+    await assert.rejects(save({group:'  '},version),/group reference/);
     version=await save({group:'Fleet B'},version);
     let current=await store.readPaperwork('owner',id,'insurance');
     assert.equal(current.answers.groupLimit,'');
@@ -192,6 +193,9 @@ test('changing insurance status preserves history and keeps group limits attache
     current=await store.readPaperwork('owner',id,'insurance');
     assert.equal(Number(current.answers.groupLimit),0);
     version=await save({groupLimit:''},version);
+    version=await save({group:''},version);
+    await assert.rejects(save({groupLimit:'0'},version),/group reference/);
+    assert.equal((await store.readPaperwork('owner',id,'insurance')).answers.group || '', '');
     version=await save({listing:'Individually',scheduledAmount:'11500',vatBasis:'Including VAT'},version);
     assert.equal(live.insuredValueExVat,'10000');
     assert.equal((await store.readPaperwork('owner',id,'insurance')).answers.scheduledAmount,'11500');
@@ -386,8 +390,16 @@ test('explicitly confirming the default insurance answer records it on the asset
 
 test('paperwork overviews preserve the purchase basis and distinguish deferred, optional and missing details',()=>{
   const {accountingTile}=load('components/accounting-paperwork-overview.ts');
-  const {insuranceTile}=load('components/insurance-paperwork-overview.ts');
+  const {insuranceTile,insuredAmountCaption}=load('components/insurance-paperwork-overview.ts');
   const context={documents:0,queuedDocuments:0,statusRecorded:true};
+  for (const [amount,basis,label] of [
+    ['700000','Including VAT','R 700 000 incl. VAT'], ['608696','Excluding VAT','R 608 696 excl. VAT'],
+    ['0','No VAT','R 0 no VAT'], ['1234.56','Unknown','R 1 234.56 VAT basis to confirm'],
+  ]) {
+    assert.equal(insuredAmountCaption(amount,basis),'Insured for '+label);
+    assert.equal(insuranceTile('Sum insured',{scheduledAmount:amount,vatBasis:basis},true,context).state,basis==='Unknown'?'deferred':'complete');
+  }
+  assert.equal(insuranceTile('Group cover',{groupAssetIds:'1,2'},true,context).state,'complete');
   const acquisition={acquisitionCost:'100000',acquisitionGross:'115000',acquisitionDate:'2026-12-01'};
   for(const [vatBasis, caption] of [['Including VAT','R 115 000 incl. VAT'],['Excluding VAT','R 100 000 excl. VAT'],['No VAT','R 100 000 no VAT']]) {
     assert.ok(accountingTile('Acquisition details',{...acquisition,vatBasis},context).caption.replace(/\s/g,' ').endsWith(caption));

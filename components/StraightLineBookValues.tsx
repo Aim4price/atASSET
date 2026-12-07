@@ -8,7 +8,7 @@ import {PaperworkMoneyField, accountingHints} from './AccountingPaperworkField';
 import DateInput from './DateInput';
 import ui from './AssetPaperworkFields.module.css';
 
-export type BookValueEditor = {confirmedChanges: () => Answers | undefined | null};
+export type BookValueEditor = {hasEdits: () => boolean; confirmedChanges: () => Answers | undefined | null};
 type Props = {answers:Answers; endpoint:string; onBlocked:(blocked:boolean)=>void};
 type Lookup = {date:string; figures:Answers | null} | {date:string; error:true};
 const rand = new Intl.NumberFormat('en-ZA',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -62,7 +62,8 @@ export default forwardRef<BookValueEditor,Props>(function StraightLineBookValues
   const saveBlocked = blocked || missingCarrying;
   useEffect(()=>{onBlocked(saveBlocked);return ()=>onBlocked(false);},[saveBlocked,onBlocked]);
 
-  useImperativeHandle(ref,()=>({confirmedChanges() {
+  const hasEdits = !original || Object.entries(edits).some(([key,value]) => (value ?? '') !== (prior[key] ?? ''));
+  useImperativeHandle(ref,()=>({hasEdits: () => hasEdits, confirmedChanges() {
     if (saveBlocked) return null;
     const changes = Object.fromEntries(bookFields.filter(f=>(values[f.key] ?? '') !== (answers[f.key] ?? ''))
       .map(f=>[f.key,values[f.key] ?? '']));
