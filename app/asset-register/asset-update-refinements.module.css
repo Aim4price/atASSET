@@ -319,6 +319,9 @@
   background: var(--app-surface, white);
 }
 
+.pagedDialog.pagedDialog:has([data-paperwork-section="finance"]) {
+  max-height: calc(var(--website-visible-height, 100dvh) - 3.5rem) !important;
+}
 .pagedDialog.pagedDialog:has([data-finance-slide]) {
   width: min(var(--website-dialog-reference-width, 100%), 78rem) !important;
 }

@@ -18340,6 +18340,7 @@ export default function AssetRegisterClient({
                         }
                         setAssetStatusError('');
                       },
+                      refreshFacility:()=>setFacilityAttempt(attempt=>attempt+1),
                       saveFinanceSection: async topic => {
                         if (!groupFinanceDirty && !financeEditAwaitingSave) {
                           setAssetStatusError('');
