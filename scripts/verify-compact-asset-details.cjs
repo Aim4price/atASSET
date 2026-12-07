@@ -243,7 +243,7 @@ async function checkRegisterActionDialogs(page, width) {
       assert.equal(await page.$(paperworkProgress),null);
       if (section==='insurance') {
         await openSectionTile(page,'Usual location',section);
-        assert.ok((await checkPaperworkLabels()).includes('Where is it usually parked?'));
+        assert.ok((await checkPaperworkLabels()).includes('Where is it usually stored?'));
         await returnToOverview(page,section);
         await openSectionTile(page,'Policy details',section);
         assert.ok((await checkPaperworkLabels()).includes('Insurer name'));

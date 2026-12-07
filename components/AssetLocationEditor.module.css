@@ -117,3 +117,13 @@
   cursor: pointer;
 }
 .editor h4 { margin: 0; font-size: 1rem; }
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: .75rem;
+  border-top: 1px solid var(--app-line, #d6e3dc);
+  padding-top: 1rem;
+}
