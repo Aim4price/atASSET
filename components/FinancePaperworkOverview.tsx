@@ -17,7 +17,7 @@ export type FinanceOverviewContext = {
   statusRecorded: boolean;
   documents: number;
   queuedDocuments: number;
-  facility?: {members: number; balance: string; day: string; changed: boolean};
+  facility?: {members: number; changed: boolean};
 };
 const ready = (caption: string): SectionSummary => ({state:'ready', caption});
 const optional = (caption:string):SectionSummary => ({state:'optional',caption});
@@ -28,7 +28,6 @@ const complete = (caption: string): SectionSummary => ({state:'complete', captio
 export function financeSectionSummary(section: FinanceSection, draft: AssetStatusDraft, status: AssetFinanceStatus, a: Answers, context: FinanceOverviewContext): SectionSummary {
   const group = draft.financeType === 'bulk_group';
   const saved = context.savedDraft;
-  const balance = draft.financeCurrentOutstandingExVat.trim();
   const lender = draft.financierName.trim();
   const coverage = group ? 'Several assets' : draft.financeType === 'asset_specific' ? 'This asset only' : '';
   const pending = (keys: (keyof AssetStatusDraft)[]) => !saved || keys.some(key => saved[key] !== draft[key]);
@@ -39,17 +38,13 @@ export function financeSectionSummary(section: FinanceSection, draft: AssetStatu
       return complete([financeLabels[status], status === 'yes' && coverage].filter(Boolean).join(' · '));
     case 'Agreement details':
       if (status==='yes' && !coverage) return draft.financeType==='unknown' ? deferred('Agreement scope to confirm') : partial('Choose which assets the agreement covers');
-      if (balance && !group && !a.balanceDate) return partial('Add the statement date');
-      if (!balance && !group && a.balanceDate && status === 'yes') return partial('Add the outstanding balance');
-      if (!lender) return draft.financeReferenceNumber || balance ? partial('Add the financier') : partial('Add the financier name');
-      if (pending(['financierName','financeReferenceNumber','financeType','financeCurrentOutstandingExVat'])) return partial('Agreement details awaiting save');
+      if (!lender) return partial('Add the financier name');
+      if (pending(['financierName','financeReferenceNumber','financeType','financeOriginalAmountExVat','financeInterestRatePercent','financeTermMonths'])) return partial('Agreement details awaiting save');
       return complete([lender, draft.financeReferenceNumber].filter(Boolean).join(' · '));
     case 'Shared facility': {
       const facility = context.facility;
       if (!facility) return ready('Open shared facility details');
       if (facility.members < 2) return partial('Choose at least two assets');
-      if (facility.balance && !facility.day) return partial('Add the facility statement date');
-      if (facility.day && !facility.balance) return partial('Add the facility balance');
       if (facility.changed || pending(['financeType','financeStatus'])) return partial('Save the shared facility');
       return complete(facility.members + ' assets on this facility');
     }
@@ -69,6 +64,8 @@ export function financeSectionSummary(section: FinanceSection, draft: AssetStatu
     case 'Repayments': {
       const data=context.repayments;
       if (data?.needsFacility) return deferred('Save the shared facility');
+      if (data?.statement.amount && !data.statement.day) return partial('Add the statement date');
+      if (data?.statement.day && !data.statement.amount) return partial('Add the outstanding balance');
       if (data?.plan.revolving) return data.statement.amount ? complete('Statement balance · '+rand(data.statement.amount)) : partial('Enter a lender statement');
       const frequency=data?.plan.frequency || a.paymentFrequency;
       const amount=data?.plan.instalment ?? (frequency==='Monthly' ? draft.financeMonthlyPaymentExVat : a.scheduledInstalment);
@@ -81,6 +78,7 @@ export function financeSectionSummary(section: FinanceSection, draft: AssetStatu
         const caption=[schedule,(agreed ? 'Agreed estimate ' : 'Estimated balance ')+rand(estimate.amount)].filter(Boolean).join(' · ');
         return agreed ? complete(caption) : ready(caption);
       }
+      if (data?.statement.amount) return ready('Statement balance · '+rand(data.statement.amount));
       return schedule ? partial(schedule) : optional('Set up repayments');
     }
     case 'Notes':

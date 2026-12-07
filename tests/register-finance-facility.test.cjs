@@ -53,6 +53,14 @@ test('group finance reopens from every member, records one balance and rolls bac
     assert.equal(figures.financeNote,'Tractor only');
     assert.equal(figures.financeBoughtForExVat,42000);
     assert.equal((await pg.query('SELECT * FROM asset_finance_agreement_snapshots')).rows.length,2);
+    const edited=await readFinanceFacility('owner',ids[0]);
+    await saveFinanceFacility('owner',input,{members:edited.members,version:edited.version,terms:{original:'750000',rate:'9.75'}});
+    const fromPeer=await readFinanceFacility('owner',ids[1]);
+    assert.deepEqual(fromPeer.terms,{original:'750000.00',rate:'9.7500'});
+    assert.equal(Number(fromPeer.balance),0);
+    assert.equal(fromPeer.day,edited.day);
+    assert.equal((await pg.query('SELECT * FROM asset_finance_agreement_snapshots')).rows.length,2);
+    await assert.rejects(saveFinanceFacility('owner',input,{members:edited.members,version:edited.version,terms:{original:'100',rate:'0'}}),/changed/);
     assert.equal(second.id,first.id);
     assert.deepEqual(second.members,ids.slice(0,2));
     assert.equal(Number(second.balance),0);
