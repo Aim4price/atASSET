@@ -181,8 +181,8 @@ button.priceRow:focus-visible { outline:2px solid var(--app-accent,#197458); out
   background: var(--app-surface-soft, #f0f5f7);
 }
 .financeDocumentLabel svg { flex: none; width: 1.35rem; color: var(--app-accent, #17694f); }
-.financeDocuments .count { align-self: center; justify-self: start; margin-inline-start: .75rem; padding: 0; min-width: 0; background: transparent; font-size: 1rem; }
-.financeDocuments .addDocument { border: 0; background: transparent; color: var(--app-accent,#17694f); min-height: 0; padding: .4rem .65rem; gap: .25rem; }
+.financeDocuments .count { align-self: center; justify-self: start; margin-inline-start: .75rem; padding: 0; min-width: 1.65rem; padding: .15rem .35rem; background: var(--app-surface-soft, #eef4f1); font-size: .9rem; }
+.financeDocuments .addDocument { align-self: center; margin: .3rem; border: 1px solid var(--app-line, #b4d1c3); background: var(--app-surface-soft, #edf5f1); color: var(--app-accent,#17694f); min-height: 0; padding: .4rem .65rem; gap: .25rem; }
 @container finance-column (max-width: 24rem) {
   .financeDocuments { grid-template-columns: auto minmax(0, 1fr) auto; }
   .financeDocumentLabel { padding-inline: .4rem; gap: .3rem; }

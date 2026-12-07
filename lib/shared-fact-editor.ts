@@ -3,7 +3,7 @@ import {specialistSection} from './register-audience-report';
 
 export const identityLabels = {title:'Asset title', serialNumber:'Serial / VIN', brand:'Brand', model:'Model', yearModel:'Year model'} as const;
 export type IdentityField = keyof typeof identityLabels;
-export type FactEditor = {action:string; field?:IdentityField; paperworkKey?:string};
+export type FactEditor = {action:string; accountingTopic?:import('../components/accounting-paperwork-overview').AccountingSection; field?:IdentityField; paperworkKey?:string};
 
 const reportKeys: Partial<Record<Audience,Record<string,string>>> = {
   'Licence renewal partner': {Status:'licenseStatus',Registration:'licenseRegistrationNumber',Expiry:'licenseRenewalDate'},

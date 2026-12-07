@@ -15,7 +15,7 @@ const delay = ms => new Promise(resolve=>setTimeout(resolve,ms));
 async function check(browser, url) {
   const page=await browser.newPage(); const errors=[]; const requests=[];
   const roleActions = {
-    Dealer: ['upload'], Accountant: ['classify','books','dispose','upload','history'],
+    Dealer: ['upload'], Accountant: ['accountingDetails','depreciation','bookFigures','disposal','upload','addPhotos','history'],
     Financier: ['confirmStatus','agreement','balance','settle','assetIdentity','serialNumber','viewDocuments','upload','addPhotos','history'], Insurer: ['cover','upload','history'],
     'Licence renewal partner': ['assetIdentity','yearModel','licence','upload','history','serialNumber','addPhotos'],
   };
@@ -41,6 +41,9 @@ async function check(browser, url) {
         }));
         return request.respond({status:200, contentType:'application/json', body:JSON.stringify({ok:true, partners})});
       }
+      if (target.pathname === '/api/asset-share-links/licence-documents') {
+        return request.respond({status:200,contentType:'application/json',body:JSON.stringify({documents:[]})});
+      }
       if (target.pathname === '/api/asset-share-links/leads' && request.method() === 'POST') {
         const bytes = request.postData() || Buffer.from((request.postDataEntries() || []).map(e=>e.bytes || '').join(''), 'base64').toString();
         assert.ok(bytes.includes('name="internalRecipientId"\r\n\r\naccount-'+expectedAudience+'\r\n'));
@@ -49,7 +52,8 @@ async function check(browser, url) {
         if (expectedScope === 'register') assert.ok(details.registerName?.trim(), 'Register shares carry their display name');
         else assert.equal(details.registerName, undefined);
         assert.deepEqual(details.roleActions.sort(), [...roleActions[expectedAudience]].sort());
-        assert.equal(Object.hasOwn(details, 'documentIds'), false);
+        if (['Accountant','Licence renewal partner'].includes(expectedAudience)) assert.deepEqual(details.documentIds,[]);
+        else assert.equal(Object.hasOwn(details,'documentIds'),false);
         assert.equal(details.downloadReports, true);
         assert.equal(details.permissions.serialNumber, expectedAudience === 'Dealer');
         assert.equal(details.includeGroupFigures, expectedAudience === 'Financier' || expectedAudience === 'Insurer');
@@ -190,7 +194,7 @@ async function check(browser, url) {
         dividerToBody: groups.previousElementSibling
           ? Math.round(parseFloat(getComputedStyle(groups.parentElement).paddingTop))
           : gap(header, groups.querySelector('legend')),
-        selectAllToFooter: gap(groups.querySelector('[data-permission-toolbar] label'), dialog.querySelector('[data-access-footer]')),
+        selectAllToFooter: gap(groups.nextElementSibling || groups.querySelector('[data-permission-toolbar] label'), dialog.querySelector('[data-access-footer]')),
       };
     });
     assert.deepEqual(spacing, {titleToSubject: 8, dividerToBody: 16, selectAllToFooter: 16},

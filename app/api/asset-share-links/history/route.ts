@@ -68,14 +68,15 @@ export async function PATCH(request: NextRequest) {
         const { token, permissions } = body;
         const editsSpecialist = Object.hasOwn(body, 'roleActions') || Object.hasOwn(body, 'downloadReports') || Object.hasOwn(body,'includePhotos');
         const finance=body.audience==='Financier';
-        const roleActions = finance ? Object.keys(specialistActions.Financier!).filter(key=>Array.isArray(body.roleActions) && body.roleActions.includes(key)) : licenceShareActions(body.roleActions);
+        const audience = finance ? 'Financier' : body.audience==='Accountant' ? 'Accountant' : 'Licence renewal partner';
+        const roleActions = audience!=='Licence renewal partner' ? Object.keys(specialistActions[audience]!).filter(key=>Array.isArray(body.roleActions) && body.roleActions.includes(key)) : licenceShareActions(body.roleActions);
         if (finance && (typeof body.includeFinanceFigures!=='boolean' || typeof body.includeGroupFigures!=='boolean' || (roleActions.includes('balance') && !body.includeFinanceFigures)))
             return NextResponse.json({error:'Choose valid finance permissions.'},{status:400});
         const documentIds = body.documentIds===undefined ? undefined : parseLicenceDocumentIds(body.documentIds);
         if (documentIds && (!editsSpecialist || finance)) return NextResponse.json({error:'Choose a licence share.'},{status:400});
         const validSelection = Array.isArray(body.roleActions)
             && new Set(body.roleActions).size === body.roleActions.length
-            && body.roleActions.every(action => (!finance && action==='updateAsset') || roleActions.includes(action));
+            && body.roleActions.every(action => (audience==='Licence renewal partner' && action==='updateAsset') || roleActions.includes(action));
         if (editsSpecialist && (permissions || (Object.hasOwn(body,'includePhotos') && typeof body.includePhotos!=='boolean') || !validSelection || typeof body.downloadReports !== 'boolean'))
             return NextResponse.json({ error: 'Choose valid share permissions.' }, { status: 400 });
         const changesPassword = Object.prototype.hasOwnProperty.call(body, 'password');
@@ -90,10 +91,10 @@ export async function PATCH(request: NextRequest) {
         const { reports, documents, allReports, directUpdates, ...editable } = normalized || {};
         await ensureGuestLeadSchema();
         if (documentIds?.length) {
-            const share = await getDb().query("SELECT asset_ids FROM asset_share_links WHERE token=$1 AND user_id=$2 AND revoked_at IS NULL AND lead_details->>'audience'='Licence renewal partner'",[token,session.user.id]);
+            const share = await getDb().query("SELECT asset_ids FROM asset_share_links WHERE token=$1 AND user_id=$2 AND revoked_at IS NULL AND lead_details->>'audience'=$3",[token,session.user.id,audience]);
             if (!share.rows.length) return NextResponse.json({error:'This licence share is unavailable.'},{status:409});
             const {validateLicenceDocumentSelection}=await import('../../../../lib/register-share-documents');
-            await validateLicenceDocumentSelection(session.user.id,share.rows[0].asset_ids,documentIds);
+            await validateLicenceDocumentSelection(session.user.id,share.rows[0].asset_ids,documentIds,undefined,audience);
         }
         const result = await getDb().query(`UPDATE asset_share_links
             SET lead_details=CASE WHEN $7::boolean THEN lead_details || $8::jsonb
@@ -104,12 +105,12 @@ export async function PATCH(request: NextRequest) {
                 password_hash=CASE WHEN $5::boolean THEN $6 ELSE password_hash END
             WHERE token=$1 AND user_id=$2 AND revoked_at IS NULL AND history_deleted_at IS NULL
               AND (NOT $7::boolean OR lead_details->>'audience'=$10)
-              AND (NOT $3::boolean OR coalesce(lead_details->>'audience','Dealer') NOT IN ('Licence renewal partner','Financier'))
-            RETURNING lead_details->'roleActions' AS role_actions,lead_details->'downloadReports' AS download_reports,lead_details->'permissions' AS permissions,(password_hash IS NOT NULL) AS protected`, [token, session.user.id, !!normalized, JSON.stringify(editable), changesPassword, passwordHash||null, editsSpecialist, JSON.stringify({roleActions,downloadReports:body.downloadReports,...(documentIds ? {documentIds} : {}),...(finance ? {includeFinanceFigures:body.includeFinanceFigures,includeGroupFigures:body.includeGroupFigures} : {})}),editsSpecialist ? body.includePhotos ?? null : null,finance ? 'Financier' : 'Licence renewal partner']);
+              AND (NOT $3::boolean OR coalesce(lead_details->>'audience','Dealer') NOT IN ('Licence renewal partner','Financier','Accountant'))
+            RETURNING lead_details->'roleActions' AS role_actions,lead_details->'downloadReports' AS download_reports,lead_details->'permissions' AS permissions,(password_hash IS NOT NULL) AS protected`, [token, session.user.id, !!normalized, JSON.stringify(editable), changesPassword, passwordHash||null, editsSpecialist, JSON.stringify({roleActions,downloadReports:body.downloadReports,...(documentIds ? {documentIds} : {}),...(finance ? {includeFinanceFigures:body.includeFinanceFigures,includeGroupFigures:body.includeGroupFigures} : {})}),editsSpecialist ? body.includePhotos ?? null : null,audience]);
         if (!result.rows.length)
             return NextResponse.json({ error: 'This link is unavailable or its access has been revoked.' }, { status: 409 });
         if(changesPassword)await getDb().query('DELETE FROM asset_share_sessions WHERE share_token=$1',[token]);
-        return NextResponse.json({ permissions: normalizeExternalPermissions(result.rows[0].permissions), roleActions: finance ? roleActions : licenceShareActions(result.rows[0].role_actions), downloadReports: result.rows[0].download_reports === true, protected:result.rows[0].protected }, { headers: { 'Cache-Control': 'private, no-store' } });
+        return NextResponse.json({ permissions: normalizeExternalPermissions(result.rows[0].permissions), roleActions: audience!=='Licence renewal partner' ? roleActions : licenceShareActions(result.rows[0].role_actions), downloadReports: result.rows[0].download_reports === true, protected:result.rows[0].protected }, { headers: { 'Cache-Control': 'private, no-store' } });
     } catch {
         return NextResponse.json({ error: 'Unable to update link settings. Please try again.' }, { status: 400 });
     }

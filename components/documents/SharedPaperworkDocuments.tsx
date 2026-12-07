@@ -45,7 +45,7 @@ export default function SharedPaperworkDocuments({section, assetId, assetTitle, 
   })) : [];
   return <>
     <PaperworkDocumentPicker label={`Add ${section==='license'?'licence':section} documents`} documents={files} saved={files.length} onFiles={canUpload ? setSelected : undefined}/>
-    {!canUpload && !error && !files.length && <p role="status">{documents ? 'No licence documents shared for this asset.' : 'Loading documents…'}</p>}
+    {!canUpload && !error && !files.length && <p role="status">{documents ? 'No '+(section==='license' ? 'licence' : section)+' documents shared for this asset.' : 'Loading documents…'}</p>}
     {error && <p role="alert">{error} <button type="button" onClick={()=>setRevision(n=>n+1)}>Retry</button></p>}
     {canUpload && selected && <DocumentUpload initialFiles={selected} assetId={assetId} assetTitle={assetTitle} endpoint={endpoint}
       allowedTypes={paperworkDocumentTypes(section,specialist)}

@@ -1085,6 +1085,41 @@ test('accounting grants follow the selected asset, recipient and action on reads
   await assert.rejects(access('history'));
 });
 
+test('the shared accounting board returns only granted fields and saves only within those grants', async()=>{
+  const root='../../../../../../../lib/';
+  const lead={ownerId:'owner',details:{audience:'Accountant',roleActions:[]},share:{assets:[{assetId:id}]}};
+  class AccessError extends Error {constructor(message,status){super(message);this.status=status;}}
+  const access=load('lib/register-share-access.ts',{'./guest-leads':{readLeadPage:async()=>lead},
+    './external-lead-access':{externalLeadAccess:async()=>({access:'active',user:{id:'recipient'},recipientProfile:{accountType:'business',accountSubtype:'accounting-services'}}),ExternalLeadAccessError:AccessError}});
+  const record={treatment:'Fixed asset',depreciates:'Yes',method:'Straight-line',disposition:'Held',supplier:'Supplier',life:'3',carrying:'0',note:'Memo'};
+  const handler=load('app/api/asset-share-links/[token]/assets/[assetId]/role-paperwork/route.ts',{
+    [root+'register-share-access']:access, [root+'external-lead-access']:{ExternalLeadAccessError:AccessError},
+    [root+'business-network-api']:{requireBusinessOrigin:()=>{}},
+    [root+'register-paperwork-db']:{readPaperwork:async()=>({answers:record,version:'1'}),savePaperwork:async()=> '1'},
+  });
+  const call=patch=>{
+    const req=new Request('https://example.test/paperwork?action=accountingPaperwork',patch ? {method:'PUT',body:JSON.stringify({version:'1',answers:patch})}:{});
+    req.nextUrl=new URL(req.url);
+    return handler[patch ? 'PUT':'GET'](req,{params:{token:'share',assetId:id}});
+  };
+  for(const [grant,allowed,denied] of [['accountingDetails','note','life'],['depreciation','life','carrying'],['bookFigures','carrying','life'],['disposal','disposition','note'],
+    ['classify','supplier','note'],['books','life','supplier'],['dispose','note','carrying']]){
+    lead.details.roleActions=[grant];
+    const result=await call();
+    assert.equal(result.status,200);
+    const {allowedFields,answers}=await result.json();
+    assert.ok(allowedFields.includes(allowed));assert.ok(!allowedFields.includes(denied));
+    assert.equal(answers[denied],undefined);
+    assert.equal((await call({[allowed]:record[allowed]})).status,200);
+    assert.equal((await call({[denied]:record[denied]})).status,403);
+  }
+  lead.details.roleActions=['depreciation','bookFigures'];
+  assert.ok((await (await call()).json()).allowedFields.includes('carrying'));
+  for(const roleActions of [[],['upload'],['history'],['addPhotos']]){
+    lead.details.roleActions=roleActions;assert.equal((await call()).status,403);
+  }
+});
+
 test('accounting card uses the applicable dated record and keeps draft VAT separate',()=>{
   const {accountantCard,accountingRows}=load('lib/accountant-card.ts');
   const answers={treatment:'Fixed asset',assetClass:'Tractors',depreciates:'Yes',inUse:'Yes',bookDraft:'Yes',provisionalBookStatus:'Draft',
@@ -1096,7 +1131,7 @@ test('accounting card uses the applicable dated record and keeps draft VAT separ
   const recorded=project({carrying:'0',bookDate:'2026-11-30',carryingVat:'No VAT',fullyDepreciated:'Yes'});
   const card=accountantCard(recorded);
   assert.equal(card.value,'R 0');
-  assert.equal(card.date,'No VAT · 30 Nov 2026');
+  assert.equal(card.date,'No VAT · As at 30 Nov 2026');
   assert.match(card.summary,/Fully depreciated · Still in use/);
   assert.doesNotMatch(accountantCard(project({carrying:'0'})).summary,/Fully depreciated/);
   assert.ok(accountingRows(recorded).more.some(fact=>fact.key==='Expected lifetime units' && fact.value==='5000'));

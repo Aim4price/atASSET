@@ -42,9 +42,9 @@ export async function eligibleShareDocuments(owner:string,ids:string[],audience:
   return [...vault,...embedded.map(({id,title,assetId})=>({id,title,assetId}))];
 }
 
-export async function validateLicenceDocumentSelection(owner:string, assetIds:string[], documentIds:string[], loadedAssets?:AssetRegisterItem[]) {
+export async function validateLicenceDocumentSelection(owner:string, assetIds:string[], documentIds:string[], loadedAssets?:AssetRegisterItem[], audience:Audience = 'Licence renewal partner') {
   if (!documentIds.length) return;
-  const documents=await eligibleShareDocuments(owner,assetIds,'Licence renewal partner',undefined,loadedAssets);
+  const documents=await eligibleShareDocuments(owner,assetIds,audience,undefined,loadedAssets);
   const eligible=new Set(documents.map(doc=>doc.id));
-  if (documentIds.some(id=>!eligible.has(id))) throw new Error('Choose current licence documents belonging to the shared assets.');
+  if (documentIds.some(id=>!eligible.has(id))) throw new Error('Choose current '+(audience==='Accountant' ? 'accounting' : 'licence')+' documents belonging to the shared assets.');
 }

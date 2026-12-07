@@ -1028,28 +1028,28 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
      const fixed={Asset:'John Deere 6135B','Accounting treatment':'Fixed asset','Asset class':'Tractors','Still in use?':'Yes',
        'Serial / VIN':'JD6135B-024','Acquisition date':'2023-12-01',Supplier:'Example Agri','Accounting reference':'Not available',
        'Acquisition cost excl. VAT':'800000','Purchase VAT basis':'Excluding VAT','Accumulated depreciation':'240000','Depreciation VAT basis':'Excluding VAT',
-       'Depreciation method':'Diminishing balance','Annual rate (%)':'10','Useful life in years':10,
+       'Does depreciation apply?':'Yes','Depreciation method':'Diminishing balance','Annual rate (%)':'10','Useful life in years':10,
        'Carrying amount':'560000','Carrying amount VAT basis':'Excluding VAT','Book figure date':'2026-11-30'};
      const rows=[fixed,{...fixed,Asset:'Landini','Carrying amount':0,'Fully depreciated?':'Yes'},
        {Asset:'Parts stock','Accounting treatment':'Inventory','Carrying amount':'Not available'},
        {Asset:'Draft tractor','Accounting treatment':'Fixed asset','Carrying amount':'Not available','Draft carrying amount':1200,'Draft carrying amount VAT basis':'Including VAT'},
        {Asset:'Disposed equipment','Accounting treatment':'Expensed','Disposal status':'Disposed','Disposal date':'2026-11-15','Disposal proceeds':0,'Disposal proceeds VAT basis':'No VAT','Disposal reference':'SALE-09'}];
      const ids=['jd','landini','stock','draft','disposed'];
-     const answers={supplier:'Example Agri',reference:''};
+     const answers={treatment:'Fixed asset',supplier:'Example Agri',reference:'',depreciates:'Yes',method:'Diminishing balance',life:'10'};
      const previous=window.fetch;
-     const render=(readOnly=false,actions=['classify','books','dispose','history','upload'])=>window.fixtureRoot.render(React.createElement(require('components/SharedAudienceRegister').default,{
+     const render=(readOnly=false,actions=width===390 ? ['classify','books','dispose','history','upload'] : ['accountingDetails','depreciation','bookFigures','disposal','history','upload'])=>window.fixtureRoot.render(React.createElement(require('components/SharedAudienceRegister').default,{
        key:'accounting-'+width,ids,token:'accounting',report:{audience:'Accountant',date:'2026-12-04',rows},photos:[['https://photo.test/red.png']],
        actions,readOnly,canDownload:false,showFiles:true,
      }));
      window.fetch=async(url,options)=>{
-       if (String(url).endsWith('/role-paperwork?action=classify')) {
+       if (String(url).includes('/assets/stock/role-paperwork?action=accountingPaperwork')) return Response.json({version:'1',answers:{treatment:'Inventory'},allowedFields:['bookDate','carrying','carryingVat']});
+       if (String(url).endsWith('/role-paperwork?action=accountingPaperwork')) {
          if (options?.method==='PUT') {
            Object.assign(answers,JSON.parse(options.body).answers);
            fixed['Accounting reference']=answers.reference;
          }
-         return Response.json({version:answers.reference?'2':'1',answers,allowedFields:['reference','supplier','assetClass','treatment','acquisitionDate','acquisitionCost','vatBasis']});
+         return Response.json({version:answers.reference?'2':'1',answers,allowedFields:['reference','supplier','assetClass','treatment','acquisitionDate','acquisitionCost','vatBasis','depreciates','life','method']});
        }
-       if (String(url).endsWith('/role-paperwork?action=books')) return Response.json({version:'1',answers:{treatment:'Inventory'},allowedFields:['bookDate','carrying','carryingVat']});
        return previous(url,options);
      };
      window.refreshFixture=()=>render();
@@ -1066,7 +1066,7 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
    assert.match(await body('landini'),/Fully depreciated · Still in use/);
    assert.match(await body('landini'),/R 0/);
    assert.match(await body('jd'),/560\s?000/);
-   assert.match(await body('jd'),/Excl\. VAT · 30 Nov 2026/);
+   assert.match(await body('jd'),/Excl\. VAT · As at 30 Nov 2026/);
    assert.match(await body('draft'),/Draft carrying amount/);
    assert.match(await body('draft'),/Incl\. VAT/);
    await open('jd');
@@ -1075,12 +1075,14 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
    await page.click(card('jd')+' summary');
    assert.match(await body('jd'),/10%/);
    await page.click('button[aria-label="Add reference"]');
-   const purchase='[role=dialog] fieldset[aria-label="Purchase details"]';
+   const purchase='[role=dialog] fieldset[aria-label="Acquisition details"]';
    await page.waitForSelector(purchase+' input');
    await page.type(purchase+' label:last-child input','INV-42');
    await page.waitForSelector('[data-paperwork-save]:enabled');
    await page.click('[data-paperwork-save]');
    await page.waitForSelector('[data-paperwork-save]',{hidden:true});
+   await page.waitForSelector('[data-accounting-overview]');
+   await click('Done');
    await page.waitForSelector('button[aria-label="Edit accounting reference"]');
    await page.waitForFunction(()=>document.activeElement?.getAttribute('aria-label')==='Edit accounting reference');
    await page.click('button[aria-label="Edit accounting reference"]');
@@ -1089,16 +1091,26 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
    await page.waitForSelector('[data-paperwork-save]:enabled');
    await page.click('[data-paperwork-save]');
    await page.waitForSelector('[data-paperwork-save]',{hidden:true});
+   await page.waitForSelector('[data-accounting-overview]');
+   await click('Done');
+   await page.click(card('jd')+' button[aria-label^="Manage"]');
+   await page.waitForSelector('[data-accounting-section="Depreciation terms"]');
+   await page.click('[data-accounting-section="Depreciation terms"]');
+   await page.waitForSelector('[data-paperwork-save]');
+   await page.click('[data-paperwork-save]');
+   await page.waitForSelector('[data-accounting-overview]');
+   await click('Done');
    await open('stock');
    assert.doesNotMatch(await body('stock'),/Accumulated depreciation|Useful life/);
    await page.click(card('stock')+' button[aria-label="Add net book value"]');
    await page.waitForSelector('[role=dialog] fieldset[aria-label="Value in your accounts"]');
-   const stockHelp = await page.$eval('[role=dialog] fieldset p',el=>el.textContent);
-   assert.equal(stockHelp,'Copy the reporting date and net book value from your accounting records.');
+   assert.match(await page.$eval('[role=dialog]',el=>el.innerText),/Copy the reporting date and net book value/);
    assert.match(await page.$eval('[role=dialog] fieldset',el=>el.innerText),/Reporting date[\s\S]*Carrying amount/i);
    await page.waitForSelector('[data-paperwork-save]:enabled');
    await page.click('[data-paperwork-save]');
    await page.waitForSelector('[data-paperwork-save]',{hidden:true});
+   await page.waitForSelector('[data-accounting-overview]');
+   await click('Done');
    await open('disposed');
    await page.click(card('disposed')+' summary');
    assert.match(await body('disposed'),/Not applicable/);

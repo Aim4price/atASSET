@@ -1,7 +1,7 @@
 import type {PoolClient} from 'pg';
 import {readLeadPage} from './guest-leads';
 import {externalLeadAccess,ExternalLeadAccessError} from './external-lead-access';
-import {licenceShareActions,unsharedBusinessDetails} from './register-paperwork';
+import {actionFields,licenceShareActions,unsharedBusinessDetails} from './register-paperwork';
 import {specialistSection} from './register-audience-report';
 
 export async function registerShareAccess(token:string,id:string,action:string) {
@@ -11,9 +11,12 @@ export async function registerShareAccess(token:string,id:string,action:string) 
   const {user,access,recipientProfile}=await externalLeadAccess(lead);
   if (['Licence renewal partner','Financier','Accountant'].includes(audience) && unsharedBusinessDetails(recipientProfile,audience)) throw new ExternalLeadAccessError('These asset details were not shared.',403);
   if(!user || !['active','owner','read-only'].includes(access) || (access==='read-only' && !['history','files'].includes(action)))throw new ExternalLeadAccessError('Sign in to use this action.',403);
-  const required = audience==='Licence renewal partner' && action==='updateAsset' ? ['assetIdentity','yearModel'] : [action];
-  const granted = audience==='Licence renewal partner' ? licenceShareActions(lead.details?.roleActions) : lead.details?.roleActions;
-  if(action!=='files' && !required.every(key=>granted?.includes(key)))throw new ExternalLeadAccessError('Permission required.',403);
+  const granted = audience==='Licence renewal partner' ? licenceShareActions(lead.details?.roleActions) : lead.details?.roleActions ?? [];
+  const board = action==='accountingPaperwork';
+  const required = board ? granted.filter(key=>actionFields('accounting',key).length>0)
+    : audience==='Licence renewal partner' && action==='updateAsset' ? ['assetIdentity','yearModel'] : [action];
+  if(board && (audience!=='Accountant' || !required.length))throw new ExternalLeadAccessError('Accounting permission required.',403);
+  if(action!=='files' && !required.every(key=>granted.includes(key)))throw new ExternalLeadAccessError('Permission required.',403);
   const lock=async(db:PoolClient, memberIds = [id])=>{
     const asset=await db.query(`SELECT id FROM asset_register_items a WHERE id=$1::uuid AND user_id=$2
       AND coalesce(to_jsonb(a)->>'lifecycle_state','active')='active' FOR SHARE`,[id,lead.ownerId]);
@@ -35,7 +38,7 @@ type IdentityAction='serialNumber'|'addPhotos'|'updateAsset'|'assetIdentity'|'ye
 
 export async function specialistIdentityAccess(token:string,id:string,action:IdentityAction) {
   const scope = await registerShareAccess(token,id,action);
-  if (scope.audience !== 'Licence renewal partner' && scope.audience!=='Financier') throw new ExternalLeadAccessError('Asset identity permission required.',403);
+  if (scope.audience !== 'Licence renewal partner' && scope.audience!=='Financier' && !(scope.audience==='Accountant' && action==='addPhotos')) throw new ExternalLeadAccessError('Asset identity permission required.',403);
   return {...scope, assetId:id};
 }
 

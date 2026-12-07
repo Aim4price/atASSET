@@ -13,8 +13,8 @@ import type {ReportRow} from '../../lib/register-audience-report';
 import FinanceAssetFacts, {type FinanceFactSection} from "../leads/FinanceAssetFacts";
 import LicenceCardHeader from '../leads/LicenceCardHeader';
 import LicenceAssetFacts from '../leads/LicenceAssetFacts';
+import {accountingEditFields,type Audience} from '../../lib/register-paperwork';
 import RoleAssetActions from '../RoleAssetActions';
-import type {Audience} from '../../lib/register-paperwork';
 import SharedAssetValueDialog from "../leads/SharedAssetValueDialog";
 import AssetDetailIcon from "./AssetDetailIcon";
 import SharedCardValue, {FinanceCardValue} from "../leads/SharedCardValue";
@@ -45,7 +45,7 @@ const cardDate = new Intl.DateTimeFormat('en-ZA', {
 
 export type AudienceCardDetails = {
   actions?: string[];
-  accounting?: {row:ReportRow;needsBooks:boolean};
+  accounting?: {row:ReportRow;needsBooks:boolean;classification:string;status:string};
   photoCategory?: string;
   editorSubtitle?: string;
   licenceDocumentCount?: number;
@@ -182,10 +182,10 @@ export default function SharedAssetCards({
     const canManage=(!accounting && !licensing) || assetActions.length>0;
     const canEdit=Boolean(shareToken && item.assetId && !roleAccess?.readOnly);
     const canUploadPhotos = canEdit && assetActions.includes('addPhotos');
-    const licencePhotoPanel = licensing && canUploadPhotos;
+    const specialistPhotoPanel = (licensing || Boolean(accounting)) && canUploadPhotos;
     const editFact=(editor:FactEditor,button:HTMLButtonElement)=>{trigger.current=button;void openManage(index,editor);};
     const accountingFacts=(purchase:boolean)=>accounting && <AccountantAssetFacts row={accounting.row} purchase={purchase}
-      canClassify={canEdit && assetActions.includes('classify')} onEdit={editFact}/>;
+      actions={canEdit ? assetActions : []} onEdit={editFact}/>;
     const bookValue=accounting && audienceCard && <><strong>{audienceCard.value}</strong>
       {audienceCard.date && <span className={styles.bookBasis}>{audienceCard.date}</span>}</>;
     const isOpen = opened === index;
@@ -255,7 +255,10 @@ export default function SharedAssetCards({
                   <p>{audienceCard.expandedSummary}</p>
                   {audienceCard.balanceAsAt && <p>Balance as at {audienceCard.balanceAsAt}</p>}
                 </> : <>
-                  {details && <p className={accounting ? styles.financePosition : undefined}>{accounting && <AssetDetailIcon kind="replacement"/>}{details}</p>}
+                  {accounting ? <div className={styles.accountingIdentity}>
+                    {accounting.classification && <span><AssetDetailIcon kind="replacement"/>{accounting.classification}</span>}
+                    {accounting.status && <strong data-active={accounting.status==='In use' || accounting.status.includes('Still in use')}>{accounting.status}</strong>}
+                  </div> : details && <p>{details}</p>}
                   {audienceCard?.pledge && <p>{audienceCard.pledge}</p>}
                   {audienceCard?.position && <p>{audienceCard.position}</p>}
                 </>}
@@ -274,9 +277,9 @@ export default function SharedAssetCards({
               <>
                 {accounting && audienceCard ? <div className={styles.accountingValue}>
                   <span>{audienceCard.valueLabel}</span>
-                  {canEdit && assetActions.includes('books') ? <button type="button" className={styles.bookEdit}
+                  {canEdit && Object.hasOwn(accounting.row,'Carrying amount') && (assetActions.includes('books') || assetActions.includes('bookFigures')) ? <button type="button" className={styles.bookEdit}
                     aria-label={accounting.needsBooks ? 'Add net book value' : 'Edit net book value'}
-                    onClick={e=>editFact({action:'books',paperworkKey:'carrying'},e.currentTarget)}>
+                    onClick={e=>editFact({action:'accountingPaperwork',accountingTopic:'Value in your accounts'},e.currentTarget)}>
                     {bookValue}
                     {accounting.needsBooks && <span>+ Add net book value</span>}
                   </button> : bookValue}
@@ -294,10 +297,10 @@ export default function SharedAssetCards({
               id={`${panelPrefix}-${index}`}
               title={item.title}
               photos={item.photoUrls}
-              familyLabel={finance || licencePhotoPanel ? audienceCard?.photoCategory : accounting || licensing ? 'No shared photos' : undefined}
-              ownerEmptyPhoto={finance || licencePhotoPanel}
-              showPhotoCategory={licencePhotoPanel}
-              onUploadPhotos={(finance || licensing) && canUploadPhotos
+              familyLabel={finance || specialistPhotoPanel ? audienceCard?.photoCategory : accounting || licensing ? 'No shared photos' : undefined}
+              ownerEmptyPhoto={finance || specialistPhotoPanel}
+              showPhotoCategory={specialistPhotoPanel}
+              onUploadPhotos={(finance || licensing || accounting) && canUploadPhotos
                 ? button => editFact({action:'addPhotos'}, button) : undefined}
               photoIndex={photoIndex}
               onPhotoIndexChange={(next) =>
@@ -316,7 +319,7 @@ export default function SharedAssetCards({
               }}
               financeDetails={accounting ? accountingFacts(true) : finance && audienceFacts("finance")}
               positionDetails={finance && audienceFacts("position")}
-              photoDetailsLabel={accounting ? "Acquisition details" : undefined}
+              accountingLayout={Boolean(accounting)} photoDetailsLabel={accounting ? "Acquisition details" : undefined}
               details={accounting ? accountingFacts(false) : audienceCard && roleAccess ? audienceFacts(finance ? "asset" : undefined) : <>
                 {enquiry && item.assetId && (enquiry.permissions.loggedProblems || enquiry.access === 'owner') && ['owner','active','read-only'].includes(enquiry.access) && <SharedProblems endpoint={`/api/asset-share-links/${enquiry.token}/assets/${item.assetId}/problems`} assetTitle={item.title} notesOnly canWrite={enquiry.access !== 'read-only'}/>}
 
@@ -361,7 +364,8 @@ export default function SharedAssetCards({
     trigger.current?.focus({preventScroll:true});
   }
   const uploadInManage = !roleAccess?.readOnly && (['Licence renewal partner','Financier','Accountant'].includes(roleAccess?.audience ?? ''));
-  const roleActions = asset && audienceCards && roleAccess && shareToken && asset.assetId && <RoleAssetActions token={shareToken} id={asset.assetId} title={asset.title} assetSubtitle={audienceCards[managed!]?.editorSubtitle || managedDetails} direct={directEditor} onDirectClose={directEditor ? closeManage : undefined} onDialogChange={directEditor ? undefined : setManageSuspended} {...roleAccess} licenceDocumentCount={audienceCards[managed!]?.licenceDocumentCount} canUploadDocuments={(audienceCards[managed!]?.actions ?? roleAccess.actions).includes('upload') && !roleAccess.readOnly} actions={audienceCards[managed!]?.actions ?? roleAccess.actions} guestReturnTo={guestReturnTo}/>;
+  const accountantBoard = roleAccess?.audience==='Accountant' && managed!==null && accountingEditFields(audienceCards?.[managed]?.actions ?? roleAccess.actions).length>0;
+  const roleActions = asset && audienceCards && roleAccess && shareToken && asset.assetId && <RoleAssetActions token={shareToken} id={asset.assetId} title={asset.title} assetSubtitle={audienceCards[managed!]?.editorSubtitle || managedDetails} direct={directEditor} onDirectClose={directEditor || accountantBoard ? closeManage : undefined} onDialogChange={directEditor || accountantBoard ? undefined : setManageSuspended} {...roleAccess} licenceDocumentCount={audienceCards[managed!]?.licenceDocumentCount} canUploadDocuments={(audienceCards[managed!]?.actions ?? roleAccess.actions).includes('upload') && !roleAccess.readOnly} actions={audienceCards[managed!]?.actions ?? roleAccess.actions} guestReturnTo={guestReturnTo}/>;
   return (
     <>
 
@@ -411,7 +415,7 @@ export default function SharedAssetCards({
           }}
         />
       )}
-      {asset && (directEditor ? roleActions :
+      {asset && (directEditor || accountantBoard ? roleActions :
         createPortal(
           <LeadManageDialog suspended={manageSuspended} title={asset.title} description={managedDetails} onClose={closeManage}>
               {roleActions}
