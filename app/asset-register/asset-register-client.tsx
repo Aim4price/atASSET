@@ -1448,7 +1448,7 @@ const LIFETIME_PERCENT_SETTINGS_ERROR =
 const USAGE_READING_SETTINGS_ERROR =
   'The new usage reading cannot be lower than the reading already saved on this asset. Use Correct reading in Advanced settings to review this change.';
 const ASSET_SETTINGS_USAGE_COPY =
-  'Enter the reading shown on your asset’s meter.';
+  'Enter the reading shown on the asset’s meter.';
 const USAGE_OVERRIDE_CONFIRMATION_TEXT =
   'Confirm the corrected reading below. Saving recalculates value and records the change in history.';
 
@@ -2993,8 +2993,8 @@ function getAssetSettingsUsageCurrentValue(asset: RegisterAsset, mode: AssetSett
   }
 
   if (mode === 'hours' || mode === 'km') {
-    const savedUsage = Number(confirmedAssetUsage(asset));
-    return Number.isFinite(savedUsage) && savedUsage >= 0 ? Math.round(savedUsage) : null;
+    const savedUsage = confirmedAssetUsage(asset);
+    return savedUsage !== null && Number.isFinite(savedUsage) && savedUsage >= 0 ? Math.round(savedUsage) : null;
   }
 
   return null;
@@ -3009,8 +3009,7 @@ function assetSettingsUsageHeading(mode: AssetSettingsUsageMode): string {
 
 function assetSettingsUsageInputLabel(mode: AssetSettingsUsageMode): string {
   if (mode === 'percent') return 'New lifetime usage %';
-  if (mode === 'hours') return 'New machine hours';
-  if (mode === 'km') return 'New odometer reading';
+  if (mode === 'hours' || mode === 'km') return 'New reading';
   return 'New usage reading';
 }
 
@@ -3035,9 +3034,9 @@ function assetSettingsUsageInvalidMessage(mode: AssetSettingsUsageMode): string 
 function formatAssetSettingsUsageDisplay(mode: AssetSettingsUsageMode, value: number | null): string {
   if (value === null) return 'Not set';
   if (mode === 'percent') return `${formatLifetimePercentPlain(value)}%`;
-  if (mode === 'hours') return `${Math.round(value).toLocaleString('en-ZA')} hours`;
-  if (mode === 'km') return `${Math.round(value).toLocaleString('en-ZA')} km`;
-  return Math.round(value).toLocaleString('en-ZA');
+  if (mode === 'hours') return `${formatUsageAmountInput(Math.round(value))} hours`;
+  if (mode === 'km') return `${formatUsageAmountInput(Math.round(value))} km`;
+  return formatUsageAmountInput(Math.round(value));
 }
 
 function formatAssetSettingsUsageInput(asset: RegisterAsset, mode: AssetSettingsUsageMode): string {
@@ -15427,6 +15426,10 @@ export default function AssetRegisterClient({
   const photoUploadDisabled = isUploadingPhotos || Boolean(desktopAccess && !desktopAccess.data.permissions.uploadPhotos);
   const settingsUsageMode = editingAsset ? getAssetSettingsUsageMode(editingAsset) : 'none';
   const settingsUsageCurrentValue = editingAsset ? getAssetSettingsUsageCurrentValue(editingAsset, settingsUsageMode) : null;
+  const lifetimeMetric = editingAsset && assetSettingsView === 'lifetime' ? getAssetUsageMetric(editingAsset) : 'hours';
+  const lifetimeDraft = assetSettingsView === 'lifetime' ? parseUsageAmountInput(assetLifetimeInput) : 0;
+  const remainingUsage = lifetimeDraft > 0 && settingsUsageCurrentValue !== null
+    ? Math.max(0, lifetimeDraft - settingsUsageCurrentValue) : null;
   const assetSettingsMapsUrl = editingAsset ? buildAssetSettingsGoogleMapsUrl(editingAsset) : null;
   const assetSettingsLocationText = editingAsset ? formatAssetSettingsLocationText(editingAsset) : '';
   const isManageMapLocationFlow = assetModalReturnRef.current?.origin === 'manage'
@@ -17846,7 +17849,7 @@ export default function AssetRegisterClient({
                         </div>
                         <div className={styles.assetSettingsActions}>
                           <button type="button" className={styles.primaryButton} disabled={isSavingAsset} onClick={() => reviewLowerUsage('usage')}>Correct reading</button>
-                          {shouldShowRevalueLifetimeInput(editingAsset) ? <button type="button" className={styles.secondaryButton} disabled={isSavingAsset} onClick={() => reviewLowerUsage('lifetime')}>Update lifetime expectancy</button> : null}
+                          {shouldShowRevalueLifetimeInput(editingAsset) ? <button type="button" className={styles.secondaryButton} disabled={isSavingAsset} onClick={() => reviewLowerUsage('lifetime')}>Update expected working life</button> : null}
                           <button type="button" className={styles.secondaryButton} onClick={() => { const saved = buildDraftFromAsset(editingAsset); setAssetDraft(current => ({ ...current, hours: saved.hours, lifeWorkedPercent: saved.lifeWorkedPercent })); setAssetAutosaveState('idle'); }}>Keep saved reading</button>
                         </div>
                       </section>
@@ -18629,8 +18632,11 @@ export default function AssetRegisterClient({
             aria-labelledby="asset-settings-title"
           >
             <div className={`${styles.modalHeader} ${styles.assetSettingsHeader}`}>
+              {(assetSettingsView === 'usage' || assetSettingsView === 'lifetime') && (
+                <span className={advancedStyles.headingIcon}><AssetDetailIcon kind={assetSettingsView === 'usage' ? 'usage' : 'workingLife'} /></span>
+              )}
               <div className={styles.modalHeaderText}>
-                <h3 id="asset-settings-title">{assetSettingsView === 'tracking' ? 'Asset tracking' : isManageMapLocationFlow ? 'Location' : assetSettingsView === 'usage' ? assetSettingsUsageHeading(settingsUsageMode) : assetSettingsView === 'average' ? 'Average usage settings' : 'Advanced settings'}</h3>
+                <h3 id="asset-settings-title">{assetSettingsView === 'tracking' ? 'Asset tracking' : isManageMapLocationFlow ? 'Location' : assetSettingsView === 'usage' ? assetSettingsUsageHeading(settingsUsageMode) : assetSettingsView === 'lifetime' ? 'Expected working life' : assetSettingsView === 'average' ? 'Average usage settings' : 'Advanced settings'}</h3>
                 <p>{editingAsset.title}{['location','locationManual','locationMap'].includes(assetSettingsView) && <span ref={setLocationStatusHost}/>}</p>
               </div>
 
@@ -18706,7 +18712,7 @@ export default function AssetRegisterClient({
                   {isSavedAim4priceAsset(editingAsset) && shouldShowRevalueLifetimeInput(editingAsset) ? (
                     <button type="button" className={styles.assetSettingsOptionButton} data-settings-action="lifetime" onClick={openAssetLifetimeView} disabled={isAssetSettingsBusy}>
                       <TrendIcon className={styles.assetSettingsOptionIcon} />
-                      <span><strong>Lifetime expectancy</strong><small>Total working life</small></span>
+                      <span><strong>Expected working life</strong><small>Total lifetime usage</small></span>
                     </button>
                   ) : null}
 
@@ -18732,25 +18738,28 @@ export default function AssetRegisterClient({
               {assetSettingsView === 'tracking' && editingAsset ? <AssetTrackingPanel key={editingAsset.id} assetId={editingAsset.id} assetTitle={editingAsset.title} onBack={goBackFromAssetSettingsSubView}/> : null}
 
               {assetSettingsView === 'lifetime' && isSavedAim4priceAsset(editingAsset) ? (
-                <section className={`${styles.assetSettingsSection} ${styles.assetSettingsUsageSection} ${advancedStyles.form}`}>
-                  <div className={styles.assetSettingsSectionCopy}>
-                    <h4>Lifetime expectancy</h4>
-                    <p>Total expected {getLifetimeUnitLabel(getAssetUsageMetric(editingAsset))}, including usage already recorded.</p>
-                  </div>
-                  <div className={`${styles.assetSettingsUsageComparison} ${advancedStyles.comparison}`}>
-                    <div className={styles.assetSettingsUsageCurrent}>
-                      <span>Current lifetime</span>
-                      <strong>{formatPlainNumber(readAssetMaxLifetimeUsage(editingAsset))} {getLifetimeShortUnit(getAssetUsageMetric(editingAsset))}</strong>
+                <section className={advancedStyles.editor}>
+                  <div className={advancedStyles.lifetimeRow}>
+                    <div>
+                      <label className={advancedStyles.fieldTitle} htmlFor="asset-working-life">Total expected {getLifetimeUnitLabel(lifetimeMetric)}</label>
+                      <p id="working-life-help">Include the {getLifetimeUnitLabel(lifetimeMetric)} already recorded.</p>
                     </div>
-                    <span aria-hidden="true" />
-                    <label className={`${styles.assetSettingsField} ${styles.assetSettingsUsageField}`}>
-                      <span>New total lifetime ({getLifetimeShortUnit(getAssetUsageMetric(editingAsset))})</span>
-                      <input type="text" inputMode="numeric" value={assetLifetimeInput} onChange={event => { setAssetLifetimeInput(formatUsageAmountInput(event.target.value)); setAssetSettingsError(''); }} />
-                    </label>
+                    <div>
+                      <div className={advancedStyles.unitField}>
+                        <input id="asset-working-life" type="text" inputMode="numeric" aria-describedby="working-life-help working-life-saved"
+                          value={assetLifetimeInput} onChange={event => { setAssetLifetimeInput(formatUsageAmountInput(event.target.value)); setAssetSettingsError(''); }} />
+                        <span aria-hidden="true">{getLifetimeShortUnit(lifetimeMetric)}</span>
+                      </div>
+                      <small id="working-life-saved">Previously saved: {formatAssetSettingsUsageDisplay(lifetimeMetric, readAssetMaxLifetimeUsage(editingAsset))}</small>
+                    </div>
                   </div>
-                  <p className={styles.assetSettingsUsageHint}>Recorded usage stays at {formatAssetSettingsUsageDisplay(settingsUsageMode, settingsUsageCurrentValue)}. Saving recalculates value.</p>
-                  <div className={styles.assetSettingsActions}>
-                    <button type="button" className={styles.primaryButton} disabled={isAssetSettingsBusy} onClick={() => void saveAssetLifetime()}>{isSavingAssetSettings ? 'Saving…' : 'Save and recalculate'}</button>
+                  <div className={advancedStyles.lifePreview}>
+                    <dl aria-live="polite">
+                      <div><dt>Recorded usage</dt><dd>{formatAssetSettingsUsageDisplay(settingsUsageMode, settingsUsageCurrentValue)}</dd></div>
+                      <div><dt>Estimated remaining</dt><dd>{remainingUsage === null ? '—' : formatAssetSettingsUsageDisplay(settingsUsageMode, remainingUsage)}</dd></div>
+                    </dl>
+                    {remainingUsage !== null && <progress aria-label="Expected working life used"
+                      value={lifetimeDraft - remainingUsage} max={lifetimeDraft} />}
                   </div>
                 </section>
               ) : null}
@@ -18783,82 +18792,57 @@ export default function AssetRegisterClient({
 
 
               {assetSettingsView === 'usage' && isSavedAim4priceAsset(editingAsset) ? (
-                <section className={`${styles.assetSettingsSection} ${styles.assetSettingsUsageSection} ${advancedStyles.form}`}>
-                  <div className={styles.assetSettingsSectionCopy}>
-                    <h4 className={advancedStyles.readingHeading}><AssetDetailIcon kind="usage" /> {settingsUsageMode === 'percent' ? 'Lifetime used' : 'Meter reading'}</h4>
-                    <p>{settingsUsageMode === 'percent' ? 'Enter the percentage of the asset’s lifetime already used.' : ASSET_SETTINGS_USAGE_COPY}</p>
-                  </div>
-
-                  {settingsUsageMode !== 'none' ? (
+                <section className={advancedStyles.editor}>
+                  <p>{settingsUsageMode === 'percent' ? 'Enter the percentage of the asset’s lifetime already used.' : ASSET_SETTINGS_USAGE_COPY}</p>
+                  {settingsUsageMode === 'none' ? (
+                    <p>This asset does not have a saved usage field to override.</p>
+                  ) : (
                     <>
-                      <div className={`${styles.assetSettingsUsageComparison} ${advancedStyles.comparison}`}>
-                        <div className={styles.assetSettingsUsageCurrent}>
-                          <span>Currently saved</span>
+                      <div className={advancedStyles.readingPair}>
+                        <div className={advancedStyles.savedReading}>
+                          <span>Saved reading</span>
                           <strong>{formatAssetSettingsUsageDisplay(settingsUsageMode, settingsUsageCurrentValue)}</strong>
                         </div>
-
-                        <span aria-hidden="true" />
-
-                        <label className={`${styles.assetSettingsField} ${styles.assetSettingsUsageField}`}>
+                        <span className={advancedStyles.readingArrow} aria-hidden="true">→</span>
+                        <label className={advancedStyles.newReading}>
                           <span>{assetSettingsUsageInputLabel(settingsUsageMode)}</span>
-                          {settingsUsageMode === 'percent' ? (
-                            <input
-                              type="number"
-                              min="0"
-                              max="100"
-                              step="0.1"
-                              value={assetSettingsUsageInput}
-                              onChange={(event) => {
-                                setAssetSettingsUsageInput(event.target.value);
+                          <span className={advancedStyles.unitField}>
+                            <input type={settingsUsageMode === 'percent' ? 'number' : 'text'} inputMode={settingsUsageMode === 'percent' ? 'decimal' : 'numeric'}
+                              min={settingsUsageMode === 'percent' ? 0 : undefined} max={settingsUsageMode === 'percent' ? 100 : undefined}
+                              step={settingsUsageMode === 'percent' ? '0.1' : undefined}
+                              value={assetSettingsUsageInput} placeholder={assetSettingsUsagePlaceholder(settingsUsageMode, settingsUsageCurrentValue)}
+                              onChange={event => {
+                                setAssetSettingsUsageInput(settingsUsageMode === 'percent' ? event.target.value : formatUsageAmountInput(event.target.value));
                                 setAssetSettingsError('');
-                              }}
-                              placeholder={assetSettingsUsagePlaceholder(settingsUsageMode, settingsUsageCurrentValue)}
-                            />
-                          ) : (
-                            <input
-                              type="text"
-                              inputMode="numeric"
-                              value={assetSettingsUsageInput}
-                              onChange={(event) => {
-                                setAssetSettingsUsageInput(formatUsageAmountInput(event.target.value));
-                                setAssetSettingsError('');
-                              }}
-                              placeholder={assetSettingsUsagePlaceholder(settingsUsageMode, settingsUsageCurrentValue)}
-                            />
-                          )}
+                              }} />
+                            <span aria-hidden={settingsUsageMode === 'percent' || undefined}>{settingsUsageMode === 'percent' ? '%' : settingsUsageMode}</span>
+                          </span>
                         </label>
                       </div>
-
-                      <p className={styles.assetSettingsUsageHint}>Saving updates recorded usage, recalculates value and logs the correction.</p>
-
-                      <div className={styles.assetSettingsActions}>
-                        <button type="button" className={styles.secondaryButton} onClick={closeAssetSettingsModal} disabled={isAssetSettingsBusy}>Cancel</button>
-                        <button
-                          type="button"
-                          className={styles.primaryButton}
-                          onClick={requestAim4priceUsageOverrideSetting}
-                          disabled={isAssetSettingsBusy || parseAssetSettingsUsageInput(settingsUsageMode, assetSettingsUsageInput) === settingsUsageCurrentValue}
-                        >
-                          {isSavingAssetSettings ? 'Saving...' : 'Review change'}
-                        </button>
-                      </div>
+                      <p className={advancedStyles.infoLine}><AssetDetailIcon kind="info"/>Saving updates usage, recalculates value and logs the correction.</p>
                     </>
-                  ) : (
-                    <div className={styles.assetSettingsDisabledNote}>
-                      This asset does not have a saved usage field to override.
-                    </div>
                   )}
                 </section>
               ) : null}
 
               {assetSettingsView === 'usage' && <details className={advancedStyles.trackingDetails}>
-                <summary>Automatic usage updates</summary>
+                <summary><AssetDetailIcon kind="recurring"/>Automatic usage updates<ChevronDownIcon className={advancedStyles.disclosureIcon}/></summary>
                 <AssetTrackingUsage key={editingAsset.id} assetId={editingAsset.id}/>
               </details>}
               {assetSettingsError ? <p role="alert" className={styles.assetSettingsError}>{assetSettingsError}</p> : null}
             </div>
+            {assetSettingsView === 'usage' && isSavedAim4priceAsset(editingAsset) && settingsUsageMode !== 'none' && (
+              <footer className={advancedStyles.editorFooter}>
+                <button type="button" className={styles.secondaryButton} onClick={closeAssetSettingsModal} disabled={isAssetSettingsBusy}>Cancel</button>
+                <button type="button" className={styles.primaryButton} onClick={requestAim4priceUsageOverrideSetting}
+                  disabled={isAssetSettingsBusy || parseAssetSettingsUsageInput(settingsUsageMode, assetSettingsUsageInput) === settingsUsageCurrentValue}>
+                  {isSavingAssetSettings ? 'Saving…' : 'Review change'}<span aria-hidden="true" className={advancedStyles.actionArrow} />
+                </button>
+              </footer>
+            )}
             {assetSettingsView !== 'menu' && assetSettingsView !== 'usage' && assetSettingsView !== 'average' && assetSettingsView !== 'tracking' && !(isManageMapLocationFlow && assetSettingsView === 'location') ? (
-              <footer className={advancedStyles.backFooter}>
+              <footer className={assetSettingsView === 'lifetime' ? advancedStyles.editorFooter : advancedStyles.backFooter}>
+                {assetSettingsView === 'lifetime' && <p className={advancedStyles.infoLine}><AssetDetailIcon kind="info"/>Saving recalculates the asset’s value.</p>}
                 <button
                   type="button"
                   className={styles.assetSettingsBackButton}
@@ -18871,6 +18855,11 @@ export default function AssetRegisterClient({
                       ? 'Back to Location'
                       : 'Back'}</span>
                 </button>
+                {assetSettingsView === 'lifetime' && isSavedAim4priceAsset(editingAsset) && (
+                  <button type="button" className={styles.primaryButton} disabled={isAssetSettingsBusy} onClick={() => void saveAssetLifetime()}>
+                    {isSavingAssetSettings ? 'Saving…' : 'Save and recalculate'}
+                  </button>
+                )}
               </footer>
             ) : null}
           </div>

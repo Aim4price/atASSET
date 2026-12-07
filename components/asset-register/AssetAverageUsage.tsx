@@ -2,6 +2,7 @@
 import {useEffect,useId,useRef,useState} from 'react';
 import {suggestedDailyUsage,usageToday,validUsageDate,validWorkingDays} from '../../lib/average-usage-math';
 import DateInput from '../DateInput';
+import AssetDetailIcon from './AssetDetailIcon';
 import styles from './AssetAverageUsage.module.css';
 type Usage={mode:string;enabled:boolean;metric:string;reading:number|null;estimated:boolean;baselineValue:number|null;baselineAt:string|null;dailyUsage:number|null;workingDays:number[];yearModel:number|null;events?:{id:string;action:string;reading:number;metric:string;created_at:string}[]};
 const number=(n:number|null)=>n==null?'Not recorded':n.toLocaleString('en-ZA',{maximumFractionDigits:2});
@@ -36,10 +37,16 @@ export default function AssetAverageUsage({assetId}:{assetId:string}) {
   const toggle=<button type="button" role="switch" aria-label="Average usage" aria-checked={active||setup} aria-describedby={!active&&setup?`${id}-pending`:undefined} className={styles.toggle} disabled={busy} onClick={()=>{if(active){void save('pause');}else{setSetup(!setup);setScreen('reading');setError('');setSuccess('');}}}><span className={styles.toggleTrack} aria-hidden="true"><span/></span><span className={styles.toggleLabel}><span>{busy?'Saving…':active||setup?'On':'Off'}</span>{!active&&setup&&<small id={`${id}-pending`}>Not saved yet</small>}</span></button>;
   const title=screen==='reading'?'Enter a meter reading':screen==='usage'?'How much is it used?':screen==='calculator'?'Estimate from asset age':active?'Check your changes':'Check and turn on';
   return <section className={styles.panel} aria-label="Average usage settings">
-    {!active&&!setup?<><div className={styles.heading}><h4>Keep usage up to date</h4>{toggle}</div>
-      <p>atASSET estimates {unit} between actual meter readings.</p>
-      <ul className={styles.benefits} aria-label="Why use average usage"><li><strong>Valuations</strong><span>Keep usage current.</span></li><li><strong>Maintenance</strong><span>Plan services ahead.</span></li><li><strong>Shared assets</strong><span>Keep others informed.</span></li></ul>
-      <div className={styles.priority}><strong>Real readings come first</strong><p>A fuel, maintenance or manual reading replaces the estimate. Future estimates start from that reading.</p></div>
+    {!active&&!setup?<><div className={styles.heading}>
+        <div><h4>Keep usage up to date</h4><p>atASSET estimates {unit} between actual meter readings.</p></div>
+        {toggle}
+      </div>
+      <ul className={styles.benefits} aria-label="Why use average usage">
+        <li><AssetDetailIcon kind="trend"/><div><strong>Valuations</strong><span>Keep usage current.</span></div></li>
+        <li><AssetDetailIcon kind="maintenance"/><div><strong>Maintenance</strong><span>Plan services ahead.</span></div></li>
+        <li><AssetDetailIcon kind="share"/><div><strong>Shared assets</strong><span>Keep others informed.</span></div></li>
+      </ul>
+      <div className={styles.priority}><AssetDetailIcon kind="info"/><div><strong>Real readings come first</strong><p>A fuel, maintenance or manual reading replaces the estimate. Future estimates start from that reading.</p></div></div>
       <p className={styles.prompt}>Turn on the switch to set your daily average.</p></>:overview?<>
       <div className={styles.heading}><h4>Usage estimates</h4>{toggle}</div>
       <div className={styles.summary}><div><span>{usage.estimated?'Estimated now':'Actual reading'}</span><strong>{number(usage.reading)} {usage.metric}</strong></div>{usage.baselineAt&&<div><span>Last actual reading</span><strong>{number(usage.baselineValue)} {usage.metric}</strong><small>{new Date(usage.baselineAt).toLocaleDateString('en-ZA',{timeZone:'Africa/Johannesburg'})}</small></div>}</div>

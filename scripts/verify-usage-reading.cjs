@@ -52,8 +52,9 @@ const details=new Function('isAssetSettingsBusy','isSavedAim4priceAsset','editin
 details();assert.deepEqual(calls,['usage','price','usage',true]);
 assert(client.includes('onClick={openAssetSettingsUsageView} aria-label={`Update ${usageFieldLabel.toLowerCase()}`}'));
 const section=client.slice(client.indexOf("              {assetSettingsView === 'usage' && isSavedAim4priceAsset(editingAsset) ? ("),client.indexOf("              {assetSettingsView === 'usage' && <details"));
+const footer=client.slice(client.indexOf("            {assetSettingsView === 'usage' && isSavedAim4priceAsset(editingAsset) && settingsUsageMode !== 'none'"),client.indexOf("            {assetSettingsView !== 'menu' && assetSettingsView !== 'usage'"));
 const request=client.slice(client.indexOf('  function requestAim4priceUsageOverrideSetting()'),client.indexOf('  function cancelAim4priceUsageOverrideConfirmation()'));
-const helpers=client.slice(client.indexOf('function assetSettingsUsageHeading('),client.indexOf('function getAssetSettingsUsageForKind('));
+const helpers=client.slice(client.indexOf('function assetSettingsUsageHeading('),client.indexOf('function getAssetSettingsUsageSuccessMessage('));
 add('app/asset-register/page.module.css');add('components/asset-register/AdvancedSettings.module.css');add('components/asset-register/AssetDetailIcon');
 const fixture=`import React,{useState} from 'react';
 import styles from 'app/asset-register/page.module.css';
@@ -75,7 +76,7 @@ export default function Fixture({mode='hours'}) {
  <div className={styles.assetSettingsBody+' '+advancedStyles.body}>${section}
  <details className={advancedStyles.trackingDetails}><summary>Automatic usage updates</summary><p>Automatic hours settings</p></details>
  {assetSettingsError&&<p role="alert">{assetSettingsError}</p>}{pending&&<output>{JSON.stringify(pending)}</output>}
- </div></div>;
+ </div>${footer}</div>;
 }`;
 modules.fixture=ts.transpileModule(fixture,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText;
 const react=fs.readFileSync(path.join(path.dirname(require.resolve('react/package.json')),'umd/react.production.min.js'),'utf8');
