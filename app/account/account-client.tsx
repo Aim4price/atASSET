@@ -21,6 +21,7 @@ import {
 import SettingsDetailIcon from "../../components/SettingsDetailIcon";
 import DesktopNotificationSettings from "./notifications/notification-settings-client";
 import AccountInvoices from "./account-invoices";
+import { MAX_LOGO_UPLOAD_BYTES } from "../../lib/account-constants";
 import { closeWebsiteSession } from "../../lib/close-website-session";
 import AppHeader from "../../components/AppHeader";
 import { isMiddlemanAccountSubtype } from "../../lib/middleman-account";
@@ -189,7 +190,6 @@ const emptyScanPinStatus: AccountScanPinStatus = {
 };
 
 const PROFILE_COMPLETION_TOTAL = 7;
-const MAX_LOGO_UPLOAD_BYTES = 2 * 1024 * 1024;
 const ALLOWED_LOGO_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 
 const ACCOUNT_TYPE_LABELS: Record<string, string> = {
@@ -812,6 +812,7 @@ export default function AccountClient({
     [accountDisplayName, profileDraft.businessName],
   );
   const scanPinStatusLabel = scanPinStatus.enabled ? "Active" : "Disabled";
+  const savedLogoUrl = profile?.logoUrl.trim() ?? "";
   const logoUrl = profileDraft.logoUrl.trim();
   const marketplaceSellerName =
     profileDraft.marketplaceSellerName.trim() ||
@@ -849,49 +850,48 @@ export default function AccountClient({
 
 
 
-  async function handleLogoFileChange(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0] ?? null;
+  async function handleLogoFileChange(
+    event: ChangeEvent<HTMLInputElement>,
+    source: "bar" | "editor",
+  ) {
+    const file = event.target.files?.[0];
     event.target.value = "";
+    if (!file) return;
 
-    if (!file) {
+    const showNotice = source === "bar" ? setNotice : setActionModalNotice;
+    if (!ALLOWED_LOGO_TYPES.has(file.type.toLowerCase())) {
+      showNotice({ tone: "error", message: "Upload a JPG, PNG or WEBP logo." });
       return;
     }
-
-    const fileType = String(file.type ?? "")
-      .trim()
-      .toLowerCase();
-
-    if (!ALLOWED_LOGO_TYPES.has(fileType)) {
-      setActionModalNotice({
-        tone: "error",
-        message: "Upload a JPG, PNG or WEBP logo.",
-      });
-      return;
-    }
-
     if (file.size > MAX_LOGO_UPLOAD_BYTES) {
-      setActionModalNotice({
-        tone: "error",
-        message: `Logo must be ${formatUploadSize(MAX_LOGO_UPLOAD_BYTES)} or smaller.`,
-      });
+      showNotice({ tone: "error", message: `Logo must be ${formatUploadSize(MAX_LOGO_UPLOAD_BYTES)} or smaller.` });
       return;
     }
 
     setIsReadingLogo(true);
-
+    showNotice(null);
     try {
-      const dataUrl = await readFileAsDataUrl(file);
-      setProfileDraft((current) => ({ ...current, logoUrl: dataUrl }));
-      setActionModalNotice({
-        tone: "success",
-        message: activeAccountModal === "partnerDirectory" ? "Logo ready. Submit your listing to apply it." : "Logo ready. Save the business details to apply it.",
+      const logoUrl = await readFileAsDataUrl(file);
+      if (source === "editor") {
+        setProfileDraft(current => ({ ...current, logoUrl }));
+        showNotice({ tone: "success", message: "Logo ready. Save the business details to apply it." });
+        return;
+      }
+
+      const response = await fetch("/api/account-profile/logo", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ logoUrl }),
       });
+      const data = await response.json();
+      if (!response.ok || !data.ok) throw new Error(data.error || "Failed to save account logo.");
+
+      setProfile(current => current && { ...current, logoUrl });
+      setProfileDraft(current => ({ ...current, logoUrl }));
+      window.dispatchEvent(new Event("aim4price-account-profile-updated"));
+      showNotice({ tone: "success", message: "Account logo saved." });
     } catch (error) {
-      setActionModalNotice({
-        tone: "error",
-        message:
-          error instanceof Error ? error.message : "Failed to read image file.",
-      });
+      showNotice({ tone: "error", message: error instanceof Error ? error.message : "Failed to update account logo." });
     } finally {
       setIsReadingLogo(false);
     }
@@ -944,6 +944,9 @@ export default function AccountClient({
 
       setProfile(data.profile);
       setProfileDraft(buildProfileDraft(data.profile));
+      if (data.profile.logoUrl !== savedLogoUrl) {
+        window.dispatchEvent(new Event("aim4price-account-profile-updated"));
+      }
       setNotice({ tone: "success", message: successMessage });
       return true;
     } catch (error) {
@@ -1576,7 +1579,7 @@ export default function AccountClient({
           <div className={styles.heroIdentityGroup}>
             <div className={styles.heroAvatarControl}>
               <label
-                className={`${styles.heroAvatar} ${logoUrl ? styles.heroAvatarWithLogo : ""}`}
+                className={`${styles.heroAvatar} ${savedLogoUrl ? styles.heroAvatarWithLogo : ""}`}
                 data-tooltip={sharedAccount ? "Your account logo." : "Upload or replace your account logo."}
                 data-tooltip-style="description"
                 aria-label={sharedAccount ? "Account logo" : "Upload account logo"}
@@ -1584,11 +1587,11 @@ export default function AccountClient({
                 <input
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
-                  onChange={handleLogoFileChange}
-                  disabled={sharedAccount || isReadingLogo || isSavingProfile}
+                  onChange={event => void handleLogoFileChange(event, "bar")}
+                  disabled={!profile || sharedAccount || isReadingLogo || isSavingProfile}
                 />
-                {logoUrl ? (
-                  <img src={logoUrl} alt="Business logo" />
+                {savedLogoUrl ? (
+                  <img src={savedLogoUrl} alt="Business logo" />
                 ) : (
                   <span>{profileInitials}</span>
                 )}
@@ -2276,11 +2279,11 @@ export default function AccountClient({
                               {logoUrl ? <img src={logoUrl} alt="Business logo preview" /> : <span>{profileInitials}</span>}
                             </div>
                             <div className={styles.businessLogoCopy}>
-                              <strong>{logoUrl ? "Logo ready to save" : "No logo uploaded yet"}</strong>
+                              <strong>{logoUrl ? (logoUrl === savedLogoUrl ? "Current logo" : "Logo ready to save") : "No logo uploaded yet"}</strong>
                               <p>JPG, PNG or WEBP. Maximum {formatUploadSize(MAX_LOGO_UPLOAD_BYTES)}.</p>
                               <div className={styles.businessMediaControls}>
                                 <label className={styles.uploadButton}>
-                                  <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handleLogoFileChange} disabled={isReadingLogo || isSavingProfile} />
+                                  <input type="file" accept="image/jpeg,image/png,image/webp" onChange={event => void handleLogoFileChange(event, "editor")} disabled={isReadingLogo || isSavingProfile} />
                                   {isReadingLogo ? "Reading logo..." : logoUrl ? "Replace logo" : "Upload logo"}
                                 </label>
                                 {logoUrl ? <button type="button" className={styles.ghostButton} onClick={handleRemoveLogo} disabled={isSavingProfile || isReadingLogo || isSavingBillingEmails}>Remove logo</button> : null}
