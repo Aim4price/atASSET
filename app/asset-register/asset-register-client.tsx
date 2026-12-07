@@ -8649,6 +8649,8 @@ export default function AssetRegisterClient({
   ];
   const assetDetailsPageIndex = Math.max(0, assetDetailsPages.findIndex(page => page.id === assetDetailsPage));
   const isPagedAssetDetails = manualAssetStep === 2 && !showAssetUpdateMenu;
+  const editingValues = Boolean(editingAsset && !desktopAccess && isPagedAssetDetails && assetDetailsPage === 'values');
+  const valuesAwaitingSave = editingValues && currentAssetAutosaveSignature !== assetAutosaveBaselineRef.current;
   const finishingAssetDetails = Boolean(editingAsset) && assetDetailsPageIndex === assetDetailsPages.length - 1;
   const changingTypeFromDetails = isAssetModalOpen && isPagedAssetDetails && isAssetSettingsModalOpen
     && (assetSettingsView === 'valueMethod' || assetSettingsView === 'type' || assetSettingsView === 'manualValue');
@@ -8697,12 +8699,12 @@ export default function AssetRegisterClient({
   const hasLowerUsageDraft = (!editingAsset || assetDraft.usageMetric === buildDraftFromAsset(editingAsset).usageMetric) && lowerUsageValue !== null && savedUsageValue !== null && lowerUsageValue < savedUsageValue;
 
   useEffect(() => {
-    if (!isAssetModalOpen || !editingAssetId || isAssetSettingsModalOpen || hasLowerUsageDraft || facilityAssetId || financeEditAwaitingSave) {
+    if (!isAssetModalOpen || !editingAssetId || isAssetSettingsModalOpen || hasLowerUsageDraft || facilityAssetId || financeEditAwaitingSave || valuesAwaitingSave) {
       if (assetAutosaveTimerRef.current) {
         clearTimeout(assetAutosaveTimerRef.current);
         assetAutosaveTimerRef.current = null;
       }
-      if ((facilityAssetId || financeEditAwaitingSave) && assetAutosaveState === 'pending') setAssetAutosaveState('idle');
+      if ((facilityAssetId || financeEditAwaitingSave || valuesAwaitingSave) && assetAutosaveState === 'pending') setAssetAutosaveState('idle');
       return;
     }
 
@@ -8762,6 +8764,7 @@ export default function AssetRegisterClient({
     manualAssetStep,
     currentAssetAutosaveSignature,
     financeEditAwaitingSave,
+    valuesAwaitingSave,
     facilityAssetId,
     isAssetSettingsModalOpen,
     hasLowerUsageDraft,
@@ -10524,6 +10527,18 @@ export default function AssetRegisterClient({
     }
 
     return true;
+  }
+
+  async function saveAssetValues() {
+    if (!valuesAwaitingSave || isAssetAutosaveBusy || valuesSaveBusy || hasLowerUsageDraft) return;
+    assetAutosaveAttemptedSignatureRef.current = currentAssetAutosaveSignature;
+    setAssetAutosaveState('saving');
+    const saved = await handleAssetSubmit(undefined, {
+      autosave: true,
+      keepOpen: true,
+      autosaveSignature: currentAssetAutosaveSignature,
+    });
+    setAssetAutosaveState(saved ? 'saved' : 'error');
   }
 
   function navigateDetailsPage(button: HTMLButtonElement, direction: -1 | 1) {
@@ -15397,6 +15412,10 @@ export default function AssetRegisterClient({
           ? 'Check fields'
           : manualAssetStep === 3 ? (paperworkSavedAt ? '✓ Saved' : '') : assetAutosaveState === 'saved' ? 'Saved automatically' : '';
   const isAssetAutosaveBusy = Boolean(editingAsset) && (assetAutosaveState === 'pending' || assetAutosaveState === 'saving');
+  const valueEditorsDisabled = valuesAwaitingSave || isAssetAutosaveBusy || Boolean(editingAsset && assetAutosaveState === 'error');
+  const valuesSaveBusy = isSavingAsset || isUploadingPhotos || isUploadingDocuments;
+  const detailsSaveLabel = editingValues && assetAutosaveState === 'saved' ? 'Saved' : assetAutosaveLabel;
+  const detailsActionLabel = finishingAssetDetails ? 'Done' : 'Next';
   const paperworkAutosavePending = isAssetAutosaveBusy || Boolean(editingAsset && !facilityAssetId && !financeEditAwaitingSave &&
     assetAutosaveBaselineRef.current && assetAutosaveBaselineRef.current !== currentAssetAutosaveSignature);
   const isAssetStatusFocusedView = manualAssetStep === 3 && assetStatusEditView !== 'hub';
@@ -18212,7 +18231,7 @@ export default function AssetRegisterClient({
                         <AssetVatValueField
                           key={`${editingAssetId ?? 'new'}-value`}
                           onOpen={editingAsset?basis=>openConfirmedValue(editingAsset,'override',true,basis):undefined}
-                          disabled={!!editingAsset&&['pending','saving','error'].includes(assetAutosaveState)}
+                          disabled={valueEditorsDisabled}
                           label={currentValueFieldLabel}
                           value={assetDraft.value}
                           onChange={(value) => setAssetDraft((current) => ({ ...current, value }))}
@@ -18224,7 +18243,7 @@ export default function AssetRegisterClient({
                           <AssetVatValueField
                             key={`${editingAssetId ?? 'new'}-replacement`}
                             onOpen={editingAsset?basis=>openConfirmedValue(editingAsset,'replacement',true,basis):undefined}
-                            disabled={!!editingAsset&&['pending','saving','error'].includes(assetAutosaveState)}
+                            disabled={valueEditorsDisabled}
                             label={replacementValueFieldLabel}
                             value={assetDraft.replacementPrice}
                             onChange={(replacementPrice) => setAssetDraft((current) => ({ ...current, replacementPrice }))}
@@ -18237,6 +18256,7 @@ export default function AssetRegisterClient({
                           <AssetVatValueField
                             key={`${editingAssetId ?? 'new'}-stock`}
                             label="Peak / seasonal stock value"
+                            disabled={isSavingAsset}
                             value={assetDraft.stockPeakValue}
                             onChange={(stockPeakValue) => setAssetDraft((current) => ({ ...current, stockPeakValue }))}
                             initialVatMode={assetValueVatModes[editingAssetId ?? ''] ?? registerValueVatMode}
@@ -18244,7 +18264,7 @@ export default function AssetRegisterClient({
                             placeholder="Optional"
                           />
                         ) : null}
-                        <PaperworkMoneyField field={{key:'scheduledAmount',label:'Insured Value',type:'money'}}
+                        <PaperworkMoneyField className={styles.field} disabled={isSavingAsset} field={{key:'scheduledAmount',label:'Insured Value',type:'money'}}
                           answers={{scheduledAmount:assetStatusDraft.insuredScheduleAmount,vatBasis:assetStatusDraft.insuredScheduleVatBasis}}
                           change={changeInsuredSchedule} />
                       </div>
@@ -18490,7 +18510,9 @@ export default function AssetRegisterClient({
                   role="status"
                   aria-live="polite"
                 >
-                  {editingAsset ? hasLowerUsageDraft ? 'Lower reading needs review' : assetAutosaveLabel : 'Saved when you finish'}
+                  {!editingAsset ? 'Saved when you finish' : hasLowerUsageDraft ? 'Lower reading needs review'
+                    : valuesAwaitingSave && !isAssetAutosaveBusy ? (assetAutosaveState === 'error' ? 'Could not save changes' : 'Unsaved changes')
+                    : detailsSaveLabel}
                 </span>
 
                 <div className={styles.assetUpdateFooterActions}>
@@ -18513,10 +18535,10 @@ export default function AssetRegisterClient({
                   ) : null}
 
                   {isPagedAssetDetails ? <>
-                    {(assetDetailsPageIndex > 0 || !editingAsset) && <button type="button" className={styles.secondaryButton} onClick={event => navigateDetailsPage(event.currentTarget, -1)}>Back</button>}
-                    <button type="button" form="manual-asset-step-form" data-keyboard-action className={styles.primaryButton} onClick={event => navigateDetailsPage(event.currentTarget, 1)}
-                      disabled={isAssetAutosaveBusy || (finishingAssetDetails && assetAutosaveState === 'error')}>
-                      {finishingAssetDetails ? 'Done' : 'Next'}
+                    {(assetDetailsPageIndex > 0 || !editingAsset) && <button type="button" className={styles.secondaryButton} disabled={editingValues && isAssetAutosaveBusy} onClick={event => navigateDetailsPage(event.currentTarget, -1)}>Back</button>}
+                    <button type="button" form="manual-asset-step-form" data-keyboard-action className={styles.primaryButton} onClick={event => valuesAwaitingSave ? void saveAssetValues() : navigateDetailsPage(event.currentTarget, 1)}
+                      disabled={isAssetAutosaveBusy || (valuesAwaitingSave && (valuesSaveBusy || hasLowerUsageDraft)) || (finishingAssetDetails && assetAutosaveState === 'error')}>
+                      {valuesAwaitingSave ? (assetAutosaveState === 'saving' ? 'Saving…' : 'Save') : detailsActionLabel}
                     </button>
                   </> : assetUpdateMenuEnabled ? (
                     <button type="button" form="manual-asset-step-form" data-keyboard-action className={styles.primaryButton} onClick={returnToAssetUpdateMenu} disabled={isAssetAutosaveBusy || assetAutosaveState === 'error'}>Done</button>
