@@ -12,7 +12,7 @@ export default function SharedCardValue({value,included,onToggle,onOpen,finance=
     <strong role={onOpen?'button':undefined} tabIndex={onOpen?0:undefined} aria-label={onOpen?'Change current value':undefined} onClick={onOpen} onKeyDown={e=>{if(onOpen&&(e.key==='Enter'||e.key===' ')){e.preventDefault();onOpen();}}}>{value==null?'Not saved':formatAssetCardPrice(value,included)}</strong>
     {value!=null && <CardVatToggle included={included} onToggle={onToggle}/>}
    </div>
-   {value!=null && <span>{included?'Incl. VAT':'Excl. VAT'}</span>}
+   {value!=null && <span>{finance && 'Asset value · '}{included?'Incl. VAT':'Excl. VAT'}</span>}
   </div></div>
  </div>;
 }

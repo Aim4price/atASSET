@@ -253,7 +253,7 @@ export async function buildAudienceReport(owner:string,ids:string[],audience:Aud
     const own=await db.query('SELECT document_id FROM asset_share_uploaded_documents WHERE token=$1 AND actor_id=$2 AND asset_id=ANY($3::uuid[])',[scope.token,scope.actorId,ids]);
     for(const item of own.rows)selected.add(item.document_id);
   }
-  const showFinanceFiles=audience==='Financier' && scope?.roleActions?.includes('viewDocuments');
+  const showFinanceFiles=audience==='Financier' && scope?.documentIds===undefined && scope?.roleActions?.includes('viewDocuments');
   if(!scope || selected.size || showFinanceFiles){
     const index=new Map(ids.map((id,i)=>[id,i]));
     for(const doc of await eligibleShareDocuments(owner,ids,audience,historical ? date : undefined)){
@@ -280,7 +280,7 @@ export async function buildAudienceReport(owner:string,ids:string[],audience:Aud
   const photoCategories = sharePhotoCategory && scope && !historical
     ? Object.fromEntries(assets.map(asset => [asset.id, assetPhotoCategory(asset)]))
     : undefined;
-  const cardDetails = audience === 'Accountant' && scope?.includeCardDetails && !historical
+  const cardDetails = (audience === 'Accountant' || audience === 'Financier') && scope?.includeCardDetails && !historical
     ? Object.fromEntries(assets.map(asset => [asset.id, accountantIdentityFacts(asset)]))
     : undefined;
   return {audience,date,rows,businessName,documents,facilitiesByAsset,photoCategories,cardDetails,summary:audience==='Financier' ? financeSummaryRows(rows,date,facilities,scope?.includeFinanceFigures!==false) : audience==='Insurer' || audience==='Accountant' ? recordSummaryRows(audience,summary,rows) : summary};

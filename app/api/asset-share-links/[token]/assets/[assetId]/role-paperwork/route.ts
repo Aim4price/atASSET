@@ -32,8 +32,8 @@ async function handle(request:NextRequest,{params}:Context) {
     }
     if(action==='history' && request.method==='GET'){
       const exportPdf=request.nextUrl.searchParams.get('format')==='pdf';
-      if(exportPdf && (!['license','accounting'].includes(section) || !lead?.details?.downloadReports))return new Response(null,{status:403});
-      const historyFields=section==='accounting' ? [...paperworkFields.accounting.flat(),...bookFields] : paperworkFields.license.flat();
+      if(exportPdf && (!['license','accounting','finance'].includes(section) || !lead?.details?.downloadReports))return new Response(null,{status:403});
+      const historyFields=section==='finance' ? paperworkFields.finance.flat() : section==='accounting' ? [...paperworkFields.accounting.flat(),...bookFields] : paperworkFields.license.flat();
       const rows=await getDb().query(`SELECT r.id::text,r.recorded_at,coalesce(u.name,r.actor_id) AS name,r.answers,
         lag(r.answers) OVER (ORDER BY r.id) AS previous FROM asset_paperwork_revisions r LEFT JOIN "user" u ON u.id=r.actor_id
         WHERE owner_id=$1 AND asset_id=$2 AND section=$3 ORDER BY r.id DESC LIMIT 100`,[owner,params.assetId,section]);
@@ -41,7 +41,7 @@ async function handle(request:NextRequest,{params}:Context) {
         const {previous,answers,...event}=row;
         const changes=Object.fromEntries(Object.entries(answers).filter(([key,value])=>{
           if((!showFigures && financeFigureField(key)) || isRetiredPaperworkField(section,key))return false;
-          if(section==='license' || section==='accounting') {
+          if(section==='license' || section==='accounting' || section==='finance') {
             const field=historyFields.find(f=>f.key===key);
             if(!field || !visibleQuestion(field,answers))return false;
           }
@@ -51,8 +51,8 @@ async function handle(request:NextRequest,{params}:Context) {
           if(key==='insuredValueExVat' && answers.listing==='Under a group')return false;
           return value!==(previous?.[key] ?? '');
         }));
-        if((section==='license' || section==='accounting') && previous) {
-          const before=Object.fromEntries(historyFields.filter(f=>Object.hasOwn(changes,f.key) && previous[f.key] && visibleQuestion(f,previous))
+        if((section==='license' || section==='accounting' || section==='finance') && previous) {
+          const before=Object.fromEntries(historyFields.filter(f=>Object.hasOwn(changes,f.key) && previous[f.key] && visibleQuestion(f,previous) && !(section==='finance' && previous.sharedFacility==='Yes' && f.key==='financeCurrentOutstandingExVat'))
             .map(f=>[f.key,previous[f.key]]));
           return {...event,answers:changes,before};
         }
@@ -61,9 +61,9 @@ async function handle(request:NextRequest,{params}:Context) {
       if(exportPdf) {
         const asset=lead.share.assets.find(a=>a.assetId===params.assetId)!;
         const {licenceHistoryPdf}=await import('../../../../../../../lib/licence-history-report');
-        const file=await licenceHistoryPdf(asset.title,history,request.nextUrl.searchParams,section==='accounting');
+        const file=await licenceHistoryPdf(asset.title,history,request.nextUrl.searchParams,section==='finance' ? 'finance' : section==='accounting');
         const current=await registerShareAccess(params.token,params.assetId,'history');
-        if(current.section!==section || !current.lead.details?.downloadReports)return new Response(null,{status:403});
+        if(current.section!==section || !current.lead.details?.downloadReports || (section==='finance' && showFigures && current.lead.details?.includeFinanceFigures===false))return new Response(null,{status:403});
         return file;
       }
       return NextResponse.json({history},{headers:{'Cache-Control':'private, no-store'}});

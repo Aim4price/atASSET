@@ -4,11 +4,11 @@ import {renderReportHtmlToPdf} from './report-pdf';
 import {getFallbackReportLogoUrl} from './report-logo';
 import {normaliseReportPdfFileName} from './report-pdf-request';
 
-export async function licenceHistoryPdf(title:string, history:PaperworkRevision[], params:URLSearchParams, accounting=false) {
+export async function licenceHistoryPdf(title:string, history:PaperworkRevision[], params:URLSearchParams, accounting:boolean|'finance'=false) {
   const category=params.get('category') || 'All';
   const search=(params.get('search') || '').trim();
   const entries=licenceHistoryEntries(history,category,search,accounting);
-  const label=accounting ? 'Accounting history' : 'Licence history';
+  const label=accounting==='finance' ? 'Finance history' : accounting ? 'Accounting history' : 'Licence history';
   const html=buildAssetSheetReportHtml({
     logoUrl:await getFallbackReportLogoUrl(), generatedAt:new Date().toLocaleString('en-ZA',{timeZone:'Africa/Johannesburg'}),
     assetBadge:label, heroTitle:title, heroMeta:'', valueLabel:'Recorded changes', value:String(entries.length),

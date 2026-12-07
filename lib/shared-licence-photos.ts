@@ -22,7 +22,7 @@ async function uploadedPhotoNames(client: PoolClient, owner: string, ids: string
 
 export async function licencePhotoUploads(token: string, assetId: string, removeId?: string) {
   const scope = await specialistIdentityAccess(token, assetId, 'addPhotos');
-  if(scope.audience!=='Licence renewal partner' && scope.audience!=='Accountant') throw new ExternalLeadAccessError('Photo management unavailable.',403);
+  if(scope.audience!=='Licence renewal partner' && scope.audience!=='Accountant' && scope.audience!=='Financier') throw new ExternalLeadAccessError('Photo management unavailable.',403);
   await ensureSharingFoundation();
   let removedUrl: string | undefined;
   const client = await getDb().connect();

@@ -140,20 +140,20 @@ export default function RoleAssetActions({token,id,title,assetSubtitle,onDialogC
   </div>)}
   {view && createPortal(<>
     {view==='sign-in' && guestReturnTo && <LeadActionDialog title="Oops, we need you to sign in..." assetTitle={title} onClose={close}><SharedEnquiryAccess embedded access="sign-in" returnTo={guestReturnTo}/></LeadActionDialog>}
-    {view==='history' && (isLicence || isAccounting) && <LicenceHistoryDialog accounting={isAccounting} title={title} subtitle={assetSubtitle} history={history} loading={loadingHistory}
+    {view==='history' && (isLicence || isAccounting || isFinance) && <LicenceHistoryDialog accounting={isFinance ? 'finance' : isAccounting} title={title} subtitle={assetSubtitle} history={history} loading={loadingHistory}
       endpoint={endpoint} error={error} canDownload={canDownload} onClose={close}/>}
-    {view==='history' && !isLicence && !isAccounting && <LeadActionDialog title={isFinance ? 'Finance history' : isAccounting ? 'Accounting history' : 'Paperwork history'} assetTitle={title} onClose={close}>
+    {view==='history' && !isLicence && !isAccounting && !isFinance && <LeadActionDialog title="Paperwork history" assetTitle={title} onClose={close}>
       {loadingHistory && <p role="status">Loading history…</p>}
       {!loadingHistory && !error && !history.length && <p>No changes recorded yet.</p>}
       {history.map(entry=><details key={entry.id}><summary>{new Date(entry.recorded_at).toLocaleString('en-ZA')} · {entry.name}</summary>
         {fieldLabels.filter(f=>Object.hasOwn(entry.answers,f.key)).map(f=><p key={f.key}>{f.label} · {financeAnswerText(f.key, entry.answers[f.key]) || 'Cleared'}</p>)}</details>)}
       {error && <p role="alert">{error}</p>}
     </LeadActionDialog>}
-    {(isLicence || isFinance) && ['assetIdentity','yearModel','serialNumber'].includes(view) && actions.includes(view) && <SharedIdentityDialog title={title} compactActions={isLicence}
+    {(isLicence || isFinance) && ['assetIdentity','yearModel','serialNumber'].includes(view) && actions.includes(view) && <SharedIdentityDialog title={title} compactActions
       endpoint={endpoint+'/identity'+(identityScope==='assetIdentity' && actions.includes('yearModel') ? '' : '?scope='+identityScope)}
       initialField={identityField} onDialogChange={onDialogChange} onClose={close} onSaved={()=>{close();router.refresh();}}/>}
     {(isLicence || isFinance || isAccounting) && view==='addPhotos' && actions.includes(view) && <SharedAssetContributionDialog
-      kind="photos" manageUploads={isLicence || isAccounting} endpoint={endpoint+(!isLicence ? '/photos?specialist=1' : '/photos?licence=1')} assetTitle={title} onClose={close}/>}
+      kind="photos" manageUploads endpoint={endpoint+(!isLicence ? '/photos?specialist=1' : '/photos?licence=1')} assetTitle={title} onClose={close}/>}
     {section==='license' && view==='licence' && actions.includes(view) && <SharedPaperworkDialog title={title} subtitle={assetSubtitle}
       assetId={id} endpoint={endpoint} licenceDocumentCount={licenceDocumentCount} canUploadDocuments={canUploadDocuments} canDownload={canDownload} onDialogChange={onDialogChange}
       onClose={saved=>{close();if(saved)router.refresh();}}/>}

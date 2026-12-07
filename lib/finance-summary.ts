@@ -1,5 +1,4 @@
 import {pledgeLabels} from './secured-facilities';
-import {formatAssetCardPrice} from './pricing-vat';
 import {savedDetail} from './asset-display-details';
 import { financeLabels, ownFinancePledge, pledgePurpose, pledgeQuestion } from './asset-finance-status';
 import { licenceDisplayDate as displayDate, reportDay } from './licence-summary';
@@ -11,12 +10,19 @@ export const financeColumns = {
   'Items to review':['Asset','Action','Date'],
   'Asset list':['Asset','Finance status','Financier','Agreement','Balance excl. VAT'],
 };
+const financeRand = new Intl.NumberFormat('en-GB', {maximumFractionDigits:2});
+function cardAmount(value:number) {
+  return 'R '+financeRand.format(value).replaceAll(',', ' ');
+}
+
 const missing = 'Not available';
 const valuationDateFormat = new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'Africa/Johannesburg'});
 const currency = new Intl.NumberFormat('en-ZA',{style:'currency',currency:'ZAR',maximumFractionDigits:2});
+function monetaryField(field:string) {
+  return /excl\. VAT$|amount as stated \(R\)$|^Settlement quote amount$|^Facility · /.test(field);
+}
 export function financeDisplayValue(field:string,value:string|number) {
-  const monetary = /excl\. VAT$|amount as stated \(R\)$|^Settlement quote amount$|^Facility · /.test(field);
-  return monetary && String(value).trim()!=='' && Number.isFinite(Number(value)) ? currency.format(Number(value)) : value;
+  return monetaryField(field) && String(value).trim()!=='' && Number.isFinite(Number(value)) ? currency.format(Number(value)) : value;
 }
 export type FacilityBalance = {id?:string; name:string; balance:number; date:string | null};
 
@@ -54,15 +60,14 @@ export function financeCardDetails(row:ReportRow, facilities:FacilityBalance[] =
     } else gap={field:settlementField,prompt:'Add paid-off date',caption:'Paid-off date to confirm'};
   } else if (status==='Financed' && grouped) {
     const facility=facilities.length===1 ? facilities[0] : undefined;
-    position=facility ? 'Shared facility balance '+currency.format(facility.balance) : 'Shared facility';
+    position=facility ? 'Shared facility balance '+cardAmount(facility.balance) : 'Shared facility';
     expandedSummary+=' · '+position;
     if (facility?.date) balanceAsAt=displayDate(facility.date);
   } else if (status==='Financed' && Object.hasOwn(row,balanceField)) {
     if (balance!==null) {
-      const amount=currency.format(balance);
-      const cardAmount=Number.isInteger(balance) ? formatAssetCardPrice(balance,false) : amount;
-      position='Outstanding balance · '+cardAmount+' excl. VAT';
-      expandedSummary+=' · '+cardAmount+' outstanding excl. VAT';
+      const amount=cardAmount(balance);
+      position='Outstanding balance · '+amount+' excl. VAT';
+      expandedSummary+=' · '+amount+' outstanding excl. VAT';
       if (balanceDate) balanceAsAt=displayDate(balanceDate);
       if (!balanceDate) gap={field:'Balance as at',prompt:'Add statement date',caption:'Statement date to confirm'};
     } else gap={field:balanceField,prompt:'Add outstanding balance',caption:'Outstanding balance to confirm'};
@@ -83,16 +88,17 @@ export function financeCardDetails(row:ReportRow, facilities:FacilityBalance[] =
     if (grouped && key==='Outstanding balance excl. VAT') continue;
     const cell=row[key];
     if (cell===undefined || (key!=='Status' && !savedDetail(cell) && !essentials.has(key))) continue;
-    const replacement=key==='Replacement price excl. VAT' ? financeAmount(cell) : null;
-    let value=replacement!==null && Number.isInteger(replacement) ? formatAssetCardPrice(replacement,false) : financeDisplayValue(key,cell);
+    const numeric=financeAmount(cell);
+    let value=numeric!==null && monetaryField(key) ? cardAmount(numeric) : cell;
     if (key==='Valuation date' && typeof cell==='string' && /^\d{4}-\d{2}-\d{2}T/.test(cell) && Number.isFinite(Date.parse(cell))) {
       value=valuationDateFormat.format(new Date(cell));
     } else if (/date|as at|expiry|payment due/i.test(key) && reportDay(cell)!==null) value=displayDate(cell);
     facts.push([key,value]);
   }
-  const additionalFacilities=facilities.map(f=>['Facility · '+f.name,currency.format(f.balance)+(f.date ? ' · '+displayDate(f.date) : '')] as [string,string]);
+  const additionalFacilities=facilities.map(f=>['Facility · '+f.name,cardAmount(f.balance)+(f.date ? ' · '+displayDate(f.date) : '')] as [string,string]);
   facts.splice(Math.min(5,facts.length),0,...additionalFacilities);
-  return {summary,pledge:pledgeCaption(row),position,expandedSummary,balanceAsAt,gap,facts};
+  const classification=[savedDetail(row.Financier),savedDetail(row['Finance type'])].filter(Boolean).join(' · ');
+  return {classification,status:statusLabel,summary,pledge:pledgeCaption(row),position,expandedSummary,balanceAsAt,gap,facts};
 }
 
 function reportedPledgePurpose(row: ReportRow) {

@@ -3,7 +3,7 @@ import {useEffect,useState,type Dispatch,type SetStateAction} from 'react';
 import styles from '../DealerMaintenanceAccessSettings.module.css';
 
 export type LicenceDocumentSelectionProps = {
-  audience?:'Accountant'|'Licence renewal partner';
+  audience?:'Financier'|'Accountant'|'Licence renewal partner';
   assetIds:string[];
   selected:string[];
   onChange:Dispatch<SetStateAction<string[]>>;
@@ -14,7 +14,7 @@ export default function LicenceDocumentSelection({assetIds,selected,onChange,aud
   const [options,setOptions]=useState<DocumentOption[]>();
   const [error,setError]=useState(false);
   const [attempt,setAttempt]=useState(0);
-  const kind=audience==='Accountant' ? 'accounting' : 'licence';
+  const kind=audience==='Accountant' ? 'accounting' : audience==='Financier' ? 'finance' : 'licence';
   const requestBody=JSON.stringify({assetIds,audience});
   useEffect(()=>{
     const controller=new AbortController();

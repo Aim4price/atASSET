@@ -227,7 +227,7 @@ test('document list and direct download enforce the saved selection and uploader
     const documents=['selected','uploaded','later'].map(id=>({id,title:id,category,documentType,fileName:'private-name',assetLinks:[{id:'other'}]}));
     const handler=load('lib/shared-asset-documents.ts',{
       './register-share-documents':{embeddedShareDocuments:async()=>[]},
-      './register-share-access':{registerShareAccess:async()=>{if(revoked)throw new Denied('revoked',403);return {owner:'owner',user:{id:actor},lead}}},
+      './register-share-access':{registerShareAccess:async()=>{if(revoked)throw new Denied('revoked',403);return {audience,owner:'owner',user:{id:actor},lead}}},
       './guest-leads':{readLeadPage:async()=>lead},
       './register-paperwork':policy,'./db':{getDb:()=>({query:async(sql,params)=>({rows:params[1]==='recipient'?[{document_id:'uploaded'}]:[]})})},
       './account-documents':{listAccountDocuments:async()=>documents,getAccountDocumentUploadReference:async()=>({uploadId:'fixture',fileName:'private-original.txt'})},
@@ -245,6 +245,14 @@ test('document list and direct download enforce the saved selection and uploader
     assert.equal(await download.text(),'document');
     assert.equal((await open('later')).status,404);
     actor='another';assert.equal((await open('uploaded')).status,404);
+    if (audience==='Financier') {
+      lead.details.roleActions=['viewDocuments'];
+      assert.equal((await open('later')).status,404);
+      delete lead.details.documentIds;
+      assert.equal((await open('later')).status,200);
+      lead.details.documentIds=[];
+      assert.equal((await open('later')).status,404);
+    }
     revoked=true;assert.equal((await open('selected')).status,403);
   }
 });
@@ -1015,6 +1023,10 @@ test('finance cards keep individual balances, facility balances and status-only 
   assert.equal(Object.fromEntries(dated.facts)['Serial / VIN'],'2026-11-02');
   const group={...row,'Finance type':'Shared facility','Outstanding balance excl. VAT':'Shared facility'};
   assert.equal(financeCardDetails(group).position,'Shared facility');
+  const assetBalance=financeCardDetails({...row,'Outstanding balance excl. VAT':'334474.89'});
+  assert.match(assetBalance.position,/R 334 474\.89/);
+  assert.equal(assetBalance.status,'Financed');
+  assert.equal(assetBalance.classification,'Farm Bank');
   const visible=financeCardDetails(group,[{name:'Fleet',balance:400,date:'2026-11-01'}]);
   assert.match(visible.position,/Shared facility balance.*400/);
   assert.match(visible.expandedSummary,/Financed · Shared facility balance.*400/);

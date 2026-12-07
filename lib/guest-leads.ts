@@ -18,7 +18,7 @@ export type LeadDetails={hasOpeningMessage?:boolean;audience?:Audience;registerN
 // Recheck the original disclosure before forwarding cached finance figures or photos.
 export function financeExportVersion(details:LeadDetails, photos:string[]) {
   return createHash('sha256').update(JSON.stringify([details.includeFinanceFigures!==false,
-    details.includeGroupFigures===true,photos])).digest('hex');
+    details.includeGroupFigures===true,details.documentIds ?? (details.roleActions?.includes('viewDocuments') ? 'all' : []),photos])).digest('hex');
 }
 
 export type LeadReport={id:string;label:string};
@@ -32,7 +32,7 @@ export function validateLeadDetails(input:Record<string,unknown>):LeadDetails{
  if(audience==='Financier' && input.includeFinanceFigures===false && roleActions.includes('balance'))
    throw Error('Enable finance figures to record a balance or quote.');
  const registerName=typeof input.registerName==='string' ? input.registerName.trim().slice(0,200) : '';
- const selectedDocuments = (audience==='Licence renewal partner' || audience==='Accountant') && input.documentIds!==undefined
+ const selectedDocuments = (audience==='Licence renewal partner' || audience==='Accountant' || audience==='Financier') && input.documentIds!==undefined
    ? {documentIds:parseLicenceDocumentIds(input.documentIds)} : {};
  const details={...selectedDocuments,...(input.hasOpeningMessage===true ? {hasOpeningMessage:true} : {}),...(audience?{audience,...(registerName ? {registerName} : {}),roleActions,...(audience==='Financier' ? {includeFinanceFigures:input.includeFinanceFigures===true || roleActions.includes('balance')} : {}),includeGroupFigures:input.includeGroupFigures===true,downloadReports:input.downloadReports===true}:{}),...(ownerApproval?{accessMode:input.accessMode as 'owner-approval'|'signed-in'}:{}),recipientName:businessText(input.recipientName),recipientEmail:businessText(input.recipientEmail)?businessEmail(input.recipientEmail):'',recipientWhatsApp:businessText(input.recipientWhatsApp).replace(/[\s()-]/g,''),allowSubmissions:input.allowSubmissions===true,request:String(input.request||'').trim(),replyName:businessText(input.replyName),replyEmail:businessEmail(input.replyEmail),replyPhone:businessText(input.replyPhone),allowReply:input.allowReply===true};
  if(!details.request||details.request.length>3000||!details.replyName||details.replyName.length>150||details.recipientName.length>200||details.replyPhone.length>40)throw new Error('Enter your request, name and valid contact details.');

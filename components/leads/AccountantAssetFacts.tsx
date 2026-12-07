@@ -12,7 +12,7 @@ const topicFor:Record<string,FactEditor['accountingTopic']> = {
   'Disposal date':'Disposal details','Disposal proceeds':'Disposal details','Disposal reference':'Disposal details',
 };
 
-function DisclosureHeading({label, icon, pulse = false}: {label: string; icon: string; pulse?: boolean}) {
+export function DisclosureHeading({label, icon, pulse = false}: {label: string; icon: string; pulse?: boolean}) {
   return <summary className={styles.disclosureHeading}>
     <span className={owner.detailLabel}><AssetDetailIcon kind={icon}/>{label}</span>
     <span className={pulse ? styles.pulseIndicator : styles.indicator} aria-hidden="true"><i className={styles.chevron}/></span>
