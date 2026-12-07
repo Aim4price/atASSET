@@ -178,8 +178,17 @@ export default function AssetPaperworkFields(props: Props) {
 
 type TextFieldKey = Exclude<keyof AssetStatusDraft, 'financeStatus' | 'insuranceStatus' | 'licenseStatus' | 'licenseStatusConfirmed' | 'financeType'>;
 type FieldOptions = { kind?: 'amount' | 'percent' | 'months' | 'registration'; placeholder?: string };
-type BoardTopic = FinanceSection | InsuranceSection | AccountingSection | LicenceSection;
-type PaperworkGroup = { licenceTopic?: LicenceSection; accountingTopic?: AccountingSection; insuranceTopic?: InsuranceSection; topic?: FinanceSection; title: string; fields: ReactNode; requiresFacility?: boolean };
+const sharedFinanceSections = {
+  'Agreement details': {icon:'briefcase',fields:['financierName','financeReferenceNumber'],prompt:'Add the financier and agreement reference'},
+  'Payment terms': {icon:'clock',fields:['paymentFrequency','financeTermMonths','agreementEnd'],prompt:'Review the payment terms'},
+  Security: {icon:'key',fields:['pledged','securityPurpose'],prompt:'Confirm what the asset secures'},
+  Balance: {icon:'finance',fields:['financeCurrentOutstandingExVat','balanceDate'],prompt:'Record a dated outstanding balance'},
+  'Settlement quote': {icon:'receipt',fields:['quote','quoteExpiry'],prompt:'Record a quote and its expiry date'},
+  Notes: {icon:'receipt',fields:['financeNote'],prompt:'Add a finance note'},
+} as const;
+type SharedFinanceTopic = keyof typeof sharedFinanceSections;
+type BoardTopic = SharedFinanceTopic | FinanceSection | InsuranceSection | AccountingSection | LicenceSection;
+type PaperworkGroup = { sharedFinanceTopic?:SharedFinanceTopic; licenceTopic?: LicenceSection; accountingTopic?: AccountingSection; insuranceTopic?: InsuranceSection; topic?: FinanceSection; title: string; fields: ReactNode; requiresFacility?: boolean };
 
 function isSecurityField(key: string) {
   return key === 'pledged' || key === 'facility' || key === 'released' || key.startsWith('security');
@@ -224,7 +233,8 @@ function PaperworkEditor(props: EditorProps) {
   const insuranceBoard = section === 'insurance' ? form?.insuranceOverview : undefined;
   const accountingBoard = section === 'accounting' ? ('form' in props ? props.form : props).accountingOverview : undefined;
   const licenceBoard = section === 'license' ? ('form' in props ? props.form : props).licenceOverview : undefined;
-  const hasBoard = Boolean(board || insuranceBoard || accountingBoard || licenceBoard);
+  const financeSections = partner && !partner.field && ['agreement','balance'].includes(partner.action);
+  const hasBoard = Boolean(financeSections || board || insuranceBoard || accountingBoard || licenceBoard);
   const accountingFlow = 'accountingFlow' in props ? props.accountingFlow : undefined;
   const [chooseTreatment,setChooseTreatment] = useState(false);
   const [discardDestination,setDiscardDestination] = useState<(()=>void) | null>(null);
@@ -442,6 +452,10 @@ function PaperworkEditor(props: EditorProps) {
         return node ? [{key, node}] : [];
       });
       if (fields.length) groups.push({
+        sharedFinanceTopic: partner ? ({
+          Agreement:'Agreement details', Acquisition:'Agreement details', 'Agreement terms':'Payment terms', Repayments:'Payment terms',
+          Security:'Security', Balance:'Balance', 'Settlement quote':'Settlement quote', 'Finance notes':'Notes',
+        } as Record<string,SharedFinanceTopic>)[title] : undefined,
         topic: board ? (title === 'Agreement terms' || title === 'Repayments' ? 'Payment terms' : title as FinanceSection) : undefined,
         title, fields: fields.map(({key,node}) => <Fragment key={key}>{node}</Fragment>),
         requiresFacility: fields.some(({key}) => key === 'groupAssets'),
@@ -654,7 +668,7 @@ function PaperworkEditor(props: EditorProps) {
     </label>});
   }
 
-  if (documentControls?.[section] && (!accounting || accountingBoard || (!accounting.field && groups.length>0)) && (!partner || (groups.length>0 && !partner.field && partner.action!=='settle'))) {
+  if (documentControls?.[section] && (!accounting || accountingBoard || (!accounting.field && groups.length>0)) && !partner) {
     groups.push({topic:'Documents',licenceTopic:'Documents',insuranceTopic:'Documents',accountingTopic:'Documents',title:section === 'accounting' || section === 'finance' || insuranceBoard || licenceBoard ? 'Documents' : 'Choose files', fields:<div className={ui.wide}>{documentControls[section]}</div>});
   }
 
@@ -704,12 +718,22 @@ function PaperworkEditor(props: EditorProps) {
     else setOpenTopic(entryTopic);
   },[accountingFlow,enteredFlow,record.loaded,entryTopic]);
 
+  const sharedTopics=Array.from(new Set(groups.flatMap(group=>group.sharedFinanceTopic ? [group.sharedFinanceTopic] : [])));
+  const firstFinanceTopic=sharedTopics[0];
+  const [enteredFinance,setEnteredFinance]=useState(false);
+  useEffect(()=>{
+    if (financeSections && record.loaded && !enteredFinance && firstFinanceTopic) {
+      setOpenTopic(firstFinanceTopic);
+      setEnteredFinance(true);
+    }
+  },[financeSections,record.loaded,enteredFinance,firstFinanceTopic]);
+  if (financeSections && openTopic) groups=groups.filter(group=>group.sharedFinanceTopic===openTopic);
   const documentsGroupData = groups.find(item=>item.title==='Documents');
   if (accountingBoard) groups = groups.filter(group=>group.accountingTopic===openTopic);
   const atOverview = hasBoard && !openTopic;
   function returnToOverview() {
     setAddingGroupLimit(false);
-    if (accountingFlow?.length===1) { finish(); return; }
+    if ((financeSections && sharedTopics.length<=1) || accountingFlow?.length===1) { finish(); return; }
     setChooseTreatment(false);
     setStatusSelection(undefined);
     setOpenTopic(undefined);
@@ -843,7 +867,7 @@ function PaperworkEditor(props: EditorProps) {
   const navigation = (
     <div className={styles.assetUpdateFooterActions}>
       {ownerContext?.retryAssetSave && <button type="button" className={styles.secondaryButton} onClick={ownerContext.retryAssetSave}>Retry save</button>}
-      {accountingFlow && openTopic && accountingTopics.length>1 && <button type="button" className={styles.secondaryButton}
+      {openTopic && ((financeSections && sharedTopics.length>1) || (accountingFlow && accountingTopics.length>1)) && <button type="button" className={styles.secondaryButton}
         disabled={sectionBlocked} onClick={exitSection}>Back to sections</button>}
       {((!hasBoard && exitRef) || (hasBoard && loading)) && <button type="button" className={styles.secondaryButton} disabled={busy || ownerContext?.assetSavePending} onClick={exitSection}>Exit</button>}
       {!hasBoard && !sharedEditor && onReturn && <button type="button" className={styles.secondaryButton} disabled={busy} onClick={()=>void navigate(onReturn)}>Back to paperwork</button>}
@@ -954,6 +978,14 @@ function PaperworkEditor(props: EditorProps) {
         {loading ? record.error
           ? <button type="button" className={styles.secondaryButton} onClick={record.retry}>Retry</button>
           : <p role="status"><span aria-hidden="true" className={ui.spinner} />Loading paperwork…</p>
+          : financeSections && atOverview && sharedTopics.length>0 ? <PaperworkSectionOverview kind="Finance" busy={sectionBlocked} lastSection={lastTopic.current}
+              onOpen={topic=>{lastTopic.current=topic;setOpenTopic(topic);}}
+              tiles={sharedTopics.map(title=>{
+                const {icon,fields,prompt}=sharedFinanceSections[title];
+                const recorded=fields.filter(key=>granted.includes(key)).map(key=>record.saved[key]).filter(Boolean);
+                const state=recorded.length ? 'complete' : title==='Notes' || title==='Settlement quote' ? 'optional' : 'deferred';
+                return {title,icon,state,caption:recorded.join(' · ') || prompt};
+              })}/>
           : licenceBoard && atOverview ? <PaperworkSectionOverview kind="Licence" busy={sectionBlocked} onOpen={openBoardTopic} lastSection={lastTopic.current}
             tiles={licenceTopics.map(topic=>licenceTile(topic,licenceStatus,licenceRecorded,licenceAnswers,licenceBoard))}/>
           : accountingBoard && atOverview ? <PaperworkSectionOverview kind="Accounting" busy={sectionBlocked} onOpen={openBoardTopic} lastSection={lastTopic.current}

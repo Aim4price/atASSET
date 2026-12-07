@@ -73,7 +73,7 @@ export async function PATCH(request: NextRequest) {
         if (finance && (typeof body.includeFinanceFigures!=='boolean' || typeof body.includeGroupFigures!=='boolean' || (roleActions.includes('balance') && !body.includeFinanceFigures)))
             return NextResponse.json({error:'Choose valid finance permissions.'},{status:400});
         const documentIds = body.documentIds===undefined ? undefined : parseLicenceDocumentIds(body.documentIds);
-        if (documentIds && (!editsSpecialist || finance)) return NextResponse.json({error:'Choose a licence share.'},{status:400});
+        if (documentIds && !editsSpecialist) return NextResponse.json({error:'Choose a specialist share.'},{status:400});
         const validSelection = Array.isArray(body.roleActions)
             && new Set(body.roleActions).size === body.roleActions.length
             && body.roleActions.every(action => (audience==='Licence renewal partner' && action==='updateAsset') || roleActions.includes(action));
@@ -92,7 +92,7 @@ export async function PATCH(request: NextRequest) {
         await ensureGuestLeadSchema();
         if (documentIds?.length) {
             const share = await getDb().query("SELECT asset_ids FROM asset_share_links WHERE token=$1 AND user_id=$2 AND revoked_at IS NULL AND lead_details->>'audience'=$3",[token,session.user.id,audience]);
-            if (!share.rows.length) return NextResponse.json({error:'This licence share is unavailable.'},{status:409});
+            if (!share.rows.length) return NextResponse.json({error:'This specialist share is unavailable.'},{status:409});
             const {validateLicenceDocumentSelection}=await import('../../../../lib/register-share-documents');
             await validateLicenceDocumentSelection(session.user.id,share.rows[0].asset_ids,documentIds,undefined,audience);
         }

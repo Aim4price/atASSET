@@ -97,7 +97,7 @@ export async function prepareAssetShare({resolved, params, searchParams, inline 
     ? await (await import('../../../lib/shared-register-groups')).sharedRegisterGroups(lead.ownerId,ids,Boolean(share.umbrellaName)) : {};
   if (audience && specialist) {
     const scopedIds=visible.map(asset=>asset.assetId!);
-    const report=await buildAudienceReport(lead.ownerId,scopedIds,audience,new Date().toLocaleDateString('en-CA',{timeZone:'Africa/Johannesburg'}),{...details,includeCardDetails:audience==='Accountant',token:params.token,actorId:user?.id,sharedValues:visible});
+    const report=await buildAudienceReport(lead.ownerId,scopedIds,audience,new Date().toLocaleDateString('en-CA',{timeZone:'Africa/Johannesburg'}),{...details,includeCardDetails:audience==='Accountant' || audience==='Financier',token:params.token,actorId:user?.id,sharedValues:visible});
     const result = entry(<SharedAudienceRegister financeExportVersions={audience==='Financier' && details && canDownload
       ? Object.fromEntries(visible.map(asset=>[asset.assetId!,financeExportVersion(details,asset.photoUrls)])) : undefined} groups={groups} report={report} fieldRules={visible.map(asset=>asset.fieldRules)} readOnly={access==='read-only'}
       businessName={businessName} umbrellaName={share.umbrellaName} messages={messages} ids={scopedIds} token={params.token} canDownload={canDownload} photos={visible.map(asset=>asset.photoUrls)} readOwner={!embedded && user && access!=='owner'?lead.ownerId:undefined} actions={details?.roleActions || []} showFiles={Boolean(details?.roleActions?.includes('viewDocuments') || details?.documentIds?.length || report.documents?.length)}/>);

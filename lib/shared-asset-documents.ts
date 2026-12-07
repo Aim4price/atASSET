@@ -24,8 +24,8 @@ export async function sharedAssetDocuments(request:NextRequest,target:Contributi
   const scope=roleScope && 'token' in target ? {ownerId:roleScope.owner,user:roleScope.user,token:target.token,assetId:target.assetId,lock:roleScope.lock} : await contributionScope(target,request.method === 'GET' ? 'updateDetails' : 'addDocuments');
   if(request.method==='GET') {
    const own=roleScope ? (await getDb().query('SELECT document_id FROM asset_share_uploaded_documents WHERE token=$1 AND actor_id=$2 AND asset_id=$3',[scope.token,scope.user.id,scope.assetId])).rows.map(row=>String(row.document_id)) : [];
-   const permitted=new Set([...(roleLead?.details?.documentIds || []),...own]);
-   const allFinance=roleScope?.audience==='Financier' && roleScope.lead.details?.roleActions?.includes('viewDocuments');
+   const permitted=new Set([...(roleScope?.lead.details?.documentIds || []),...own]);
+   const allFinance=roleScope?.audience==='Financier' && roleScope.lead.details?.documentIds===undefined && roleScope.lead.details?.roleActions?.includes('viewDocuments');
    const documents=(await listAccountDocuments(scope.ownerId,{assetId:scope.assetId})).filter(d=>role ? (allFinance || permitted.has(d.id)) && documentForAudience(role,d.category,d.documentType) : d.documentType!=='invoice-proof-of-purchase');
    const embedded=role ? (await (await import('./register-share-documents')).embeddedShareDocuments(scope.ownerId,[scope.assetId],role)).filter(d=>allFinance || permitted.has(d.id)) : [];
    const id=request.nextUrl.searchParams.get('id');
@@ -43,7 +43,7 @@ export async function sharedAssetDocuments(request:NextRequest,target:Contributi
    if(resolved.status!=='ready')throw new ExternalLeadAccessError('Document unavailable.',503);
    if(roleScope && 'token' in target) {
      const current=await registerShareAccess(target.token,target.assetId,'files');
-     if(!(current.audience==='Financier' && current.lead.details?.roleActions?.includes('viewDocuments')) && !own.includes(id) && !current.lead.details?.documentIds?.includes(id))throw new ExternalLeadAccessError('Document unavailable.',404);
+     if(!(current.audience==='Financier' && current.lead.details?.documentIds===undefined && current.lead.details?.roleActions?.includes('viewDocuments')) && !own.includes(id) && !current.lead.details?.documentIds?.includes(id))throw new ExternalLeadAccessError('Document unavailable.',404);
    }
    // A role share exposes the selected title. The vault's original filename is private metadata.
    const extension = /\.(pdf|docx?|xlsx?|txt|csv|jpe?g|png|webp)$/i.exec(reference.fileName)?.[0] || '';

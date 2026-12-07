@@ -56,15 +56,17 @@ export default function SpecialistPermissionPicker({ audience, actions, onAction
         {...balance,onChange:checked=>{if (checked) onFinanceFiguresChange?.(true);balance.onChange(checked);}},
         actionChoice('settle')],
         disclosure:{label:'Include shared facility balances',checked:!!includeGroupFigures,onChange:checked=>onGroupFiguresChange?.(checked)}},
-      {title:'Documents and photos',choices:[actionChoice('viewDocuments'),actionChoice('upload'),
+      {title:'Documents and photos',choices:[...(actions.includes('viewDocuments') ? [{...actionChoice('viewDocuments'),label:'Share all finance documents (existing link)'}] : []),actionChoice('upload'),
         {label:'Show asset photos',checked:!!includePhotos,onChange:checked=>onPhotosChange?.(checked)},actionChoice('addPhotos')]},
       {title:'History and reports',choices:[history,download]},
     ];
     return <><p>Finance partners can see the asset values and available replacement prices. Choose what else to share below.</p>
       <SharePermissionGrid groups={groups} onSelectAll={checked=>{
-      onActionsChange(checked ? actionKeys : []);onFinanceFiguresChange?.(checked);
+      onActionsChange(checked ? actionKeys.filter(key=>key!=='viewDocuments' || actions.includes(key)) : []);onFinanceFiguresChange?.(checked);
       onDownloadReportsChange(checked);onPhotosChange?.(checked);
-    }}/></>;
+    }}/>
+      {!actions.includes('viewDocuments') && licenceDocuments && <LicenceDocumentSelection {...licenceDocuments} audience="Financier"/>}
+    </>;
   }
   const groups: SharePermissionGroup[] = [
     {title: section.details, choices: detailKeys.map(actionChoice)},

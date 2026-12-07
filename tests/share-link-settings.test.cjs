@@ -15,6 +15,7 @@ test('owner can edit a live link in place, preserving recipient and non-editable
   await pg.query('INSERT INTO asset_share_links(token,user_id,revoked_at,history_deleted_at,lead_details) VALUES($1,$2,now(),NULL,$3),($4,$2,NULL,now(),$3)',[revoked,'owner',details,deleted]);
   const assetId='ba9d0000-0000-4000-8000-000000000001',disc='ba9d0000-0000-4000-8000-000000000002';
   const invoice='ba9d0000-0000-4000-8000-000000000003';
+  const agreement='ba9d0000-0000-4000-8000-000000000004';
   let session={user:{id:'owner'}};
   const route=load('app/api/asset-share-links/history/route.ts',{
    'next/server':require('next/server'),
@@ -24,7 +25,7 @@ test('owner can edit a live link in place, preserving recipient and non-editable
    '../../../../lib/db':{getDb:()=>pg},
    '../../../../lib/register-share-documents':{validateLicenceDocumentSelection:async(owner,assets,documents,_loaded,audience)=>{
      assert.equal(owner,'owner');assert.deepEqual(assets,[assetId]);
-     if(documents.some(id=>id!==(audience==='Accountant' ? invoice : disc))) throw Error('Choose a licence document.');
+     if(documents.some(id=>id!==(audience==='Financier' ? agreement : audience==='Accountant' ? invoice : disc))) throw Error('Choose a licence document.');
    }},
    '../../../../lib/asset-share-snapshot':{parseShareAssetIds:()=>[]},
    '../../../../lib/business-network-api':{businessBody:r=>r.json(),requireBusinessOrigin:r=>{if(r.headers.get('origin')!=='https://aim4price.test')throw Error('origin');}},
@@ -56,7 +57,7 @@ test('owner can edit a live link in place, preserving recipient and non-editable
   assert.equal((await response.json()).permissions.addCosts,true);
   const licence='l'.repeat(43);
   const finance='f'.repeat(43);
-  await pg.query('INSERT INTO asset_share_links(token,user_id,lead_details) VALUES($1,$2,$3)',[finance,'owner',{...details,audience:'Financier',roleActions:['agreement']}]);
+  await pg.query('INSERT INTO asset_share_links(token,user_id,asset_ids,lead_details) VALUES($1,$2,$3,$4)',[finance,'owner',[assetId],{...details,audience:'Financier',roleActions:['agreement']}]);
   const financeSettings={token:finance,audience:'Financier',roleActions:['agreement','addPhotos','viewDocuments'],includePhotos:true,
     includeFinanceFigures:false,includeGroupFigures:true,downloadReports:true};
   assert.equal((await call(financeSettings)).status,200);
@@ -67,6 +68,11 @@ test('owner can edit a live link in place, preserving recipient and non-editable
   assert.deepEqual(new Set(financeRow.lead_details.roleActions),new Set(financeSettings.roleActions));
   assert.equal((await call({...financeSettings,roleActions:['balance']})).status,400);
   assert.equal((await call({...financeSettings,token})).status,409);
+  const selectedFinance={...financeSettings,roleActions:['upload'],documentIds:[agreement]};
+  assert.equal((await call(selectedFinance)).status,200);
+  assert.equal((await call({...selectedFinance,documentIds:[disc]})).status,400);
+  assert.deepEqual((await pg.query('SELECT lead_details FROM asset_share_links WHERE token=$1',[finance])).rows[0].lead_details.documentIds,[agreement]);
+  assert.equal((await call({...selectedFinance,documentIds:[]})).status,200);
   const accounting='k'.repeat(43);
   await pg.query('INSERT INTO asset_share_links(token,user_id,asset_ids,lead_details) VALUES($1,$2,$3,$4)',[accounting,'owner',[assetId],{...details,audience:'Accountant',roleActions:['books']}]);
   const accountingSettings={token:accounting,audience:'Accountant',roleActions:['books'],downloadReports:false,includePhotos:false,documentIds:[invoice]};

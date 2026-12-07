@@ -48,7 +48,7 @@ export default function LeadAssetDetails({
   onOpenPhoto,
   details,
   financeDetails,
-  positionDetails,
+  detailsLabel,
   accountingLayout=false, photoDetailsLabel="Finance details",
   children,
 }: {
@@ -64,7 +64,7 @@ export default function LeadAssetDetails({
   onOpenPhoto: (index: number) => void;
   details: ReactNode;
   financeDetails?: ReactNode;
-  positionDetails?: ReactNode;
+  detailsLabel?: string;
   accountingLayout?: boolean; photoDetailsLabel?: string;
   children?: ReactNode;
 }) {
@@ -181,24 +181,15 @@ export default function LeadAssetDetails({
       </div>
 
   );
-  if (positionDetails) return <div id={id} className={financeLayout.container}>
-    <div className={financeLayout.financeGrid}>
-      <div className={financeLayout.photo} data-finance-photo>{gallery}</div>
-      <section aria-label="Asset details" className={financeLayout.identity}>{details}</section>
-      <section aria-label="Finance details" className={financeLayout.agreement}>{financeDetails}</section>
-      <section aria-label="Balance, terms and security" className={financeLayout.position}>{positionDetails}</section>
-    </div>
-    <div className={financeLayout.footer}>{children}</div>
-  </div>;
   if (financeDetails) return <div id={id} className={financeLayout.container}>
-    <div className={financeLayout.grid} data-accounting-layout={accountingLayout || undefined}>
+    <div className={financeLayout.grid} data-accounting-layout={accountingLayout || undefined} data-finance-layout={detailsLabel==="Finance details" || undefined}>
       <div className={financeLayout.column}>
         <div className={financeLayout.photo} data-finance-photo>
           {photo || ownerEmptyPhoto ? gallery : <div className={financeLayout.emptyPhoto}>{familyLabel}</div>}
         </div>
         <section aria-label={photoDetailsLabel}>{financeDetails}</section>
       </div>
-      <section aria-label={accountingLayout ? "Accounting details" : "Asset details"} className={financeLayout.column}>
+      <section aria-label={detailsLabel ?? (accountingLayout ? "Accounting details" : "Asset details")} className={financeLayout.column}>
         {details}
         {children}
       </section>

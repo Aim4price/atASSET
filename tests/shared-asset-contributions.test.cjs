@@ -93,7 +93,7 @@ test('licence photo upload appends once, grants only photos, and rechecks revoke
  } finally {await x.pg.close();}
 });
 
-for(const audience of ['Accountant','Licence renewal partner']) test(audience+' recipients can reopen and delete their own live photo uploads',async()=>{
+for(const audience of ['Accountant','Licence renewal partner','Financier']) test(audience+' recipients can reopen and delete their own live photo uploads',async()=>{
  const x=await setup();
  const prefix='/api/asset-register/uploads/';
  const mine=randomUUID(),bucket='bkt-'+randomUUID(),other=randomUUID(),differentShare=randomUUID(),removed=randomUUID();

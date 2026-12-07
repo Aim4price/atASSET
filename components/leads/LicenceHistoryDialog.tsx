@@ -1,12 +1,12 @@
 'use client';
 import {useId, useState} from 'react';
-import {licenceHistoryEntries, licenceHistoryFilters, accountingHistoryFilters, type PaperworkRevision} from '../../lib/licence-history';
+import {licenceHistoryEntries, licenceHistoryFilters, accountingHistoryFilters, financeHistoryFilters, type PaperworkRevision} from '../../lib/licence-history';
 import {downloadCanonicalReportPdf} from '../../lib/report-open';
 import LeadActionDialog from './LeadActionDialog';
 import styles from '../asset-register/AssetHistoryDialog.module.css';
 
 export default function LicenceHistoryDialog({accounting=false,title, subtitle, endpoint, history, loading, error, canDownload, onClose}: {
-  accounting?:boolean; title:string; subtitle?:string; endpoint:string; history:PaperworkRevision[]; loading:boolean;
+  accounting?:boolean|'finance'; title:string; subtitle?:string; endpoint:string; history:PaperworkRevision[]; loading:boolean;
   error:string; canDownload:boolean; onClose:()=>void;
 }) {
   const [search,setSearch] = useState('');
@@ -15,7 +15,7 @@ export default function LicenceHistoryDialog({accounting=false,title, subtitle, 
   const [downloadError,setDownloadError] = useState('');
   const groupId = useId();
   const entries = licenceHistoryEntries(history,category,search,accounting);
-  const kind=accounting ? 'Accounting' : 'Licence';
+  const kind=accounting==='finance' ? 'Finance' : accounting ? 'Accounting' : 'Licence';
   async function download() {
     setDownloading(true);
     setDownloadError('');
@@ -40,7 +40,7 @@ export default function LicenceHistoryDialog({accounting=false,title, subtitle, 
         <input type="search" aria-label={'Search '+kind.toLowerCase()+' history'} placeholder="Search history…" value={search} onChange={e=>setSearch(e.target.value)}/>
       </label>
       <div className={styles.filters} role="group" aria-label={kind+' history category'}>
-        {(accounting ? accountingHistoryFilters : licenceHistoryFilters).map(filter=><button type="button" key={filter} aria-pressed={category===filter} onClick={()=>setCategory(filter)}>{filter}</button>)}
+        {(accounting==='finance' ? financeHistoryFilters : accounting ? accountingHistoryFilters : licenceHistoryFilters).map(filter=><button type="button" key={filter} aria-pressed={category===filter} onClick={()=>setCategory(filter)}>{filter}</button>)}
       </div>
     </div>
     {(error || downloadError) && <p role="alert">{error || downloadError}</p>}

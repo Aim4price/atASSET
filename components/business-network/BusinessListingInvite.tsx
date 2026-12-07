@@ -107,7 +107,7 @@ function BusinessListingInviteForm({ audience, onBackToRecipients, internalRecip
         form.set('includePhotos', String(selection.includePhotos));
         if (selection.umbrellaId) form.set('umbrellaId', selection.umbrellaId);
         if (internalRecipient) form.set('internalRecipientId',internalRecipient.id);
-        form.set('details', JSON.stringify({ accessMode: 'signed-in', recipientName: '', recipientEmail: '', hasOpeningMessage: Boolean(message.trim()), request: message.trim() || 'Please open the shared assets.', replyPhone: '', allowReply: Boolean(audience), ...(audience ? {audience,registerName,downloadReports,roleActions,includeGroupFigures,includeFinanceFigures,...((audience==='Licence renewal partner' || audience==='Accountant') ? {documentIds} : {})} : {}), permissions }));
+        form.set('details', JSON.stringify({ accessMode: 'signed-in', recipientName: '', recipientEmail: '', hasOpeningMessage: Boolean(message.trim()), request: message.trim() || 'Please open the shared assets.', replyPhone: '', allowReply: Boolean(audience), ...(audience ? {audience,registerName,downloadReports,roleActions,includeGroupFigures,includeFinanceFigures,...((audience==='Licence renewal partner' || audience==='Accountant' || audience==='Financier') ? {documentIds} : {})} : {}), permissions }));
         form.set('password', protectLink ? password : '');
         response = await fetch('/api/asset-share-links/leads', { method: 'POST', body: form });
       }
@@ -126,7 +126,7 @@ function BusinessListingInviteForm({ audience, onBackToRecipients, internalRecip
     setRoleActions(roleActions.filter(action=>action==='viewDocuments'));
     setDownloadReports(false);
     setAccepted(false);
-    if (specialist!=='Licence renewal partner' && specialist!=='Accountant') setStep(internalRecipient?'message':'password');
+    if (specialist!=='Licence renewal partner' && specialist!=='Accountant' && specialist!=='Financier') setStep(internalRecipient?'message':'password');
   }
   if (internalRecipient && link && selection) {
     const count = new Set(selection.assetIds.map(id => id.toLowerCase())).size;

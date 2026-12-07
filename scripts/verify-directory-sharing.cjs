@@ -16,7 +16,7 @@ async function check(browser, url) {
   const page=await browser.newPage(); const errors=[]; const requests=[];
   const roleActions = {
     Dealer: ['upload'], Accountant: ['accountingDetails','depreciation','bookFigures','disposal','upload','addPhotos','history'],
-    Financier: ['confirmStatus','agreement','balance','settle','assetIdentity','serialNumber','viewDocuments','upload','addPhotos','history'], Insurer: ['cover','upload','history'],
+    Financier: ['confirmStatus','agreement','balance','settle','assetIdentity','serialNumber','upload','addPhotos','history'], Insurer: ['cover','upload','history'],
     'Licence renewal partner': ['assetIdentity','yearModel','licence','upload','history','serialNumber','addPhotos'],
   };
   let expectedAudience, expectedScope;page.on('pageerror',e=>errors.push(e.message));
@@ -52,7 +52,7 @@ async function check(browser, url) {
         if (expectedScope === 'register') assert.ok(details.registerName?.trim(), 'Register shares carry their display name');
         else assert.equal(details.registerName, undefined);
         assert.deepEqual(details.roleActions.sort(), [...roleActions[expectedAudience]].sort());
-        if (['Accountant','Licence renewal partner'].includes(expectedAudience)) assert.deepEqual(details.documentIds,[]);
+        if (['Accountant','Licence renewal partner','Financier'].includes(expectedAudience)) assert.deepEqual(details.documentIds,[]);
         else assert.equal(Object.hasOwn(details,'documentIds'),false);
         assert.equal(details.downloadReports, true);
         assert.equal(details.permissions.serialNumber, expectedAudience === 'Dealer');

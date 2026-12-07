@@ -45,7 +45,7 @@ export default function ShareLinkSettings({ token, subject, initialPermissions, 
       const response = await fetch('/api/asset-share-links/history', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token, ...(specialist ? {roleActions,downloadReports,includePhotos,audience:specialist.audience,...(specialist.audience==='Financier' ? {includeFinanceFigures,includeGroupFigures} : documentsChanged ? {documentIds} : {})} : {permissions}), ...passwordUpdate }),
+        body: JSON.stringify({ token, ...(specialist ? {roleActions,downloadReports,includePhotos,audience:specialist.audience,...(specialist.audience==='Financier' ? {includeFinanceFigures,includeGroupFigures} : {}),...(documentsChanged || (specialist.roleActions.includes('viewDocuments') && !roleActions.includes('viewDocuments')) ? {documentIds} : {})} : {permissions}), ...passwordUpdate }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Unable to update access. Please try again.');
