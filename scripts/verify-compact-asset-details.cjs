@@ -57,6 +57,9 @@ async function checkUpdateMenuText(page, width, choices = '[data-asset-update-se
       range.selectNodeContents(label);
       const rects = [...range.getClientRects()].filter(rect => rect.width > 0);
       const bounds = label.getBoundingClientRect();
+      if (label.matches('[data-asset-paperwork] small')) {
+        return rects.every(rect=>rect.right<=bounds.right+1 && rect.bottom<=bounds.bottom+1);
+      }
       return rects.length === 1 && rects[0].right <= bounds.right + 1;
     };
     return {
@@ -134,7 +137,7 @@ async function checkRegisterActionDialogs(page, width) {
   const paperworkChoices = '[data-asset-paperwork] [data-manage-action]';
   const paperwork = await readActionLayout(page, '[role="dialog"][aria-label="Update asset"]', paperworkChoices);
   assert.deepEqual(paperwork.map(row => row.label), ['Finance', 'Insurance', 'Licence', 'Accounting']);
-  assert.equal(await page.$eval(paperworkChoices + '[data-manage-action="license"] small', node => node.textContent), 'Licensed · CAW 35092');
+  assert.equal(await page.$eval(paperworkChoices + '[data-manage-action="license"] small', node => node.textContent), 'Licensed · CAW 35092 · Add the disc expiry date');
   await checkUpdateMenuText(page, width, paperworkChoices, 2);
   rows.push(...paperwork);
   let referenceType;
@@ -781,12 +784,30 @@ async function click(page, text) {
     async function openPaperwork(section) {
       await page.goto('http://localhost:3036/compact-details-validation?registerId=farm',{waitUntil:'networkidle2',timeout:120000});
       for (const selector of ['#asset-card-1 [data-tooltip="Manage asset"]','[data-manage-action="details"]',
-        '[data-asset-update-section="3"]','[data-asset-paperwork] [data-manage-action="'+section+'"]']) {
+        '[data-asset-update-section="3"]']) {
         await page.waitForSelector(selector,{visible:true});
         await page.$eval(selector,button=>button.click());
       }
+      if (!section) return;
+      const card='[data-asset-paperwork] [data-manage-action="'+section+'"]';
+      await page.waitForSelector(card,{visible:true});
+      await page.$eval(card,button=>button.click());
       await page.waitForSelector('[data-'+(section==='license'?'licence':section)+'-overview]',{visible:true});
     }
+    const initialPolicy = insuranceAnswers;
+    insuranceAnswers = {...initialPolicy,listing:'Individually',scheduledAmount:'700000',vatBasis:'Including VAT'};
+    await openPaperwork();
+    const hub = '[data-asset-paperwork] [data-manage-action]';
+    await page.waitForFunction(selector=>Array.from(document.querySelectorAll(selector)).some(card=>
+      card.textContent.includes('Insured for R 700 000 incl. VAT')),{},hub);
+    await page.waitForFunction(selector=>document.querySelector(selector+'[data-manage-action="finance"]').textContent.includes('Add the statement date'),{},hub);
+    assert.deepEqual(await page.$$eval(hub+' small i',dots=>dots.map(dot=>dot.closest('button').dataset.manageAction)),['license']);
+    await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'no-preference'}]);
+    assert.equal(await page.$eval(hub+' small i',dot=>getComputedStyle(dot).animationIterationCount),'2');
+    await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);
+    assert.equal(await page.$eval(hub+' small i',dot=>getComputedStyle(dot).animationName),'none');
+    await page.emulateMediaFeatures([]);
+    insuranceAnswers = initialPolicy;
     async function checkPaperworkDatePicker(scope) {
       const field=scope+' [data-paperwork-date]';
       const calendar='dialog[data-paperwork-date][open]';
@@ -1216,7 +1237,26 @@ async function click(page, text) {
     await openPaperwork('finance');
     await openSectionTile(page,'Shared facility');
     assert.equal(await (await financeInput('Facility balance')).evaluate(input=>input.value),'9 500');
-    console.log('PASS progressive finance sections and persistence on reopening');
+    // A facility can have newer lender details than the asset's cached copy. Reading or
+    // discarding those details must never trigger the general asset autosave on the way out.
+    facilityFixture.details={financierName:'Group lender',financeReferenceNumber:'Group reference'};
+    await openPaperwork('finance');
+    await openSectionTile(page,'Shared facility');
+    const balanceToDiscard = await financeInput('Facility balance');
+    const beforeDiscard = mutations.length;
+    await balanceToDiscard.click({clickCount:3});
+    await balanceToDiscard.type('12000');
+    await page.click('button[aria-label="Back to paperwork"]');
+    await click(page,'Discard changes');
+    await openSectionTile(page,'Shared facility');
+    assert.equal(await (await financeInput('Facility balance')).evaluate(input=>input.value),'9 500');
+    await page.click('button[aria-label="Back to paperwork"]');
+    await page.waitForSelector('[data-finance-overview]');
+    await page.click('button[aria-label="Back to paperwork"]');
+    await page.waitForSelector('[data-asset-paperwork] [data-manage-action="finance"]');
+    await delay(1500);
+    assert.equal(mutations.length,beforeDiscard,'Discarding a shared facility must not save to the asset or its peers');
+    console.log('PASS progressive finance sections, explicit saves and shared facility discard');
     insuranceAnswers = {insuranceStatus:'Not insured',coverProfile:'tractor',...siteContext(assets[0],'')};
     await openPaperwork('insurance');
     const tileNames=()=>page.$$eval('[data-insurance-section]',els=>els.map(el=>el.dataset.insuranceSection));
@@ -1279,9 +1319,37 @@ async function click(page, text) {
     assert.ok((await tileNames()).includes('Group cover'));
     assert.ok(!(await tileNames()).includes('Sum insured'));
     await openSectionTile(page,'Group cover','insurance');
-    await (await financeInput('Group reference')).type('Fleet A');
-    await page.waitForSelector('fieldset[aria-label="Group limit"]');
+    assert.equal(await page.$('fieldset[aria-label="Group limit"] input[inputmode=decimal]'),null);
+    assert.equal(await (await financeInput('Group reference')).evaluate(el=>el.placeholder),'Optional');
     await returnToOverview(page,'insurance');
+    assert.equal(insuranceAnswers.group || '','');
+    assert.equal(await page.$eval('[data-insurance-section="Group cover"]',el=>el.dataset.state),'complete');
+    await openSectionTile(page,'Group cover','insurance');
+    await click(page,'Add a group limit');
+    await (await financeInput('Group insurance limit')).type('0');
+    await page.click('[data-paperwork-save]');
+    await page.waitForFunction(()=>document.querySelector('[data-asset-paperwork] [role=alert]')?.textContent.includes('group reference'));
+    assert.equal(insuranceAnswers.groupLimit || '','');
+    assert.equal(await (await financeInput('Group reference')).evaluate(el=>el.getAttribute('aria-required')),'true');
+    await (await financeInput('Group reference')).type('Fleet A');
+    await returnToOverview(page,'insurance');
+    assert.equal(insuranceAnswers.groupLimit,'0');
+    await openSectionTile(page,'Policy details','insurance');
+    const savedInsurer = insuranceAnswers.insuranceInsurerName;
+    const writesBeforeClose = mutations.length;
+    await (await financeInput('Insurer name')).type('Unsaved insurer');
+    await page.click('button[aria-label="Back to paperwork"]');
+    await click(page,'Keep editing');
+    assert.equal(await (await financeInput('Insurer name')).evaluate(el=>el.value.endsWith('Unsaved insurer')),true);
+    await page.keyboard.press('Escape');
+    await click(page,'Discard changes');
+    await page.waitForSelector('[data-insurance-overview]',{visible:true});
+    assert.equal(mutations.length,writesBeforeClose,'Leaving a grouped policy edit must not write to any asset');
+    await openSectionTile(page,'Policy details','insurance');
+    assert.equal(await (await financeInput('Insurer name')).evaluate(el=>el.value),savedInsurer || '');
+    await (await financeInput('Insurer name')).type('Saved insurer');
+    await returnToOverview(page,'insurance');
+    assert.ok(insuranceAnswers.insuranceInsurerName.endsWith('Saved insurer'));
     await chooseListing('Individually');
     await openSectionTile(page,'Policy schedule','insurance');
     await page.click('button[aria-label^="Policy sections and covers —"]');

@@ -1,4 +1,5 @@
 'use client';
+import PaperworkDiscardDialog from './PaperworkDiscardDialog';
 import {useId,useRef,useState, type ReactNode} from 'react';
 import type {Answers} from '../lib/register-paperwork';
 import {agriculturalMotor,liabilityOnly} from '../lib/asset-insurance-cover';
@@ -117,6 +118,7 @@ export default function InsuranceCoverTermsField({covers,value,onChange,allowGro
   const [view,setView]=useState<'closed'|'choose'|'edit'>(openOnMount ? (singleCover ? 'edit' : 'choose') : 'closed');
   const [draft,setDraft]=useState<CoverTerm>(()=>terms.find(t=>t.cover===singleCover) || {cover:singleCover});
   const [error,setError]=useState('');
+  const [confirmDiscard,setConfirmDiscard]=useState(false);
   const savingRef=useRef(false);
   const [saving,setSaving]=useState(false);
   function change(key:Exclude<keyof CoverTerm,'cover'>,text:string) {
@@ -131,6 +133,12 @@ export default function InsuranceCoverTermsField({covers,value,onChange,allowGro
     setError('');
   }
   const close=()=>{setView('closed');setError('');if (openOnMount) onExit?.();};
+  function requestClose() {
+    const saved = terms.find(term => term.cover === draft.cover) || {cover:draft.cover};
+    const keys = Object.keys({...saved,...draft}) as (keyof CoverTerm)[];
+    if (coverTermSave && keys.some(key => (draft[key] || '') !== (saved[key] || ''))) setConfirmDiscard(true);
+    else close();
+  }
   async function applyTerms() {
     if (savingRef.current) return;
     try {
@@ -188,7 +196,7 @@ export default function InsuranceCoverTermsField({covers,value,onChange,allowGro
       onSelect={editCover} onClose={close} onBack={close}/>}
     {view==='edit' && createPortal(<LeadActionDialog className={cards.categoryDialog+' '+editor.dialog}
       title={draft.cover+' terms'} assetTitle="Use the terms shown for this cover on your policy schedule."
-      busy={saving} onClose={close} footer={coverTermSave ? <>
+      busy={saving} onClose={requestClose} footer={coverTermSave ? <>
         <button type="submit" form={formId} data-cover-terms-save className={controls.primaryButton} disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>
       </> : <><button type="button" className={controls.secondaryButton} onClick={()=>{setError('');setView(singleCover ? 'closed' : 'choose');}}>Back</button>
         <button type="submit" form={formId} className={controls.primaryButton}>Apply terms</button></>}>
@@ -250,5 +258,6 @@ export default function InsuranceCoverTermsField({covers,value,onChange,allowGro
         {(error || coverTermSave?.error) && <p className={ui.fieldError} role="alert">{error || coverTermSave?.error}</p>}
       </form>
     </LeadActionDialog>,document.body)}
+    {confirmDiscard && <PaperworkDiscardDialog onKeep={()=>setConfirmDiscard(false)} onDiscard={()=>{setConfirmDiscard(false);close();}}/>}
   </div>;
 }
