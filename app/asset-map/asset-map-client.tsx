@@ -1911,7 +1911,7 @@ export default function AssetMapClient() {
                     )}
                     <button type="button" aria-haspopup="dialog" className={cardActions.button} data-tooltip="More" onClick={event => openLocationView("more", event.currentTarget)}>
                       <span className={cardActions.icon} aria-hidden="true">
-                        <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" /></svg>
+                        <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="12" cy="19" r="2" /></svg>
                       </span>
                       <span className={styles.srOnly}>More</span>
                     </button>

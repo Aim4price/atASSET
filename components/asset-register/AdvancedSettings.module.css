@@ -18,10 +18,26 @@
   --action-hover-outline-offset: -2px;
 }
 
+.backFooter,
 .manualValueDialog > footer {
   display: flex;
   justify-content: flex-end;
 }
+
+.backFooter {
+  flex: none;
+  padding-top: 1rem;
+  border-top: 1px solid var(--app-line, #d6e3dc);
+}
+
+/* Location dialogs use the management body inset for their header and choices. */
+:global([role="dialog"]):not(.dialog) > .backFooter {
+  padding-inline: var(--management-padding);
+  padding-bottom: var(--management-padding);
+}
+
+/* Nested location steps provide their own Back action. */
+.body:has([data-location-back]) + .backFooter { display: none; }
 
 /* Leave room inside the scroll area for rounded hover and focus rings. */
 .dialog.dialog.dialog.dialog.dialog .body {
