@@ -1,5 +1,7 @@
 export const AIM4PRICE_ADMIN_EMAIL = "kuyleratasset@gmail.com";
 
+export const MAX_LOGO_UPLOAD_BYTES = 2 * 1024 * 1024;
+
 export const ACCOUNT_STATUS_VALUES = [
   "pending_payment",
   "active",

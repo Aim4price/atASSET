@@ -955,15 +955,32 @@ async function syncPrimaryAssetRegisterLogo(
   userId: string,
   logoUrl: string,
 ): Promise<void> {
-  const normalizedLogoUrl = sanitizeLogoUrl(logoUrl);
-  const primaryRegister = await getOrCreatePrimaryAssetRegister(userId);
+  try {
+    const primaryRegister = await getOrCreatePrimaryAssetRegister(userId);
+    await updateAssetRegisterLogo({
+      userId,
+      registerId: primaryRegister.id,
+      logoUrls: logoUrl ? [logoUrl] : [],
+      showLogosOnRegister: true,
+    });
+  } catch (error) {
+    console.warn("Failed to sync account logo to primary asset register.", error);
+  }
+}
 
-  await updateAssetRegisterLogo({
-    userId,
-    registerId: primaryRegister.id,
-    logoUrls: normalizedLogoUrl ? [normalizedLogoUrl] : [],
-    showLogosOnRegister: true,
-  });
+export async function saveAccountLogo(userId: string, logoUrl: string): Promise<void> {
+  await ensureAccountProfileColumns();
+  const result = await getDb().query<Pick<AccountTypeRow, "account_type" | "account_subtype">>(
+    `insert into account_profiles (user_id, logo_url) values ($1, $2)
+     on conflict (user_id) do update set logo_url = excluded.logo_url, updated_at = now()
+     where account_profiles.logo_url is distinct from excluded.logo_url
+     returning account_type, account_subtype`,
+    [userId, logoUrl],
+  );
+  const row = result.rows[0];
+  if (row && resolveAccountType(row.account_type, row.account_subtype) === "owner") {
+    await syncPrimaryAssetRegisterLogo(userId, logoUrl);
+  }
 }
 
 function mapAccountScanPinRow(row?: AccountScanPinRow): AccountScanPinStatus {
@@ -1339,14 +1356,7 @@ export async function upsertAccountProfile(
   const savedProfile = mapAccountProfileRow(result.rows[0], user);
 
   if (shouldSyncPrimaryLogo) {
-    await syncPrimaryAssetRegisterLogo(user.id, savedProfile.logoUrl).catch(
-      (error) => {
-        console.warn(
-          "Failed to sync account logo to primary asset register.",
-          error,
-        );
-      },
-    );
+    await syncPrimaryAssetRegisterLogo(user.id, savedProfile.logoUrl);
   }
 
   return savedProfile;
