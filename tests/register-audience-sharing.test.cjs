@@ -482,6 +482,13 @@ test('the owner register combines separate paperwork sections, dated books and a
   assert.ok(!queries.length);
   assert.ok(!JSON.stringify(link).includes('Fleet'));
   assert.ok(!link.summary.some(row=>row.Metric==='Current value incl. VAT'));
+  const accountingReport = scope => data.buildAudienceReport('owner',[landId,id],'Accountant','2026-12-01',scope);
+  assert.equal((await accountingReport({token:'shared'})).cardDetails,undefined);
+  const card = await accountingReport({token:'shared',includeCardDetails:true});
+  assert.deepEqual(card.cardDetails[landId],[]);
+  assert.equal(card.cardDetails[id].find(f=>f.icon==='year').value,'2024');
+  assert.equal(card.rows.some(row=>Object.hasOwn(row,'Usage')),false);
+
 });
 
 test('licence questions, summaries, partner eligibility and download rows agree for every status', () => {
@@ -1118,6 +1125,16 @@ test('the shared accounting board returns only granted fields and saves only wit
   for(const roleActions of [[],['upload'],['history'],['addPhotos']]){
     lead.details.roleActions=roleActions;assert.equal((await call()).status,403);
   }
+});
+
+test('accountant card identity includes only applicable owner facts and keeps a zero reading',()=>{
+  const {accountantIdentityFacts}=load('lib/accountant-card.ts');
+  const tractor=accountantIdentityFacts({...item,yearModel:null,hours:0,condition:'good',specsJson:{usageBasis:'reading'}});
+  assert.deepEqual(tractor.map(f=>[f.icon,f.label,f.value]),[
+    ['year','Year model',''],['usage','Usage','0 hours'],['condition','Condition','Good'],['serial','Serial / VIN','L-1'],
+  ]);
+  const stock=accountantIdentityFacts({...item,kind:'stock',specsJson:{stockAssetSubtype:'parts_spares',stockCondition:'used'}});
+  assert.deepEqual(stock,[{icon:'condition',label:'Condition',value:'Used'}]);
 });
 
 test('accounting card uses the applicable dated record and keeps draft VAT separate',()=>{

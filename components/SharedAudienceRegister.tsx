@@ -57,7 +57,7 @@ export default function SharedAudienceRegister({report,ids,token,canDownload,pho
         if(action==='depreciation')return hasDepreciation;
         return action!=='books' || hasBooks || hasDepreciation || Object.hasOwn(row,'Still in use?');
       }) : undefined,
-      accounting:accounting && {row,needsBooks:accounting.needsBooks,classification:accounting.classification,status:accounting.status},
+      accounting:accounting && {row,identity:report.cardDetails?.[ids[index]] ?? [],needsBooks:accounting.needsBooks,classification:accounting.classification,status:accounting.status},
       summary:accounting?.summary ?? finance?.summary ?? summary.filter(Boolean).join(' · '), position:finance?.position,pledge:finance?.pledge,
       expandedSummary:finance?.expandedSummary,balanceAsAt:finance?.balanceAsAt,gap:finance?.gap,value:accounting?.value ?? value,valueLabel:accounting?.valueLabel ?? valueLabel,
       date:accounting?.date || '',

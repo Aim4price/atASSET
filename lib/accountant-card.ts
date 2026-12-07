@@ -1,4 +1,6 @@
-import {savedDetail} from './asset-display-details';
+import {registerAssetFacts, savedDetail} from './asset-display-details';
+import {assetFieldRules} from './asset-field-rules';
+import type {AssetRegisterItem} from './asset-register-db';
 import {bookVatLabel} from './accounting-paperwork';
 import {licenceDisplayDate} from './licence-summary';
 import type {ReportRow} from './register-audience-report';
@@ -38,6 +40,23 @@ export function accountantCard(row:ReportRow) {
   };
 }
 
+export type AccountantIdentityFact = {
+  icon: 'year' | 'usage' | 'condition' | 'serial';
+  label: string;
+  value: string;
+};
+
+export function accountantIdentityFacts(asset: AssetRegisterItem): AccountantIdentityFact[] {
+  const rules = assetFieldRules(asset.kind, asset.specsJson);
+  const saved = new Map(registerAssetFacts(asset).map(fact => [fact.key, fact.value]));
+  const facts: AccountantIdentityFact[] = [];
+  if (rules.year) facts.push({icon: 'year', label: rules.yearLabel === 'Year' ? 'Year model' : rules.yearLabel, value: saved.get('year') || ''});
+  if (rules.usage) facts.push({icon: 'usage', label: 'Usage', value: saved.get('usage') || ''});
+  if (rules.condition) facts.push({icon: 'condition', label: 'Condition', value: saved.get('condition') || ''});
+  if (rules.serial) facts.push({icon: 'serial', label: rules.serialLabel === 'Hull ID' ? rules.serialLabel : 'Serial / VIN', value: savedDetail(asset.serialNumber)});
+  return facts;
+}
+
 // The audience report already applies the owner's conditional questions and the report date.
 export function accountingRows(row:ReportRow) {
   const fact=(key:string,label:string,icon:string,value=savedDetail(row[key]))=>({key,label,icon,value});
@@ -57,7 +76,7 @@ export function accountingRows(row:ReportRow) {
   const life=savedDetail(row['Useful life in years']);
   if (Object.hasOwn(row,'Useful life in years')) primary.push(fact('Useful life in years','Useful life','year',life && life+(Number(life)===1?' year':' years')));
   const extra = [
-    'Serial / VIN','Does depreciation apply?','Available for use','Depreciation start date','Annual rate (%)','Expected lifetime units','Unit of measure',
+    'Does depreciation apply?','Available for use','Depreciation start date','Annual rate (%)','Expected lifetime units','Unit of measure',
     'Residual value','Purchase figure','Disposal date','Disposal proceeds','Disposal reference','Accounting note','Book figure status',
     'Draft reporting date','Draft carrying amount','Draft accumulated depreciation',
   ];

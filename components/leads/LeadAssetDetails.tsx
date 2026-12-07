@@ -198,7 +198,7 @@ export default function LeadAssetDetails({
         </div>
         <section aria-label={photoDetailsLabel}>{financeDetails}</section>
       </div>
-      <section aria-label="Asset details" className={financeLayout.column}>
+      <section aria-label={accountingLayout ? "Accounting details" : "Asset details"} className={financeLayout.column}>
         {details}
         {children}
       </section>

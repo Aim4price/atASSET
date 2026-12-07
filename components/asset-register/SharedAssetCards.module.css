@@ -125,11 +125,30 @@
 .inlineBalance:hover, .inlineBalance:focus-visible { text-decoration: underline; }
 .inlineBalance:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 
+.accountingHeader { min-width: 0; }
+.accountingOverview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) fit-content(44%);
+  align-items: baseline;
+  gap: .6rem 1.5rem;
+}
+.accountingOverview h2 { margin: 0; overflow-wrap: anywhere; }
+.accountingOverview > * { min-width: 0; }
+.accountingActions {
+  display: flex;
+  justify-content: flex-end;
+  margin-block-start: .85rem;
+  padding-block-start: .8rem;
+  border-block-start: 1px solid var(--app-line, #d6e0da);
+}
 .accountingValue { display: grid; justify-items: end; gap: .15rem; text-align: end; }
-.accountingValue > span, .bookBasis { font-weight: 650; color: var(--app-muted, #52645c); }
+.accountingOverview .accountingValue > span { white-space: normal !important; font-weight: 650; color: var(--app-muted, #52645c); }
 .bookEdit { display: grid; justify-items: inherit; border: 0; padding: 0; background: transparent; color: var(--app-accent, #146443); font: inherit; font-weight: 650; cursor: pointer; }
 @container dealer-lead (max-width: 40rem) {
-  .accountingValue { justify-items: start; text-align: start; }
+  .accountingOverview { grid-template-columns: minmax(0, 1fr); }
+  .accountingHeader .accountingValue { justify-self: start; justify-items: start; text-align: start; }
+  .accountingOverview .accountingValue > span { text-align: start !important; }
+  .accountingActions { justify-content: flex-start; margin-block-start: 0; }
 }
 
 .accountingIdentity, .accountingIdentity > span {
