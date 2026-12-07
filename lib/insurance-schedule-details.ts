@@ -25,6 +25,7 @@ export function sharedCoverLimits(previous: Answers, next: Answers) {
 
 export function withScheduleDetails(local: Answers, source: Answers, entryId: string, limits: string): Answers {
   const next: Answers = {...local, insuranceStatus:'Insured', listing:'Under a group', scheduleEntryId:entryId, scheduleCoverLimits:limits};
+  next.assetGroupAmount = local.scheduledAmount ?? local.assetGroupAmount ?? '';
   for (const key of scheduleFields) next[key] = source[key] || '';
   const terms = new Map(coverTerms(local.coverTerms).map(term=>[term.cover,{...term}]));
   for (const term of terms.values()) {

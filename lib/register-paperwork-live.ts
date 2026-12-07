@@ -41,6 +41,10 @@ export async function livePaperwork(owner:string,id:string,section:PaperworkSect
     answers[key]=String(value ?? '');
   }
   if(section==='insurance') {
+    if (typeof asset.specsJson.insuredScheduleAmount === 'string') {
+      answers.insuredScheduleAmount=asset.specsJson.insuredScheduleAmount;
+      answers.insuredScheduleVatBasis=String(asset.specsJson.insuredScheduleVatBasis || '');
+    }
     answers.coverProfile=insuranceCoverProfile(asset);
     Object.assign(answers,siteContext(asset,await readAssetSite(owner,id,client)));
   }
@@ -87,6 +91,10 @@ export async function applyLivePaperwork(db:PoolClient,owner:string,id:string,se
     else if(key==='acquisitionDate')pair('financeBoughtWhen',text);
     else if(key==='acquisitionCost')pair('financeBoughtForExVat',text?Number(text):null);
     else pair(key,text || null);
+  }
+  if (section==='insurance' && (previous.scheduledAmount !== next.scheduledAmount || previous.vatBasis !== next.vatBasis)) {
+    specs.insuredScheduleAmount=next.scheduledAmount || '';
+    specs.insuredScheduleVatBasis=next.vatBasis || '';
   }
   if(section==='finance' && next.financeStatus && next.financeStatus!==previous.financeStatus) {
     const status=normalizeFinanceStatusChoice(next.financeStatus);

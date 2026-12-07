@@ -71,6 +71,8 @@ const SharedAssetWorkDialog = dynamic(() => import('../../components/leads/Share
 import AssetDetailsFields from '../../components/AssetDetailsFields';
 import AssetOptionIcon from '../../components/asset-register/AssetOptionIcon';
 import CustomAssetTypeDialog from '../../components/asset-register/CustomAssetTypeDialog';
+import {PaperworkMoneyField} from '../../components/AccountingPaperworkField';
+import {insuranceSchedule, scheduledAmountExVat} from '../../lib/insurance-schedule';
 import AssetVatPicker, {type AssetVatBasis} from '../../components/asset-register/AssetVatPicker';
 import AssetNetAmountField from '../../components/asset-register/AssetNetAmountField';
 import AssetChoiceCards, { AssetChoiceDialog } from '../../components/asset-register/AssetChoiceCards';
@@ -1904,6 +1906,8 @@ const initialAssetStatusDraft: AssetStatusDraft = {
   financeReferenceNumber: '',
   insuranceStatus: 'unknown',
   insuredValueExVat: '',
+  insuredScheduleAmount: '',
+  insuredScheduleVatBasis: 'Excluding VAT',
   insuranceInsurerName: '',
   insurancePolicyNumber: '',
   insuranceRenewalDate: '',
@@ -3188,6 +3192,8 @@ function buildAssetStatusDraftFromAsset(asset: RegisterAsset): AssetStatusDraft 
   const insuranceStatus = readInsuranceStatusChoice(asset);
   const licenseStatus = readLicenseStatusChoice(asset);
 
+  const insured = insuranceSchedule({}, asset.insuredValueExVat, asset.specsJson);
+
   return {
     financeStatus,
     financeType: hasFinanceHistory ? readFinanceType(asset) : '',
@@ -3216,6 +3222,8 @@ function buildAssetStatusDraftFromAsset(asset: RegisterAsset): AssetStatusDraft 
     financeSettlementDate: hasFinanceHistory ? readSpecsText(asset, ['financeSettlementDate', 'finance_settlement_date']) : '',
     financeReferenceNumber: hasFinanceHistory ? readSpecsText(asset, ['financeReferenceNumber', 'finance_reference_number']) : '',
     insuranceStatus,
+    insuredScheduleAmount: insuranceStatus === 'yes' ? insured.scheduledAmount : '',
+    insuredScheduleVatBasis: insured.vatBasis || 'Excluding VAT',
     insuredValueExVat: insuranceStatus === 'yes' ? formatStatusMoneyInput(readAssetInsuredValueExVat(asset)) : '',
     insuranceInsurerName: insuranceStatus === 'yes' ? readSpecsText(asset, ['insuranceInsurerName', 'insurance_insurer_name']) : '',
     insurancePolicyNumber: insuranceStatus === 'yes' ? readSpecsText(asset, ['insurancePolicyNumber', 'insurance_policy_number']) : '',
@@ -3328,6 +3336,8 @@ function buildStatusSpecsFragment(draft: AssetStatusDraft, licenseApplicable: bo
     insurance_status: insuranceStatus,
     insuredStatus: insuranceStatus,
     insured_status: insuranceStatus,
+    insuredScheduleAmount: insuranceStatus === 'yes' ? draft.insuredScheduleAmount : '',
+    insuredScheduleVatBasis: insuranceStatus === 'yes' ? draft.insuredScheduleVatBasis : '',
     insuredValueExVat,
     insured_value_ex_vat: insuredValueExVat,
     insuranceValueExVat: insuredValueExVat,
@@ -4209,7 +4219,7 @@ const INSURED_VALUE_SPEC_KEYS = [
 
 function readAssetInsuredValueExVat(asset: Pick<RegisterAsset, 'insuredValueExVat' | 'specsJson'>): number | null {
   const direct = Number(asset.insuredValueExVat);
-  if (Number.isFinite(direct) && direct > 0) {
+  if (asset.insuredValueExVat != null && Number.isFinite(direct) && direct >= 0) {
     return Math.round(direct);
   }
 
@@ -10174,16 +10184,23 @@ export default function AssetRegisterClient({
     setAssetStatusDraftWithSync(current=>({...current,insuranceStatus:nextStatus}));
   }
 
-  function handleInsuredValueChange(value: string) {
-    const formattedValue = formatRegisterValueInput(value);
-    const insuredValue = parseRegisterValueInput(formattedValue);
-    const hasValidInsuredValue = formattedValue.trim() !== '' && insuredValue > 0;
+  function changeInsuredSchedule(key: string, value: string) {
+    setAssetStatusDraftWithSync(current => {
+      const amount = key === 'scheduledAmount' ? value : current.insuredScheduleAmount;
+      const basis = key === 'vatBasis' ? value : current.insuredScheduleVatBasis;
+      const net = scheduledAmountExVat(amount, basis);
+      return {...current, insuredScheduleAmount:amount, insuredScheduleVatBasis:basis,
+        insuredValueExVat:net ? formatRegisterValueInput(Math.round(Number(net))) : '',
+        insuranceStatus:amount ? 'yes' : current.insuranceStatus};
+    });
+  }
 
-    setAssetStatusDraftWithSync((current) => ({
-      ...current,
-      insuredValueExVat: formattedValue,
-      insuranceStatus: hasValidInsuredValue ? 'yes' : current.insuranceStatus,
-    }));
+  function handleInsuredValueChange(value: string) {
+    // The older status form labels this field explicitly as excluding VAT.
+    const amount = formatRegisterValueInput(value);
+    setAssetStatusDraftWithSync(current => ({...current, insuredValueExVat:amount,
+      insuredScheduleAmount:amount.replace(/\s/g,''), insuredScheduleVatBasis:'Excluding VAT',
+      insuranceStatus:amount ? 'yes' : current.insuranceStatus}));
   }
 
   function setAssetLicenseStatus(nextStatus: AssetStatusChoice) {
@@ -10316,6 +10333,8 @@ export default function AssetRegisterClient({
       return {
         assetId: asset.id,
         section,
+        insuredScheduleAmount: draft.insuredScheduleAmount,
+        insuredScheduleVatBasis: draft.insuredScheduleVatBasis,
         insuranceStatus: draft.insuranceStatus,
         insuredValueExVat: draft.insuranceStatus === 'yes' ? optionalMoneyForStatusPayload(draft.insuredValueExVat) : null,
         insuranceInsurerName: draft.insuranceStatus === 'yes' ? statusOptionalText(draft.insuranceInsurerName) : '',
@@ -10456,8 +10475,8 @@ export default function AssetRegisterClient({
       return false;
     }
 
-    if (checks('values') && hasInsuredValue && (!insuredValueExVat || insuredValueExVat <= 0)) {
-      if (showFeedback) setNotice({ tone: 'error', message: 'Insured value must be greater than zero when entered.' });
+    if (checks('values') && hasInsuredValue && (insuredValueExVat === null || insuredValueExVat < 0)) {
+      if (showFeedback) setNotice({ tone: 'error', message: 'Enter a valid insured value.' });
       return false;
     }
 
@@ -11818,7 +11837,7 @@ export default function AssetRegisterClient({
     const licenseApplicable = assetKindSupportsLicensing(assetFormKind);
     const nextLicenseStatus: AssetStatusChoice = licenseApplicable ? assetStatusDraft.licenseStatus : 'not_applicable';
     const nextInsuranceStatus: AssetStatusChoice = assetStatusDraft.insuranceStatus;
-    const insuredValueForSave = nextInsuranceStatus === 'yes' && insuredValueExVat !== null && insuredValueExVat > 0 ? insuredValueExVat : null;
+    const insuredValueForSave = nextInsuranceStatus === 'yes' && insuredValueExVat !== null && insuredValueExVat >= 0 ? insuredValueExVat : null;
 
     if (
       !validateAssetStatusDraft('finance', showFeedback) ||
@@ -11852,8 +11871,8 @@ export default function AssetRegisterClient({
       return false;
     }
 
-    if (hasInsuredValue && (!insuredValueExVat || insuredValueExVat <= 0)) {
-      if (showFeedback) setNotice({ tone: 'error', message: 'Insured value must be greater than zero when entered.' });
+    if (hasInsuredValue && (insuredValueExVat === null || insuredValueExVat < 0)) {
+      if (showFeedback) setNotice({ tone: 'error', message: 'Enter a valid insured value.' });
       return false;
     }
 
@@ -12091,6 +12110,7 @@ export default function AssetRegisterClient({
 
       const payload = {
         registerId: destinationRegisterId || null,
+        expectedUpdatedAtIso: editingAsset?.updatedAtIso,
         kind: editingAsset?.valuationRunId ? editingAsset.kind : assetDraft.kind,
         title,
         value,
@@ -18224,15 +18244,9 @@ export default function AssetRegisterClient({
                             placeholder="Optional"
                           />
                         ) : null}
-                        <AssetVatValueField
-                          key={`${editingAssetId ?? 'new'}-insured`}
-                          label="Insured Value"
-                          value={assetDraft.insuredValue}
-                          onChange={handleInsuredValueChange}
-                          initialVatMode={assetValueVatModes[editingAssetId ?? ''] ?? registerValueVatMode}
-                          className={styles.assetInsuredValueField}
-                          placeholder="Optional"
-                        />
+                        <PaperworkMoneyField field={{key:'scheduledAmount',label:'Insured Value',type:'money'}}
+                          answers={{scheduledAmount:assetStatusDraft.insuredScheduleAmount,vatBasis:assetStatusDraft.insuredScheduleVatBasis}}
+                          change={changeInsuredSchedule} />
                       </div>
 
                       {showLifeWorkedPercentField ? (

@@ -93,3 +93,13 @@
 .choice:hover:not(:disabled) { background: var(--choice-fill); }
 .choice.selected { border-color: var(--app-accent, #237454); }
 :global(html[data-app-theme='dark']) .choice .icon { color: var(--app-text); }
+
+.dialog.mapDialog.mapDialog.mapDialog {
+  width: min(68rem, var(--website-dialog-reference-width, calc(var(--website-visible-width, 100vw) - 40px))) !important;
+  container-type: inline-size;
+}
+.mapDialog { --site-map-height: clamp(13rem, min(27cqw, calc(var(--website-design-vh, 1vh) * 34)), 21rem); }
+.mapDialog.mapDialog.mapDialog > footer { display: flex; justify-content: space-between; }
+.mapDialog.mapDialog.mapDialog > footer button { flex: 0 1 auto; width: auto; }
+.mapDialog.mapDialog.mapDialog > footer button:first-child { width: min(10rem, 35%); }
+.mapDialog.mapDialog.mapDialog > footer button:last-child { width: min(18rem, 55%); }

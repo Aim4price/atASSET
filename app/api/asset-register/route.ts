@@ -125,7 +125,7 @@ function normalizeHours(value: unknown): number | null {
   return Math.round(numeric);
 }
 
-function normalizeReplacementPrice(value: unknown): number | null {
+function normalizeReplacementPrice(value: unknown, allowZero = false): number | null {
   if (value === null || typeof value === 'undefined') {
     return null;
   }
@@ -135,8 +135,10 @@ function normalizeReplacementPrice(value: unknown): number | null {
     return null;
   }
 
-  const numeric = Number(text.replace(/[^0-9.-]/g, ''));
-  if (!Number.isFinite(numeric) || numeric <= 0) {
+  const digits = text.replace(/[^0-9.-]/g, '');
+  if (!digits) return null;
+  const numeric = Number(digits);
+  if (!Number.isFinite(numeric) || numeric < 0 || (!allowZero && numeric === 0)) {
     return null;
   }
 
@@ -660,6 +662,7 @@ export async function POST(request: NextRequest) {
     (body as { insuredValueExVat?: unknown; insuredValue?: unknown; insuranceValue?: unknown }).insuredValueExVat ??
       (body as { insuredValue?: unknown; insuranceValue?: unknown }).insuredValue ??
       (body as { insuranceValue?: unknown }).insuranceValue,
+    true,
   );
   const brandName = String((body as { brandName?: unknown }).brandName ?? '').trim();
   const modelName = String((body as { modelName?: unknown }).modelName ?? '').trim();
@@ -788,6 +791,7 @@ export async function PUT(request: NextRequest) {
     (body as { insuredValueExVat?: unknown; insuredValue?: unknown; insuranceValue?: unknown }).insuredValueExVat ??
       (body as { insuredValue?: unknown; insuranceValue?: unknown }).insuredValue ??
       (body as { insuranceValue?: unknown }).insuranceValue,
+    true,
   );
   const brandName = String((body as { brandName?: unknown }).brandName ?? '').trim();
   const modelName = String((body as { modelName?: unknown }).modelName ?? '').trim();
@@ -832,6 +836,7 @@ export async function PUT(request: NextRequest) {
       { ...existing.specsJson, ...normalizedSpecsJson }, incomingReplacementPrice, existing.replacementPriceExVat);
     const item = await updateAssetRegisterItem(session.user.id, {
       assetId,
+      expectedUpdatedAtIso: typeof body.expectedUpdatedAtIso==='string' ? body.expectedUpdatedAtIso : undefined,
       usageTypeChangeConfirmed: body.usageTypeChangeConfirmed === true,
       preserveUsageReading: body.preserveUsageReading === true,
       kind,
@@ -878,6 +883,9 @@ export async function PUT(request: NextRequest) {
 
     return NextResponse.json({ ok: true, item: itemWithAlertStatus ?? item });
   } catch (error) {
+    if (error instanceof Error && error.message === 'ASSET_EDIT_CONFLICT') {
+      return NextResponse.json({ok:false,error:'This asset was updated. Reopen it to review the latest details.'}, {status:409});
+    }
     if (error instanceof Error && error.message === 'ASSET_NOT_FOUND') {
       return NextResponse.json({ ok: false, error: 'Asset not found.' }, { status: 404 });
     }

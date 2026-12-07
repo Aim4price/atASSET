@@ -48,6 +48,8 @@ export type AssetStatusDraft = {
   financeReferenceNumber: string;
   insuranceStatus: AssetStatusChoice;
   insuredValueExVat: string;
+  insuredScheduleAmount: string;
+  insuredScheduleVatBasis: string;
   insuranceInsurerName: string;
   insurancePolicyNumber: string;
   insuranceRenewalDate: string;
@@ -939,7 +941,7 @@ function PaperworkEditor(props: EditorProps) {
           : insuranceBoard && draft && atOverview ? <PaperworkSectionOverview kind="Insurance" busy={sectionBlocked} onOpen={openBoardTopic} lastSection={lastTopic.current}
             tiles={insuranceTopics.map(topic=>insuranceTile(topic, ownerContext ? record.saved : {
               insuranceInsurerName:draft.insuranceInsurerName, insurancePolicyNumber:draft.insurancePolicyNumber, insuranceRenewalDate:draft.insuranceRenewalDate,
-              insuranceNote:draft.insuranceNote, scheduledAmount:draft.insuredValueExVat, vatBasis:'Excluding VAT', insuranceStatus:insuranceStatus || '',
+              insuranceNote:draft.insuranceNote, scheduledAmount:draft.insuredScheduleAmount ?? draft.insuredValueExVat, vatBasis:draft.insuredScheduleVatBasis || 'Excluding VAT', insuranceStatus:insuranceStatus || '',
             }, insuranceRecorded, insuranceBoard))}/>
           : groups.map(group=><fieldset key={group.title} className={section === 'finance' ? `${ui.fields} ${ui.financeFields}` : ui.fields}
               ref={group===documentsGroupData ? documentsGroup : undefined} tabIndex={group===documentsGroupData ? -1 : undefined}

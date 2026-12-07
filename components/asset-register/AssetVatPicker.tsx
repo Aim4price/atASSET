@@ -13,6 +13,8 @@ export type AssetVatBasis = typeof options[number]['value'];
 export function shortVatBasis(basis: string) {
   if (basis === 'Including VAT') return 'Incl. VAT';
   if (basis === 'Excluding VAT') return 'Excl. VAT';
+  if (basis === 'No VAT') return 'No VAT';
+  if (basis === 'Unknown') return 'VAT to confirm';
   return 'Choose VAT';
 }
 
