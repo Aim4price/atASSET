@@ -208,7 +208,7 @@
 .detailsStack .compactGrid.compactGrid > :not(.usageEditor) > span,
 .detailsStack .usageEditor.usageEditor > .usageTypeField > span,
 .detailsStack .usageEditor.usageEditor > .usageReading > span,
-.detailsStack .valueGrid.valueGrid > .vatValueField > span {
+.detailsStack .valueGrid.valueGrid > .vatValueField > :is(span, label) {
   margin: 0 !important;
   font-size: .78rem !important;
   font-weight: 800 !important;
@@ -266,7 +266,7 @@
 .pagedDialog .detailsStack .compactGrid > :not(.usageEditor) > span,
 .pagedDialog .detailsStack .usageEditor > .usageTypeField > span,
 .pagedDialog .detailsStack .usageEditor > .usageReading > span,
-.pagedDialog .detailsStack .valueGrid > .vatValueField > span { font-size:.84rem !important; }
+.pagedDialog .detailsStack .valueGrid > .vatValueField > :is(span, label) { font-size:.84rem !important; }
 .trackingDialog.trackingDialog { width:min(var(--website-dialog-reference-width, 100%), 64rem) !important; }
 .trackingDialog > div:nth-child(2) { scrollbar-width:none !important; }
 .trackingDialog > div:nth-child(2)::-webkit-scrollbar { display:none !important; }

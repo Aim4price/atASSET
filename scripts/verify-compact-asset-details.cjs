@@ -323,6 +323,21 @@ async function checkPaperworkScroll(page, selector) {
   assert.equal(result,null,selector);
 }
 
+async function checkInsuredValueSave(page) {
+  const values = '[data-details-page="values"]';
+  const input = values + ' [data-details-section="values"] input[inputmode="decimal"]';
+  const action = '[data-keyboard-action][form="manual-asset-step-form"]';
+  await page.type(input, '10000');
+  await page.waitForFunction(selector => document.querySelector(selector)?.textContent === 'Save', {}, action);
+  await click(page, 'Save');
+  await page.waitForFunction(() => [...document.querySelectorAll('[role=status]')].some(el => el.textContent === 'Could not save changes'));
+  assert.equal(await page.$eval(input, el => el.value), '10 000');
+  await click(page, 'Save');
+  await page.waitForFunction(selector => document.querySelector(selector)?.textContent === 'Next', {}, action);
+  assert.equal(await page.$eval(input, el => el.value), '10 000');
+  assert.ok(await page.$$eval('[role=status]', statuses => statuses.some(el => el.textContent === 'Saved')));
+}
+
 async function click(page, text) {
  await page.waitForFunction(text => {
    const roots=[...document.querySelectorAll('[role="dialog"], [data-download-dialog="true"]')].filter(e=>e.getBoundingClientRect().width);
@@ -369,6 +384,7 @@ async function click(page, text) {
       {id:'transport',businessName:'Transport',assetCount:8,totalValue:1200000},
     ];
     const mutations = [];
+    let rejectFirstValueSave = true;
     const financeWrites = [];
     const financeAnswers = {};
     let insuranceAnswers = {insuranceStatus:'Insured',...siteContext(assets[0],'')};
@@ -386,6 +402,15 @@ async function click(page, text) {
       const url = new URL(request.url());
       if (url.pathname.startsWith('/api/')) {
         if(request.method() !== 'GET') mutations.push(request.method()+' '+url.pathname);
+        if (request.method() === 'PUT' && url.pathname === '/api/asset-register') {
+          if (rejectFirstValueSave) {
+            rejectFirstValueSave = false;
+            return request.respond({status:503, contentType:'application/json', body:JSON.stringify({error:'Try saving again.'})});
+          }
+          const changes = JSON.parse(request.postData());
+          assert.equal(changes.specsJson.insuredScheduleAmount, '10000');
+          return request.respond({contentType:'application/json', body:JSON.stringify({ok:true, item:{...assets[0], ...changes}})});
+        }
         if (request.method() === 'PATCH' && url.pathname === '/api/asset-register/status') {
           const patch = JSON.parse(request.postData());
           financeWrites.push(patch);
@@ -575,6 +600,15 @@ async function click(page, text) {
           await page.waitForSelector('button[title="Poor"]',{visible:true});
           await page.keyboard.press('Escape');
         }
+        if (section === 'values') {
+          const cards = await page.$$eval('[data-details-section="values"] > div', fields => fields.map(field => {
+            const style = getComputedStyle(field);
+            return [style.borderTopStyle, style.borderTopWidth, style.borderRadius, style.padding];
+          }));
+          assert.equal(cards[0][0], 'solid');
+          assert.deepEqual(cards.at(-1), cards[0], 'Insured value uses the same box as current value');
+          if (width === 1920) await checkInsuredValueSave(page);
+        }
         if(section === 'condition' && kind === 'stock') {
           await page.click('[data-details-section="condition"] [data-asset-detail-edit-target="condition"] button');
           await page.waitForSelector('button[title="New"]',{visible:true});
@@ -722,7 +756,8 @@ async function click(page, text) {
     await checkPaperworkScroll(page,financeDialog);
     await openSectionTile(page,'Shared facility');
     assert.match(await page.$eval('[data-finance-slide]',e=>e.textContent),/25 assets selected/);
-    assert.deepEqual(mutations,[...Array(4).fill('POST /api/asset-register/1/tracking'),'PATCH /api/asset-register/status'],'Only tracking pairing and the explicit facility save mutate data');
+    assert.equal(mutations.filter(method => method === 'PUT /api/asset-register').length, 2, 'Only the explicit value save and retry update the asset');
+    assert.deepEqual(mutations.filter(method => method !== 'PUT /api/asset-register'),[...Array(4).fill('POST /api/asset-register/1/tracking'),'PATCH /api/asset-register/status'],'Only tracking pairing and the explicit facility save mutate other data');
     assert.equal(facilityFixture.members.length,25);
     assets[0].kind = 'tractor';
     assets[0].specsJson = {financeStatus:'yes', financeType:'asset_specific',financeCurrentOutstandingExVat:12345.67,
