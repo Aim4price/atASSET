@@ -1,6 +1,6 @@
 'use client';
 
-import {estimateBalance,localFinanceDay,rand,type RepaymentData} from '../lib/finance-repayments';
+import {estimateBalance,isDated,localFinanceDay,rand,type RepaymentData} from '../lib/finance-repayments';
 import {financeLabels, ownFinancePledge, type AssetFinanceStatus} from '../lib/asset-finance-status';
 import type {Answers} from '../lib/register-paperwork';
 import type {AssetStatusDraft} from './AssetPaperworkFields';
@@ -72,7 +72,9 @@ export function financeSectionSummary(section: FinanceSection, draft: AssetStatu
       if (data?.plan.revolving) return data.statement.amount ? complete('Statement balance · '+rand(data.statement.amount)) : partial('Enter a lender statement');
       const frequency=data?.plan.frequency || a.paymentFrequency;
       const amount=data?.plan.instalment ?? (frequency==='Monthly' ? draft.financeMonthlyPaymentExVat : a.scheduledInstalment);
-      const schedule=[amount && rand(amount),frequency?.toLowerCase()].filter(Boolean).join(' ');
+      const count=data?.plan.dated.length || 0;
+      const schedule=frequency && isDated(frequency) ? [frequency,count && (count+' dated '+(count===1 ? 'payment' : 'payments'))].filter(Boolean).join(' · ') :
+        [amount && rand(amount),frequency?.toLowerCase()].filter(Boolean).join(' ');
       const estimate=data && estimateBalance(data,localFinanceDay());
       if (estimate && 'amount' in estimate) {
         const agreed=data?.agreed?.day===localFinanceDay() && data.agreed.amount===estimate.amount;

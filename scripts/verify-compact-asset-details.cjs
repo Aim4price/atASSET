@@ -1244,11 +1244,14 @@ async function click(page, text) {
     await page.waitForFunction(()=>document.body.textContent.includes('Enter statement balance'));
     assert.equal(repayments.plan.frequency,'Monthly');
     await click(page,'Enter statement balance');
+    const statementAmount=await financeInput('Lender statement balance');
+    await statementAmount.click({clickCount:3});
+    await statementAmount.type('42500');
     await click(page,'Save statement balance');
     await click(page,'Agree & save');
     await page.waitForSelector('[data-finance-overview]');
     assert.ok(repayments.agreed.day && Number(repayments.agreed.amount)>=0);
-    assert.equal(repayments.statement.amount,'50000');
+    assert.equal(repayments.statement.amount,'42500');
     await openPaperwork('finance');
     await page.waitForSelector('[data-finance-section="Repayments"]');
     await openSectionTile(page,'Agreement details');

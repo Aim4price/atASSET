@@ -802,6 +802,7 @@ function PaperworkEditor(props: EditorProps) {
           ownerPaperwork.setSaving(false);
         }
       }
+      if (section==='finance' && ownerContext?.financeDirty && saveTopic && !record.dirty && !overrides) record.retry();
       await destination();
       return true;
     } finally {

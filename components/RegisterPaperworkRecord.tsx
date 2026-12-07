@@ -175,7 +175,7 @@ export function usePaperworkRecord(endpoint: string | undefined, section: Paperw
     setRecord(result);
     return result.item as RegisterAsset;
   }
-  return { repayments:record?.repayments, saveRepaymentAction, discardEdits, discardChange, hasRevision:Boolean(record?.version), allowedFields:record?.allowedFields,conflicts,resolveConflicts,saved:record?.answers || {}, loaded: Boolean(record), answers, changeSite, dirtyKeys, dirty: dirtyKeys.length > 0 || saveSiteToAsset, error, setError, change, save, retry: () => setAttempt(n => n + 1) };
+  return { repayments:record?.repayments, saveRepaymentAction, discardEdits, discardChange, hasRevision:Boolean(record?.version), allowedFields:record?.allowedFields,conflicts,resolveConflicts,saved:record?.answers || {}, loaded: Boolean(record), answers, changeSite, dirtyKeys, dirty: dirtyKeys.length > 0 || saveSiteToAsset, error, setError, change, save, retry: () => { setRecord(null); setAttempt(n => n + 1); } };
 }
 
 export function RegisterPaperworkField({ field, value, onChange, coverProfile, accounting, finance, insurance, disabled, pagedChoices = false }: {
