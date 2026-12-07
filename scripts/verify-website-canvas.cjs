@@ -142,10 +142,12 @@ async function check(browser, url) {
   await page.click(exploreViews);
   await page.waitForFunction(() => document.querySelector('[data-story-step]')?.dataset.storyStep === 'promise');
   const partnerViews = await page.$eval('ul[aria-label="Business partners"]', list => ({
-    labels: [...list.children].map(item => item.lastElementChild.textContent),
+    labels: [...list.children].map(item => item.querySelector('strong').textContent),
+    details: [...list.children].map(item => item.lastElementChild.textContent),
     controls: list.querySelectorAll('a,button,[tabindex]').length,
   }));
   assert.deepEqual(partnerViews.labels, ['Insurance', 'Finance', 'Business & Suppliers', 'Licence Renewal', 'Accounting']);
+  assert.deepEqual(partnerViews.details, ['Sum insured', 'Outstanding balance', 'Parts and servicing', 'Expiry date', 'Book value']);
   assert.equal(partnerViews.controls, 0, 'Partner views are display-only');
   await page.click('button[aria-label="Scroll down to explore atASSET"]');
   // Feature navigation is mounted only after the opening story reaches a card.
