@@ -30,7 +30,7 @@ const termCopy: Record<string,[string,string]> = {
   unitName:['e.g. hours','Use the same unit as the asset schedule.'],
 };
 
-type RecordVersion = { answers: Answers; version: string; allowedFields?:string[] };
+type RecordVersion = { repayments?:import('../lib/finance-repayments').RepaymentData; answers: Answers; version: string; allowedFields?:string[] };
 
 export function usePaperworkRecord(endpoint: string | undefined, section: PaperworkSection, sharedFinance=false, ownerNotes=false) {
   const [record, setRecord] = useState<RecordVersion | null>(null);
@@ -141,7 +141,7 @@ export function usePaperworkRecord(endpoint: string | undefined, section: Paperw
     }
     if (!response.ok) throw Error(result.error || 'Could not save paperwork. Try again.');
     if (!includeField || includeField('usualLocation')) setSaveSiteToAsset(false);
-    setRecord({ allowedFields:result.allowedFields ?? record.allowedFields, version: result.version, answers: result.answers ?? { ...record.answers, ...patch } });
+    setRecord({ repayments:result.repayments, allowedFields:result.allowedFields ?? record.allowedFields, version: result.version, answers: result.answers ?? { ...record.answers, ...patch } });
     clearSubmittedEdits();
     return result.item;
   }
@@ -167,7 +167,15 @@ export function usePaperworkRecord(endpoint: string | undefined, section: Paperw
     setConflicts([]);
     setError('');
   }
-  return { discardEdits, discardChange, hasRevision:Boolean(record?.version), allowedFields:record?.allowedFields,conflicts,resolveConflicts,saved:record?.answers || {}, loaded: Boolean(record), answers, changeSite, dirtyKeys, dirty: dirtyKeys.length > 0 || saveSiteToAsset, error, setError, change, save, retry: () => setAttempt(n => n + 1) };
+  async function saveRepaymentAction(version:string,repaymentAction:import('../lib/finance-repayments').RepaymentAction) {
+    if (!endpoint) throw Error('Open a saved finance agreement.');
+    const response=await fetch(endpoint,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({version,repaymentAction})});
+    const result=await response.json();
+    if (!response.ok) throw Error(result.error || 'Could not save repayments.');
+    setRecord(result);
+    return result.item as RegisterAsset;
+  }
+  return { repayments:record?.repayments, saveRepaymentAction, discardEdits, discardChange, hasRevision:Boolean(record?.version), allowedFields:record?.allowedFields,conflicts,resolveConflicts,saved:record?.answers || {}, loaded: Boolean(record), answers, changeSite, dirtyKeys, dirty: dirtyKeys.length > 0 || saveSiteToAsset, error, setError, change, save, retry: () => setAttempt(n => n + 1) };
 }
 
 export function RegisterPaperworkField({ field, value, onChange, coverProfile, accounting, finance, insurance, disabled, pagedChoices = false }: {

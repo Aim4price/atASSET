@@ -7,6 +7,7 @@ import {financeDateHints} from './finance-paperwork-copy';
 import {depreciationStatus, depreciationStatusChoices} from '../lib/accounting-paperwork';
 import {financeAnswerText} from '../lib/secured-facilities';
 import PaperworkDiscardDialog from './PaperworkDiscardDialog';
+import FinanceRepayments, {type RepaymentEditor} from './FinanceRepayments';
 import SettlementConfirmation from './SettlementConfirmation';
 import PaperworkHub from './PaperworkHub';
 import { createPortal } from './WebsitePortal';
@@ -138,6 +139,7 @@ type Props = {
     openAccounting: () => void;
     returnToPaperwork: () => void;
     assetAutosaving?: boolean;
+    refreshFacility?:()=>void;
     onSaved: (item: RegisterAsset, securityOnly?: boolean, refreshMembers?: boolean) => void;
     setSaving: (busy: boolean) => void;
     retryAssetSave?: () => void;
@@ -244,6 +246,8 @@ function PaperworkEditor(props: EditorProps) {
   const [statusSelection,setStatusSelection] = useState<FinanceStatusChoice|''>();
   const [choosingHistory,setChoosingHistory] = useState(false);
   const [statusConfirmed,setStatusConfirmed] = useState(false);
+  const repaymentEditor=useRef<RepaymentEditor>(null);
+  const editingRepayments=Boolean(board && ownerContext && openTopic==='Repayments');
   const bookEditor = useRef<BookValueEditor>(null);
   const [bookSaveBlocked,setBookSaveBlocked] = useState(false);
   const mayEstimateBooks = !accounting || record.allowedFields?.includes('carrying') &&
@@ -456,7 +460,7 @@ function PaperworkEditor(props: EditorProps) {
           Agreement:'Agreement details', Acquisition:'Agreement details', 'Agreement terms':'Payment terms', Repayments:'Payment terms',
           Security:'Security', Balance:'Balance', 'Settlement quote':'Settlement quote', 'Finance notes':'Notes',
         } as Record<string,SharedFinanceTopic>)[title] : undefined,
-        topic: board ? (title === 'Agreement terms' || title === 'Repayments' ? 'Payment terms' : title as FinanceSection) : undefined,
+        topic: board ? (title === 'Agreement terms' || title==='Settlement quote' ? 'Agreement details' : title as FinanceSection) : undefined,
         title, fields: fields.map(({key,node}) => <Fragment key={key}>{node}</Fragment>),
         requiresFacility: fields.some(({key}) => key === 'groupAssets'),
       });
@@ -471,7 +475,7 @@ function PaperworkEditor(props: EditorProps) {
       ? ['showPaymentTerms', ...(ownerPaperwork ? ['showSettlementQuote'] : [])] : [];
     if (active || paid) financeGroup(board ? 'Agreement details' : 'Agreement',
       ...(board && active ? ['financeType'] : []), ...(board && paid ? ['settled'] : []), 'financierName','financeReferenceNumber',
-      ...(!partner ? balanceKeys : []), ...optionalKeys);
+      ...(!partner ? balanceKeys : []), ...optionalKeys,...(board && active && individual && ownerPaperwork ? ['showSettlementQuote'] : []));
     if (partner) {
       financeGroup('Acquisition','acquired');
       financeGroup('Balance',...balanceKeys);
@@ -500,9 +504,10 @@ function PaperworkEditor(props: EditorProps) {
       financeGroup('Agreement terms','financeOriginalAmountExVat','financeInterestRatePercent','agreementStart','financeTermMonths','agreementEnd');
       const instalment = ownerPaperwork && record.answers.paymentFrequency!=='Monthly' && (record.answers.paymentFrequency || !values?.financeMonthlyPaymentExVat)
         ? 'scheduledInstalment' : 'financeMonthlyPaymentExVat';
-      financeGroup('Repayments','paymentFrequency','paymentFrequencyOther',instalment,'nextPayment','financeBalloonPaymentExVat');
+      if (!(board && ownerContext)) financeGroup('Repayments','paymentFrequency','paymentFrequencyOther',instalment,'nextPayment','financeBalloonPaymentExVat');
     }
-    if (partner || (active && (board ? individual && ownerPaperwork : !groupFinance && showQuote))) financeGroup('Settlement quote','quote','quoteExpiry');
+    if (active && board && ownerContext && (individual || groupFinance)) groups.push({topic:'Repayments',title:'Repayments',fields:null});
+    if (partner || (active && (board ? individual && ownerPaperwork && showQuote : !groupFinance && showQuote))) financeGroup('Settlement quote','quote','quoteExpiry');
     if (partner) financeGroup('Finance notes','financeNote');
   } else if (section === 'insurance' && form && draft) {
     const {setAssetInsuranceStatus} = form;
@@ -740,6 +745,7 @@ function PaperworkEditor(props: EditorProps) {
   }
   function openBoardTopic(topic: BoardTopic) {
     lastTopic.current = topic;
+    if (topic==='Repayments' && ownerContext) record.retry();
     if (topic === 'Accounting treatment') setChooseTreatment(true);
     else if (topic === 'Finance status') {
       setChoosingHistory(false);
@@ -824,7 +830,7 @@ function PaperworkEditor(props: EditorProps) {
   }
 
   function leaveOwnerEditor(destination:()=>void) {
-    if (record.dirty || (section==='finance' && ownerContext?.financeDirty) || bookEditor.current?.hasEdits()) {
+    if (repaymentEditor.current?.hasEdits() || record.dirty || (section==='finance' && ownerContext?.financeDirty) || bookEditor.current?.hasEdits()) {
       setDiscardDestination(()=>destination);
     } else destination();
   }
@@ -991,12 +997,21 @@ function PaperworkEditor(props: EditorProps) {
           : accountingBoard && atOverview ? <PaperworkSectionOverview kind="Accounting" busy={sectionBlocked} onOpen={openBoardTopic} lastSection={lastTopic.current}
             tiles={accountingTopics.map(topic=>accountingTile(topic,record.saved,accountingBoard))}/>
           : board && draft && atOverview ? <FinancePaperworkOverview topics={topics} draft={draft} status={statusChoice}
-            answers={record.answers} context={{...board,statusRecorded:financeStatusRecorded}} busy={sectionBlocked} onOpen={openBoardTopic} lastSection={lastTopic.current}/>
+            answers={record.answers} context={{...board,statusRecorded:financeStatusRecorded,repayments:record.repayments}} busy={sectionBlocked} onOpen={openBoardTopic} lastSection={lastTopic.current}/>
           : insuranceBoard && draft && atOverview ? <PaperworkSectionOverview kind="Insurance" busy={sectionBlocked} onOpen={openBoardTopic} lastSection={lastTopic.current}
             tiles={insuranceTopics.map(topic=>insuranceTile(topic, ownerContext ? record.saved : {
               insuranceInsurerName:draft.insuranceInsurerName, insurancePolicyNumber:draft.insurancePolicyNumber, insuranceRenewalDate:draft.insuranceRenewalDate,
               insuranceNote:draft.insuranceNote, scheduledAmount:draft.insuredScheduleAmount ?? draft.insuredValueExVat, vatBasis:draft.insuredScheduleVatBasis || 'Excluding VAT', insuranceStatus:insuranceStatus || '',
             }, insuranceRecorded, insuranceBoard))}/>
+          : editingRepayments && ownerContext ? record.repayments ? <FinanceRepayments ref={repaymentEditor} data={record.repayments} footer={footerHost}
+              busy={sectionBlocked} close={returnToOverview} onSave={async(version,action)=>{
+                setSavingSection(true);
+                try {
+                  const item=await record.saveRepaymentAction(version,action);
+                  ownerContext.onSaved(item);
+                  if (groupFinance && action.kind!=='agree') ownerContext.refreshFacility?.();
+                } finally {setSavingSection(false);}
+              }}/> : <p role="status">Save the finance agreement before setting up repayments.</p>
           : groups.map(group=><fieldset key={group.title} className={section === 'finance' ? `${ui.fields} ${ui.financeFields}` : ui.fields}
               ref={group===documentsGroupData ? documentsGroup : undefined} tabIndex={group===documentsGroupData ? -1 : undefined}
               disabled={isSavingAssetStatus || savingSection} aria-label={group.title}>
@@ -1005,7 +1020,7 @@ function PaperworkEditor(props: EditorProps) {
               {group.fields}
             </fieldset>)}
       </div>
-      {footerHost ? createPortal(navigation, footerHost) : navigation}
+      {(!editingRepayments || !record.repayments) && (footerHost ? createPortal(navigation, footerHost) : navigation)}
     </>
   );
 }

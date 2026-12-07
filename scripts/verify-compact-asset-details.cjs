@@ -391,6 +391,9 @@ async function click(page, text) {
     let movementConfirmed = true;
     const financeWrites = [];
     const financeAnswers = {};
+    const repayments={version:'r1',shared:false,needsFacility:false,firstDueConfirmed:true,agreed:null,
+      statement:{amount:'50000',day:'2026-01-01'},plan:{original:'',start:'',end:'',term:'',rate:'0',balloon:'',balloonDate:'',
+        due:'2026-12-31',dated:[],description:'',instalment:'5000',frequency:'Annually',revolving:false}};
     let insuranceAnswers = {insuranceStatus:'Insured',...siteContext(assets[0],'')};
     let insuranceVersion = '';
     let licenceAnswers = {licenseStatus:'Licensed',licenseRegistrationNumber:assets[0].licenseRegistrationNumber};
@@ -459,7 +462,15 @@ async function click(page, text) {
           return request.respond({contentType:'application/json',body:JSON.stringify({answers:insuranceAnswers,version:insuranceVersion})});
         }
         if (request.method() === 'PUT' && url.pathname === '/api/asset-register/1/paperwork' && url.searchParams.get('section') === 'finance') {
-          const patch = JSON.parse(request.postData()).answers;
+          const body=JSON.parse(request.postData());
+          if (body.repaymentAction) {
+            const action=body.repaymentAction;
+            if (action.kind==='agree') repayments.agreed={day:action.day,amount:action.amount};
+            if (action.kind==='statement') repayments.statement=action.statement;
+            if (action.kind==='schedule') repayments.plan=action.plan;
+            return request.respond({contentType:'application/json',body:JSON.stringify({answers:financeAnswers,repayments,item:assets[0],version:'updated'})});
+          }
+          const patch = body.answers;
           Object.assign(financeAnswers,patch);
           if (patch.released) financeAnswers.pledged = 'No';
           return request.respond({contentType:'application/json',body:JSON.stringify({answers:financeAnswers,version:'updated'})});
@@ -469,7 +480,7 @@ async function click(page, text) {
             body:JSON.stringify({figures:bookHistory.get(url.searchParams.get('bookDate')) || null})});
           const answers = {license:licenceAnswers, insurance: insuranceAnswers,
             accounting: accountingAnswers, finance: financeAnswers}[url.searchParams.get('section')];
-          return request.respond({contentType: 'application/json', body: JSON.stringify({answers, version:url.searchParams.get('section')==='insurance' ? insuranceVersion : url.searchParams.get('section')==='license' ? licenceVersion : 'test'})});
+          return request.respond({contentType: 'application/json', body: JSON.stringify({answers, repayments:url.searchParams.get('section')==='finance' ? repayments : undefined, version:url.searchParams.get('section')==='insurance' ? insuranceVersion : url.searchParams.get('section')==='license' ? licenceVersion : 'test'})});
         }
         if (request.method() === 'GET' && url.pathname === '/api/asset-register/1/usual-site') {
           return request.respond({contentType:'application/json',body:JSON.stringify(siteContext(assets[0],''))});
@@ -1147,7 +1158,7 @@ async function click(page, text) {
     Object.assign(financeAnswers,{pledged:'Yes',securityPurpose:'An overdraft',securityAmountBasis:'No separate amount stated',
       showPaymentTerms:'Yes',showSettlementQuote:'Yes',paymentFrequency:'Seasonal',scheduledInstalment:'4500'});
     const financeSlide = '[data-finance-slide] fieldset';
-    const topics = ['Agreement details','Security','Payment terms','Settlement quote','Notes','Documents'];
+    const topics = ['Agreement details','Security','Repayments','Notes','Documents'];
     const visitedFinance = new Set();
     for (const width of [1920,390]) {
       await page.setViewport({width,height:width===1920 ? 1080 : 844});
@@ -1162,6 +1173,13 @@ async function click(page, text) {
         await openSectionTile(page,topic);
         await page.waitForSelector(financeSlide);
         await checkPaperworkScroll(page,financeDialog);
+        if (topic==='Repayments') {
+          await click(page,'Edit repayment schedule');
+          await page.waitForSelector('button[aria-label^="How often do you pay?"]');
+          await click(page,'Cancel');
+          await click(page,'Done');
+          continue;
+        }
         for (const trigger of await page.$$(financeSlide+' button[aria-haspopup="dialog"]')) {
           const label = await trigger.evaluate(el=>el.getAttribute('aria-label')?.split(' —')[0]);
           if (!label || label==='Open calendar' || visitedFinance.has(label) || width!==1920) continue;
@@ -1178,7 +1196,7 @@ async function click(page, text) {
       }
     }
     for (const label of ['What does this agreement cover?','Pledged as security?',
-      'What is this asset used as security for?','Amount secured by this asset','Payment frequency','Outstanding balance VAT']) assert.ok(visitedFinance.has(label),label);
+      'What is this asset used as security for?','Amount secured by this asset','Outstanding balance VAT']) assert.ok(visitedFinance.has(label),label);
     console.log('PASS finance section navigation, mobile layout, separate notes and documents, and option captions');
     await page.setViewport({width:1920,height:1080});
     await openPaperwork('finance');
@@ -1216,13 +1234,23 @@ async function click(page, text) {
     await click(page,'This asset only');
     await click(page,'Save type');
     await returnToOverview(page);
-    await openSectionTile(page,'Payment terms');
-    await returnToOverview(page);
-    await openSectionTile(page,'Settlement quote');
+    await openSectionTile(page,'Repayments');
     await checkPaperworkDatePicker('[data-finance-slide]');
-    await returnToOverview(page);
+    await click(page,'Edit repayment schedule');
+    await page.click('button[aria-label^="How often do you pay?"]');
+    await click(page,'Monthly');
+    await click(page,'Save choice');
+    await click(page,'Save repayments');
+    await page.waitForFunction(()=>document.body.textContent.includes('Enter statement balance'));
+    assert.equal(repayments.plan.frequency,'Monthly');
+    await click(page,'Enter statement balance');
+    await click(page,'Save statement balance');
+    await click(page,'Agree & save');
+    await page.waitForSelector('[data-finance-overview]');
+    assert.ok(repayments.agreed.day && Number(repayments.agreed.amount)>=0);
+    assert.equal(repayments.statement.amount,'50000');
     await openPaperwork('finance');
-    await page.waitForSelector('[data-finance-section="Payment terms"]');
+    await page.waitForSelector('[data-finance-section="Repayments"]');
     await openSectionTile(page,'Agreement details');
     await page.click('button[aria-label^="What does this agreement cover?"]');
     await click(page,'Several assets');

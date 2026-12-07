@@ -41,7 +41,7 @@ export default function PaperworkSectionOverview<T extends string>({kind, tiles,
           className={`${cards.card} ${ui.paperworkCard}`} data-state={state} title={[stateLabel,caption].filter(Boolean).join(' · ')} disabled={busy}
           aria-label={[topic, stateLabel, caption].filter(Boolean).join(' — ')} onClick={()=>onOpen(topic)}>
           <span className={cards.icon} aria-hidden="true">{primary ? <AssetUpdateSectionIcon section={paperworkIcons[kind]}/> :
-            topic === 'Payment terms' ? <AssetDetailIcon kind="year"/> : topic === 'Documents' ? <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round"><path d="M5 3h9l5 5v13H5zM14 3v6h5"/></svg> :
+            (topic === 'Payment terms' || topic === 'Repayments') ? <AssetDetailIcon kind="year"/> : topic === 'Documents' ? <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round"><path d="M5 3h9l5 5v13H5zM14 3v6h5"/></svg> :
             <AssetOptionIcon value={icon}/>}
           </span>
           <span className={cards.copy}><strong>{topic}</strong><small title={state==='optional' ? 'Optional · '+caption : caption} className={actionStyles.caption}>{state==='optional' ? 'Optional · ' : ''}{caption}</small></span>

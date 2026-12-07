@@ -1,0 +1,109 @@
+import {createHash} from 'node:crypto';
+import type {PoolClient} from 'pg';
+import {getDb} from './db';
+import {readFinanceFacility} from './register-finance-facility';
+import {lockLinkedPaperwork, readPaperwork, writePaperwork} from './register-paperwork-db';
+import {PaperworkValidationError, validateAnswers, type Answers} from './register-paperwork';
+import {estimateBalance, financeDay, financeMoney, localFinanceDay, nextScheduledDay, scheduleIssue, type RepaymentAction, type RepaymentData, type RepaymentPlan} from './finance-repayments';
+
+type Db=Pick<PoolClient,'query'>;
+const frequencyCodes:Record<string,string>={Monthly:'monthly',Weekly:'weekly',Quarterly:'quarterly','Twice yearly':'six_monthly',Annually:'annual',Seasonal:'seasonal',Other:'other'};
+function fail(message:string):never { throw new PaperworkValidationError(message); }
+
+async function repaymentState(db:Db,owner:string,assetId:string,answers:Answers) {
+  const shared=answers.sharedFacility==='Yes';
+  const facility=shared ? await readFinanceFacility(owner,assetId,db) : null;
+  const facilityId=facility?.id || null;
+  const result=await db.query(`SELECT id::text,details,agreed FROM asset_finance_repayment_history
+    WHERE owner_id=$1 AND (asset_id=$2 OR facility_id=$3) ORDER BY id DESC LIMIT 1`,[owner,shared ? null : assetId,facilityId]);
+  const extra=result.rows[0]?.details ?? {};
+  const agreement=facilityId ? (await db.query(`SELECT original_amount::text,interest_rate::text,instalment_amount::text,
+    instalment_frequency,balloon_amount::text,balloon_date::text,agreement_type FROM asset_finance_agreements WHERE owner_user_id=$1 AND id=$2`,[owner,facilityId])).rows[0] : null;
+  const frequency=shared ? Object.keys(frequencyCodes).find(key=>frequencyCodes[key]===agreement?.instalment_frequency) || '' : answers.paymentFrequency || '';
+  const due=shared || extra.scheduleNext===(answers.nextPayment || '') ? extra.confirmedDue || '' : answers.nextPayment || '';
+  const plan:RepaymentPlan={
+    revolving:extra.revolving ?? /overdraft|revolving/i.test(agreement?.agreement_type || ''),frequency,
+    instalment:(shared ? agreement?.instalment_amount : frequency==='Monthly' ? answers.financeMonthlyPaymentExVat : answers.scheduledInstalment) || '',
+    original:(shared ? agreement?.original_amount : answers.financeOriginalAmountExVat) || '',
+    start:answers.agreementStart || '',end:answers.agreementEnd || '',term:(shared ? extra.term : answers.financeTermMonths) || '',
+    rate:(shared ? agreement?.interest_rate : answers.financeInterestRatePercent) || '',
+    balloon:(shared ? agreement?.balloon_amount : answers.financeBalloonPaymentExVat) || '',
+    balloonDate:(shared ? agreement?.balloon_date : extra.balloonDate) || '',
+    description:(shared ? extra.description : answers.paymentFrequencyOther) || '',due,dated:extra.dated || [],
+  };
+  const statement={amount:(shared ? facility?.balance : answers.financeCurrentOutstandingExVat) || '',day:(shared ? facility?.day : answers.balanceDate) || ''};
+  const agreed=result.rows[0]?.agreed ?? null;
+  const version=createHash('sha256').update(JSON.stringify([owner, shared ? facilityId : assetId, facility?.members,answers.financeStatus,
+    answers.financierName,answers.financeReferenceNumber,plan,statement,result.rows[0]?.id])).digest('hex');
+  const data:RepaymentData={shared,needsFacility:shared && !facilityId,version,agreed,plan,statement,firstDueConfirmed:!!due && extra.confirmedDue===due};
+  return {data,facilityId,extra};
+}
+export async function ownerRepayments(owner:string,assetId:string,answers:Answers) {
+  if (answers.financeStatus!=='Financed') return undefined;
+  return (await repaymentState(getDb(),owner,assetId,answers)).data;
+}
+
+export async function saveRepayment(owner:string,assetId:string,version:string,action:RepaymentAction) {
+  if (!action || !['agree','statement','schedule'].includes(action.kind)) fail('Choose a repayment action.');
+  const db=await getDb().connect();
+  try {
+    await db.query('BEGIN');
+    await lockLinkedPaperwork(db,owner,'finance');
+    const asset=await db.query("SELECT id FROM asset_register_items WHERE user_id=$1 AND id=$2 AND lifecycle_state='active' FOR UPDATE",[owner,assetId]);
+    if (!asset.rowCount) fail('Asset unavailable.');
+    const record=await readPaperwork(owner,assetId,'finance',db);
+    if (record.answers.financeStatus!=='Financed') fail('Choose an active finance agreement.');
+    const {data,facilityId,extra}=await repaymentState(db,owner,assetId,record.answers);
+    if (version!==data.version) throw Error('Another user updated the repayments. Reopen Repayments to review the latest figures.');
+    if (data.needsFacility) fail('Save the shared facility and its assets before recording repayments.');
+    let details=extra, agreed=data.agreed;
+    let patch:Answers={};
+    if (action.kind==='statement') {
+      const entry=action.statement;
+      if (!entry || !financeDay(entry.day) || !financeMoney(entry.amount) || entry.day>localFinanceDay()) fail('Enter the lender balance and a statement date up to today.');
+      if (data.statement.day && entry.day<data.statement.day) fail('Use a statement dated on or after the recorded statement.');
+      if (facilityId) {
+        await db.query(`INSERT INTO asset_finance_agreement_snapshots(owner_user_id,finance_agreement_id,outstanding_balance,
+          outstanding_balance_date,recorded_by_user_id,settlement_amount,settlement_valid_date)
+          SELECT $1,$2,$3,$4,$1,s.settlement_amount,s.settlement_valid_date FROM (SELECT 1) anchor
+          LEFT JOIN LATERAL (SELECT settlement_amount,settlement_valid_date FROM asset_finance_agreement_snapshots
+            WHERE owner_user_id=$1 AND finance_agreement_id=$2 ORDER BY created_at DESC,id DESC LIMIT 1) s ON true`,
+          [owner,facilityId,entry.amount,entry.day]);
+      } else patch={financeCurrentOutstandingExVat:entry.amount,balanceDate:entry.day};
+    } else if (action.kind==='agree') {
+      if (!financeDay(action.day) || action.day>localFinanceDay()) fail('Choose a balance date up to today.');
+      const estimate=estimateBalance(data,action.day);
+      if ('issue' in estimate) fail(estimate.issue);
+      if (estimate.amount!==action.amount) fail('Review the recalculated balance before agreeing.');
+      agreed={amount:estimate.amount,day:action.day};
+    } else {
+      const p=action.plan;
+      const issue=scheduleIssue(p);
+      if (issue) fail(issue);
+      details={revolving:p.revolving,dated:p.dated,confirmedDue:p.due,balloonDate:p.balloonDate};
+      if (facilityId) {
+        Object.assign(details,{term:p.term,description:p.description});
+        patch={agreementStart:p.start,agreementEnd:p.end};
+        await db.query(`UPDATE asset_finance_agreements SET original_amount=$3,interest_rate=$4,instalment_amount=$5,
+          instalment_frequency=$6,balloon_amount=$7,balloon_date=$8,updated_at=now(),updated_by_user_id=$1
+          WHERE owner_user_id=$1 AND id=$2`,[owner,facilityId,p.original || null,p.rate || null,p.instalment || null,frequencyCodes[p.frequency] || null,
+          p.balloon || null,p.balloonDate || null]);
+      } else {
+        const nextPayment=nextScheduledDay(p,localFinanceDay());
+        details.scheduleNext=nextPayment;
+        patch={paymentFrequency:p.frequency,paymentFrequencyOther:p.frequency==='Other' ? p.description : '',nextPayment,
+          financeOriginalAmountExVat:p.original,agreementStart:p.start,agreementEnd:p.end,financeTermMonths:p.term,financeInterestRatePercent:p.rate,
+          financeBalloonPaymentExVat:p.balloon,financeMonthlyPaymentExVat:p.frequency==='Monthly' ? p.instalment : '',
+          scheduledInstalment:p.frequency==='Monthly' ? '' : p.instalment};
+      }
+    }
+    const changes=Object.fromEntries(Object.entries(patch).filter(([key,value])=>value!==(record.answers[key] || '')));
+    if (Object.keys(changes).length) await writePaperwork(db,owner,assetId,owner,'finance',validateAnswers('finance',changes),record.version,{});
+    if (action.kind!=='statement') await db.query(`INSERT INTO asset_finance_repayment_history(owner_id,asset_id,facility_id,details,agreed)
+      VALUES($1,$2,$3,$4,$5)`,[owner,facilityId ? null : assetId,facilityId,JSON.stringify(details),agreed ? JSON.stringify(agreed) : null]);
+    await db.query('COMMIT');
+  } catch (error) {
+    await db.query('ROLLBACK');
+    throw error;
+  } finally { db.release(); }
+}

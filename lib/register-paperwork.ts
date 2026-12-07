@@ -203,7 +203,8 @@ export function validateAnswers(section: PaperworkSection, input: unknown): Answ
     if (value && field.options && !field.options.includes(value)) throw Error('Choose a valid '+field.label+'.');
     if (value && field.type === 'date' && (!/^\d{4}-\d{2}-\d{2}$/.test(value) ||
       !Number.isFinite(Date.parse(value)) || new Date(value).toISOString().slice(0,10) !== value)) throw Error('Enter a valid '+field.label+'.');
-    if (value && (field.type === 'money' || field.type === 'number') && !/^\d{1,12}(\.\d{1,2})?$/.test(value)) throw Error('Enter a valid '+field.label+'.');
+    const numericFormat=key==='financeInterestRatePercent' ? /^\d{1,4}(\.\d{1,4})?$/ : /^\d{1,12}(\.\d{1,2})?$/;
+    if (value && (field.type === 'money' || field.type === 'number') && !numericFormat.test(value)) throw Error('Enter a valid '+field.label+'.');
     if (key === 'financeTermMonths' && value && !/^\d+$/.test(value)) throw Error('Enter the term in whole months.');
     result[key] = value;
   }

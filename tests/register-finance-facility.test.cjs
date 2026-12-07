@@ -65,3 +65,93 @@ test('group finance reopens from every member, records one balance and rolls bac
     assert.equal((await pg.query("SELECT specs_json->>'financeStatus' AS status FROM asset_register_items WHERE id=$1",[ids[1]])).rows[0].status,'paid');
   } finally { await pg.close(); }
 });
+
+const {estimateBalance,localFinanceDay}=load('lib/finance-repayments.ts');
+
+const plan={original:'12000',start:'2024-01-01',end:'',rate:'0',term:'',frequency:'Monthly',instalment:'1000',
+  due:'2024-01-31',dated:[],description:'',revolving:false,balloon:'',balloonDate:''};
+const empty={amount:'',day:''};
+function estimate(day,changes={},statement=empty,confirmed=true) {
+  return estimateBalance({plan:{...plan,...changes},statement,firstDueConfirmed:confirmed},day);
+}
+test('repayments fall on their actual calendar dates including leap days',()=>{
+  assert.equal(estimate('2024-02-28').amount,'11000.00');
+  assert.equal(estimate('2024-02-29').amount,'10000.00');
+  assert.equal(estimate('2024-03-30').amount,'10000.00');
+  assert.equal(estimate('2024-03-31').amount,'9000.00');
+  const schedules=[['Weekly','2024-02-07'],['Quarterly','2024-04-30'],['Twice yearly','2024-07-31'],['Annually','2025-01-31']];
+  for(const [frequency,day] of schedules) assert.equal(estimate(day,{frequency}).amount,'10000.00',frequency);
+  assert.equal(localFinanceDay(new Date('2026-12-06T22:01:00Z')),'2026-12-07');
+});
+test('dated statements reset the calculation and payments cover interest first',()=>{
+  assert.equal(estimate('2024-01-11',{rate:'36.5',due:'2024-01-11'}).amount,'11120.00');
+  assert.equal(estimate('2024-03-31',{}, {amount:'5000',day:'2024-02-29'}).amount,'4000.00');
+  assert.equal(estimate('2024-03-31',{rate:''},{amount:'0',day:'2024-02-29'}).amount,'0.00');
+  assert.match(estimate('2024-03-31',{rate:''}).issue,/interest rate/);
+  assert.match(estimate('2024-02-12',{due:'2024-08-31'},empty,false).issue,/first payment/);
+  assert.match(estimate('2024-02-12',{}, {amount:'5000',day:''}).issue,/statement/);
+  assert.match(estimate('2024-02-12',{revolving:true}).issue,/revolving/);
+});
+test('seasonal payments and balloons are applied once, with a floor of zero',()=>{
+  const seasonal={frequency:'Seasonal',dated:[{day:'2024-06-01',amount:'4000'},{day:'2024-12-01',amount:'13000'}]};
+  assert.equal(estimate('2024-07-15',seasonal).amount,'8000.00');
+  assert.equal(estimate('2024-12-01',seasonal).amount,'0.00');
+  assert.match(estimate('2025-01-15',seasonal).issue,/dated repayments/);
+  assert.match(estimate('2024-02-12',{balloon:'2000'}).issue,/balloon/);
+  assert.equal(estimate('2024-03-31',{balloon:'5000',end:'2024-03-31'}).amount,'4000.00');
+  assert.match(estimate('2024-04-01',{end:'2024-03-31'}).issue,/end date/);
+});
+
+test('owners agree to a dated estimate independently of lender statements; a facility has one schedule for all members',async()=>{
+  const pg=new PGlite();
+  const client={release(){},async query(sql,params){const r=await pg.query(sql,params);return {...r,rowCount:r.rows.length};}};
+  const db={getDb:()=>({...client,connect:async()=>client})};
+  const ids=[1,2,3].map(i=>'10000000-0000-4000-8000-00000000000'+i);
+  const sql=name=>fs.readFileSync('database/migrations/'+name+'.sql','utf8');
+  // Exercise normal finance revision writes; the fixture replaces only the external register and history services.
+  const overrides={'./db':db,'./asset-history-schema':{setAssetHistoryActor:async()=>{}},
+    './asset-register-db':{
+      async getAssetRegisterItemById(owner,id){const {rows}=await client.query('SELECT specs_json FROM asset_register_items WHERE id=$1 AND user_id=$2',[id,owner]);return rows[0] && {specsJson:rows[0].specs_json,isFinanced:true};},
+      async updateAssetRegisterItemStatusDetails(owner,input){await client.query('UPDATE asset_register_items SET specs_json=specs_json || $3::jsonb WHERE user_id=$1 AND id=$2',[owner,input.assetId,input.specsJson]);},
+    }};
+  const paperwork=load('lib/register-paperwork-db.ts',overrides);
+  const store=load('lib/finance-repayments-db.ts',{...overrides,'./register-paperwork-db':paperwork});
+  const read=async id=>store.ownerRepayments('owner',id,(await paperwork.readPaperwork('owner',id,'finance')).answers);
+  try {
+    await pg.exec("CREATE TABLE asset_register_items(id uuid PRIMARY KEY,user_id text,title text,lifecycle_state text DEFAULT 'active', specs_json jsonb DEFAULT '{}'); CREATE TABLE asset_share_links(token text PRIMARY KEY)");
+    await pg.exec(sql('170-register-paperwork'));
+    const schema=sql('66-accounting-collaboration-foundation');
+    await pg.exec(schema.slice(schema.indexOf('create table if not exists public.asset_finance_agreements'),schema.indexOf('create table if not exists public.asset_accounting_value_snapshots')));
+    await pg.exec(sql('181-finance-repayments'));
+    await pg.exec(sql('181-finance-repayments'));
+    for (const [i,id] of ids.entries()) await client.query('INSERT INTO asset_register_items(id,user_id,title,specs_json) VALUES($1,$2,$3,$4)',[id,'owner','Tractor '+i,
+      {financeStatus:'yes',financeType:i===0?'asset_specific':'bulk_group',financeMonthlyPaymentExVat:1000,financeOriginalAmountExVat:12000,financeInterestRatePercent:0}]);
+    const facility=(await client.query("INSERT INTO asset_finance_agreements(owner_user_id,agreement_name,agreement_status,created_by_user_id,updated_by_user_id) VALUES('owner','Fleet','active','owner','owner') RETURNING id")).rows[0].id;
+    for(const id of ids.slice(1)) await client.query("INSERT INTO asset_finance_agreement_assets(owner_user_id,finance_agreement_id,asset_register_item_id,link_role) VALUES('owner',$1,$2,'directly_financed')",[facility,id]);
+    assert.equal((await read(ids[0])).plan.frequency,'Monthly');
+    for(const id of ids.slice(0,2)){
+      const before=await read(id);
+      await store.saveRepayment('owner',id,before.version,{kind:'schedule',plan:{...plan,frequency:'Annually'}});
+      const saved=await read(id);
+      assert.equal(saved.plan.frequency,'Annually');
+      const figure=estimateBalance(saved,'2024-05-01');
+      assert.equal(figure.amount,'11000.00');
+      await assert.rejects(store.saveRepayment('owner',id,saved.version,{kind:'agree',day:'2024-05-01',amount:'42.00'}),/recalculated/);
+      await store.saveRepayment('owner',id,saved.version,{kind:'agree',day:'2024-05-01',amount:figure.amount});
+      const agreed=await read(id);
+      assert.deepEqual(agreed.agreed,{day:'2024-05-01',amount:'11000.00'});
+      assert.equal(agreed.statement.amount,'');
+      await assert.rejects(store.saveRepayment('owner',id,saved.version,{kind:'statement',statement:{day:'2024-05-02',amount:'8500'}}),/Another user/);
+      await store.saveRepayment('owner',id,agreed.version,{kind:'statement',statement:{day:'2024-05-02',amount:'8500'}});
+      const latest=await read(id);
+      assert.equal(Number(latest.statement.amount),8500);
+      assert.equal(estimateBalance(latest,'2025-01-31').amount,'7500.00');
+      if (id===ids[1]) {
+        const peer=await read(ids[2]);
+        assert.deepEqual(peer,latest);
+        assert.equal((await client.query('SELECT count(*)::int AS n FROM asset_finance_agreement_snapshots')).rows[0].n,1);
+      }
+    }
+    await assert.rejects(store.saveRepayment('other',ids[0],'',{kind:'schedule',plan}),/unavailable/);
+  } finally {await pg.close();}
+});

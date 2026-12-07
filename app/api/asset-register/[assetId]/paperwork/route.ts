@@ -1,3 +1,4 @@
+import { ownerRepayments, saveRepayment } from '../../../../../lib/finance-repayments-db';
 import { NextRequest, NextResponse } from 'next/server';
 import { getOwnerAppAccess, ownerAppCanAccessAsset } from '../../../../../lib/owner-app-access';
 import { getServerSession, isOwnerAppSession } from '../../../../../lib/auth-session';
@@ -25,6 +26,11 @@ async function access(request: NextRequest, context: Context) {
   return {owner:session.user.id,assetId,section:section as PaperworkSection};
 }
 
+async function ownerRecord(owner:string,assetId:string,section:PaperworkSection) {
+  const record=await readOwnerPaperwork(owner,assetId,section);
+  return section==='finance' ? {...record,repayments:await ownerRepayments(owner,assetId,record.answers)} : record;
+}
+
 export async function GET(request: NextRequest, context: Context) {
   const scope = await access(request,context);
   if (scope instanceof Response) return scope;
@@ -34,7 +40,7 @@ export async function GET(request: NextRequest, context: Context) {
     try { return reply({figures:await bookFiguresOnDate(scope.owner,scope.assetId,date)}); }
     catch (error) { if (error instanceof PaperworkValidationError) return reply({error:error.message},400); throw error; }
   }
-  return reply(await readOwnerPaperwork(scope.owner,scope.assetId,scope.section));
+  return reply(await ownerRecord(scope.owner,scope.assetId,scope.section));
 }
 
 export async function PUT(request: NextRequest, context: Context) {
@@ -43,6 +49,18 @@ export async function PUT(request: NextRequest, context: Context) {
   if (scope instanceof Response) return scope;
   const body = await request.json().catch(() => null);
   if (typeof body?.version !== 'string') return reply({error:'Missing revision.'},400);
+  if (body.repaymentAction!==undefined) {
+    if (scope.section!=='finance') return reply({error:'Choose Finance to save repayments.'},400);
+    try {
+      await saveRepayment(scope.owner,scope.assetId,body.version,body.repaymentAction);
+      const [record,item]=await Promise.all([ownerRecord(scope.owner,scope.assetId,'finance'),getAssetRegisterItemById(scope.owner,scope.assetId)]);
+      return reply({...record,item});
+    } catch (error) {
+      if (error instanceof PaperworkValidationError) return reply({error:error.message},400);
+      if (error instanceof Error && error.message.startsWith('Another user')) return reply({error:error.message},409);
+      return reply({error:'Could not save repayments. Try again.'},500);
+    }
+  }
   const expectedSite = body.expectedAssetSite;
   if (expectedSite !== undefined && (scope.section !== 'insurance' || typeof expectedSite !== 'string' || expectedSite.length > 2000)) return reply({error:'Invalid asset location.'},400);
   const expectedGroup=body.expectedGroupLimit;
@@ -61,7 +79,7 @@ export async function PUT(request: NextRequest, context: Context) {
   try {
     await savePaperwork(scope.owner,scope.assetId,scope.owner,scope.section,answers,body.version,undefined,undefined,expected,expectedSite,expectedGroup,membership);
     const [record, item] = await Promise.all([
-      readOwnerPaperwork(scope.owner, scope.assetId, scope.section),
+      ownerRecord(scope.owner, scope.assetId, scope.section),
       getAssetRegisterItemById(scope.owner, scope.assetId),
     ]);
     return reply({ ...record, item });

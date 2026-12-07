@@ -5,6 +5,7 @@ import { getAssetRegisterForUser } from './asset-registers';
 export type FinanceLinkRole = 'directly_financed' | 'financed_acquisition' | 'collateral_only';
 export type FinanceAgreementStatus = 'draft' | 'active' | 'settled' | 'refinanced' | 'cancelled';
 export type FinanceAgreementScope = 'complete' | 'partial' | 'unknown';
+type AgreementFrequency = CommitmentFrequency | 'weekly' | 'seasonal' | 'other';
 export type CommitmentFrequency = 'monthly' | 'quarterly' | 'six_monthly' | 'annual';
 
 export type FinanceAgreementAssetLink = {
@@ -30,7 +31,7 @@ export type FinanceAgreementRecord = {
   maturityDate: string;
   originalAmount: number | null;
   instalment: number | null;
-  instalmentFrequency: CommitmentFrequency | '';
+  instalmentFrequency: AgreementFrequency | '';
   balloon: number | null;
   balloonDate: string;
   interestRate: number | null;
@@ -84,7 +85,7 @@ type AgreementRow = {
   maturity_date: string | null;
   original_amount: string | number | null;
   instalment_amount: string | number | null;
-  instalment_frequency: CommitmentFrequency | null;
+  instalment_frequency: AgreementFrequency | null;
   balloon_amount: string | number | null;
   balloon_date: string | null;
   interest_rate: string | number | null;

@@ -174,7 +174,7 @@ export async function syncLinkedStatus(db:PoolClient,owner:string,actor:string,s
   if (Object.keys(patch).length) await writePaperwork(db,owner,id,actor,section,patch,current.version,{authorizeMembers});
 }
 
-async function writePaperwork(db:PoolClient,owner:string,assetId:string,actor:string,section:PaperworkSection,answers:Answers,version:string,
+export async function writePaperwork(db:PoolClient,owner:string,assetId:string,actor:string,section:PaperworkSection,answers:Answers,version:string,
     {lock,action,expected,expectedAssetSite,expectedGroupLimit,membership,authorizeMembers}:WriteOptions) {
     if (section==='insurance' || section==='finance' && ['financierName','financeReferenceNumber','agreementStart','agreementEnd'].some(key=>Object.hasOwn(answers,key)))
       await lockLinkedPaperwork(db,owner,section);
