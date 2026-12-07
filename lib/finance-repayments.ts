@@ -129,6 +129,16 @@ export function agreementEndFromTerm(start:string,term:string) {
   return new Date(advanceMonths(Date.parse(start),Number(term))).toISOString().slice(0,10);
 }
 
+export function formatFinanceDate(day:string) {
+  return new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(day));
+}
+
+export function balloonSummary(plan:RepaymentPlan) {
+  if (!Number(plan.balloon)) return plan.balloon ? 'No balloon' : 'Assumes no balloon';
+  const due=plan.balloonDate || plan.end || agreementEndFromTerm(plan.start,plan.term);
+  return rand(plan.balloon)+(financeDay(due) ? ' · Due '+formatFinanceDate(due) : '');
+}
+
 export function monthlyInstalmentProposal(plan:RepaymentPlan) {
   const due=(plan.frequency==='Monthly' && plan.due) || suggestedFirstDue(plan.start,'Monthly');
   const monthly={...plan,frequency:'Monthly',due,instalment:''};

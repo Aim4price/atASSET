@@ -35,7 +35,7 @@ async function readLegacyGroup(db: QueryClient, owner: string, assetId: string) 
 
 export async function readFinanceFacility(owner: string, assetId: string, db: QueryClient = getDb()) {
   const {rows} = await db.query(`SELECT a.id, a.updated_at::text AS changed, a.agreement_name,a.agreement_reference,a.financier_name,
-    a.original_amount::text AS original, a.interest_rate::text AS rate,
+    a.original_amount::text AS original, a.interest_rate::text AS rate, a.balloon_amount::text AS balloon,
     coalesce(a.start_date::text,legacy.answers->>'agreementStart') AS start_date,
     coalesce(a.maturity_date::text,legacy.answers->>'agreementEnd') AS maturity_date,
     ARRAY(SELECT jsonb_build_object('id', i.id, 'specs', i.specs_json) FROM asset_finance_agreement_assets m
@@ -56,20 +56,20 @@ export async function readFinanceFacility(owner: string, assetId: string, db: Qu
       AND a.agreement_status='active'`, [owner,assetId]);
   if (rows.length > 1) throw new FinanceFacilityError('This asset has several active agreements. Review its finance agreements first.');
   const row = rows[0];
-  if (!row) return {...await readLegacyGroup(db, owner, assetId), details:undefined, terms:{original:'',rate:''}};
+  if (!row) return {...await readLegacyGroup(db, owner, assetId), details:undefined, terms:{original:'',rate:'',balloon:''}};
   const members: string[] = (row?.members ?? []).filter((entry: {id: string; specs: Record<string, unknown> | null}) => {
     const specs = entry.specs ?? {};
     const type = specs.financeType ?? specs.finance_type;
     // Older agreement links predate the per-asset status and type.
     return entry.id === assetId || (assetFinanceStatus({specsJson: specs, isFinanced: true}) === 'yes' && (!type || isGroupFinance(type)));
   }).map((entry: {id: string}) => entry.id);
-  return {id: String(row.id), terms:{original:String(row.original ?? ''),rate:String(row.rate ?? '')}, details:{financierName:String(row.financier_name ?? ''),financeReferenceNumber:String(row.agreement_reference ?? ''),
+  return {id: String(row.id), terms:{original:String(row.original ?? ''),rate:String(row.rate ?? ''),balloon:String(row.balloon ?? '')}, details:{financierName:String(row.financier_name ?? ''),financeReferenceNumber:String(row.agreement_reference ?? ''),
     agreementStart:String(row.start_date ?? ''),agreementEnd:String(row.maturity_date ?? '')}, members: members.length ? members : [assetId],
     balance: String(row?.balance ?? ''), day: String(row?.day ?? ''),
     version: row ? createHash('sha256').update(JSON.stringify({...row,members})).digest('hex') : ''};
 }
 
-export type FacilitySelection = {members: string[]; balance?: string; day?: string; version: string; terms?: {original:string;rate:string}};
+export type FacilitySelection = {members: string[]; balance?: string; day?: string; version: string; terms?: {original:string;rate:string;balloon?:string}};
 
 export async function saveFinanceFacility(owner: string, input: UpdateAssetRegisterItemStatusDetailsInput, selection: FacilitySelection) {
   if (!selection || !Array.isArray(selection.members) || selection.members.some(id => typeof id !== 'string' || !uuid.test(id))
@@ -80,6 +80,8 @@ export async function saveFinanceFacility(owner: string, input: UpdateAssetRegis
   if (terms !== undefined && (!terms || (terms.original !== '' && !financeMoney(terms.original)) ||
       typeof terms.rate !== 'string' || (terms.rate !== '' && (!/^\d{1,4}(\.\d{1,4})?$/.test(terms.rate) || Number(terms.rate)>1000))))
     throw new FinanceFacilityError('Check the original loan amount and interest rate.');
+  if (terms?.balloon !== undefined && terms.balloon !== '' && !financeMoney(terms.balloon))
+    throw new FinanceFacilityError('Enter a valid final balloon amount.');
   const ids = [...new Set(selection.members)].sort();
   if (!ids.includes(input.assetId) || ids.length < 2) throw new FinanceFacilityError('Choose at least two assets.');
   if (selection.balance && !/^\d{1,12}(\.\d{1,2})?$/.test(selection.balance)) throw new FinanceFacilityError('Enter a valid facility balance.');
@@ -115,8 +117,11 @@ export async function saveFinanceFacility(owner: string, input: UpdateAssetRegis
       facilityId = result.rows[0].id;
     }
     if (terms) {
-      await db.query('UPDATE asset_finance_agreements SET original_amount=$3,interest_rate=$4 WHERE owner_user_id=$1 AND id=$2',
-        [owner,facilityId,terms.original || null,terms.rate || null]);
+      await db.query(`UPDATE asset_finance_agreements SET original_amount=$3,interest_rate=$4,
+        balloon_amount=CASE WHEN $5 THEN $6::numeric ELSE balloon_amount END,
+        balloon_date=CASE WHEN $5 AND coalesce($6::numeric,0)=0 THEN NULL ELSE balloon_date END
+        WHERE owner_user_id=$1 AND id=$2`,
+        [owner,facilityId,terms.original || null,terms.rate || null,terms.balloon!==undefined,terms.balloon || null]);
     }
     const removed = current.members.filter(id=>!ids.includes(id));
     if (removed.length) await db.query(`DELETE FROM asset_finance_agreement_assets WHERE owner_user_id=$1 AND finance_agreement_id=$2

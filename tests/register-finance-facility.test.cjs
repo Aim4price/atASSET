@@ -54,13 +54,15 @@ test('group finance reopens from every member, records one balance and rolls bac
     assert.equal(figures.financeBoughtForExVat,42000);
     assert.equal((await pg.query('SELECT * FROM asset_finance_agreement_snapshots')).rows.length,2);
     const edited=await readFinanceFacility('owner',ids[0]);
-    await saveFinanceFacility('owner',input,{members:edited.members,version:edited.version,terms:{original:'750000',rate:'9.75'}});
+    await saveFinanceFacility('owner',input,{members:edited.members,version:edited.version,terms:{original:'750000',rate:'9.75',balloon:'200000'}});
     const fromPeer=await readFinanceFacility('owner',ids[1]);
-    assert.deepEqual(fromPeer.terms,{original:'750000.00',rate:'9.7500'});
+    assert.deepEqual(fromPeer.terms,{original:'750000.00',rate:'9.7500',balloon:'200000.00'});
     assert.equal(Number(fromPeer.balance),0);
     assert.equal(fromPeer.day,edited.day);
     assert.equal((await pg.query('SELECT * FROM asset_finance_agreement_snapshots')).rows.length,2);
     await assert.rejects(saveFinanceFacility('owner',input,{members:edited.members,version:edited.version,terms:{original:'100',rate:'0'}}),/changed/);
+    await saveFinanceFacility('owner',input,{members:fromPeer.members,version:fromPeer.version,terms:{...fromPeer.terms,balloon:'0'}});
+    assert.equal(Number((await readFinanceFacility('owner',ids[1])).terms.balloon),0);
     assert.equal(second.id,first.id);
     assert.deepEqual(second.members,ids.slice(0,2));
     assert.equal(Number(second.balance),0);
@@ -195,4 +197,17 @@ test('agreement terms preview carries the same monthly instalment and first date
   assert.equal(monthlyInstalmentProposal({...preview,due:'2025-01-15'}).due,'2025-01-15');
   assert.equal(monthlyInstalmentProposal({...terms,rate:''}),null);
   assert.equal(monthlyInstalmentProposal({...terms,revolving:true}),null);
+});
+
+test('agreement and repayment views use the same balloon and maturity for the John Deere example',()=>{
+  const {monthlyInstalmentProposal,balloonSummary}=load('lib/finance-repayments.ts');
+  const terms={...plan,original:'1200000',start:'2024-12-05',end:'2029-12-05',rate:'11',due:'',frequency:''};
+  const withBalloon=monthlyInstalmentProposal({...terms,balloon:'200000'});
+  assert.equal(withBalloon.instalment,'23577.16');
+  assert.equal(balloonSummary(withBalloon),'R 200 000 · Due 5 Dec 2029');
+  assert.equal(balloonSummary({...withBalloon,balloonDate:'2029-11-30'}),'R 200 000 · Due 30 Nov 2029');
+  const without=monthlyInstalmentProposal({...terms,balloon:'0'});
+  assert.equal(without.instalment,'26091.64');
+  assert.equal(balloonSummary(without),'No balloon');
+  assert.equal(balloonSummary(terms),'Assumes no balloon');
 });

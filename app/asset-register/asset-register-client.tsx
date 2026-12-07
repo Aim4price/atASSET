@@ -5832,7 +5832,7 @@ export default function AssetRegisterClient({
   const [assetStatusError, setAssetStatusError] = useState('');
   const [isSavingAssetStatus, setIsSavingAssetStatus] = useState(false);
   const [bulkFinanceAssetIds, setBulkFinanceAssetIds] = useState<string[]>([]);
-  const [facility, setFacility] = useState<{assetId:string; version:string; terms:{original:string;rate:string}; savedTerms:{original:string;rate:string}; savedMembers:string[]; agreement?:Pick<AssetStatusDraft,'financierName'|'financeReferenceNumber'>} | null>(null);
+  const [facility, setFacility] = useState<{assetId:string; version:string; terms:{original:string;rate:string;balloon:string}; savedTerms:{original:string;rate:string;balloon:string}; savedMembers:string[]; agreement?:Pick<AssetStatusDraft,'financierName'|'financeReferenceNumber'>} | null>(null);
   const [facilityAttempt, setFacilityAttempt] = useState(0);
   const [facilityLoadError, setFacilityLoadError] = useState('');
   const [facilityPickerIds, setFacilityPickerIds] = useState<string[] | null>(null);
@@ -8563,7 +8563,7 @@ export default function AssetRegisterClient({
               financeReferenceNumber:draft.financeReferenceNumber===saved?.financeReferenceNumber ? data.details.financeReferenceNumber : draft.financeReferenceNumber,
             }));
           }
-          const terms=data.terms ?? {original:'',rate:''};
+          const terms={original:'',rate:'',balloon:'',...data.terms};
           setFacility({assetId:facilityAssetId,version:data.version,terms,savedTerms:terms,savedMembers:data.members,
             agreement:data.details && {financierName:data.details.financierName,financeReferenceNumber:data.details.financeReferenceNumber}});
         }
@@ -8585,7 +8585,7 @@ export default function AssetRegisterClient({
 
   const groupMembersChanged = Boolean(facility && (facility.savedMembers.length !== bulkFinanceAssetIds.length ||
     facility.savedMembers.some(id => !bulkFinanceAssetIdSet.has(id))));
-  const facilityTermsChanged = Boolean(facility && (facility.terms.original !== facility.savedTerms.original || facility.terms.rate !== facility.savedTerms.rate));
+  const facilityTermsChanged = Boolean(facility && (facility.terms.original !== facility.savedTerms.original || facility.terms.rate !== facility.savedTerms.rate || facility.terms.balloon !== facility.savedTerms.balloon));
   const savedFinanceFields = useMemo(() => {
     if (!editingAsset || assetStatusEditView !== 'finance') return {};
     const saved = {...buildAssetStatusDraftFromAsset(editingAsset), ...(facilityAssetId && facility?.assetId===facilityAssetId ? facility.agreement : {})};

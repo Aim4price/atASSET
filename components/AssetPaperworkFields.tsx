@@ -3,7 +3,7 @@ import { assetFinanceStatus, normalizeFinanceStatusChoice, ownFinancePledge, fin
 import { licenceExpiryNotice } from '../lib/licence-summary';
 import { licenceLabels, licenceCanRenew, licenceShowsRegistration, parseLicenceStatus } from '../lib/licence-share-readiness';
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import {agreementEndFromTerm, monthlyInstalmentProposal, rand} from '../lib/finance-repayments';
+import {agreementEndFromTerm, monthlyInstalmentProposal, balloonSummary, financeMoney, formatFinanceDate, rand} from '../lib/finance-repayments';
 import {financeDateHints} from './finance-paperwork-copy';
 import {depreciationStatus, depreciationStatusChoices} from '../lib/accounting-paperwork';
 import {financeAnswerText} from '../lib/secured-facilities';
@@ -13,7 +13,7 @@ import SettlementConfirmation from './SettlementConfirmation';
 import PaperworkHub from './PaperworkHub';
 import { createPortal } from './WebsitePortal';
 import ui from './AssetPaperworkFields.module.css';
-import DateInput from './DateInput';
+import DateInput, {CalendarIcon} from './DateInput';
 import { RegisterPaperworkField, usePaperworkRecord } from './RegisterPaperworkRecord';
 import { actionFields, bookFields, paperworkFields, visibleQuestion, type Answers, type PaperworkSection } from '../lib/register-paperwork';
 import type { RegisterAsset } from '../app/asset-register/asset-register-client';
@@ -130,7 +130,7 @@ type Props = {
   insuranceAssets?:RegisterAsset[];
   insuranceOverview?: InsuranceOverviewContext;
   bulkFinanceControl?: ReactNode;
-  facilityTerms?: {original:string; rate:string; change:(key:'original'|'rate',value:string)=>void};
+  facilityTerms?: {original:string; rate:string; balloon:string; change:(key:'original'|'rate'|'balloon',value:string)=>void};
   facilityReady?: boolean;
   saveSharedDraft?: () => Promise<void>;
   sharedDraftDirty?: boolean;
@@ -318,6 +318,14 @@ function PaperworkEditor(props: EditorProps) {
   const financeStatus = financeLabels[statusChoice];
   const financeStatusRecorded = Boolean(board?.statusRecorded || statusConfirmed || record.saved.financeStatusConfirmed==='Yes');
   const groupFinance = partner ? record.answers.sharedFacility==='Yes' : draft?.financeType === 'bulk_group';
+  const [enteringBalloon,setEnteringBalloon]=useState(false);
+  const balloon=(groupFinance ? facilityTerms?.balloon : draft?.financeBalloonPaymentExVat) ?? '';
+  const hasBalloon=enteringBalloon || Number(balloon)>0;
+  const incompleteBalloon=openTopic==='Agreement terms' && hasBalloon && (!financeMoney(balloon) || Number(balloon)<=0);
+  function changeBalloon(value:string) {
+    if (groupFinance) facilityTerms?.change('balloon',value);
+    else form?.updateAssetStatusDraftField('financeBalloonPaymentExVat',value);
+  }
   const granted = partner ? actionFields('finance',partner.action).filter(key=>record.allowedFields?.includes(key)) : [];
   const financeApplies = (key:string) => (!partner || granted.includes(key)) && financeQuestionApplies(key,
     partner && key==='financeStatus' ? record.saved.financeStatus : financeStatus, groupFinance,partner ? record.answers : undefined);
@@ -450,22 +458,39 @@ function PaperworkEditor(props: EditorProps) {
         case 'financeInterestRatePercent': return field(key,'Interest rate %',{kind:'percent'});
         case 'financeTermMonths': return field(key,'Finance term (months)',{kind:'months'});
         case 'financeBalloonPaymentExVat': return field(key,'Balloon excl. VAT',{kind:'amount'});
+        case 'balloonChoice': return <div className={ui.fieldBox}>
+          <strong>Balloon payment</strong>
+          <div className={ui.balloonChoice} role="group" aria-label="Balloon payment">
+            {['No balloon','Has a balloon'].map((label,i)=>{
+              const yes=i===1;
+              const selected=yes ? hasBalloon : !hasBalloon && balloon!=='';
+              return <button type="button" key={label} aria-pressed={selected} onClick={()=>{
+                setEnteringBalloon(yes);
+                if (!yes) changeBalloon('0');
+              }}>{selected && '✓ '}{label}</button>;
+            })}
+          </div>
+        </div>;
+        case 'balloonAmount': return hasBalloon && <AssetNetAmountField className={ui.field+' '+ui.balloonAmount}
+          label="Final balloon amount" explainBasis value={Number(balloon)>0 ? balloon : ''} onChange={changeBalloon}/>;
         case 'monthlyEstimate': {
-          if (!board || !ownerContext || openTopic!=='Agreement terms') return null;
           const saved=record.repayments?.plan;
           if (!saved || saved.revolving) return null;
-          const proposal=monthlyInstalmentProposal({...saved,
+          const plan={...saved,balloon,balloonDate:Number(balloon)>0 ? saved.balloonDate : '',
             original:(groupFinance ? facilityTerms?.original : draft?.financeOriginalAmountExVat) || '',
             rate:(groupFinance ? facilityTerms?.rate : draft?.financeInterestRatePercent) || '',
             start:record.answers.agreementStart || '',end:record.answers.agreementEnd || '',
             term:groupFinance ? saved.term : draft?.financeTermMonths || '',
-          });
-          return <div className={ui.fieldBox}>
+          };
+          const proposal=incompleteBalloon ? null : monthlyInstalmentProposal(plan);
+          return <aside className={ui.termsEstimate}>
             <strong>Estimated monthly instalment</strong>
-            <output aria-live="polite">{proposal ? rand(proposal.instalment)+' excl. VAT' : '—'}</output>
-            <small>{proposal ? 'First monthly payment · '+proposal.due.split('-').reverse().join('/') :
-              'Enter the loan amount, annual rate, start date and term or end date.'}</small>
-          </div>;
+            <output aria-live="polite">{proposal ? rand(proposal.instalment) : '—'}</output>
+            {proposal ? <span>excl. VAT</span> : <small>{incompleteBalloon ? 'Enter the final balloon amount.' :
+              'Check the loan amount, annual rate and agreement dates.'}</small>}
+            {proposal && <p><CalendarIcon/>First monthly payment<b>{formatFinanceDate(proposal.due)}</b></p>}
+            <p><CalendarIcon/>Final balloon<b>{incompleteBalloon ? 'Enter amount' : balloonSummary(plan)}</b></p>
+          </aside>;
         }
         case 'agreementEnd': if (!ownerPaperwork) return date('financeSettlementDate','Agreement end'); break;
       }
@@ -499,14 +524,16 @@ function PaperworkEditor(props: EditorProps) {
       ...(board && active ? ['financeType'] : []), ...(board && paid ? ['settled'] : []), 'financierName','financeReferenceNumber',
       ...(!board && active && !groupFinance && !partner ? ['showPaymentTerms'] : []));
     if (partner || (active && (board ? individual : !groupFinance && includeTerms))) {
-      financeGroup('Agreement terms','financeOriginalAmountExVat','financeInterestRatePercent','agreementStart','financeTermMonths','agreementEnd','monthlyEstimate');
+      const ownerTerms=board && ownerContext && openTopic==='Agreement terms' && !record.repayments?.plan.revolving;
+      financeGroup('Agreement terms','financeOriginalAmountExVat','financeInterestRatePercent','agreementStart',
+        ...(ownerTerms ? ['agreementEnd','financeTermMonths','balloonChoice','balloonAmount','monthlyEstimate'] : ['financeTermMonths','agreementEnd']));
       const instalment = ownerPaperwork && record.answers.paymentFrequency!=='Monthly' && (record.answers.paymentFrequency || !values?.financeMonthlyPaymentExVat)
         ? 'scheduledInstalment' : 'financeMonthlyPaymentExVat';
       if (!(board && ownerContext)) financeGroup('Repayments',...(board ? balanceKeys : []),'paymentFrequency','paymentFrequencyOther',instalment,'nextPayment','financeBalloonPaymentExVat');
     }
     if (active && board && groupFinance) {
       if (!facilityTerms) groups.push({topic:'Agreement terms',title:'Agreement terms',fields:<p className={ui.sectionHelp}>Choose the assets in Shared facility to enter the terms for this agreement.</p>});
-      else financeGroup('Agreement terms','facilityOriginal','facilityRate','agreementStart','agreementEnd','monthlyEstimate');
+      else financeGroup('Agreement terms','facilityOriginal','facilityRate','agreementStart','agreementEnd',...(openTopic==='Agreement terms' && !record.repayments?.plan.revolving ? ['balloonChoice','balloonAmount','monthlyEstimate'] : []));
     }
     if (active && board && ownerContext && (individual || groupFinance)) groups.push({topic:'Repayments',title:'Repayments',fields:null});
     if (partner) financeGroup('Acquisition','acquired');
@@ -766,6 +793,7 @@ function PaperworkEditor(props: EditorProps) {
     setOpenTopic(undefined);
   }
   function openBoardTopic(topic: BoardTopic) {
+    setEnteringBalloon(false);
     lastTopic.current = topic;
     if (topic==='Repayments' && ownerContext) record.retry();
     if (topic === 'Accounting treatment') setChooseTreatment(true);
@@ -800,7 +828,7 @@ function PaperworkEditor(props: EditorProps) {
   async function navigate(destination: () => void | Promise<void>, overrides?: Record<string,string>, confirmed = false, saveTopic?:BoardTopic):Promise<boolean> {
     const securityChoice = section === 'finance' && Boolean(overrides && Object.keys(overrides).every(isSecurityField));
     const securityOnly = overrides ? securityChoice : onlySecurityEdits;
-    if (navigating.current || isSavingAssetStatus) return false;
+    if (navigating.current || isSavingAssetStatus || (saveTopic==='Agreement terms' && incompleteBalloon)) return false;
     if (!securityOnly && ownerContext?.assetSavePending && (record.dirty || overrides)) return false;
     if (!securityChoice && heading.current?.parentElement?.querySelector<HTMLInputElement>('input:invalid')?.reportValidity() === false) return false;
     if (partner && !confirmed && record.dirtyKeys.includes('settled') && record.answers.settled && record.saved.financeStatus==='Financed') {
@@ -905,7 +933,7 @@ function PaperworkEditor(props: EditorProps) {
         setEventChoice('');
       }}>Back</button>}
       {sectionEditor ? <button type="button" data-paperwork-save className={styles.primaryButton}
-        disabled={(sectionBlocked && !securitySaveAvailable) || incompleteFacility || bookSaveBlocked} onClick={saveSection}>
+        disabled={(sectionBlocked && !securitySaveAvailable) || incompleteFacility || incompleteBalloon || bookSaveBlocked} onClick={saveSection}>
         {savingSection || isSavingAssetStatus ? 'Saving…' : confirmingBooks ? 'Confirm and save' : 'Save'}
       </button> : <button type="button" className={styles.primaryButton} disabled={sectionBlocked || incompleteFacility}
         onClick={()=>void navigate(finish)}>
