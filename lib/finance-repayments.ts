@@ -124,6 +124,18 @@ export function calculatedInstalment(p:RepaymentPlan):string {
   return (low/100).toFixed(2);
 }
 
+export function agreementEndFromTerm(start:string,term:string) {
+  if (!financeDay(start) || !/^[1-9]\d{0,3}$/.test(term) || Number(term)>1200) return '';
+  return new Date(advanceMonths(Date.parse(start),Number(term))).toISOString().slice(0,10);
+}
+
+export function monthlyInstalmentProposal(plan:RepaymentPlan) {
+  const due=(plan.frequency==='Monthly' && plan.due) || suggestedFirstDue(plan.start,'Monthly');
+  const monthly={...plan,frequency:'Monthly',due,instalment:''};
+  const instalment=calculatedInstalment(monthly);
+  return instalment ? {...monthly,instalment} : null;
+}
+
 type Result = {amount:string; source:string} | {issue:string};
 export function estimateBalance(data:Pick<RepaymentData,'plan'|'statement'|'firstDueConfirmed'>,asAt:string):Result {
   const p=data.plan;
