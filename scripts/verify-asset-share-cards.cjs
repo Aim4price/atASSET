@@ -882,6 +882,7 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
        fits:[assetPanel,financePanel].every(sel=>document.querySelector(sel).scrollWidth<=document.querySelector(sel).clientWidth+2)};
    },{assetPanel,financePanel});
    assert.ok(layout.fits,'Finance rows fit at '+width+'px');
+   assert.ok(layout.photo.width/layout.photo.height<=1.6,'Financier photo keeps landscape proportions at '+width+'px');
    assert.ok(layout.asset.top>=layout.photo.bottom-1);
    if(width===1440) assert.ok(layout.finance.left>layout.photo.right);
    if(width<=390) assert.ok(layout.finance.top>=layout.asset.bottom-1);
@@ -948,6 +949,18 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
  await page.waitForSelector('[data-finance-photo] button');
  assert.ok(await page.$('[data-finance-photo] [data-detail-icon="cube"]'));
  assert.match(await page.$eval('[data-finance-photo]',el=>el.innerText),/Tractors/i);
+ for (const width of [1440,820,390,320]) {
+   await page.setViewport({width,height:950});
+   const fits=await page.$eval('[data-finance-photo]',el=>{
+     const frame=el.getBoundingClientRect(), cube=el.querySelector('svg').getBoundingClientRect();
+     const badge=el.querySelector('[role="img"] span').getBoundingClientRect();
+     const upload=el.querySelector('button').getBoundingClientRect();
+     return frame.width/frame.height<=1.6 && cube.top>=frame.top+8 && badge.bottom<=frame.bottom-8 &&
+       (cube.left>=upload.right || cube.top>=upload.bottom) && badge.top>=cube.bottom;
+   });
+   assert.ok(fits,'Empty financier photo has room for upload, cube and category at '+width+'px');
+ }
+ await page.setViewport({width:1440,height:1100});
  await page.click('[data-finance-photo] button');
  await page.waitForSelector('input[aria-label="Choose asset photos"]');
  // A scoped facility amount belongs on the main card. Its statement date stays in the disclosure.
