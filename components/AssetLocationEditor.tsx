@@ -150,7 +150,7 @@ export default function AssetLocationEditor({location, onSave, siteEndpoint, sho
          </button>)}
        </div>
        {setting?.confirmed && <div className={editorStyles.footer}>
-         <button type="button" className={choiceStyles.back} disabled={busy} onClick={() => returnToChoices(true)}>Back</button>
+         <button type="button" data-location-back className={choiceStyles.back} disabled={busy} onClick={() => returnToChoices(true)}>Back</button>
        </div>}
      </>}
      {busy && <p role="status">Saving movement setting…</p>}
@@ -199,7 +199,7 @@ export default function AssetLocationEditor({location, onSave, siteEndpoint, sho
  </>}
  {error&&<p role="alert" className={styles.assetSettingsError}>{error}</p>}{saved&&<p role="status" className={styles.assetSettingsLocationSuccess}>Location saved to the asset.</p>}
  {((screen === 'methods' && hasMenu) || screen === 'manual' || screen === 'map') && <footer className={editorStyles.footer}>
-   <button type="button" className={choiceStyles.back} disabled={busy}
+   <button type="button" data-location-back className={choiceStyles.back} disabled={busy}
      onClick={() => screen === 'methods' ? returnToChoices() : navigate('methods')}>Back</button>
    {screen !== 'methods' && <button className={styles.primaryButton} type="button" disabled={busy} data-keyboard-action onClick={manualSave}>
      {busy ? 'Saving…' : 'Save location'}

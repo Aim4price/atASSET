@@ -18631,21 +18631,6 @@ export default function AssetRegisterClient({
             </div>
 
             <div className={`${styles.modalScrollBody} ${styles.assetSettingsBody} ${advancedStyles.body}`}>
-              {assetSettingsView !== 'menu' && assetSettingsView !== 'usage' && assetSettingsView !== 'average' && assetSettingsView !== 'tracking' && !(isManageMapLocationFlow && assetSettingsView === 'location') ? (
-                <button
-                  type="button"
-                  className={styles.assetSettingsBackButton}
-                  onClick={goBackFromAssetSettingsSubView}
-                  disabled={isAssetSettingsBusy}
-                >
-                  <span>{isManageMapLocationFlow
-                    ? 'Back to map options'
-                    : assetSettingsView === 'locationManual' || assetSettingsView === 'locationMap'
-                      ? 'Back to Location'
-                      : 'Back'}</span>
-                </button>
-              ) : null}
-
               {assetSettingsView === 'menu' ? (
                 <div className={`${styles.assetSettingsMenuGrid} ${advancedStyles.menu} ${isSavedManualAsset(editingAsset) ? styles.assetSettingsMenuGridManual : ''}`}>
                   <button
@@ -18856,6 +18841,22 @@ export default function AssetRegisterClient({
               </details>}
               {assetSettingsError ? <p role="alert" className={styles.assetSettingsError}>{assetSettingsError}</p> : null}
             </div>
+            {assetSettingsView !== 'menu' && assetSettingsView !== 'usage' && assetSettingsView !== 'average' && assetSettingsView !== 'tracking' && !(isManageMapLocationFlow && assetSettingsView === 'location') ? (
+              <footer className={advancedStyles.backFooter}>
+                <button
+                  type="button"
+                  className={styles.assetSettingsBackButton}
+                  onClick={goBackFromAssetSettingsSubView}
+                  disabled={isAssetSettingsBusy}
+                >
+                  <span>{isManageMapLocationFlow
+                    ? 'Back to map options'
+                    : assetSettingsView === 'locationManual' || assetSettingsView === 'locationMap'
+                      ? 'Back to Location'
+                      : 'Back'}</span>
+                </button>
+              </footer>
+            ) : null}
           </div>
         </div>
       ) : null}

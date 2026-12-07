@@ -128,6 +128,10 @@ async function main() {
   assert(await page.$('[data-location-action="manual"]'),'Land can still be pinned manually');
   await page.keyboard.press('Escape');
   await page.waitForSelector('[role="dialog"]',{hidden:true});
+  const dots = await page.$$eval('[data-tooltip="More"] circle', circles => circles.map(c => [c.cx.baseVal.value, c.cy.baseVal.value]));
+  assert.equal(dots.length, 3);
+  assert.equal(new Set(dots.map(([x]) => x)).size, 1, 'More dots share a vertical axis');
+  assert.equal(new Set(dots.map(([, y]) => y)).size, 3);
   await click('More');
   await click('Location history');
   await page.waitForSelector('[data-location-history]');
@@ -193,6 +197,18 @@ async function main() {
   const descriptions = await page.$$eval(siteGroup + ' button', choices => choices.map(choice => choice.querySelector('small')?.innerText.trim()));
   assert.equal(descriptions.length, 4);
   assert(descriptions.every(Boolean), 'Every storage option has a visible subheader');
+  for (const width of [1920, 1440, 390]) {
+    await page.setViewport({width, height:900});
+    await page.waitForFunction(selector => {
+      const captions = [...document.querySelectorAll(selector + ' small')];
+      return captions.length && captions.every(caption => {
+        const text = document.createRange();
+        text.selectNodeContents(caption);
+        return text.getClientRects().length === 1 && caption.scrollWidth <= caption.clientWidth + 1;
+      });
+    }, {}, siteGroup);
+  }
+  await page.setViewport({width:1440, height:1000});
   await click('Enter a site or address');
   await page.type('[role="dialog"] input[maxlength="2000"]', 'North shed');
   await click('Save location');

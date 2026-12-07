@@ -385,6 +385,7 @@ async function click(page, text) {
     ];
     const mutations = [];
     let rejectFirstValueSave = true;
+    let movementConfirmed = true;
     const financeWrites = [];
     const financeAnswers = {};
     let insuranceAnswers = {insuranceStatus:'Insured',...siteContext(assets[0],'')};
@@ -471,7 +472,7 @@ async function click(page, text) {
           return request.respond({contentType:'application/json',body:JSON.stringify(siteContext(assets[0],''))});
         }
         if (url.pathname.endsWith('/tracking') && url.searchParams.get('view') === 'movement') {
-          return request.respond({status:200,contentType:'application/json',body:JSON.stringify({confirmed:true,fixedLocation:false,hasTracker:false})});
+          return request.respond({status:200,contentType:'application/json',body:JSON.stringify({confirmed:movementConfirmed,fixedLocation:false,hasTracker:false})});
         }
         const body = url.pathname.endsWith('/tracking') ? (request.method()==='POST' ? {code:'ABCD-EF01-2345-6789',expiresInMinutes:15} : {device:null,assetTitle:assets[0].title}) : {asset:assets[0],ok:true,signedIn:true,user:{id:'test',accountType:'owner'},
           profile:{userId:'test',accountType:'owner',name:'Test owner'},
@@ -672,6 +673,20 @@ async function click(page, text) {
         await page.waitForSelector('#change-method-title');
         await click(page, 'Back');
         await page.waitForSelector('[data-settings-action="location"]');
+      }
+      if (kind === 'vehicle') {
+        movementConfirmed = false;
+        await page.click('[data-settings-action="location"]');
+        await page.waitForSelector('[data-location-view="movement"]');
+        const back = '[aria-labelledby="asset-settings-title"] > footer button';
+        const aligned = await page.$eval(back, button => {
+          const options = button.closest('[role="dialog"]').querySelector('[aria-label="Asset movement"]').getBoundingClientRect();
+          const bounds = button.getBoundingClientRect();
+          return bounds.top >= options.bottom && Math.abs(bounds.right - options.right) <= 3;
+        });
+        assert(aligned, 'Advanced settings places Back below the movement choices on the right');
+        await page.click(back);
+        movementConfirmed = true;
       }
       await page.click('[data-settings-action="location"]');
       if (kind === 'property') {

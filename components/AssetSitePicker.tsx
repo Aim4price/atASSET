@@ -38,11 +38,11 @@ export default function AssetSitePicker({context,value,target,allowAssetUpdate,o
   ];
   const captions: Record<Exclude<Step,'choices'>,string> = {
     base: 'Copy the usual location from the asset register.',
-    pin: fixed ? 'Use the asset’s fixed map pin.' : 'Use the position already saved on the map.',
-    manual: 'Type a farm name, premises or street address.',
-    map: target === 'asset' ? 'Drop a pin at the usual site.' : 'Drop a pin at the insured site.',
-    none: 'The asset moves between sites without a regular base.',
-    clear: target === 'asset' ? 'Remove the usual site from this asset.' : 'Remove the site from this insurance record.',
+    pin: fixed ? 'Use its fixed pin.' : 'Reuse the saved pin.',
+    manual: 'Farm, shed or street.',
+    map: target === 'asset' ? 'Drop a pin.' : 'Pin the insured site.',
+    none: 'Moves between sites.',
+    clear: target === 'asset' ? 'Remove the saved site.' : 'Remove the site from this insurance record.',
   };
   function choose(next:Step) {
     setStep(next); setError('');
@@ -69,7 +69,7 @@ export default function AssetSitePicker({context,value,target,allowAssetUpdate,o
     } finally {setBusy(false);}
   }
 
-  if (step==='choices') return <AssetChoiceDialog singleLine wrapDescriptions title={title}
+  if (step==='choices') return <AssetChoiceDialog singleLine wrapDescriptions={target === 'insurance'} title={title}
     subtitle={target==='insurance' ? 'Choose the usual location to record for insurance.' : undefined} value=""
     options={options.map(option=>({...option,description:captions[option.value]}))}
     onClose={onClose} onBack={onClose} onSelect={choose}/>;
