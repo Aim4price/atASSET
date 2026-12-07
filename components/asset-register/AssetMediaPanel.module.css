@@ -104,6 +104,11 @@
 .panel :is(.upload, .open, .mainAction[aria-disabled="false"], .pager button):enabled:hover, .open[href]:hover { border-color: var(--media-accent); }
 .documentList { gap: .45rem; }
 .document { display: flex; align-items: center; gap: .65rem; min-width: 0; padding: .6rem .75rem; border: 1px solid var(--media-line); border-radius: .8rem; background: var(--media-surface); }
+.panel .document .open {
+  background: var(--app-info-soft, #e5eff7); border-color: var(--app-info-line, #8aaec5);
+  color: var(--media-text); font-weight: 750; padding-inline: .9rem;
+}
+.panel .document .open:enabled:hover { border-color: var(--media-accent); background: var(--app-success-soft, #e0efe7); }
 .documentInfo { flex: 1; min-width: 0; display: grid; gap: .16rem; overflow-wrap: anywhere; }
 .documentInfo strong { font-size: .94rem; }
 .documentInfo small, .empty { color: var(--media-muted); font-size: .87rem; }
