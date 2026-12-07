@@ -1,3 +1,4 @@
+import {insuredScheduleSpecs} from './insurance-schedule';
 import { valuationUsageMetric } from './equipment-types';
 import { valuationKind, valuedAssetTypeChange, type RegisterTypeChoice } from './valued-asset-type';
 import { editReplacementPrice } from './asset-edit-replacement';
@@ -935,6 +936,9 @@ function buildManualSpecsJson(
     ? buildPercentUsageSpecsJson({}, lifeWorkedPercent)
     : buildReadingUsageSpecsJson({}, usageMetric);
 
+  if (Object.hasOwn(specs,'insuredScheduleAmount')) {
+    Object.assign(specs,insuredScheduleSpecs(insuranceStatus==='yes' ? specs : {},insuredValueForSave));
+  }
   if (insuredValueForSave === null) {
     for (const key of INSURED_VALUE_SPEC_KEYS) {
       delete specs[key];
@@ -3247,6 +3251,10 @@ export async function updateAssetRegisterItemStatusDetails(
   }
 
   if (Object.prototype.hasOwnProperty.call(input, 'insuredValueExVat')) {
+    if (Object.hasOwn(nextSpecsJson,'insuredScheduleAmount')) {
+      Object.assign(nextSpecsJson,insuredScheduleSpecs(input.isInsured===false ? {} : nextSpecsJson,
+        normalizeInsuredValueExVat(input.insuredValueExVat)));
+    }
     pushField(
       fields,
       schema,

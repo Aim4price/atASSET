@@ -70,7 +70,7 @@ export default function AssetSitePicker({context,value,target,allowAssetUpdate,o
     subtitle={target==='insurance' ? 'Choose the usual location to record for insurance.' : undefined} value=""
     options={target==='insurance' ? options.map(option=>({...option,description:captions[option.value]})) : options}
     onClose={onClose} onBack={onClose} onSelect={choose}/>;
-  return createPortal(<LeadActionDialog title={title} assetTitle={target==='insurance' ? captions[step] || '' : ''} className={form.dialog} busy={busy}
+  return createPortal(<LeadActionDialog title={title} assetTitle={target==='insurance' ? captions[step] || '' : ''} className={step==='map' ? form.dialog+' '+form.mapDialog : form.dialog} busy={busy}
     onClose={onClose} closeLabel="Close location choice" footer={<>
       <button type="button" className={styles.secondaryButton} disabled={busy} onClick={()=>setStep('choices')}>Back</button>
       <button type="button" className={styles.primaryButton} disabled={busy || (!selected && step!=='clear')} onClick={()=>void save()}>

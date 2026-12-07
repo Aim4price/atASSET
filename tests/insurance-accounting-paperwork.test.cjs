@@ -450,7 +450,7 @@ test('linked insurance edits follow the selected schedule, preserve asset detail
     assert.equal(a.section,'Item 1');
     assert.equal(a.insuranceStartDate,'2026-02-01');
     assert.equal(Number(a.groupLimit),300000);
-    assert.equal(a.assetGroupAmount || '','');
+    assert.equal(a.assetGroupAmount,'23000');
     assert.equal(a.scheduledAmount,'23000');
     assert.equal(a.vatBasis,'Including VAT');
     assert.equal(a.excess,'R 500');
@@ -459,9 +459,19 @@ test('linked insurance edits follow the selected schedule, preserve asset detail
     assert.equal(theft.limit,'200000');
     assert.equal(theft.wording,'Tractor condition');
     assert.equal(theft.excess,'5%');
+    // A register edit changes this asset's share and preserves the exact VAT-inclusive entry.
+    await db.query('UPDATE asset_register_items SET live=live || $2::jsonb WHERE id=$1',
+      [tractor,{insuredScheduleAmount:'700000',insuredScheduleVatBasis:'Including VAT',insuredValueExVat:'608696'}]);
+    const revised=(await read(tractor)).answers;
+    assert.equal(revised.assetGroupAmount,'700000');
+    assert.equal(revised.vatBasis,'Including VAT');
+    assert.equal((await read(hilux)).answers.assetGroupAmount,'35000');
     const stale=(await read(hilux)).version;
     await edit(tractor,{insurancePolicyNumber:'P2',insuranceRenewalDate:'2028-02-01',section:'Item 2',group:'Vehicles',
       groupLimit:'400000',assetGroupAmount:'19000',coverTerms:JSON.stringify([{...theft,limit:'250000'}])});
+    const tractorLive=(await db.query('SELECT live FROM asset_register_items WHERE id=$1',[tractor])).rows[0].live;
+    assert.equal(tractorLive.insuredValueExVat,'16521.74');
+    assert.equal((await read(tractor)).answers.scheduledAmount,'19000');
     a=(await read(hilux)).answers;
     assert.equal(a.insurancePolicyNumber,'P2');
     assert.equal(a.insuranceRenewalDate,'2028-02-01');
@@ -494,5 +504,35 @@ test('linked insurance edits follow the selected schedule, preserve asset detail
     await edit(truck,{listing:'Under a group',group:'Vehicles',insuranceInsurerName:'Santam',insurancePolicyNumber:'P4',groupLimit:'1234'},[truck,tractor]);
     assert.equal(Number((await read(tractor)).answers.groupLimit),1234);
     assert.equal(Number((await read(hilux)).answers.groupLimit),400000);
+  } finally {await db.close();}
+});
+
+test('backfill restores each existing asset share, respects later register edits and is repeatable',async()=>{
+  const {PGlite}=require('@electric-sql/pglite');
+  const migration=require('node:fs').readFileSync('database/migrations/180-insured-schedule-values.sql','utf8');
+  const db=new PGlite();
+  try {
+    await db.exec('CREATE TABLE asset_register_items(id integer PRIMARY KEY,user_id text,specs_json jsonb); CREATE TABLE asset_paperwork_revisions(id serial,owner_id text,asset_id integer,section text,answers jsonb)');
+    for(const [id,live] of [[1,null],[2,1234],[3,null],[4,608696]]) {
+      await db.query("INSERT INTO asset_register_items VALUES($1,'owner',$2)",[id,{insuredValueExVat:live}]);
+      await db.query("INSERT INTO asset_paperwork_revisions(owner_id,asset_id,section,answers) VALUES('owner',$1,'insurance',$2)",
+        [id,{insuranceStatus:'Insured',listing:'Under a group',insuredValueExVat:id===4?'608695.65':'',
+          assetGroupAmount:id===4?'700000':'500000',vatBasis:id===4?'Including VAT':id===3?'Unknown':'Excluding VAT',groupLimit:'9000000'}]);
+    }
+    await db.exec(migration);
+    async function specs(id){return (await db.query('SELECT specs_json FROM asset_register_items WHERE id=$1',[id])).rows[0].specs_json;}
+    assert.equal((await specs(1)).insuredValueExVat,500000);
+    assert.equal((await specs(2)).insuredValueExVat,1234);
+    assert.equal((await specs(2)).insuredScheduleAmount,undefined);
+    assert.equal((await specs(3)).insuredValueExVat,null);
+    assert.equal((await specs(3)).insuredScheduleAmount,'500000');
+    assert.equal((await specs(4)).insuredValueExVat,608696);
+    assert.equal((await specs(4)).insuredScheduleAmount,'700000');
+    await db.exec("ALTER TABLE asset_register_items ADD COLUMN insured_value_ex_vat numeric; UPDATE asset_register_items SET specs_json='{}' WHERE id=1");
+    await db.exec(migration);
+    assert.equal(Number((await db.query('SELECT insured_value_ex_vat FROM asset_register_items WHERE id=1')).rows[0].insured_value_ex_vat),500000);
+    await db.exec("UPDATE asset_register_items SET insured_value_ex_vat=NULL,specs_json=jsonb_build_object('insuredScheduleAmount','') WHERE id=1");
+    await db.exec(migration);
+    assert.equal((await specs(1)).insuredScheduleAmount,'');
   } finally {await db.close();}
 });

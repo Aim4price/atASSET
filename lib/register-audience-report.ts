@@ -51,7 +51,7 @@ export function audienceRow(asset:AssetRegisterItem,audience:Audience,answers:An
   }
   if (section==='finance' && !answers.paymentFrequency && spec(asset,'financeMonthlyPaymentExVat')!=null && spec(asset,'financeMonthlyPaymentExVat')!=='')
     answers={...answers,paymentFrequency:'Monthly'};
-  if (section === 'insurance') answers={...answers,...insuranceSchedule(answers,asset.insuredValueExVat),insuranceStatus:insuranceStatusLabel(asset),coverProfile:insuranceCoverProfile(asset)};
+  if (section === 'insurance') answers={...answers,...insuranceSchedule(answers,asset.insuredValueExVat,asset.specsJson),insuranceStatus:insuranceStatusLabel(asset),coverProfile:insuranceCoverProfile(asset)};
   if (section === 'finance' && financeQuestionApplies('securityPurpose',financeStatus,shared,answers)) {
     additionalFacilities(answers.legacySecuredFacilities).forEach((facility, i) => {
       const label = 'Secured facility ' + (i + 2);

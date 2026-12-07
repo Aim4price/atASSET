@@ -52,11 +52,14 @@ export async function PUT(request: NextRequest, context: Context) {
       membership.ids.length>5000 || !membership.ids.every((id:unknown)=>typeof id==='string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) ||
       new Set(membership.ids).size!==membership.ids.length || typeof membership.expected!=='string'))
     return reply({error:'Invalid group selection.'},400);
+  const expected=scope.section==='insurance' ? body.expected : undefined;
   let answers;
   try { answers = validateAnswers(scope.section,body.answers); }
   catch (error) { return reply({error:(error as Error).message},400); }
+  if (expected!==undefined && (!expected || typeof expected!=='object' || Object.keys(answers).some(key=>typeof expected[key]!=='string')))
+    return reply({error:'Invalid original insurance details.'},400);
   try {
-    await savePaperwork(scope.owner,scope.assetId,scope.owner,scope.section,answers,body.version,undefined,undefined,undefined,expectedSite,expectedGroup,membership);
+    await savePaperwork(scope.owner,scope.assetId,scope.owner,scope.section,answers,body.version,undefined,undefined,expected,expectedSite,expectedGroup,membership);
     const [record, item] = await Promise.all([
       readOwnerPaperwork(scope.owner, scope.assetId, scope.section),
       getAssetRegisterItemById(scope.owner, scope.assetId),

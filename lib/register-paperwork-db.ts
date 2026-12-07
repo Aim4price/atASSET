@@ -47,7 +47,9 @@ async function readAssetPaperwork(owner: string, assetId: string, section: Paper
   }
   if (section === 'insurance') {
     delete answers.requested;
-    Object.assign(answers, insuranceSchedule(saved, live.insuredValueExVat));
+    delete answers.insuredScheduleAmount;
+    delete answers.insuredScheduleVatBasis;
+    Object.assign(answers, insuranceSchedule(saved, live.insuredValueExVat, live));
   }
   if (includeFacility && section==='finance' && answers.sharedFacility==='Yes' && answers.financeStatus==='Financed') {
     const facility=await readFinanceFacility(owner,assetId,db);
@@ -304,6 +306,10 @@ async function writePaperwork(db:PoolClient,owner:string,assetId:string,actor:st
           if (actor !== owner || action || !Object.hasOwn(answers,'usualLocation') || !next.usualLocation || next.insuranceStatus !== 'Insured')
             throw Error('This field does not apply to the current insurance record.');
           await writeAssetSite(db,owner,assetId,expectedAssetSite,next.usualLocation);
+        }
+        if (next.insuranceStatus==='Insured' && next.listing==='Under a group' && !liabilityOnly(next)) {
+          next.scheduledAmount = answers.assetGroupAmount ?? next.scheduledAmount ?? '';
+          next.assetGroupAmount = next.scheduledAmount;
         }
         if (next.scheduledAmount && !next.vatBasis) next.vatBasis = 'Excluding VAT';
         next.insuredValueExVat = scheduledAmountExVat(next.scheduledAmount, next.vatBasis);

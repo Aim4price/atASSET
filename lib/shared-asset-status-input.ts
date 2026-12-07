@@ -23,6 +23,8 @@ type StatusRequestBody = {
   financeReferenceNumber?: unknown;
   insuranceStatus?: unknown;
   insuredValueExVat?: unknown;
+  insuredScheduleAmount?: unknown;
+  insuredScheduleVatBasis?: unknown;
   insuranceInsurerName?: unknown;
   insurancePolicyNumber?: unknown;
   insuranceRenewalDate?: unknown;
@@ -217,6 +219,10 @@ function buildInsuranceSpecsUpdate(body: StatusRequestBody, insuranceStatus: Ass
   const insuranceNote = isInsured ? normalizeOptionalText(body.insuranceNote, 1000) : '';
   const specs: Record<string, unknown> = {};
 
+  if (typeof body.insuredScheduleAmount === 'string' && typeof body.insuredScheduleVatBasis === 'string') {
+    specs.insuredScheduleAmount = body.insuredScheduleAmount;
+    specs.insuredScheduleVatBasis = body.insuredScheduleVatBasis;
+  }
   applyPair(specs, 'insuranceStatus', 'insurance_status', insuranceStatus);
   applyPair(specs, 'insuredStatus', 'insured_status', insuranceStatus);
   applyPair(specs, 'insuredValueExVat', 'insured_value_ex_vat', insuredValue);

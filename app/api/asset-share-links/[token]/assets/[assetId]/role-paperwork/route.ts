@@ -89,7 +89,7 @@ async function handle(request:NextRequest,{params}:Context) {
     const body=await request.json();
     const answers=validateAnswers(section,body.answers);
     if(typeof body.version!=='string'||Object.keys(answers).some(key=>!keys.includes(key)))return new Response(null,{status:403});
-    const expected=section==='finance' ? body.expected : undefined;
+    const expected=section==='finance' || section==='insurance' ? body.expected : undefined;
     if(expected!==undefined && (!expected || typeof expected!=='object' || Object.keys(answers).some(key=>typeof expected[key]!=='string')))
       return new Response(null,{status:400});
     const version=await savePaperwork(owner,params.assetId,user.id,section,answers,body.version,lock,action,expected,undefined,undefined,undefined,lock);

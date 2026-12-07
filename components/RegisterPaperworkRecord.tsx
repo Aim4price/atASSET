@@ -102,13 +102,22 @@ export function usePaperworkRecord(endpoint: string | undefined, section: Paperw
     const membership=section==='insurance' && next.listing==='Under a group' && next.insuranceStatus==='Insured' && Object.hasOwn(updates,'groupAssetIds')
       ? {ids:updates.groupAssetIds.split(',').filter(Boolean),expected:record.answers.groupAssetIds || ''} : undefined;
     delete updates.groupAssetIds;
+    if (section==='insurance') {
+      // Compare and save the amount and its VAT basis together, including VAT-only edits.
+      const amountKey=next.listing==='Under a group' ? 'assetGroupAmount' : 'scheduledAmount';
+      if (Object.hasOwn(updates,amountKey) || Object.hasOwn(updates,'vatBasis')) {
+        for (const key of [amountKey,'vatBasis']) {
+          if (!record.allowedFields || record.allowedFields.includes(key)) updates[key]=next[key] ?? '';
+        }
+      }
+    }
     const patch = validateAnswers(section, updates);
     if (section === 'license') validateDeregistrationDates(next, patch);
     const response = await fetch(endpoint, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ version: record.version, answers: patch, membership,
-        expected:sharedFinance ? Object.fromEntries(Object.keys(patch).map(key=>[key,record.answers[key] ?? ''])) : undefined,
+        expected:sharedFinance || section==='insurance' ? Object.fromEntries(Object.keys(patch).map(key=>[key,record.answers[key] ?? ''])) : undefined,
         expectedGroupLimit:section==='insurance' && Object.hasOwn(patch,'groupLimit') ?
           (JSON.stringify(insuranceGroupScope('',record.answers))===JSON.stringify(insuranceGroupScope('',next)) ? record.answers.groupLimit || '' : '') : undefined,
         expectedAssetSite:updateAssetSite ? record.answers.assetSite || '' : undefined }),
