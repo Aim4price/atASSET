@@ -155,7 +155,7 @@ type Props = {
 };
 
 function PaperworkPanel({section,children}: {section:Props['assetStatusEditView']; children:ReactNode}) {
-  return <section data-asset-paperwork data-finance-slide={section !== 'hub' || undefined}
+  return <section data-asset-paperwork data-paperwork-section={section} data-finance-slide={section !== 'hub' || undefined}
     className={`${styles.manualStageCard} ${styles.manualSingleStageCard} ${styles.manualCompactStageCard} ${styles.assetUpdateStageCard} ${styles.fullWidth} ${styles.assetStatusStageCard} ${styles.paperworkPanel}`}>
     <PaperworkCardContext.Provider value={true}>{children}</PaperworkCardContext.Provider>
   </section>;
