@@ -11,7 +11,10 @@ function componentHarness() {
   let slots = [], index = 0;
   const runtime = { jsx, jsxs: jsx };
   const currency = {};
-  new Function('exports', 'require', compile(read('components/GroupedCurrencyInput.tsx')))(currency, () => runtime);
+  const currencyFormatting = {};
+  new Function('exports', compile(read('lib/grouped-currency.ts')))(currencyFormatting);
+  new Function('exports', 'require', compile(read('components/GroupedCurrencyInput.tsx')))(currency, name =>
+    name === '../lib/grouped-currency' ? currencyFormatting : runtime);
   const exports = {};
   new Function('exports', 'require', compile(read('components/MarketplacePriceInput.tsx')))(exports, name => {
     if (name === 'react') return { useState: initial => {

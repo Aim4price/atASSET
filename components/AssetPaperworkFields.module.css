@@ -327,7 +327,7 @@
   margin-inline-start: auto;
 }
 
-.hubCaption.hubCaption {
+.paperworkPanel [data-manage-actions] [data-manage-action] .hubCaption {
   white-space: normal !important;
   overflow-wrap: anywhere;
 }
