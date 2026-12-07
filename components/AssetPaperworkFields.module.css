@@ -348,3 +348,20 @@
   from { box-shadow: 0 0 0 0 rgb(183 122 22 / 45%); }
   to { box-shadow: 0 0 0 .38rem rgb(183 122 22 / 0%); }
 }
+
+.repaymentSummary {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 2rem;
+  padding: clamp(1rem, 2vw, 1.5rem);
+  border: 1px solid var(--app-info-line, #cbded6);
+  border-radius: 1rem;
+  background: var(--app-surface-soft, #edf5f0);
+  color: var(--app-text, #173d32);
+}
+.repaymentSummary > label { flex: 1 1 14rem; min-width: 0; }
+.repaymentSummary button { justify-self: start; }
+.repaymentFigure { font-size: clamp(1.3rem, 2vw, 1.8rem); }
+.repaymentActions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .75rem; }

@@ -69,6 +69,61 @@ export function scheduleIssue(p:RepaymentPlan) {
   return '';
 }
 
+export function suggestedFirstDue(start:string,frequency:string) {
+  if (!financeDay(start) || !(frequency==='Weekly' || Object.hasOwn(months,frequency))) return '';
+  return new Date(regularDue(Date.parse(start),frequency,1)).toISOString().slice(0,10);
+}
+
+function loanLedger(original:string,rate:string,from:number) {
+  let principal=Math.round(Number(original)*100), interest=0, previous=from;
+  function accrue(time:number) {
+    interest+=principal*(Number(rate)/100)*((time-previous)/dayMs)/365;
+    previous=time;
+  }
+  return {
+    pay(time:number,payment:number) {
+      accrue(time);
+      const applied=Math.min(payment,Math.round(interest));
+      interest=Math.round(interest)-applied;
+      principal=Math.max(0,principal-(payment-applied));
+    },
+    balance(time:number) {
+      accrue(time);
+      return principal+Math.round(interest);
+    },
+  };
+}
+
+// Find the smallest level payment in cents that clears the scheduled balance.
+export function calculatedInstalment(p:RepaymentPlan):string {
+  if (p.revolving || !suggestedFirstDue(p.start,p.frequency) || !financeDay(p.due) ||
+      !p.rate || !Number(p.original) || scheduleIssue(p)) return '';
+  const start=Date.parse(p.start), first=Date.parse(p.due);
+  const end=p.end ? Date.parse(p.end) : advanceMonths(start,Number(p.term));
+  if (end<=start || first>end || end-start>36600*dayMs) return '';
+  const events=new Map<number,boolean>();
+  for (let i=0,day=first;day<=end;day=regularDue(first,p.frequency,++i)) events.set(day,true);
+  const balloon=Math.round(Number(p.balloon)*100);
+  const final=p.balloonDate ? Date.parse(p.balloonDate) : end;
+  if (balloon && final>end) return '';
+  if (balloon && !events.has(final)) events.set(final,false);
+  const dates=[...events].sort(([a],[b])=>a-b);
+  function remaining(cents:number) {
+    const ledger=loanLedger(p.original,p.rate,start);
+    for (const [day,regular] of dates) ledger.pay(day,(regular ? cents : 0)+(day===final ? balloon : 0));
+    return ledger.balance(end);
+  }
+  if (remaining(0)<=0) return '';
+  let low=1, high=Math.min(99999999999999,loanLedger(p.original,p.rate,start).balance(end)+1);
+  if (remaining(high)>0) return '';
+  while (low<high) {
+    const mid=Math.floor((low+high)/2);
+    if (remaining(mid)>0) low=mid+1;
+    else high=mid;
+  }
+  return (low/100).toFixed(2);
+}
+
 type Result = {amount:string; source:string} | {issue:string};
 export function estimateBalance(data:Pick<RepaymentData,'plan'|'statement'|'firstDueConfirmed'>,asAt:string):Result {
   const p=data.plan;
@@ -111,16 +166,9 @@ export function estimateBalance(data:Pick<RepaymentData,'plan'|'statement'|'firs
     add(final,p.balloon);
   }
   // Interest accrues on principal only. Each payment covers accrued interest first.
-  let principal=Math.round(Number(base.amount)*100), interest=0, previous=from;
-  function accrue(time:number) { interest+=principal*(Number(p.rate)/100)*((time-previous)/dayMs)/365; previous=time; }
-  for (const [time,payment] of [...payments].sort(([a],[b])=>a-b)) {
-    accrue(time);
-    const applied=Math.min(payment,Math.round(interest));
-    interest=Math.max(0,Math.round(interest)-applied);
-    principal=Math.max(0,principal-(payment-applied));
-  }
-  accrue(to);
-  const total=principal+Math.round(interest);
+  const ledger=loanLedger(base.amount,p.rate,from);
+  for (const [time,payment] of [...payments].sort(([a],[b])=>a-b)) ledger.pay(time,payment);
+  const total=ledger.balance(to);
   if (!Number.isSafeInteger(total) || total>99999999999999) return {issue:'Check the agreement figures or enter a newer statement.'};
   return {amount:(total/100).toFixed(2),source};
 }
