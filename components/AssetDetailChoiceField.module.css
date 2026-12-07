@@ -98,7 +98,7 @@
   width: min(68rem, var(--website-dialog-reference-width, calc(var(--website-visible-width, 100vw) - 40px))) !important;
   container-type: inline-size;
 }
-.mapDialog { --site-map-height: clamp(13rem, min(27cqw, 34dvh), 21rem); }
+.mapDialog { --site-map-height: clamp(13rem, min(27cqw, calc(var(--website-design-vh, 1vh) * 34)), 21rem); }
 .mapDialog.mapDialog.mapDialog > footer { display: flex; justify-content: space-between; }
 .mapDialog.mapDialog.mapDialog > footer button { flex: 0 1 auto; width: auto; }
 .mapDialog.mapDialog.mapDialog > footer button:first-child { width: min(10rem, 35%); }
