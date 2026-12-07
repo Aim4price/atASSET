@@ -216,9 +216,10 @@ export default function Validation(){
   await click('Copy link');
   await page.waitForFunction(()=>document.body.textContent.includes('Who will receive this link?'));
   await click('Finance & accounting');await click('Accountant');await page.click('[aria-label="View only"]');
-  await page.click('dialog[open] details summary');
-  await page.waitForSelector('dialog[open] details input[type=checkbox]');
-  await page.click('dialog[open] details input[type=checkbox]');
+  await page.waitForSelector('[data-asset-link-dialog] details summary',{visible:true});
+  await page.click('[data-asset-link-dialog] details summary');
+  await page.waitForSelector('[data-asset-link-dialog] details input[type=checkbox]');
+  await page.click('[data-asset-link-dialog] details input[type=checkbox]');
   await click('Continue');
   await page.waitForSelector('[data-link-password-choices]');
   await click('Continue');
