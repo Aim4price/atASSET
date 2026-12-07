@@ -80,6 +80,10 @@ export default function Validation(){
    if(p.endsWith('/access')){requests.push({path:p,method:req.method(),data:req.postData()});return req.respond({status:200,contentType:'application/json',body:JSON.stringify({assigned:false,recipientEmail:null,allowReply:true,permissions:{reports:true,replacementPrice:true,serialNumber:true,documents:true},requests:[{user_id:'recipient',email:'business@example.com',business_name:'Verified Workshop',status:'pending'}],ok:true})});}
    if(p==='/api/fixture-pdf')return req.respond({status:200,contentType:'application/pdf',body:'%PDF-1.4 fixture'});
    let body={ok:true};requests.push({path:p,method:req.method(),data:req.postData()});
+   if(p==='/api/asset-share-links/licence-documents') {
+     assert.equal(JSON.parse(req.postData()).audience,'Accountant');
+     body={documents:[{id:'10000000-0000-4000-8000-000000000004',assetId:'10000000-0000-4000-8000-000000000001',assetTitle:'Test bakkie',title:'Purchase invoice'}]};
+   }
    if(p==='/api/asset-share-links/history'&&req.method()==='PATCH'){
     const update=JSON.parse(req.postData());
     body={permissions:update.permissions,protected:!!update.password};
@@ -212,6 +216,11 @@ export default function Validation(){
   await click('Copy link');
   await page.waitForFunction(()=>document.body.textContent.includes('Who will receive this link?'));
   await click('Finance & accounting');await click('Accountant');await page.click('[aria-label="View only"]');
+  await page.click('dialog[open] details summary');
+  await page.waitForSelector('dialog[open] details input[type=checkbox]');
+  await page.click('dialog[open] details input[type=checkbox]');
+  await click('Continue');
+  await page.waitForSelector('[data-link-password-choices]');
   await click('Continue');
   await page.waitForSelector('dialog[open] textarea');
   await click('Continue');
@@ -232,6 +241,8 @@ export default function Validation(){
   const selectedDetails=JSON.parse(await page.evaluate(()=>window.__selectedLeadDetails));
   assert.equal(selectedDetails.accessMode,'signed-in');
   assert.equal(selectedDetails.audience,'Accountant');
+  assert.deepEqual(selectedDetails.documentIds,['10000000-0000-4000-8000-000000000004']);
+  assert.deepEqual(selectedDetails.roleActions,[]);
   assert.ok(requests.some(r=>r.path==='/api/asset-share-links/leads'&&r.method==='POST'));
   assert.ok(!requests.some(r=>r.path==='/api/asset-share-links'&&r.method==='POST'),'Copy link never uses the public snapshot endpoint');
   await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async()=>{throw Error('Clipboard unavailable')}}}));
