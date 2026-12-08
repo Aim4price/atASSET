@@ -52,7 +52,7 @@ export default function AssetChoiceCards<T extends string>({ label, value, optio
   </div>;
 }
 
-export function AssetChoiceDialog<T extends string>({ title, subtitle = '', singleLine, wrapDescriptions, value, selectedValues, options, busy = false, onClose, onBack, onSelect, renderOptionAction, confirmAction, error }: {
+export function AssetChoiceDialog<T extends string>({ title, subtitle = '', singleLine, wrapDescriptions, value, selectedValues, options, busy = false, onClose, onBack, onSelect, renderOptionAction, beforeBackAction, confirmAction, error }: {
   title: string;
   subtitle?: string;
   selectedValues?: readonly string[];
@@ -64,6 +64,7 @@ export function AssetChoiceDialog<T extends string>({ title, subtitle = '', sing
   onClose: () => void;
   onBack: () => void;
   onSelect: (value: T, trigger: HTMLButtonElement) => void;
+  beforeBackAction?: ReactNode;
   confirmAction?: ReactNode;
   error?: string;
   renderOptionAction?: (option: ModalSelectOption<T>) => ReactNode;
@@ -78,7 +79,7 @@ export function AssetChoiceDialog<T extends string>({ title, subtitle = '', sing
   const pages = Math.ceil(options.length / pageSize);
   return createPortal(<LeadActionDialog title={title} assetTitle={subtitle} busy={busy} className={`${cards.categoryDialog} ${styles.dialog} ${paged ? styles.financeChoices : ''} ${confirmAction ? styles.confirmChoice : ''}`}
       closeLabel={`Close ${title} choices`} onClose={onClose}
-      footer={<><button type="button" className={styles.back} disabled={busy} onClick={onBack}>Back</button>{confirmAction}</>}>
+      footer={<>{beforeBackAction}<button type="button" className={styles.back} disabled={busy} onClick={onBack}>Back</button>{confirmAction}</>}>
       <div ref={ref} className={`${cards.cards} ${styles.grid} ${paperwork ? layout.paperworkGrid : ''}`} role="group" aria-label={title}>
         {options.slice(start, start + pageSize).map((option, index) => {
           const action = renderOptionAction?.(option);
