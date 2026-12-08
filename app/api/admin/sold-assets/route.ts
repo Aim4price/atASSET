@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdminApiAccess } from '../../../../lib/admin-api-access';
-import { adminAllocateDisposedAsset, adminDeleteDisposedAsset } from '../../../../lib/asset-transfers';
+import { adminAllocateDisposedAsset } from '../../../../lib/asset-transfers';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -56,16 +56,6 @@ export async function POST(request: NextRequest) {
         adminName: access.actor.displayName,
       });
       return NextResponse.json({ ok: true, allocation });
-    }
-    if (action === 'delete') {
-      await adminDeleteDisposedAsset({
-        lifecycleEventId,
-        assetId,
-        sellerUserId,
-        adminUserId: access.actor.userId,
-        adminName: access.actor.displayName,
-      });
-      return NextResponse.json({ ok: true });
     }
     return NextResponse.json({ ok: false, error: 'Unsupported asset outcome action.' }, { status: 400 });
   } catch (error) {

@@ -9,9 +9,8 @@ import {createHash, randomBytes,randomUUID } from 'node:crypto';
 import { getDb } from './db';
 import { ensureGuestLeadSchema } from './guest-lead-schema';
 import { businessEmail,businessText } from './business-network-shared';
-import { getAssetRegisterItemsByRefs } from './asset-register-db';
 import { assetShareSnapshot,parseShareAssetIds } from './asset-share-snapshot';
-import { readPublicAssetShare, liveShareOwnershipSql, originalReportAssetsLiveSql, hashAssetSharePassword, assetSharePasswordIsUnlocked } from './asset-share-links';
+import { shareLifecycleSql, shareSelection, readPublicAssetShare, liveShareOwnershipSql, originalReportAssetsLiveSql, hashAssetSharePassword, assetSharePasswordIsUnlocked } from './asset-share-links';
 import { getServerSession } from './auth-session';
 import { getAssetRegisterAccountAccess } from './asset-register-account-access';
 export type LeadDetails={hasOpeningMessage?:boolean;audience?:Audience;registerName?:string;roleActions?:string[];documentIds?:string[];includeGroupFigures?:boolean;includeFinanceFigures?:boolean;downloadReports?:boolean;accessMode?:'owner-approval'|'signed-in';recipientUserId?:string;permissions?:ExternalSharePermissions;recipientName:string;recipientEmail:string;recipientWhatsApp?:string;allowSubmissions?:boolean;request:string;replyName:string;replyEmail:string;replyPhone:string;allowReply:boolean};
@@ -65,8 +64,7 @@ export async function createGuestLead(ownerId:string,idsInput:unknown,includePho
  if(reports.length&&!safe.recipientEmail&&!['owner-approval','signed-in'].includes(safe.accessMode || ''))throw new Error('Enter the recipient email to restrict report access to their verified account.');
  if(reports.length>6||reports.reduce((n,r)=>n+r.data.length,0)>30*1024*1024||reports.some(r=>r.data.length>8*1024*1024||r.data.length<5||!r.label||r.label.length>200||r.fileName.length>200))throw new Error('Choose up to six PDF or Excel reports, each under 8 MB and 30 MB in total.');
  reports.forEach(sharedReportContentType);
- const assets=await getAssetRegisterItemsByRefs(ids.map(assetId=>({userId:ownerId,assetId})),true);
- if(assets.length!==ids.length)throw new Error('This account does not own all the selected assets.');
+ const {assets,disposed}=await shareSelection(ownerId,ids,'This account does not own all the selected assets.');
  if(safe.documentIds?.length) {
    const {validateLicenceDocumentSelection}=await import('./register-share-documents');
    await validateLicenceDocumentSelection(ownerId,ids,safe.documentIds,assets,safe.audience);
@@ -78,8 +76,9 @@ export async function createGuestLead(ownerId:string,idsInput:unknown,includePho
      WHERE lower(u.email)=lower($1) OR u.id=$2 FOR SHARE OF p`, [safe.recipientEmail,recipientId ?? null]);
    if (recipients.rows.some(row => row.account_type === 'owner')) throw new Error('Choose a business recipient. Owner accounts can only share their own assets.');
  }
- await db.query('SELECT id FROM asset_register_items WHERE user_id=$1 AND id=ANY($2::uuid[]) ORDER BY id FOR UPDATE',[ownerId,ids]);
- await db.query(`INSERT INTO asset_share_links(token,user_id,selection_key,asset_ids,snapshot,lead_details,umbrella_name,umbrella_id,include_photos,display_options,password_hash,created_at) VALUES($1,$2,$3,$4::uuid[],$5::jsonb,$6::jsonb,$7,$8::uuid,$9,$10::jsonb,$11,clock_timestamp())`,[token,ownerId,`lead:${randomUUID()}`,ids,JSON.stringify(safe.audience ? [] : ids.map(id=>assetShareSnapshot(assets.find(a=>a.id===id)!,includePhotos))),JSON.stringify(safe),umbrella?.name||null,umbrella?.id||null,includePhotos,displayOptions?JSON.stringify(displayOptions):null,passwordHash]);
+ const locked = await db.query(`SELECT id FROM asset_register_items a WHERE user_id=$1 AND id=ANY($2::uuid[]) AND ${shareLifecycleSql('$3::boolean')} ORDER BY id FOR UPDATE`,[ownerId,ids,disposed]);
+ if (locked.rows.length !== ids.length) throw new Error('The asset selection changed.');
+ await db.query(`INSERT INTO asset_share_links(token,user_id,selection_key,asset_ids,snapshot,lead_details,umbrella_name,umbrella_id,include_photos,display_options,password_hash,created_at,disposed) VALUES($1,$2,$3,$4::uuid[],$5::jsonb,$6::jsonb,$7,$8::uuid,$9,$10::jsonb,$11,clock_timestamp(),$12)`,[token,ownerId,`lead:${randomUUID()}`,ids,JSON.stringify(safe.audience ? [] : ids.map(id=>assetShareSnapshot(assets.find(a=>a.id===id)!,includePhotos))),JSON.stringify(safe),umbrella?.name||null,umbrella?.id||null,includePhotos,displayOptions?JSON.stringify(displayOptions):null,passwordHash,disposed]);
  for(const report of reports)await db.query('INSERT INTO asset_share_reports(id,token,label,file_name,pdf,content_type) VALUES($1,$2,$3,$4,$5,$6)',[randomUUID(),token,report.label,report.fileName,report.data,sharedReportContentType(report)]);
  if(safe.recipientEmail && (await db.query("SELECT to_regclass('public.dealer_maintenance_access') IS NOT NULL AND to_regclass('public.asset_leads') IS NOT NULL AS tracker")).rows[0].tracker){
    await db.query(`UPDATE dealer_maintenance_access a SET is_active=false,revoked_at=now(),updated_at=now()
@@ -108,7 +107,7 @@ export async function readProtectedShareSenderName(token: string): Promise<strin
 }
 
 export async function readLeadPage(token:string){
- await ensureGuestLeadSchema();const row=(await getDb().query('SELECT user_id,lead_details,password_hash,removed_recipient_ids,asset_ids FROM asset_share_links WHERE token=$1 AND revoked_at IS NULL',[token])).rows[0];
+ await ensureGuestLeadSchema();const row=(await getDb().query('SELECT user_id,lead_details,password_hash,removed_recipient_ids,asset_ids,disposed FROM asset_share_links WHERE token=$1 AND revoked_at IS NULL',[token])).rows[0];
  if(!row||row.password_hash&&!await assetSharePasswordIsUnlocked(token,row.user_id,row.password_hash))return null;
  const viewer=await getServerSession({requireActive:false,allowDealerApp:true,allowOwnerApp:true});
  if(viewer?.user && row.removed_recipient_ids?.includes(viewer.user.id))return null;
@@ -121,7 +120,7 @@ export async function readLeadPage(token:string){
  const reports=row.lead_details && !superseded ? (await getDb().query<LeadReport>(`SELECT r.id,r.label FROM asset_share_reports r JOIN asset_share_links s ON s.token=r.token WHERE r.token=$1 AND ${originalReportAssetsLiveSql()} ORDER BY r.label,r.id`,[token])).rows : [];
  const details = row.lead_details as LeadDetails | null;
  if (details?.audience === 'Licence renewal partner') details.roleActions = licenceShareActions(details.roleActions);
- return {token,share,details,reports,ownerId:row.user_id as string,originalIds,indexAssetIds:row.asset_ids as string[],superseded};
+ return {token,share,details,reports,disposed:row.disposed === true,ownerId:row.user_id as string,originalIds,indexAssetIds:row.asset_ids as string[],superseded};
 }
 export async function resolveLeadAccess(ownerId:string,recipientEmail:string):Promise<LeadAccess>{
  const session=await getServerSession({requireActive:true,allowOwnerApp:true,allowDealerApp:true});

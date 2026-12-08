@@ -38,7 +38,7 @@ async function loadGroup(key:string, members:Member[], date:string, audience:Gro
       name = lead.share.umbrellaName;
     }
     const report = await buildAudienceReport(owner, ids, audience, date, {
-      ...lead.details, token, actorId:user.id, sharedValues:ids.map(id => selected.get(id)!),
+      ...lead.details, disposed:lead.disposed, token, actorId:user.id, sharedValues:ids.map(id => selected.get(id)!),
     });
     ids.forEach((id,i)=>{
       const row=report.rows[i];

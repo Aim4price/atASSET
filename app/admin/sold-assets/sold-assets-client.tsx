@@ -21,7 +21,7 @@ type InfluenceFilter = 'all' | AdminAssetOutcomeRow['aim4priceInfluence'];
 type TransferFilter = 'all' | AdminAssetOutcomeRow['transferStatus'];
 type OutcomeSort = 'latest' | 'oldest' | 'amount-high' | 'amount-low' | 'asset-az';
 type ActionDialog = {
-  mode: 'details' | 'allocate' | 'delete';
+  mode: 'details' | 'allocate';
   record: AdminAssetOutcomeRow;
 } | null;
 
@@ -262,7 +262,7 @@ export default function SoldAssetsClient({
 
   async function submitAction() {
     if (!actionDialog || actionDialog.mode === 'details' || actionBusy) return;
-    if (actionDialog.mode === 'allocate' && !selectedBuyerUserId) {
+    if (!selectedBuyerUserId) {
       setActionError('Choose an account.');
       return;
     }
@@ -280,7 +280,7 @@ export default function SoldAssetsClient({
           lifecycleEventId: actionDialog.record.id,
           assetId: actionDialog.record.assetId,
           sellerUserId: actionDialog.record.sourceUserId,
-          buyerUserId: actionDialog.mode === 'allocate' ? selectedBuyerUserId : undefined,
+          buyerUserId: selectedBuyerUserId,
         }),
       });
       const payload = await response.json().catch(() => null) as {
@@ -522,15 +522,7 @@ export default function SoldAssetsClient({
                           >
                             Allocate or restore
                           </button>
-                          <button
-                            type="button"
-                            className={styles.rowDelete}
-                            onClick={(event) => openAction('delete', record, event.currentTarget)}
-                            disabled={alreadyMoved}
-                            title={alreadyMoved ? 'Allocated outcomes cannot be deleted.' : 'Delete outcome'}
-                          >
-                            Delete
-                          </button>
+
                         </div>
                       </td>
                     </tr>
@@ -571,7 +563,7 @@ export default function SoldAssetsClient({
               <h2 id="asset-outcome-action-title" title={actionDialog.record.assetTitle}>
                 {actionDialog.mode === 'details'
                   ? actionDialog.record.assetTitle
-                  : `${actionDialog.mode === 'allocate' ? 'Allocate' : 'Delete'} — ${actionDialog.record.assetTitle}`}
+                  : `Allocate — ${actionDialog.record.assetTitle}`}
               </h2>
               <button
                 type="button"
@@ -598,7 +590,7 @@ export default function SoldAssetsClient({
                   <div className={styles.detailWide}><dt>References</dt><dd title={`${actionDialog.record.id} · ${actionDialog.record.assetId} · ${actionDialog.record.sourceUserId}`}>{actionDialog.record.id} · {actionDialog.record.assetId} · {actionDialog.record.sourceUserId}</dd></div>
                 </dl>
               </div>
-            ) : actionDialog.mode === 'allocate' ? (
+            ) : (
               <div className={styles.actionBody}>
                 <label className={styles.accountSearch}>
                   <span>Account</span>
@@ -639,10 +631,6 @@ export default function SoldAssetsClient({
                   ) : null}
                 </div>
               </div>
-            ) : (
-              <div className={styles.deleteBody}>
-                <strong>The outcome is removed. The asset remains archived.</strong>
-              </div>
             )}
 
             {actionError ? (
@@ -657,18 +645,16 @@ export default function SoldAssetsClient({
                   <button type="button" onClick={closeAction} disabled={actionBusy}>Cancel</button>
                   <button
                     type="button"
-                    className={actionDialog.mode === 'delete' ? styles.confirmDelete : styles.confirmAllocate}
+                    className={styles.confirmAllocate}
                     onClick={() => void submitAction()}
                     disabled={
                       actionBusy
-                      || (actionDialog.mode === 'allocate' && !selectedBuyerUserId)
+                      || !selectedBuyerUserId
                     }
                   >
                     {actionBusy
                       ? 'Saving…'
-                      : actionDialog.mode === 'delete'
-                        ? 'Delete'
-                        : selectedBuyerUserId === actionDialog.record.sourceUserId
+                      : selectedBuyerUserId === actionDialog.record.sourceUserId
                           ? 'Restore'
                           : 'Allocate'}
                   </button>

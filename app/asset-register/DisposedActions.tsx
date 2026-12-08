@@ -1,6 +1,5 @@
 'use client';
 import { useState } from 'react';
-import type { ReactNode } from 'react';
 import LeadActionDialog from '../../components/leads/LeadActionDialog';
 import AssetActionIcon from '../../components/asset-register/AssetActionIcon';
 import RegisterActionButton from '../../components/asset-register/RegisterActionButton';
@@ -9,24 +8,20 @@ import {disposalDate,disposalValue} from '../../lib/disposal-summary';
 import styles from './disposed.module.css';
 import register from './page.module.css';
 
-export type DisposalAction = 'edit'|'costs'|'restore'|'share'|'reports';
+export type DisposalAction = 'edit'|'restore'|'share';
 const tiles = [
   ['edit','Disposal details','Edit the date, proceeds and invoice.','reports'],
-  ['update','Update asset','Edit details, photos and paperwork.','details'],
-  ['reports','Reports','Download the accounting report.','reports'],
-  ['history','History','Review asset changes and corrections.','history'],
-  ['costs','Costs & records','Add costs, fuel and maintenance records.','addCosts'],
-  ['restore','Restore to active register','Return this asset to its original register.','history'],
+  ['restore','Revive asset','Return this asset to its original register.','history'],
 ] as const;
-export function DisposalTiles({onSelect}:{onSelect:(action:DisposalAction|'update'|'history')=>void}) {
-  return <>{tiles.map(([action,title,copy,icon])=><RegisterActionButton key={action} type="button" data-manage-action={action==='costs'?'addCosts':action}
+export function DisposalTiles({onSelect}:{onSelect:(action:'edit'|'restore')=>void}) {
+  return <>{tiles.map(([action,title,copy,icon])=><RegisterActionButton key={action} type="button" data-manage-action={action}
     className={register.optionActionButton+' '+register.ownerCommandAction+' '+(action==='edit'?styles.highlight:'')} onClick={()=>onSelect(action)}>
     <AssetActionIcon action={icon} className={register.buttonIcon}/><span><strong>{title}</strong><small>{copy}</small></span></RegisterActionButton>)}</>;
 }
 
-export function DisposalDialog({action,asset,documents,onClose,onSaved,onUpload,costLinks}:{
+export function DisposalDialog({action,asset,documents,onClose,onSaved,onUpload}:{
   action:DisposalAction; asset:{id:string;title:string;disposal:DisposalSummary};
-  documents:{id:string;title:string}[]; onClose:()=>void;onSaved:()=>void;onUpload?:()=>void;costLinks:ReactNode;
+  documents:{id:string;title:string}[]; onClose:()=>void;onSaved:()=>void;onUpload?:()=>void;
 }) {
   const disposal=asset.disposal;
   const [day,setDay]=useState(disposal.day);
@@ -52,15 +47,6 @@ export function DisposalDialog({action,asset,documents,onClose,onSaved,onUpload,
     } catch(error) {setMessage(error instanceof Error?error.message:'Please try again.');}
     finally {setBusy(false);}
   }
-  async function download(format:'pdf'|'xlsx') {
-    setBusy(true);setMessage('');
-    try {
-      const response=await fetch('/api/asset-register/audience-report',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
-        audience:'Accountant',ids:[asset.id],date:new Date().toLocaleDateString('en-CA',{timeZone:'Africa/Johannesburg'}),format,reportName:'Asset disposal'})});
-      if (!response.ok) throw Error('The accounting report could not be downloaded.');
-      const url=URL.createObjectURL(await response.blob());const a=document.createElement('a');a.href=url;a.download=asset.title+' - disposal.'+format;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
-    } catch(error){setMessage(error instanceof Error?error.message:'Please try again.');} finally {setBusy(false);}
-  }
   return <LeadActionDialog title={action==='share'?'Share disposal record':tiles.find(t=>t[0]===action)![1]} assetTitle={asset.title}
     assetSubtitle={disposalDate(disposal)+' · '+disposalValue(disposal)} busy={busy} onClose={onClose}>
     <div className={styles.form}>
@@ -73,8 +59,6 @@ export function DisposalDialog({action,asset,documents,onClose,onSaved,onUpload,
       <button type="button" onClick={onUpload}>Upload a document</button></>}
       <label>Reference or note<textarea value={note} maxLength={4000} onChange={e=>setNote(e.target.value)}/></label>
       <button disabled={busy} className={styles.primary}>Save disposal details</button></form>}
-    {action==='costs' && costLinks}
-    {action==='reports' && <><button disabled={busy} onClick={()=>void download('pdf')}>Download PDF</button><button disabled={busy} onClick={()=>void download('xlsx')}>Download spreadsheet</button></>}
     {action==='restore' && <><p>Return this asset to its original register and close its disposal shares?{disposal.pendingTransfer?' Its outstanding transfer code will also be cancelled.':''}</p><button disabled={busy} className={styles.primary} onClick={()=>void submit('restore')}>Restore to active register</button></>}
     {action==='share' && <form onSubmit={e=>{e.preventDefault();void submit('share');}}>
       <p>Share the asset name, disposal date and proceeds. The recipient opens the link using their atASSET account.</p>

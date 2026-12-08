@@ -42,6 +42,7 @@ type AssetMapUsageMetric = "hours" | "km" | "percentage" | "not_applicable" | nu
 type IconProps = { className?: string };
 
 type AssetMapItem = {
+  disposed?: boolean;
   id: string;
   registerId: string;
   registerName: string;
@@ -464,7 +465,7 @@ function buildAssetMeta(asset: AssetMapItem): string {
 function buildAssetRegisterHref(asset: AssetMapItem): string {
   const hash = `asset-card-${encodeURIComponent(asset.id)}`;
   const params = new URLSearchParams({ registerId: asset.registerId, assetId: asset.id });
-  return `/asset-register?${params.toString()}#${hash}`;
+  return `${asset.disposed ? "/disposed-assets" : "/asset-register"}?${params.toString()}#${hash}`;
 }
 
 function hasCoordinates(asset: AssetMapItem): boolean {
@@ -710,7 +711,8 @@ export default function AssetMapClient() {
       }
 
       try {
-        const response = await desktop.request("/api/asset-map", {
+        const focusedId = new URLSearchParams(window.location.search).get("assetId");
+        const response = await desktop.request(focusedId ? `/api/asset-map?assetId=${encodeURIComponent(focusedId)}` : "/api/asset-map", {
           credentials: "include",
           cache: "no-store",
           signal: controller.signal,

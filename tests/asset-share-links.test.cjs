@@ -45,7 +45,7 @@ test('SQL reuses live links, enforces owner scope, revocation and asset lifecycl
     './db': { getDb: () => db }, './asset-share-snapshot': snapshot,
     './asset-register-db': { getAssetRegisterItemsByRefs: async (refs, activeOnly) => {
       const rows = (await pg.query('SELECT * FROM asset_register_items')).rows;
-      return rows.filter(row => (!activeOnly || !row.lifecycle_state || row.lifecycle_state==='active') && refs.some(ref => ref.userId === row.user_id && ref.assetId === row.id)).map(row => ({ ...asset, id: row.id, userId: row.user_id, title }));
+      return rows.filter(row => (activeOnly === 'disposed' ? ['disposed','transfer_pending'].includes(row.lifecycle_state) : !activeOnly || !row.lifecycle_state || row.lifecycle_state==='active') && refs.some(ref => ref.userId === row.user_id && ref.assetId === row.id)).map(row => ({ ...asset, id: row.id, userId: row.user_id, title }));
     } },
   });
   try {
@@ -91,6 +91,12 @@ test('SQL reuses live links, enforces owner scope, revocation and asset lifecycl
     assert.equal(await mod.readPublicAssetShare(second.token), null);
     const third = await mod.createAssetShareLink('bob', [A], true);
     await pg.exec("ALTER TABLE asset_register_items ADD COLUMN lifecycle_state text DEFAULT 'active'");
+    await pg.query("UPDATE asset_register_items SET lifecycle_state='disposed' WHERE id=$1",[A]);
+    const disposal = await mod.createAssetShareLink('bob',[A],true);
+    assert.equal(await mod.readPublicAssetShare(third.token),null);
+    assert.equal((await mod.readPublicAssetShare(disposal.token)).assets[0].assetId,A);
+    await pg.query("UPDATE asset_register_items SET lifecycle_state='active' WHERE id=$1",[A]);
+    assert.equal(await mod.readPublicAssetShare(disposal.token),null);
     const multiple = await mod.createAssetShareLink('bob', [A,B], false, undefined, 'workshop-pass');
     assert.equal((await mod.getAssetSharePasswordState(multiple.token)).assetCount,2);
     assert.equal((await mod.getAssetSharePasswordState(multiple.token,[B])).assetCount,1);

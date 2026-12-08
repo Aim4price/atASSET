@@ -1,7 +1,7 @@
 'use client';
 import LeadActionDialog from '../../components/leads/LeadActionDialog';
 import messageStyles from '../../components/asset-register/AssetMessageReader.module.css';
-import { registerIdFromLocation, buildAssetRegisterApiUrl } from '../../lib/asset-register-location';
+import { disposedRegisterApiUrl, registerIdFromLocation, buildAssetRegisterApiUrl } from '../../lib/asset-register-location';
 
 import { createPortal } from '../../components/WebsitePortal';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -542,7 +542,7 @@ export default function AssetRegisterOverview() {
     if (!background) setLoading(true);
 
     try {
-      const registerUrl = buildAssetRegisterApiUrl(registerIdFromLocation(window.location));
+      const registerUrl = window.location.pathname === '/disposed-assets' ? disposedRegisterApiUrl(registerIdFromLocation(window.location)) : buildAssetRegisterApiUrl(registerIdFromLocation(window.location));
       const response = await fetch(registerUrl, {
         signal: controller.signal,
         cache: 'no-store',

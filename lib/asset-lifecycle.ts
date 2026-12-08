@@ -1,5 +1,5 @@
 import { getAccountProfile } from './account-profile';
-import { getAssetRegisterItemById, type AssetRegisterItem } from './asset-register-db';
+import { getAssetRegisterItemById, withAssetInputTransaction, type AssetRegisterItem } from './asset-register-db';
 import { ensureAssetRegisterTables } from './asset-registers';
 import { isDatabaseSchemaReady } from './database-schema-readiness';
 import { getDb } from './db';
@@ -329,43 +329,31 @@ export async function disposeOrDeleteAsset(input: {
     if (dependencyResult.rows[0]?.has_dependencies || asset.documents.length || asset.photos.length) throw new Error('ASSET_DELETE_HAS_DEPENDENCIES');
   }
 
-  await getDb().query(
-    `insert into public.asset_lifecycle_events
-       (owner_user_id, register_id, asset_register_item_id, event_type, reason, effective_date,
-        amount_ex_vat, note, actor_user_id, actor_name, actor_organisation, asset_snapshot_json,
-        aim4price_sale_influence, aim4price_outcome_influence, original_owner_user_id, created_at)
-     values ($1, $2::uuid, $3::uuid, $4, $5, $6::date, $7, $8, $9, $10, $11, $12::jsonb, $13, $14, $1, now())`,
-    [input.ownerUserId, asset.registerId, asset.id, eventType, input.reason, dateOnly(input.disposalDate),
-      optionalAmount(input.disposalAmountExVat), text(input.note) || null, actorUserId, actor.name, actor.organisation,
-      JSON.stringify(assetSnapshot(asset)), input.reason === 'sold' ? outcomeInfluence : null,
-      impactQuestionRequired ? outcomeInfluence : null],
-  );
-
-  // Install the removal trigger even when deletion is the first sharing-related
-  // operation handled by this deployment. Revocation runs in the row update.
   await (await import('./asset-share-links')).ensureAssetShareSchema();
-  if (deleteRecord) {
-    await getDb().query(
-      `update public.asset_register_items
-       set lifecycle_state = 'archived', updated_at = now(),
-           marketplace_status = case when marketplace_status is null then null else 'withdrawn' end,
-           qr_status = 'deleted'
-       where user_id = $1 and id = $2::uuid`,
-      [input.ownerUserId, asset.id],
+  await withAssetInputTransaction(async client => {
+    const changed = await client.query(
+      `UPDATE public.asset_register_items
+       SET lifecycle_state = $3, updated_at = now(),
+           marketplace_status = CASE WHEN marketplace_status IS NULL THEN NULL ELSE 'withdrawn' END,
+           qr_status = CASE WHEN $3 = 'archived' THEN 'deleted' ELSE qr_status END
+       WHERE user_id = $1 AND id = $2::uuid AND lifecycle_state = 'active'
+       RETURNING id`,
+      [input.ownerUserId, asset.id, deleteRecord ? 'archived' : 'disposed'],
     );
-  } else {
-    await getDb().query(
-      `update public.asset_register_items
-       set lifecycle_state = 'disposed', updated_at = now(), marketplace_status = case when marketplace_status is null then null else 'withdrawn' end
-       where user_id = $1 and id = $2::uuid`,
-      [input.ownerUserId, asset.id],
-    ).catch(async () => {
-      await getDb().query(
-        `update public.asset_register_items set lifecycle_state = 'disposed', updated_at = now() where user_id = $1 and id = $2::uuid`,
-        [input.ownerUserId, asset.id],
-      );
-    });
-  }
+    if (!changed.rowCount) throw new Error('ASSET_ALREADY_DISPOSED');
+    await client.query(
+      `insert into public.asset_lifecycle_events
+         (owner_user_id, register_id, asset_register_item_id, event_type, reason, effective_date,
+          amount_ex_vat, note, actor_user_id, actor_name, actor_organisation, asset_snapshot_json,
+          aim4price_sale_influence, aim4price_outcome_influence, original_owner_user_id, created_at)
+       values ($1, $2::uuid, $3::uuid, $4, $5, $6::date, $7, $8, $9, $10, $11, $12::jsonb, $13, $14, $1, now())`,
+      [input.ownerUserId, asset.registerId, asset.id, eventType, input.reason, dateOnly(input.disposalDate),
+        optionalAmount(input.disposalAmountExVat), text(input.note) || null, actorUserId, actor.name, actor.organisation,
+        JSON.stringify(assetSnapshot(asset)), input.reason === 'sold' ? outcomeInfluence : null,
+        impactQuestionRequired ? outcomeInfluence : null],
+    );
+
+  });
 
   if (asset.registerId) {
     await getDb().query(`update public.asset_registers set updated_at = now() where user_id = $1 and id = $2::uuid`, [input.ownerUserId, asset.registerId]);

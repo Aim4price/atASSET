@@ -1,3 +1,4 @@
+import {shareLifecycleSql} from './asset-share-links';
 import type {PoolClient} from 'pg';
 import {readLeadPage} from './guest-leads';
 import {externalLeadAccess,ExternalLeadAccessError} from './external-lead-access';
@@ -19,7 +20,7 @@ export async function registerShareAccess(token:string,id:string,action:string) 
   if(action!=='files' && !required.every(key=>granted.includes(key)))throw new ExternalLeadAccessError('Permission required.',403);
   const lock=async(db:PoolClient, memberIds = [id])=>{
     const asset=await db.query(`SELECT id FROM asset_register_items a WHERE id=$1::uuid AND user_id=$2
-      AND coalesce(to_jsonb(a)->>'lifecycle_state','active')='active' FOR SHARE`,[id,lead.ownerId]);
+      AND EXISTS (SELECT 1 FROM asset_share_links s WHERE s.token=$3 AND s.user_id=a.user_id AND s.revoked_at IS NULL AND ${shareLifecycleSql('s.disposed')}) FOR SHARE`,[id,lead.ownerId,token]);
     if (!asset.rowCount) throw new ExternalLeadAccessError('Asset unavailable.',403);
     if (user.id!==lead.ownerId && (await (await import('./received-grants')).currentSourceAssets(user,lead.ownerId,token,memberIds,db)).length!==memberIds.length) throw new ExternalLeadAccessError('Share permissions changed.',403);
     const result=await db.query(`SELECT token,umbrella_id,lead_details FROM asset_share_links WHERE token=$1 AND user_id=$2 AND revoked_at IS NULL
