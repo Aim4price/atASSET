@@ -80,8 +80,7 @@ type AccountMenuItem = {
 
 const DISPOSED_ACCOUNT_MENU_ITEMS: AccountMenuItem[] = [
   { href: '/account', label: 'Account' },
-  { href: '/asset-register', label: 'Asset register' },
-  { href: '/workspace', label: 'Workspace' },
+  { href: '/disposed-assets', label: 'Disposed account' },
 ];
 
 type AccountLogoFields = {
@@ -1040,7 +1039,12 @@ export default function AppHeader({
   const { hidden: hiddenWorkspacePages } = useWorkspaceVisibility(freeBusinessMenu || role === 'owner' ? session?.id : undefined, role);
   const disposedRegister = active === 'disposed-assets';
   const navItems = useMemo<NavItem[]>(() => {
-    if (disposedRegister) return [{ key: active, href: '/disposed-assets', label: 'Disposed assets' }];
+    if (disposedRegister) {
+      return [
+        { key: active, href: '/disposed-assets', label: 'Disposed assets' },
+        { key: 'account', href: '/account', label: 'Account' },
+      ];
+    }
     if (role) return [...workspaceHeader(role, receivedAssetsHref(session?.accountType, session?.sharingPlan))];
     const items = buildNavItems(navAccountType, session?.accountSubtype);
     return partsAccess ? [...items, {key:'parts', href:'/parts', label:'Parts & Stock'}] : items;
