@@ -444,6 +444,9 @@ async function click(page, text) {
         if (request.method() === 'PATCH' && url.pathname === '/api/asset-register/status') {
           const patch = JSON.parse(request.postData());
           financeWrites.push(patch);
+          if (Object.hasOwn(patch,'financeBalloonPaymentExVat')) {
+            repayments.plan.balloon=String(patch.financeBalloonPaymentExVat ?? '');
+          }
           if (patch.facility) {
             if (patch.facility.version!==facilityFixture.version) return request.respond({status:409,body:'{"error":"Facility version changed"}'});
             facilityFixture={...facilityFixture,...patch.facility,version:facilityFixture.version+'-next'};
