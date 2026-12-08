@@ -1,6 +1,6 @@
 'use client';
 
-import {estimateBalance,isDated,localFinanceDay,rand,type RepaymentData} from '../lib/finance-repayments';
+import {estimateBalance,monthlyInstalmentProposal,monthlyInstalmentToReview,isDated,localFinanceDay,rand,type RepaymentData} from '../lib/finance-repayments';
 import {financePaperworkLabel, financeLabels, ownFinancePledge, type AssetFinanceStatus} from '../lib/asset-finance-status';
 import type {Answers} from '../lib/register-paperwork';
 import type {AssetStatusDraft} from './AssetPaperworkFields';
@@ -45,6 +45,9 @@ export function financeSectionSummary(section: FinanceSection, draft: AssetStatu
     case 'Agreement terms': {
       if (context.repayments?.needsFacility) return deferred('Choose the assets on the shared facility');
       const plan = context.repayments?.plan;
+      if (plan && !plan.revolving && !monthlyInstalmentProposal(plan)) {
+        return partial('Enter agreement terms');
+      }
       const original = group ? plan?.original : draft.financeOriginalAmountExVat;
       const rate = group ? plan?.rate : draft.financeInterestRatePercent;
       const caption = [original && rand(original.replace(/\s/g,'')), rate && Number(rate)+'% interest'].filter(Boolean).join(' · ');
@@ -76,6 +79,7 @@ export function financeSectionSummary(section: FinanceSection, draft: AssetStatu
     case 'Repayments': {
       const data=context.repayments;
       if (data?.needsFacility) return deferred('Save the shared facility');
+      if (data && monthlyInstalmentToReview(data)) return ready('Review monthly instalment');
       if (data?.statement.amount && !data.statement.day) return partial('Add the statement date');
       if (data?.statement.day && !data.statement.amount) return partial('Add the outstanding balance');
       if (data?.plan.revolving) return data.statement.amount ? complete('Statement balance · '+rand(data.statement.amount)) : partial('Enter a lender statement');
@@ -91,6 +95,7 @@ export function financeSectionSummary(section: FinanceSection, draft: AssetStatu
         return agreed ? complete(caption) : ready(caption);
       }
       if (data?.statement.amount) return ready('Statement balance · '+rand(data.statement.amount));
+      if (frequency==='Monthly' && !amount) return optional('Enter repayment details');
       return schedule ? partial(schedule) : optional('Set up repayments');
     }
     case 'Notes':

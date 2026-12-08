@@ -1,7 +1,7 @@
 'use client';
 
 import {forwardRef,useImperativeHandle,useMemo,useRef,useState,type ReactNode} from 'react';
-import {balloonDetails, formatFinanceDate, balloonSummary, calculatedInstalment, monthlyInstalmentProposal, suggestedFirstDue, estimateBalance, isDated, localFinanceDay, rand, repaymentFrequencies, scheduleIssue,
+import {balloonDetails, formatFinanceDate, balloonSummary, calculatedInstalment, monthlyInstalmentToReview, suggestedFirstDue, estimateBalance, isDated, localFinanceDay, rand, repaymentFrequencies, scheduleIssue,
   type RepaymentAction, type RepaymentData, type RepaymentPlan} from '../lib/finance-repayments';
 import DateInput, {CalendarIcon} from './DateInput';
 import {DocumentIcon} from './asset-register/ShareRecipientIcons';
@@ -33,12 +33,9 @@ export default forwardRef<RepaymentEditor,Props>(function FinanceRepayments({dat
   const saving=useRef(false);
   const estimate=estimateBalance(data,asAt);
   const suggested=useMemo(()=>view==='schedule' ? calculatedInstalment(plan) : '',[plan,view]);
-  const monthly=useMemo(()=>!data.plan.frequency || data.plan.frequency==='Monthly' ?
-    monthlyInstalmentProposal(data.plan) : null,[data.plan]);
-  const offerMonthly=monthly && (!data.firstDueConfirmed || !data.plan.instalment ||
-    Number(monthly.instalment)!==Number(data.plan.instalment));
+  const monthly=useMemo(()=>monthlyInstalmentToReview(data),[data]);
   const balloon=balloonDetails(data.plan);
-  const instalment=offerMonthly && monthly ? monthly.instalment : data.plan.instalment;
+  const instalment=monthly ? monthly.instalment : data.plan.instalment;
   const frequency=data.plan.frequency;
   const instalmentLabel=frequency && frequency!=='Monthly' ? 'Scheduled instalment' : 'Monthly instalment';
   const scheduled=Boolean(data.plan.frequency || data.plan.revolving);
@@ -108,11 +105,11 @@ export default forwardRef<RepaymentEditor,Props>(function FinanceRepayments({dat
           </div>
           <dl className={ui.repaymentCards} aria-label="Repayment details">
             {!data.plan.revolving && <>
-              <RepaymentCard title={offerMonthly ? 'Estimated monthly instalment' : instalmentLabel} icon={<CalendarIcon/>}>
+              <RepaymentCard title={monthly ? 'Estimated monthly instalment' : instalmentLabel} icon={<CalendarIcon/>}>
                 {isDated(frequency) ? <strong>Dated payments</strong> : instalment ?
                   <strong>{rand(instalment)} <small>excl. VAT</small></strong> : <strong>Not recorded</strong>}
                 {frequency && frequency!=='Monthly' && <span>{frequency}</span>}
-                {offerMonthly && monthly && <>
+                {monthly && <>
                   <span>First monthly payment · {formatFinanceDate(monthly.due)}</span>
                   {data.plan.instalment && <span>Recorded instalment · {rand(data.plan.instalment)}</span>}
                   <button type="button" className={styles.secondaryButton} onClick={()=>void save({kind:'schedule',plan:monthly})}>Confirm monthly instalment</button>
