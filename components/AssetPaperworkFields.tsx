@@ -4,13 +4,13 @@ import { licenceExpiryNotice } from '../lib/licence-summary';
 import { licenceLabels, licenceCanRenew, licenceShowsRegistration, parseLicenceStatus } from '../lib/licence-share-readiness';
 import { Fragment, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type {AssetVatBasis} from './asset-register/AssetVatPicker';
-import {type BalloonBasis, percentageBalloon, agreementEndFromTerm, monthlyInstalmentProposal, balloonSummary, financeMoney, formatFinanceDate, rand} from '../lib/finance-repayments';
+import {type BalloonBasis, percentageBalloon, agreementEndFromTerm, type DatedPayment, scheduleIssue, localFinanceDay, financeDay, balloonSummary, financeMoney, formatFinanceDate, rand} from '../lib/finance-repayments';
 import {financeDateHints} from './finance-paperwork-copy';
 import {depreciationStatus, depreciationStatusChoices} from '../lib/accounting-paperwork';
 import {financeAnswerText} from '../lib/secured-facilities';
 import PaperworkTaskHeader from './PaperworkTaskHeader';
 import PaperworkDiscardDialog from './PaperworkDiscardDialog';
-import FinanceRepayments, {type RepaymentEditor} from './FinanceRepayments';
+import {AgreementPayments,TermsSummary,resolvePayments,type PaymentEdits} from './AgreementPayments';
 import SettlementConfirmation from './SettlementConfirmation';
 import PaperworkHub from './PaperworkHub';
 import { createPortal } from './WebsitePortal';
@@ -265,8 +265,9 @@ function PaperworkEditor(props: EditorProps) {
   const [choosingReason,setChoosingReason] = useState(false);
   const [useReason,setUseReason] = useState<FinanceUseReason>();
   const [statusConfirmed,setStatusConfirmed] = useState(false);
-  const repaymentEditor=useRef<RepaymentEditor>(null);
-  const editingRepayments=Boolean(board && ownerContext && openTopic==='Repayments');
+  const [paymentEdits,setPaymentEdits]=useState<PaymentEdits>({});
+  const [statementEdit,setStatementEdit]=useState<DatedPayment>();
+  const paymentDirty=!!Object.keys(paymentEdits).length || !!statementEdit;
   const bookEditor = useRef<BookValueEditor>(null);
   const [bookSaveBlocked,setBookSaveBlocked] = useState(false);
   const mayEstimateBooks = !accounting || record.allowedFields?.includes('carrying') &&
@@ -562,24 +563,19 @@ function PaperworkEditor(props: EditorProps) {
           </> : <AssetNetAmountField className={ui.field} label="Final balloon amount" explainBasis
             value={Number(balloon)>0 ? balloon : ''} onChange={amount=>{setEnteringBalloon(true);form?.changeOwnerBalloon?.(amount,null);}}/>}
         </div>;
+        case 'agreementPayments': return record.repayments && !record.repayments.needsFacility && <AgreementPayments data={record.repayments} edits={paymentEdits}
+          change={patch=>setPaymentEdits(current=>({...current,...patch}))}/>;
         case 'monthlyEstimate': {
           const saved=record.repayments?.plan;
-          if (!saved || saved.revolving) return null;
+          if (!record.repayments || !saved) return null;
           const plan={...saved,balloon,balloonBasis:undefined,balloonDate:Number(balloon)>0 ? saved.balloonDate : '',
             original:(groupFinance ? facilityTerms?.original : draft?.financeOriginalAmountExVat) || '',
             rate:(groupFinance ? facilityTerms?.rate : draft?.financeInterestRatePercent) || '',
             start:record.answers.agreementStart || '',end:record.answers.agreementEnd || '',
             term:groupFinance ? saved.term : draft?.financeTermMonths || '',
           };
-          const proposal=incompleteBalloon ? null : monthlyInstalmentProposal(plan);
-          return <aside className={ui.termsEstimate}>
-            <strong>Estimated monthly instalment</strong>
-            <output aria-live="polite">{proposal ? rand(proposal.instalment) : '—'}</output>
-            {proposal ? <span>excl. VAT</span> : <small>{incompleteBalloon ? balloonHint :
-              'Check the loan amount, annual rate and agreement dates.'}</small>}
-            {proposal && <p><CalendarIcon/>First monthly payment<b>{formatFinanceDate(proposal.due)}</b></p>}
-            {Number(balloon)>0 && <p><CalendarIcon/>Final balloon<b>{balloonSummary(plan)}</b></p>}
-          </aside>;
+          return <TermsSummary data={{...record.repayments,plan}} issue={incompleteBalloon ? balloonHint : ''}
+            balloon={Number(balloon)>0 ? balloonSummary(plan) : ''} statement={statementEdit} change={setStatementEdit}/>;
         }
         case 'agreementEnd': if (!ownerPaperwork) return date('financeSettlementDate','Agreement end'); break;
       }
@@ -611,20 +607,20 @@ function PaperworkEditor(props: EditorProps) {
     const balanceKeys = active && !groupFinance ? ['financeCurrentOutstandingExVat','balanceDate'] : [];
     if (active || paid) financeGroup(board ? 'Agreement details' : 'Agreement',
       ...(board && active ? ['financeType'] : []), ...(board && paid ? ['settled'] : []), 'financierName','financeReferenceNumber',
+      ...(active && board && ownerContext && openTopic==='Agreement details' && (individual || groupFinance) ? ['agreementPayments'] : []),
       ...(!board && active && !groupFinance && !partner ? ['showPaymentTerms'] : []));
     if (partner || (active && (board ? individual : !groupFinance && includeTerms))) {
       const ownerTerms=board && ownerContext && openTopic==='Agreement terms' && !record.repayments?.plan.revolving;
       financeGroup('Agreement terms','financeOriginalAmountExVat','financeInterestRatePercent','agreementStart','financeTermMonths','agreementEnd',
-        ...(ownerTerms ? ['balloonChoice','balloonAmount','monthlyEstimate'] : []));
+        ...(ownerTerms ? ['balloonChoice','balloonAmount'] : []),...(board && ownerContext && openTopic==='Agreement terms' ? ['monthlyEstimate'] : []));
       const instalment = ownerPaperwork && record.answers.paymentFrequency!=='Monthly' && (record.answers.paymentFrequency || !values?.financeMonthlyPaymentExVat)
         ? 'scheduledInstalment' : 'financeMonthlyPaymentExVat';
       if (!(board && ownerContext)) financeGroup('Repayments',...(board ? balanceKeys : []),'paymentFrequency','paymentFrequencyOther',instalment,'nextPayment','financeBalloonPaymentExVat');
     }
     if (active && board && groupFinance) {
       if (!facilityTerms) groups.push({topic:'Agreement terms',title:'Agreement terms',fields:<p className={ui.sectionHelp}>Choose the assets in Shared facility to enter the terms for this agreement.</p>});
-      else financeGroup('Agreement terms','facilityOriginal','facilityRate','agreementStart','agreementEnd',...(openTopic==='Agreement terms' && !record.repayments?.plan.revolving ? ['balloonChoice','balloonAmount','monthlyEstimate'] : []));
+      else financeGroup('Agreement terms','facilityOriginal','facilityRate','agreementStart','agreementEnd',...(openTopic==='Agreement terms' && !record.repayments?.plan.revolving ? ['balloonChoice','balloonAmount'] : []),...(openTopic==='Agreement terms' ? ['monthlyEstimate'] : []));
     }
-    if (active && board && ownerContext && (individual || groupFinance)) groups.push({topic:'Repayments',title:'Repayments',fields:null});
     if (partner) financeGroup('Acquisition','acquired');
     if (!board) financeGroup('Balance',...balanceKeys);
     if (active && groupFinance && bulkFinanceControl) financeGroup('Shared facility','groupAssets');
@@ -875,6 +871,8 @@ function PaperworkEditor(props: EditorProps) {
   if (accountingBoard) groups = groups.filter(group=>group.accountingTopic===openTopic);
   const atOverview = hasBoard && !openTopic;
   function returnToOverview() {
+    setPaymentEdits({});
+    setStatementEdit(undefined);
     setAddingGroupLimit(false);
     if ((financeSections && sharedTopics.length<=1) || accountingFlow?.length===1) { finish(); return; }
     setChooseTreatment(false);
@@ -885,7 +883,6 @@ function PaperworkEditor(props: EditorProps) {
     setEnteringBalloon(false);
     setEntryMode(undefined);
     lastTopic.current = topic;
-    if (topic==='Repayments' && ownerContext) record.retry();
     if (topic === 'Accounting treatment') setChooseTreatment(true);
     else if (topic === 'Finance status') {
       setChoosingReason(false);
@@ -919,7 +916,7 @@ function PaperworkEditor(props: EditorProps) {
   const onlySecurityEdits = section === 'finance' && record.dirty && record.dirtyKeys.every(isSecurityField);
   const waitingForAsset = Boolean(ownerContext?.assetSavePending && record.dirty && !onlySecurityEdits);
   const busy = savingSection || isSavingAssetStatus || waitingForAsset;
-  const hasPendingEdits = record.dirty || form?.sharedDraftDirty || Boolean(ownerContext?.assetSavePending || ownerContext?.financeDirty);
+  const hasPendingEdits = paymentDirty || record.dirty || form?.sharedDraftDirty || Boolean(ownerContext?.assetSavePending || ownerContext?.financeDirty);
   function finish() {
     if (sharedRecord) return sharedRecord.returnToPaperwork();
     if (section==='accounting' || (ownerContext && section!=='finance')) return ownerContext?.returnToPaperwork();
@@ -939,6 +936,9 @@ function PaperworkEditor(props: EditorProps) {
     navigating.current = true;
     if (saveTopic) setSavingSection(true);
     try {
+      if (statementEdit && (!financeMoney(statementEdit.amount) || !financeDay(statementEdit.day) || statementEdit.day>localFinanceDay())) {
+        throw Error('Enter a statement balance and a date up to today.');
+      }
       if (saveTopic && section==='finance' && ownerContext && !await ownerContext.saveFinanceSection(saveTopic)) return false;
       if ((record.dirty || overrides) && ownerPaperwork) {
         ownerPaperwork.setSaving(true);
@@ -953,9 +953,34 @@ function PaperworkEditor(props: EditorProps) {
           ownerPaperwork.setSaving(false);
         }
       }
+      const prior=record.repayments;
+      if (ownerContext && section==='finance' && prior && !prior.needsFacility && (saveTopic==='Agreement terms' || saveTopic==='Agreement details')) {
+        let fresh=await record.readRepayments();
+        if (fresh.needsFacility || fresh.shared!==prior.shared) throw Error('The agreement coverage changed. Reopen the agreement to review its payments.');
+        for (const key of Object.keys(paymentEdits) as (keyof PaymentEdits)[]) {
+          if (JSON.stringify(fresh.plan[key])!==JSON.stringify(prior.plan[key]) && JSON.stringify(fresh.plan[key])!==JSON.stringify(paymentEdits[key])) {
+            throw Error('The payment schedule changed. Reopen the agreement to review the latest details.');
+          }
+        }
+        const {plan,automatic,proposal}=resolvePayments(fresh,paymentEdits);
+        if (Object.keys(paymentEdits).length || (proposal && (plan.due!==fresh.plan.due || plan.frequency!==fresh.plan.frequency || Number(plan.instalment)!==Number(fresh.plan.instalment)))) {
+          const issue=scheduleIssue(plan);
+          if (issue) throw Error(issue);
+          ownerContext.onSaved(await record.saveRepaymentAction(fresh.version,{kind:'schedule',plan,automaticInstalment:automatic}));
+          if (statementEdit) fresh=await record.readRepayments();
+        }
+        if (statementEdit) {
+          if (JSON.stringify(prior.statement)!==JSON.stringify(fresh.statement)) throw Error('The lender statement changed. Reopen the agreement to review it.');
+          ownerContext.onSaved(await record.saveRepaymentAction(fresh.version,{kind:'statement',statement:statementEdit}));
+        }
+        if (groupFinance && (paymentDirty || proposal)) ownerContext.refreshFacility?.();
+      }
       if (section==='finance' && ownerContext?.financeDirty && saveTopic && !record.dirty && !overrides) record.retry();
       await destination();
       return true;
+    } catch (error) {
+      record.setError(error instanceof Error ? error.message : 'Could not save the agreement.');
+      return false;
     } finally {
       navigating.current = false;
       if (saveTopic) setSavingSection(false);
@@ -982,7 +1007,7 @@ function PaperworkEditor(props: EditorProps) {
   }
 
   function leaveOwnerEditor(destination:()=>void) {
-    if (repaymentEditor.current?.hasEdits() || record.dirty || (section==='finance' && ownerContext?.financeDirty) || bookEditor.current?.hasEdits()) {
+    if (paymentDirty || record.dirty || (section==='finance' && ownerContext?.financeDirty) || bookEditor.current?.hasEdits()) {
       setDiscardDestination(()=>destination);
     } else destination();
   }
@@ -1045,6 +1070,8 @@ function PaperworkEditor(props: EditorProps) {
   return (
     <>
       {discardDestination && <PaperworkDiscardDialog onKeep={()=>setDiscardDestination(null)} onDiscard={()=>{
+        setPaymentEdits({});
+        setStatementEdit(undefined);
         record.discardEdits();
         if (section === 'finance' && ownerContext?.financeDirty) ownerContext.discardFinanceEdits();
         setDiscardDestination(null);
@@ -1123,7 +1150,7 @@ function PaperworkEditor(props: EditorProps) {
         }} />}
       <div ref={editor} className={ui.editor}>
         {atOverview ? !headerHost && <h4 className={ui.heading}>{editorTitle}</h4> :
-          !(editingRepayments && record.repayments) && <PaperworkTaskHeader title={taskTitle || PAPERWORK_LABELS[section]+' paperwork'} hint={taskHint}/>}
+          <PaperworkTaskHeader title={taskTitle || PAPERWORK_LABELS[section]+' paperwork'} hint={taskHint}/>}
         {showPurchaseUpload && !loading && <button type="button" className={ui.textAction} disabled={busy}
           onClick={()=>{
             if (accountingBoard && ownerContext) leaveOwnerEditor(()=>openBoardTopic('Documents'));
@@ -1157,15 +1184,6 @@ function PaperworkEditor(props: EditorProps) {
               insuranceInsurerName:draft.insuranceInsurerName, insurancePolicyNumber:draft.insurancePolicyNumber, insuranceRenewalDate:draft.insuranceRenewalDate,
               insuranceNote:draft.insuranceNote, scheduledAmount:draft.insuredScheduleAmount ?? draft.insuredValueExVat, vatBasis:draft.insuredScheduleVatBasis || 'Excluding VAT', insuranceStatus:insuranceStatus || '',
             }, insuranceRecorded, insuranceBoard))}/>
-          : editingRepayments && ownerContext ? record.repayments ? <FinanceRepayments ref={repaymentEditor} data={record.repayments} footer={footerHost}
-              busy={sectionBlocked} close={returnToOverview} openTerms={()=>openBoardTopic('Agreement terms')} onSave={async(version,action)=>{
-                setSavingSection(true);
-                try {
-                  const item=await record.saveRepaymentAction(version,action);
-                  ownerContext.onSaved(item);
-                  if (groupFinance && action.kind!=='agree') ownerContext.refreshFacility?.();
-                } finally {setSavingSection(false);}
-              }}/> : <p role="status">Save the finance agreement before setting up repayments.</p>
           : groups.map(group=><fieldset key={group.title} className={section === 'finance' ? `${ui.fields} ${ui.financeFields}` : ui.fields}
               ref={group===documentsGroupData ? documentsGroup : undefined} tabIndex={group===documentsGroupData ? -1 : undefined}
               disabled={isSavingAssetStatus || savingSection} aria-label={group.title}>
@@ -1174,7 +1192,7 @@ function PaperworkEditor(props: EditorProps) {
               {group.fields}
             </fieldset>)}
       </div>
-      {(!editingRepayments || !record.repayments) && (footerHost ? createPortal(navigation, footerHost) : navigation)}
+      {footerHost ? createPortal(navigation, footerHost) : navigation}
     </>
   );
 }

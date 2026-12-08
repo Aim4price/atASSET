@@ -40,7 +40,7 @@ function usePaperworkProgress({assetId,draft,showLicence,financeContext,insuranc
     const status = assetFinanceStatus({specsJson:{financeStatus:draft.financeStatus}});
     const topics:FinanceSection[] = ['Finance status'];
     if (status==='yes' || status==='paid') topics.push('Agreement details');
-    if (status==='yes' && ['asset_specific','bulk_group'].includes(draft.financeType)) topics.push('Agreement terms','Repayments');
+    if (status==='yes' && ['asset_specific','bulk_group'].includes(draft.financeType)) topics.push('Agreement terms');
     if (status==='yes' && draft.financeType==='bulk_group') topics.push('Shared facility');
     if (financeQuestionApplies('pledged',financeLabels[status],draft.financeType==='bulk_group')) topics.push('Security');
     scores.finance = paperworkProgress(topics.map(title=>({title,...financeSectionSummary(title,draft,status,finance.saved,{

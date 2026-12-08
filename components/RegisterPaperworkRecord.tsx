@@ -175,7 +175,15 @@ export function usePaperworkRecord(endpoint: string | undefined, section: Paperw
     setRecord(result);
     return result.item as RegisterAsset;
   }
-  return { repayments:record?.repayments, saveRepaymentAction, discardEdits, discardChange, hasRevision:Boolean(record?.version), allowedFields:record?.allowedFields,conflicts,resolveConflicts,saved:record?.answers || {}, loaded: Boolean(record), answers, changeSite, dirtyKeys, dirty: dirtyKeys.length > 0 || saveSiteToAsset, error, setError, change, save, retry: () => { setRecord(null); setAttempt(n => n + 1); } };
+  async function readRepayments() {
+    if (!endpoint) throw Error('Open a saved finance agreement.');
+    const response=await fetch(endpoint,{cache:'no-store'});
+    if (!response.ok) throw Error('Could not load the saved agreement.');
+    const result:RecordVersion=await response.json();
+    if (!result.repayments) throw Error('The finance agreement has changed. Reopen it to continue.');
+    return result.repayments;
+  }
+  return { readRepayments, repayments:record?.repayments, saveRepaymentAction, discardEdits, discardChange, hasRevision:Boolean(record?.version), allowedFields:record?.allowedFields,conflicts,resolveConflicts,saved:record?.answers || {}, loaded: Boolean(record), answers, changeSite, dirtyKeys, dirty: dirtyKeys.length > 0 || saveSiteToAsset, error, setError, change, save, retry: () => { setRecord(null); setAttempt(n => n + 1); } };
 }
 
 export function RegisterPaperworkField({ field, value, onChange, coverProfile, accounting, finance, insurance, disabled, pagedChoices = false }: {
