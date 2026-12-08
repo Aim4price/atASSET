@@ -50,18 +50,16 @@
 .restoreSummary strong { font-size: 1.1rem; }
 .restoreWarning { margin: 1rem 0 0; line-height: 1.5; }
 .restoreActions {
+  justify-content: flex-end;
+  gap: .65rem;
   margin-top: 1.6rem;
   padding-top: 1.15rem;
   border-top: 1px solid var(--app-line, #d5dfda);
 }
 .restoreActions button { min-height: 3rem; max-width: 100%; }
-.restoreCancel {
-  border: 1px solid var(--app-accent, #187053);
-  border-radius: .85rem;
-  background: transparent;
-  color: var(--app-text, #12352d);
-  padding: .65rem 1.5rem;
-  font: inherit;
-  font-weight: 700;
-  cursor: pointer;
+.restoreActions button:first-child {
+  min-width: min(8.75rem, 100%);
+  background: var(--app-info-soft, #e5eef7);
+  border: 1px solid var(--app-info-line, #85b0dc);
+  color: var(--app-text, #17362c);
 }
