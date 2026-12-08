@@ -1,18 +1,11 @@
-.header,.record {background:var(--app-surface,#fff);color:var(--app-text,#123d31);padding:1.2rem 5%;}
-.header {display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:1rem;border-bottom:1px solid var(--app-info-line,#ccdcd5);}
-.header img {width:7rem;height:auto;}
-.header h1 {font-size:2.2rem;margin:0;}
-.header nav,.form,.form form,.form label {display:flex;gap:.75rem;}
+.record {background:var(--app-surface,#fff);color:var(--app-text,#123d31);padding:1.2rem 5%;}
+.form,.form form,.form label {display:flex;gap:.75rem;}
 .form,.form form,.form label {flex-direction:column;}
-.header nav {justify-self:end;justify-content:flex-end;flex-wrap:wrap;}
-.header a,.header button,.form a,.form button,.form select,.form textarea,.form input:not([type=checkbox]) {font:inherit;color:inherit;background:var(--app-surface,#fff);border:1px solid var(--app-info-line,#bed3c8);border-radius:.8rem;padding:.65rem .9rem;}
-.header a,.header button,.form a,.form button {font-weight:650;text-decoration:none;cursor:pointer;}
+.form a,.form button,.form select,.form textarea,.form input:not([type=checkbox]) {font:inherit;color:inherit;background:var(--app-surface,#fff);border:1px solid var(--app-info-line,#bed3c8);border-radius:.8rem;padding:.65rem .9rem;}
+.form a,.form button {font-weight:650;text-decoration:none;cursor:pointer;}
 .form label {font-weight:650;gap:.35rem;}
 .form .primary {color:white;background:#165b43;}
 .highlight.highlight {background:var(--app-success-soft,#e2f5e9);border:2px solid #399769;}
 .price {margin-inline-start:auto;text-align:right;font-weight:800;font-size:1.8rem;}
 .price small {display:block;font-size: .85rem;}
 .record {max-width:54rem;margin:3rem auto;border-radius:1rem;}
-.header details {position:relative;}
-.header summary {cursor:pointer;list-style:none;border:1px solid var(--app-info-line,#bed3c8);border-radius:.8rem;padding:.65rem .9rem;font-weight:650;}
-.header details div {position:absolute;inset-inline-end:0;top:100%;min-width:12rem;z-index:5;display:grid;background:var(--app-surface,#fff);padding:.4rem;border-radius:.8rem;box-shadow:0 .4rem 1rem #102e2526;}

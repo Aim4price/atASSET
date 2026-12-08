@@ -4662,3 +4662,18 @@
 
 /* Keep owner header geometry for delegated users. */
 .header [data-access-restricted="true"], .mobileMenuNav [data-access-restricted="true"] { filter: blur(3px); opacity: .65; cursor: not-allowed; user-select: none; }
+
+/* Centre the single tab independently of the controls on either side. */
+:global(:where([data-website-canvas])) .inner[data-disposed-header] {
+  position: relative;
+}
+
+:global(:where([data-website-canvas])) .inner[data-disposed-header] > .nav {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+:global(:where([data-website-canvas])) .inner[data-disposed-header] > :last-child {
+  grid-column: 4;
+}
