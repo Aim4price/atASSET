@@ -1,7 +1,9 @@
 'use client';
 
 import {paperworkProgress} from '../lib/paperwork-progress';
-import {useLayoutEffect, useRef} from 'react';
+import {createPortal} from './WebsitePortal';
+import {PaperworkHeaderContext} from './asset-register/paperworkCardLayout';
+import {useContext, useLayoutEffect, useRef} from 'react';
 import AssetDetailIcon from './asset-register/AssetDetailIcon';
 import AssetOptionIcon from './asset-register/AssetOptionIcon';
 import AssetUpdateSectionIcon from './asset-register/AssetUpdateSectionIcon';
@@ -17,6 +19,7 @@ const paperworkIcons = {Finance:'finance', Insurance:'insurance', Licence:'licen
 export default function PaperworkSectionOverview<T extends string>({kind, tiles, busy, onOpen, lastSection}: {
   kind:'Finance'|'Insurance'|'Accounting'|'Licence'; tiles:SectionTile<T>[]; busy:boolean; onOpen:(topic:T)=>void; lastSection?:string;
 }) {
+  const headerHost = useContext(PaperworkHeaderContext);
   const returningButton = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
     returningButton.current?.focus({preventScroll:true});
@@ -26,11 +29,12 @@ export default function PaperworkSectionOverview<T extends string>({kind, tiles,
   const {pending:needsDetail,waiting,next} = paperworkProgress(tiles);
   const deferredText = waiting.length+' '+(waiting.length===1 ? 'section' : 'sections')+' to confirm';
   const stateLabels = {complete:'Complete',partial:'Needs detail',deferred:'To confirm',optional:'Optional',ready:''};
-  return <div className={ui.financeOverview} {...{['data-'+prefix+'-overview']:true}}>
-    {(kind!=='Licence' || next) && <p className={ui.guidance} aria-live="polite">
+  const guidance = (headerHost || kind!=='Licence' || next) ? <p className={ui.guidance} aria-live="polite">
       {next && needsDetail.length ? <>{needsDetail.length===1 ? 'One section to finish' : needsDetail.length+' sections to finish'} · <button type="button" disabled={busy} onClick={()=>onOpen(next.title)}>{next.caption}</button>{waiting.length>0 && ' · '+deferredText}</>
         : next ? <>{deferredText} · <button type="button" disabled={busy} onClick={()=>onOpen(next.title)}>{next.caption}</button></> : 'All applicable details recorded.'}
-    </p>}
+  </p> : null;
+  return <div className={ui.financeOverview} {...{['data-'+prefix+'-overview']:true}}>
+    {headerHost ? createPortal(guidance,headerHost) : guidance}
     <div className={ui.financeTiles}>
       {tiles.map(({title:topic, state, caption, icon}, index) => {
         const primary = index === 0;
