@@ -1,6 +1,24 @@
 export const repaymentFrequencies = ['Monthly','Weekly','Quarterly','Twice yearly','Annually','Seasonal','Other'] as const;
 export type DatedPayment = {day:string; amount:string};
+export type BalloonBasis = {purchasePrice:string; percent:string};
+export function percentageBalloon({purchasePrice,percent}:BalloonBasis) {
+  if (!financeMoney(purchasePrice) || !/^\d{1,3}(\.\d{1,2})?$/.test(percent) ||
+      Number(percent)<=0 || Number(percent)>100) return '';
+  // Work in cents and hundredths of a percent, rounding the final amount once.
+  const cents=BigInt(Math.round(Number(purchasePrice)*100));
+  const points=BigInt(Math.round(Number(percent)*100));
+  const rounded=Number((cents*points+BigInt(5000))/BigInt(10000));
+  return rounded>0 ? (rounded/100).toFixed(2) : '';
+}
+export function matchingBalloonBasis(value:unknown,amount:unknown):BalloonBasis | undefined {
+  if (!value || typeof value!=='object' || !('percent' in value) || !('purchasePrice' in value) ||
+      typeof value.percent!=='string' || typeof value.purchasePrice!=='string') return;
+  const basis={percent:value.percent,purchasePrice:value.purchasePrice};
+  const calculated=percentageBalloon(basis);
+  if (calculated && Number(calculated)===Number(amount)) return basis;
+}
 export type RepaymentPlan = {
+  balloonBasis?:BalloonBasis;
   revolving:boolean; frequency:string; instalment:string; due:string; dated:DatedPayment[]; description:string;
   original:string; start:string; end:string; term:string; rate:string; balloon:string; balloonDate:string;
 };
@@ -136,7 +154,9 @@ export function formatFinanceDate(day:string) {
 export function balloonSummary(plan:RepaymentPlan) {
   if (!Number(plan.balloon)) return plan.balloon ? 'No balloon' : 'Assumes no balloon';
   const due=plan.balloonDate || plan.end || agreementEndFromTerm(plan.start,plan.term);
-  return rand(plan.balloon)+(financeDay(due) ? ' · Due '+formatFinanceDate(due) : '');
+  const basis=matchingBalloonBasis(plan.balloonBasis,plan.balloon);
+  const detail=basis ? ' · '+basis.percent+'% of '+rand(basis.purchasePrice)+' excl. VAT' : '';
+  return rand(plan.balloon)+detail+(financeDay(due) ? ' · Due '+formatFinanceDate(due) : '');
 }
 
 export function monthlyInstalmentProposal(plan:RepaymentPlan) {

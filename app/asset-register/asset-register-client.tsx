@@ -1,4 +1,5 @@
 'use client';
+import {matchingBalloonBasis, type BalloonBasis} from '../../lib/finance-repayments';
 import { ATASSET_CONTACT_EMAIL } from '../../lib/email-brand';
 import { publicSiteUrl } from '../../lib/public-site-url';
 import { partnerDirectoryCopy } from '../../lib/partner-directory-copy';
@@ -3193,6 +3194,8 @@ function buildAssetStatusDraftFromAsset(asset: RegisterAsset): AssetStatusDraft 
   const insuranceStatus = readInsuranceStatusChoice(asset);
   const licenseStatus = readLicenseStatusChoice(asset);
 
+  const balloonAmount=readSpecsNumber(asset, ['financeBalloonPaymentExVat', 'finance_balloon_payment_ex_vat']);
+  const balloonBasis=hasFinanceHistory ? matchingBalloonBasis(asset.specsJson.financeBalloonBasis,balloonAmount) : undefined;
   const insured = insuranceSchedule({}, asset.insuredValueExVat, asset.specsJson);
 
   return {
@@ -3217,8 +3220,10 @@ function buildAssetStatusDraftFromAsset(asset: RegisterAsset): AssetStatusDraft 
     financeTermMonths: hasFinanceHistory
       ? formatStatusNumberInput(readSpecsNumber(asset, ['financeTermMonths', 'finance_term_months']))
       : '',
+    financeBalloonPrice:balloonBasis?.purchasePrice || '',
+    financeBalloonPercent:balloonBasis?.percent || '',
     financeBalloonPaymentExVat: hasFinanceHistory
-      ? formatStatusNumberInput(readSpecsNumber(asset, ['financeBalloonPaymentExVat', 'finance_balloon_payment_ex_vat']))
+      ? formatStatusNumberInput(balloonAmount)
       : '',
     financeSettlementDate: hasFinanceHistory ? readSpecsText(asset, ['financeSettlementDate', 'finance_settlement_date']) : '',
     financeReferenceNumber: hasFinanceHistory ? readSpecsText(asset, ['financeReferenceNumber', 'finance_reference_number']) : '',
@@ -5834,7 +5839,7 @@ export default function AssetRegisterClient({
   const [assetStatusError, setAssetStatusError] = useState('');
   const [isSavingAssetStatus, setIsSavingAssetStatus] = useState(false);
   const [bulkFinanceAssetIds, setBulkFinanceAssetIds] = useState<string[]>([]);
-  const [facility, setFacility] = useState<{assetId:string; version:string; terms:{original:string;rate:string;balloon:string}; savedTerms:{original:string;rate:string;balloon:string}; savedMembers:string[]; agreement?:Pick<AssetStatusDraft,'financierName'|'financeReferenceNumber'>} | null>(null);
+  const [facility, setFacility] = useState<{assetId:string; version:string; terms:{original:string;rate:string;balloon:string;basis?:BalloonBasis|null}; savedTerms:{original:string;rate:string;balloon:string;basis?:BalloonBasis|null}; savedMembers:string[]; agreement?:Pick<AssetStatusDraft,'financierName'|'financeReferenceNumber'>} | null>(null);
   const [facilityAttempt, setFacilityAttempt] = useState(0);
   const [facilityLoadError, setFacilityLoadError] = useState('');
   const [facilityPickerIds, setFacilityPickerIds] = useState<string[] | null>(null);
@@ -8587,7 +8592,7 @@ export default function AssetRegisterClient({
 
   const groupMembersChanged = Boolean(facility && (facility.savedMembers.length !== bulkFinanceAssetIds.length ||
     facility.savedMembers.some(id => !bulkFinanceAssetIdSet.has(id))));
-  const facilityTermsChanged = Boolean(facility && (facility.terms.original !== facility.savedTerms.original || facility.terms.rate !== facility.savedTerms.rate || facility.terms.balloon !== facility.savedTerms.balloon));
+  const facilityTermsChanged = Boolean(facility && (facility.terms.original !== facility.savedTerms.original || facility.terms.rate !== facility.savedTerms.rate || facility.terms.balloon !== facility.savedTerms.balloon || JSON.stringify(facility.terms.basis ?? null)!==JSON.stringify(facility.savedTerms.basis ?? null)));
   const savedFinanceFields = useMemo(() => {
     if (!editingAsset || assetStatusEditView !== 'finance') return {};
     const saved = {...buildAssetStatusDraftFromAsset(editingAsset), ...(facilityAssetId && facility?.assetId===facilityAssetId ? facility.agreement : {})};
@@ -10326,6 +10331,7 @@ export default function AssetRegisterClient({
         financeMonthlyPaymentExVat: hasFinanceHistory ? parseFinanceMoney(draft.financeMonthlyPaymentExVat) : null,
         financeInterestRatePercent: hasFinanceHistory ? optionalNumberForStatusPayload(draft.financeInterestRatePercent) : null,
         financeTermMonths: hasFinanceHistory ? optionalNumberForStatusPayload(draft.financeTermMonths) : null,
+        financeBalloonBasis:hasFinanceHistory && draft.financeBalloonPercent ? {percent:draft.financeBalloonPercent,purchasePrice:draft.financeBalloonPrice} : null,
         financeBalloonPaymentExVat: hasFinanceHistory ? parseFinanceMoney(draft.financeBalloonPaymentExVat) : null,
         financeSettlementDate: hasFinanceHistory ? statusOptionalText(draft.financeSettlementDate) : '',
         financeReferenceNumber: hasFinanceHistory ? statusOptionalText(draft.financeReferenceNumber) : '',
@@ -18467,6 +18473,11 @@ export default function AssetRegisterClient({
                         </button>
                       </div>
                     ) : null}
+                    changeOwnerBalloon={(amount,basis)=>{
+                      if (facilityAssetId) setFacility(current=>current && ({...current,terms:{...current.terms,balloon:amount,basis}}));
+                      else setAssetStatusDraftWithSync(current=>({...current,financeBalloonPaymentExVat:amount,
+                        financeBalloonPrice:basis?.purchasePrice ?? '',financeBalloonPercent:basis?.percent ?? ''}));
+                    }}
                     facilityTerms={facility && facility.savedMembers.length>=2 ? {
                       ...facility.terms, change:(key,value)=>setFacility({...facility,terms:{...facility.terms,[key]:value}}),
                     } : undefined}

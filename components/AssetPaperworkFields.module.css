@@ -388,9 +388,14 @@
 }
 .termsEstimate p { position:relative; padding-inline-start:2rem; }
 .termsEstimate p svg { position:absolute; inset-inline-start:0; width:1.3rem; height:1.3rem; }
-@container (min-width:54rem) {
-  .fields > .balloonAmount { grid-template-columns:minmax(0,1fr) minmax(0,1.4fr); align-items:center; }
-}
+.balloonAmount { display:grid; gap:.85rem; }
+.balloonAmount > .balloonChoice { max-width:29rem; }
+.balloonValues { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr)); gap:.75rem; }
+.balloonValues output { padding:.65rem .8rem; border-radius:.65rem; background:var(--app-surface-soft); font-weight:700; }
+.purchaseBasis { border-top:1px solid var(--app-info-line); padding-top:.65rem; display:flex; align-items:center; flex-wrap:wrap; gap:.65rem; font-weight:600; }
+.purchaseInput { display:inline-flex; gap:.45rem; align-items:center; max-width:100%; }
+.purchaseInput input { box-sizing:border-box; min-width:0; width:12rem; padding:.5rem .75rem; font:inherit;
+  border-radius:.65rem; border:1px solid var(--app-info-line); background:var(--app-surface); color:var(--app-text); }
 
 .completionPercent { font-size: .95rem; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--action-ink, inherit); }
 .financeTiles > button[data-next] { grid-template-columns: 2.85rem minmax(0, 1fr) auto; }

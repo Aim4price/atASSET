@@ -4,7 +4,7 @@ import {getDb} from './db';
 import {readFinanceFacility} from './register-finance-facility';
 import {lockLinkedPaperwork, readPaperwork, writePaperwork} from './register-paperwork-db';
 import {PaperworkValidationError, validateAnswers, type Answers} from './register-paperwork';
-import {estimateBalance, financeDay, financeMoney, localFinanceDay, nextScheduledDay, scheduleIssue, type RepaymentAction, type RepaymentData, type RepaymentPlan} from './finance-repayments';
+import {matchingBalloonBasis, estimateBalance, financeDay, financeMoney, localFinanceDay, nextScheduledDay, scheduleIssue, type RepaymentAction, type RepaymentData, type RepaymentPlan} from './finance-repayments';
 
 type Db=Pick<PoolClient,'query'>;
 const frequencyCodes:Record<string,string>={Monthly:'monthly',Weekly:'weekly',Quarterly:'quarterly','Twice yearly':'six_monthly',Annually:'annual',Seasonal:'seasonal',Other:'other'};
@@ -21,13 +21,16 @@ async function repaymentState(db:Db,owner:string,assetId:string,answers:Answers)
     instalment_frequency,balloon_amount::text,balloon_date::text,agreement_type FROM asset_finance_agreements WHERE owner_user_id=$1 AND id=$2`,[owner,facilityId])).rows[0] : null;
   const frequency=shared ? Object.keys(frequencyCodes).find(key=>frequencyCodes[key]===agreement?.instalment_frequency) || '' : answers.paymentFrequency || '';
   const due=shared || extra.scheduleNext===(answers.nextPayment || '') ? extra.confirmedDue || '' : answers.nextPayment || '';
+  const balloon=(shared ? agreement?.balloon_amount : answers.financeBalloonPaymentExVat) || '';
+  const savedBasis=shared ? facility?.terms.basis : Number(balloon)>0 ?
+    (await db.query("SELECT specs_json->'financeBalloonBasis' AS basis FROM asset_register_items WHERE user_id=$1 AND id=$2",[owner,assetId])).rows[0]?.basis : null;
   const plan:RepaymentPlan={
     revolving:extra.revolving ?? /overdraft|revolving/i.test(agreement?.agreement_type || ''),frequency,
     instalment:(shared ? agreement?.instalment_amount : frequency==='Monthly' ? answers.financeMonthlyPaymentExVat : answers.scheduledInstalment) || '',
     original:(shared ? agreement?.original_amount : answers.financeOriginalAmountExVat) || '',
     start:answers.agreementStart || '',end:answers.agreementEnd || '',term:(shared ? extra.term : answers.financeTermMonths) || '',
     rate:(shared ? agreement?.interest_rate : answers.financeInterestRatePercent) || '',
-    balloon:(shared ? agreement?.balloon_amount : answers.financeBalloonPaymentExVat) || '',
+    balloon,balloonBasis:matchingBalloonBasis(savedBasis,balloon),
     balloonDate:Number(shared ? agreement?.balloon_amount : answers.financeBalloonPaymentExVat)>0 ? (shared ? agreement?.balloon_date : extra.balloonDate) || '' : '',
     description:(shared ? extra.description : answers.paymentFrequencyOther) || '',due,dated:extra.dated || [],
   };
@@ -85,7 +88,7 @@ export async function saveRepayment(owner:string,assetId:string,version:string,a
         Object.assign(details,{term:p.term,description:p.description});
         patch={agreementStart:p.start,agreementEnd:p.end};
         await db.query(`UPDATE asset_finance_agreements SET original_amount=$3,interest_rate=$4,instalment_amount=$5,
-          instalment_frequency=$6,balloon_amount=$7,balloon_date=$8,updated_at=now(),updated_by_user_id=$1
+          instalment_frequency=$6,balloon_basis=CASE WHEN balloon_amount IS DISTINCT FROM $7::numeric THEN NULL ELSE balloon_basis END,balloon_amount=$7,balloon_date=$8,updated_at=now(),updated_by_user_id=$1
           WHERE owner_user_id=$1 AND id=$2`,[owner,facilityId,p.original || null,p.rate || null,p.instalment || null,frequencyCodes[p.frequency] || null,
           p.balloon || null,p.balloonDate || null]);
       } else {
