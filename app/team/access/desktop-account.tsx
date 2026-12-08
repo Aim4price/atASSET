@@ -28,7 +28,7 @@ export function DesktopAccount({ item, username, onPermissions }: { item: Deskto
   const middleman = isMiddlemanAccountSubtype(item.accountSubtype);
   const accountType = owner ? 'Owner' : middleman ? 'Middleman' : 'Dealer or Supplier';
   const groups: [string, Action[]][] = [
-    ['Assets & activity', [['registers', 'Manage asset registers'], ['claim', 'Claim or send an asset'], ['notifications', 'Notifications']]],
+    ['Assets & activity', [['claim', 'Claim or send an asset'], ['notifications', 'Notifications']]],
     ['Access & connections', [['connections', middleman ? 'Desktop asset access' : 'Multiple users'], ...(owner ? [['connections', 'AI connections']] as Action[] : [])]],
     ['Marketplace & visibility', owner ? [['showroom', 'Manage my showroom'], ['marketplace', 'Marketplace contact'], ['discovery', 'Discovery settings']] : [['marketplace', 'Marketplace contact']]],
     ['Account & billing', [['business', 'Edit business details'], ['invoices', 'atASSET invoices']]],
