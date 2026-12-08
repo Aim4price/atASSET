@@ -97,7 +97,7 @@ function Fixture({reason,editing}){
  if(showIntro)return <main className={styles.page}>${intro}</main>;
  return <div className={disposalStyles.backdrop}>${jsx}</div>;
 }
-const root=ReactDOM.createRoot(document.getElementById('app'));window.renderFixture=(reason,editing=false)=>{window.saved=null;root.render(<Fixture key={Math.random()} reason={reason} editing={editing}/>);};`;
+const root=ReactDOM.createRoot(document.getElementById('app'));window.renderFixture=(reason,editing=false)=>{window.saved=null;ReactDOM.flushSync(()=>root.render(<Fixture key={Math.random()} reason={reason} editing={editing}/>));};`;
 const fixture=ts.transpileModule(source,{compilerOptions:{jsx:ts.JsxEmit.React,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
 (async()=>{
  const browser=await puppeteer.launch({executablePath:process.env.CANVAS_BROWSER_PATH||await chromium.executablePath(),args:['--no-sandbox','--disable-gpu','--disable-dev-shm-usage'],pipe:true,headless:true});
