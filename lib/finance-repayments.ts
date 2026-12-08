@@ -170,6 +170,13 @@ export function monthlyInstalmentProposal(plan:RepaymentPlan) {
   return instalment ? {...monthly,instalment} : null;
 }
 
+export function monthlyInstalmentToReview(data:RepaymentData) {
+  if (data.plan.revolving || (data.plan.frequency && data.plan.frequency!=='Monthly')) return null;
+  const proposal=monthlyInstalmentProposal(data.plan);
+  if (!proposal || (data.firstDueConfirmed && Number(data.plan.instalment)===Number(proposal.instalment))) return null;
+  return proposal;
+}
+
 type Result = {amount:string; source:string} | {issue:string};
 export function estimateBalance(data:Pick<RepaymentData,'plan'|'statement'|'firstDueConfirmed'>,asAt:string):Result {
   const p=data.plan;
