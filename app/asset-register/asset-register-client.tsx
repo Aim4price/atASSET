@@ -15572,7 +15572,7 @@ export default function AssetRegisterClient({
       : savedRegisterTitle;
 
   return (
-    <main data-page-scroll-lock={anyModalOpen || undefined} className={`${styles.page} ${desktopAccess ? styles.delegatedRegister : ""}`} onClickCapture={event => { if (desktopAccess && (event.target as HTMLElement).closest('[data-access-restricted="true"]')) {event.preventDefault(); event.stopPropagation(); desktop.unavailable();} }}>
+    <main data-disposed-register={disposedMode || undefined} data-page-scroll-lock={anyModalOpen || undefined} className={`${styles.page} ${desktopAccess ? styles.delegatedRegister : ""}`} onClickCapture={event => { if (desktopAccess && (event.target as HTMLElement).closest('[data-access-restricted="true"]')) {event.preventDefault(); event.stopPropagation(); desktop.unavailable();} }}>
       {desktop.dialog}
       {disposedMode ? <DisposedHeader/> : showAppHeader ? <AppHeader active="asset-register" brandAlignment="working-column" /> : null}
 
