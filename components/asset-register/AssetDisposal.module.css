@@ -163,8 +163,8 @@
 .shareRow[aria-checked='true'] .shareSwitch { background: #18684e; }
 .shareRow[aria-checked='true'] .shareSwitch::before { transform: translateX(1.15rem); }
 @media (max-width: 600px) {
-  .recordCard { flex-flow: column; align-items: stretch; }
-  .recordPhoto { width: 100%; max-height: 10rem; object-fit: contain; }
-  .shareRow { gap: .65rem; }
-  .shareRow .choiceIcon { display: none; }
+  :global(:where(html:not(:has([data-website-canvas])))) .recordCard { flex-flow: column; align-items: stretch; }
+  :global(:where(html:not(:has([data-website-canvas])))) .recordPhoto { width: 100%; max-height: 10rem; object-fit: contain; }
+  :global(:where(html:not(:has([data-website-canvas])))) .shareRow { gap: .65rem; }
+  :global(:where(html:not(:has([data-website-canvas])))) .shareRow .choiceIcon { display: none; }
 }
