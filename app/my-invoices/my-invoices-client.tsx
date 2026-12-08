@@ -1583,7 +1583,8 @@ export default function MyInvoicesClient({
     ? 'Choose client business'
     : flow === 'asset-first' ? 'Choose client asset' : flow === 'asset-automatic' ? 'Choose asset for uploaded cost' : 'Choose asset for manual cost';
   const manualCostReviewOpen = manualCostWizardOpen && manualCostWizardStep === 4;
-  const formTitle = manualCostReviewOpen ? 'Review cost' : flow === 'review' ? 'Review cost details' : 'Enter cost manually';
+  const pastExpense = quickLaunchActive && quickLaunchReturnTo.startsWith('/disposed-assets') && selectedAssetId === initialAssetId;
+  const formTitle = manualCostReviewOpen ? 'Review cost' : flow === 'review' ? 'Review cost details' : pastExpense ? 'Add past expense' : 'Enter cost manually';
   const hasInvoiceSearch = invoiceSearch.trim().length > 0;
   const deleteConfirmOpen = Boolean(deleteCandidateInvoice);
 
@@ -3735,7 +3736,7 @@ export default function MyInvoicesClient({
             >
               <div className={[styles.modalHeader, styles.invoiceDropCodeHeader, wizardStyles.header].join(' ')}>
                 <div className={wizardStyles.headerText}>
-                  <h2 className={reviewStyles.title} ref={budgetWizardStep === 5 ? budgetWizardStepHeadingRef : undefined} tabIndex={budgetWizardStep === 5 ? -1 : undefined} id="budget-modal-title">{budgetWizardStep === 5 ? 'Review budget' : editingBudgetId ? 'Edit budget' : 'Spending budget'}</h2>
+                  <h2 className={reviewStyles.title} ref={budgetWizardStep === 5 ? budgetWizardStepHeadingRef : undefined} tabIndex={budgetWizardStep === 5 ? -1 : undefined} id="budget-modal-title">{budgetWizardStep === 5 ? 'Review budget' : editingBudgetId ? 'Edit budget' : budgetLaunchAssetId && budgetLaunchReturnTo.startsWith('/disposed-assets') ? 'Record past budget' : 'Spending budget'}</h2>
                   <p>{budgetWizardStep === 0 ? 'Choose how the spending limit applies.' : budgetWizardStep === 2
                     ? 'Choose all costs or select specific categories.'
                     : budgetWizardStep === 3
@@ -4036,7 +4037,7 @@ export default function MyInvoicesClient({
           >
             <div className={styles.modalHeader}>
               <div>
-                <h2>Add asset cost</h2>
+                <h2>{pastExpense ? 'Add past expense' : 'Add asset cost'}</h2>
                 <p>{dealerMode && selectedAsset ? selectedAsset.title : 'Choose how to capture a cost for a saved asset.'}</p>
               </div>
               <button type="button" className={`${accountStyles.modalCloseButton} ${accountStyles.passwordModalCloseButton} ${styles.accountCostClose}`} onClick={closeModal} aria-label="Close add asset cost" data-modal-close="true"><span aria-hidden="true">×</span></button>

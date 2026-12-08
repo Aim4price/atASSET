@@ -1601,7 +1601,7 @@ export default function MaintenanceClient({
       ) : null}
 
       {modalMode === 'maintenance-type' && draft ? (
-        <MaintenanceEntryChoice step="type" timing={entryTiming} assetTitle={selectedDraftAsset?.title || ''} assetDetails={selectedDraftAsset?.meta}
+        <MaintenanceEntryChoice step="type" historicalRecord={draft.assetId === initialAssetId && quickLaunchReturnTo.startsWith('/disposed-assets')} timing={entryTiming} assetTitle={selectedDraftAsset?.title || ''} assetDetails={selectedDraftAsset?.meta}
           onClose={closeModal} onBack={() => setModalMode('timing')} onType={chooseMaintenanceType} />
       ) : null}
 

@@ -21,10 +21,10 @@ test('maintenance choice modal uses concise add-asset-style action cards', () =>
 
   assert.ok(modalStart >= 0 && modalEnd > modalStart, 'expected maintenance choice modal');
   assert.match(modal, /<p>\{buildAssetMeta\(activeAsset\)\}<\/p>/);
-  assert.match(modal, /<strong>Add maintenance<\/strong>/);
+  assert.ok(modal.includes("disposedMode ? 'Add old maintenance record' : 'Add maintenance'"));
   assert.match(modal, /<strong>All maintenance<\/strong>/);
   assert.match(modal, /<strong>Shared maintenance<\/strong>/);
-  assert.match(modal, /<small>Record completed work\.<\/small>/);
+  assert.ok(modal.includes("disposedMode ? 'Record work completed before disposal.' : 'Record completed work.'"));
   assert.doesNotMatch(
     modal,
     /Create a maintenance record|Open this asset|Review dealer maintenance access/,

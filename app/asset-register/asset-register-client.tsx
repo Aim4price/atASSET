@@ -19751,8 +19751,8 @@ export default function AssetRegisterClient({
                   >
                     <MoneyBagIcon className={styles.buttonIcon} />
                     <span>
-                      <strong>Add cost</strong>
-                      <small>Record an expense for this asset.</small>
+                      <strong>{disposedMode ? 'Add past expense' : 'Add cost'}</strong>
+                      <small>{disposedMode ? 'Record an expense from before disposal.' : 'Record an expense for this asset.'}</small>
                     </span>
                   </RegisterActionButton>
 
@@ -19771,8 +19771,8 @@ export default function AssetRegisterClient({
                     >
                       <MoneyBagIcon className={styles.buttonIcon} />
                       <span>
-                        <strong>{desktopAccess ? 'Budgets' : budgetLookupState === 'loading' ? 'Loading budget…' : budgetLookupState === 'error' ? 'Retry budget' : budgetAssetIds.has(activeAsset.id) ? 'Manage budget' : 'Add budget'}</strong>
-                        <small>{budgetLookupState === 'error' ? 'Check this asset’s budget again.' : budgetAssetIds.has(activeAsset.id) ? 'Review or change this asset’s budget.' : 'Set a spending limit for this asset.'}</small>
+                        <strong>{desktopAccess ? 'Budgets' : budgetLookupState === 'loading' ? 'Loading budget…' : budgetLookupState === 'error' ? 'Retry budget' : budgetAssetIds.has(activeAsset.id) ? 'Manage budget' : disposedMode ? 'Record past budget' : 'Add budget'}</strong>
+                        <small>{budgetLookupState === 'error' ? 'Check this asset’s budget again.' : budgetAssetIds.has(activeAsset.id) ? 'Review or change this asset’s budget.' : disposedMode ? 'Enter the budget used before disposal.' : 'Set a spending limit for this asset.'}</small>
                       </span>
                     </RegisterActionButton>
                   ) : null}
@@ -19784,8 +19784,8 @@ export default function AssetRegisterClient({
                     >
                       <PlusIcon className={styles.buttonIcon} />
                       <span>
-                        <strong>Add fuel</strong>
-                        <small>Capture a fuel record for this asset.</small>
+                        <strong>{disposedMode ? 'Add old fuel record' : 'Add fuel'}</strong>
+                        <small>{disposedMode ? 'Log fuel used before disposal.' : 'Capture a fuel record for this asset.'}</small>
                       </span>
                     </RegisterActionButton>
                   ) : null}
@@ -19799,7 +19799,7 @@ export default function AssetRegisterClient({
                     <ManageIcon className={styles.buttonIcon} />
                     <span>
                       <strong>Maintenance</strong>
-                      <small>Add or review maintenance records.</small>
+                      <small>{disposedMode ? 'Add or review past maintenance records.' : 'Add or review maintenance records.'}</small>
                     </span>
                   </RegisterActionButton>
 
@@ -19909,8 +19909,8 @@ export default function AssetRegisterClient({
                 >
                   <PlusIcon className={styles.buttonIcon} />
                   <span>
-                    <strong>Add maintenance</strong>
-                    <small>Record completed work.</small>
+                    <strong>{disposedMode ? 'Add old maintenance record' : 'Add maintenance'}</strong>
+                    <small>{disposedMode ? 'Record work completed before disposal.' : 'Record completed work.'}</small>
                   </span>
                 </RegisterActionButton>
 
