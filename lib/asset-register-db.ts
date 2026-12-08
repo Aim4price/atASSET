@@ -3396,7 +3396,9 @@ export async function updateAssetRegisterItem(
     ? normalizeLicenseRegistrationNumber(input.licenseRegistrationNumber) || null
     : existing.licenseRegistrationNumber || readLicenseRegistrationFromSpecs(baseSpecsJson) || null;
   const existingLifeWorkedPercent = existing.lifeWorkedPercent ?? percentFromSpecs(existing.specsJson);
-  const baseLifeWorkedPercent = percentFromSpecs(baseSpecsJson);
+  // Specs can contain an older valuation percentage even when the meter uses hours.
+  // Only an explicit percentage reading can change the saved percentage on an ordinary edit.
+  const baseLifeWorkedPercent = input.lifeWorkedPercent ?? existingLifeWorkedPercent;
   const nextLifeWorkedPercent = usageChange ? (usageChange.metric === 'percentage' ? usageChange.value : null) :
     baseLifeWorkedPercent !== null &&
     existingLifeWorkedPercent !== null &&
@@ -3419,6 +3421,12 @@ export async function updateAssetRegisterItem(
     ? baseSpecsJson
     : {
         ...baseSpecsJson,
+        lifeWorkedPercent: nextLifeWorkedPercent,
+        workedPercent: nextLifeWorkedPercent,
+        percentWorked: nextLifeWorkedPercent,
+        lifetimeWorkedPercent: nextLifeWorkedPercent,
+        lifetimeUsedPercent: nextLifeWorkedPercent,
+        lifetime_used_percent: nextLifeWorkedPercent,
         life_worked_percent: nextLifeWorkedPercent,
         worked_percent: nextLifeWorkedPercent,
         percent_worked: nextLifeWorkedPercent,
