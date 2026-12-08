@@ -76,7 +76,9 @@ ${helpers}
 const styles=require('app/asset-register/page.module.css'),accountStyles=require('app/account/page.module.css');
 const lifecycleToday=()=>'2026-10-26';
 ${freshDraft}
-function Fixture({reason}){
+function Fixture({reason,editing}){
+ const savedDisposal=editing ? {reason,day:'2026-10-26',influence:'yes'} : undefined;
+ const invoiceId='',disposalEditError='',disposalDocuments=[];
  const [showIntro,setShowIntro]=React.useState(!reason);
  const [disposalWizardStep,setDisposalWizardStep]=React.useState(reason ? 4 : 1);
  const [disposalInformationView,setDisposalInformationView]=React.useState('summary');
@@ -90,7 +92,7 @@ function Fixture({reason}){
  if(showIntro)return <main className={styles.page}>${intro}</main>;
  return <div className={disposalStyles.backdrop}>${jsx}</div>;
 }
-const root=ReactDOM.createRoot(document.getElementById('app'));window.renderFixture=reason=>{window.saved=null;root.render(<Fixture key={Math.random()} reason={reason}/>);};`;
+const root=ReactDOM.createRoot(document.getElementById('app'));window.renderFixture=(reason,editing=false)=>{window.saved=null;root.render(<Fixture key={Math.random()} reason={reason} editing={editing}/>);};`;
 const fixture=ts.transpileModule(source,{compilerOptions:{jsx:ts.JsxEmit.React,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
 (async()=>{
  const browser=await puppeteer.launch({executablePath:process.env.CANVAS_BROWSER_PATH||await chromium.executablePath(),args:['--no-sandbox','--disable-gpu','--disable-dev-shm-usage'],pipe:true,headless:true});
@@ -219,6 +221,14 @@ const fixture=ts.transpileModule(source,{compilerOptions:{jsx:ts.JsxEmit.React,m
  await click(reason==='sold'?'Send to buyer':'Send to dealer or supplier inventory');assert(await page.evaluate(()=>document.body.textContent.includes('Private invoices, finance, insurance and account access stay')));
  await click(save+' & create code');assert.equal(await page.evaluate(()=>window.saved.transferAction),'claim_code');
  }
+ await page.evaluate(()=>window.renderFixture('sold',true));
+ await page.waitForSelector('#asset-disposal-information-title');
+ assert.equal(await page.$eval('#disposal-title',el=>el.textContent),'Disposal details');
+ await click('Back');await click('Back');await click('Back');
+ await click('Scrapped');await click('Next');await click('Next');await click('No');await click('Next');
+ await click('Save changes');
+ assert.equal(await page.evaluate(()=>window.saved.reason),'scrapped');
+ assert.equal(await page.evaluate(()=>window.saved.aim4priceOutcomeInfluence),'no');
  for(const reason of ['scrapped','written_off','mistake_duplicate','other']){
  await page.evaluate(reason=>window.renderFixture(reason),reason);await page.waitForSelector('#asset-disposal-information-title');
  assert.equal(await page.$('#asset-register-transfer-title'),null);await click(reason==='mistake_duplicate'?'Delete duplicate':'Save disposal');assert.equal(await page.evaluate(()=>window.saved.reason),reason);

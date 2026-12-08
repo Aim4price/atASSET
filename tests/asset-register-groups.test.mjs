@@ -707,7 +707,7 @@ test('asset disposal uses a valid withdrawn marketplace state and reuses the umb
     assert.ok(disposalModal.includes(`disposalStyles.${className}`), `shared marketplace style: ${className}`);
   }
   assert.match(disposalModal, /className=\{disposalLayout\.form\}/);
-  assert.match(disposalModal, /<h2 id="disposal-title">Sell or remove this asset<\/h2>/);
+  assert.match(disposalModal, /<h2 id="disposal-title">\{savedDisposal \? 'Disposal details' : 'Sell or remove this asset'\}<\/h2>/);
   assert.match(disposalModal, /<AssetFlowProgress\s+label="Asset outcome progress"/);
   assert.ok(disposalModal.indexOf('<AssetFlowProgress') < disposalModal.indexOf('disposalStyles.wizardBody'));
   assert.doesNotMatch(disposalModal, /groupModalStyles\.(stepNumber|intro|wizardProgress)/);

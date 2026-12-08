@@ -3,7 +3,8 @@ import { ensureAssetLifecycleSchema } from './asset-lifecycle';
 import { getAssetRegisterItemsByRefs } from './asset-register-db';
 import type { DisposalSummary } from './disposal-summary';
 
-const summaryColumns = `e.id AS "eventId", e.reason, e.effective_date::text AS day,
+const summaryColumns = `e.id AS "eventId", e.xmin::text AS version, coalesce(e.aim4price_outcome_influence,e.aim4price_sale_influence) AS influence,
+  e.transfer_status AS "transferStatus", e.reason, e.effective_date::text AS day,
   e.amount_ex_vat::float8 AS amount, coalesce(e.note,'') AS note,
   coalesce(e.source_document_reference,'') AS "documentId", coalesce(e.transfer_status='pending',false) AS "pendingTransfer"`;
 

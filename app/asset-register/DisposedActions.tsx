@@ -10,7 +10,7 @@ import register from './page.module.css';
 
 export type DisposalAction = 'edit'|'restore'|'share';
 const tiles = [
-  ['edit','Disposal details','Edit the date, proceeds and invoice.','reports'],
+  ['edit','Disposal details','Review or change the saved outcome.','reports'],
   ['restore','Revive asset','Restore to register.','history'],
 ] as const;
 export function DisposalTiles({onSelect}:{onSelect:(action:'edit'|'restore')=>void}) {
@@ -19,16 +19,11 @@ export function DisposalTiles({onSelect}:{onSelect:(action:'edit'|'restore')=>vo
     <AssetActionIcon action={icon} className={register.buttonIcon}/><span><strong>{title}</strong><small>{copy}</small></span></RegisterActionButton>)}</>;
 }
 
-export function DisposalDialog({action,asset,documents,onClose,onSaved,onUpload}:{
-  action:DisposalAction; asset:{id:string;title:string;disposal:DisposalSummary};
-  documents:{id:string;title:string}[]; onClose:()=>void;onSaved:()=>void;onUpload?:()=>void;
+export function DisposalDialog({action,asset,onClose,onSaved}:{
+  action:Exclude<DisposalAction,'edit'>; asset:{id:string;title:string;disposal:DisposalSummary};
+  onClose:()=>void;onSaved:()=>void;
 }) {
   const disposal=asset.disposal;
-  const [day,setDay]=useState(disposal.day);
-  const [amount,setAmount]=useState(disposal.amount?.toString()??'');
-  const [inclusive,setInclusive]=useState(false);
-  const [note,setNote]=useState(disposal.note);
-  const [doc,setDoc]=useState(disposal.documentId);
   const [email,setEmail]=useState('');
   const [invoice,setInvoice]=useState(false);
   const [link,setLink]=useState('');
@@ -38,7 +33,7 @@ export function DisposalDialog({action,asset,documents,onClose,onSaved,onUpload}
     setBusy(true);setMessage('');
     try {
       const response=await fetch('/api/disposed-assets/'+disposal.eventId,{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({action:operation,day,amount:amount===''?null:Math.round(Number(amount)/(inclusive?1.15:1)*100)/100,note,documentId:doc,email,includeInvoice:invoice})});
+        body:JSON.stringify({action:operation,email,includeInvoice:invoice})});
       const result=await response.json();
       if (!response.ok) throw Error(result.error||'Could not save this change.');
       if (operation==='share') setLink(location.origin+'/shared-disposal/'+result.token);
@@ -50,15 +45,6 @@ export function DisposalDialog({action,asset,documents,onClose,onSaved,onUpload}
   return <LeadActionDialog title={action==='share'?'Share disposal record':tiles.find(t=>t[0]===action)![1]} assetTitle={asset.title}
     assetSubtitle={disposalDate(disposal)+' · '+disposalValue(disposal)} busy={busy} onClose={onClose}>
     <div className={styles.form}>
-    {action==='edit' && <form onSubmit={e=>{e.preventDefault();void submit('edit');}}>
-      <label>Disposal date<input required type="date" value={day} onChange={e=>setDay(e.target.value)}/></label>
-      <label>Proceeds (R)<input type="number" min="0" step="0.01" value={amount} onChange={e=>setAmount(e.target.value)}/></label>
-      <label>Amount entered<select value={inclusive?'incl':'excl'} onChange={e=>{const incl=e.target.value==='incl'; if(amount!=='')setAmount((Number(amount)*(incl?1.15:1/1.15)).toFixed(2));setInclusive(incl);}}>
-        <option value="excl">Excluding VAT</option><option value="incl">Including VAT</option></select></label>
-      {onUpload && <><label>Supporting invoice<select value={doc} onChange={e=>setDoc(e.target.value)}><option value="">Choose a linked document</option>{documents.map(d=><option key={d.id} value={d.id}>{d.title}</option>)}</select></label>
-      <button type="button" onClick={onUpload}>Upload a document</button></>}
-      <label>Reference or note<textarea value={note} maxLength={4000} onChange={e=>setNote(e.target.value)}/></label>
-      <button disabled={busy} className={styles.primary}>Save disposal details</button></form>}
     {action==='restore' && <><p>Return this asset to its original register and close its disposal shares?{disposal.pendingTransfer?' Its outstanding transfer code will also be cancelled.':''}</p><button disabled={busy} className={styles.primary} onClick={()=>void submit('restore')}>Restore to active register</button></>}
     {action==='share' && <form onSubmit={e=>{e.preventDefault();void submit('share');}}>
       <p>Share the asset name, disposal date and proceeds. The recipient opens the link using their atASSET account.</p>

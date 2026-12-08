@@ -24,7 +24,7 @@ test('disposal is owner scoped, sharing is recipient scoped, and restore cancels
   try {
     await pg.exec(`CREATE TABLE asset_register_items(id uuid primary key,user_id text,lifecycle_state text,updated_at timestamptz);
       CREATE TABLE asset_lifecycle_events(id uuid primary key,owner_user_id text,asset_register_item_id uuid,event_type text,reason text,effective_date date,
-        amount_ex_vat numeric,note text,source_document_reference text,transfer_status text,transfer_offer_id uuid,created_at timestamptz default now(),asset_snapshot_json jsonb);
+        aim4price_sale_influence text,aim4price_outcome_influence text,amount_ex_vat numeric,note text,source_document_reference text,transfer_status text,transfer_offer_id uuid,created_at timestamptz default now(),asset_snapshot_json jsonb);
       CREATE TABLE asset_transfer_offers(id uuid,seller_user_id text,status text,cancelled_at timestamptz,updated_at timestamptz);
       CREATE TABLE access_audit_events(owner_user_id text,actor_user_id text,event_type text,entity_type text,entity_id uuid,metadata_json jsonb,created_at timestamptz);`);
     await pg.exec(readFileSync('database/migrations/183-disposal-register.sql','utf8'));
@@ -36,6 +36,11 @@ test('disposal is owner scoped, sharing is recipient scoped, and restore cancels
     actor.id='owner';
     assert.equal((await mutate({action:'edit',day:'2026-02-30',amount:130000})).status,409);
     assert.equal((await mutate({action:'edit',day:'2026-11-18',amount:0})).status,200);
+    assert.equal((await mutate({action:'edit',day:'2026-11-20',amount:200,reason:'other'})).status,409);
+    assert.equal((await mutate({action:'edit',day:'2026-11-20',amount:200,reason:'sold',influence:'no',version:'stale'})).status,409);
+    assert.equal((await mutate({action:'edit',day:'2026-11-18',amount:0,reason:'sold',influence:'no',note:'Updated receipt'})).status,200);
+    assert.deepEqual((await query('SELECT reason,aim4price_outcome_influence,note FROM asset_lifecycle_events')).rows,
+      [{reason:'sold',aim4price_outcome_influence:'no',note:'Updated receipt'}]);
     const {token}=await (await mutate({action:'share',email:'ACCOUNTANT@example.test'})).json();
     assert.ok(token);
     assert.equal(await sharedDisposal(token),null);
@@ -51,5 +56,12 @@ test('disposal is owner scoped, sharing is recipient scoped, and restore cancels
     assert.equal((await mutate({action:'restore'})).status,409);
     assert.equal((await mutate({action:'edit',amount:185000,day:'2026-11-19'})).status,200);
     assert.equal((await query('SELECT user_id FROM asset_register_items')).rows[0].user_id,'buyer');
+    await query("UPDATE asset_register_items SET user_id='owner', lifecycle_state='disposed'");
+    await query("UPDATE asset_lifecycle_events SET transfer_status=NULL,transfer_offer_id=NULL");
+    const version=(await query('SELECT xmin::text AS version FROM asset_lifecycle_events')).rows[0].version;
+    assert.equal((await mutate({action:'edit',version,reason:'scrapped',influence:'unsure',day:'2026-11-22',amount:0,note:'Scrap receipt'})).status,200);
+    assert.deepEqual((await query('SELECT id,reason,aim4price_sale_influence,aim4price_outcome_influence FROM asset_lifecycle_events')).rows,
+      [{id:event,reason:'scrapped',aim4price_sale_influence:null,aim4price_outcome_influence:'unsure'}]);
+    assert.equal((await mutate({action:'edit',version,reason:'other',day:'2026-11-23',amount:null})).status,409);
   } finally {await pg.close();}
 });
