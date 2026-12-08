@@ -11,3 +11,57 @@
 .record {max-width:54rem;margin:3rem auto;border-radius:1rem;}
 
 .manageClose { grid-column: -2; }
+
+.restoreDialog {
+  width: min(92%, var(--website-dialog-reference-width, 100%));
+  max-height: calc(var(--website-visible-height, 100dvh) - 2.5rem);
+  overflow-y: auto;
+  padding: var(--account-dialog-padding);
+  overflow-wrap: anywhere;
+}
+.restoreDialog h2 {
+  margin: 0;
+  color: var(--app-text, #12352d);
+  font-size: 2rem;
+  font-weight: 800;
+  letter-spacing: -.04em;
+  line-height: 1.12;
+}
+.restoreDialog header p {
+  margin: .45rem 0 0;
+  color: var(--app-text, #254b3b);
+  font-size: 1rem;
+  font-weight: 650;
+  line-height: 1.5;
+}
+.restoreSummary, .restoreActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: .75rem 1.5rem;
+}
+.restoreSummary {
+  margin-top: 1.35rem;
+  padding: .9rem 1.15rem;
+  border-radius: .75rem;
+  background: var(--app-surface-soft, #eaf1ee);
+}
+.restoreSummary strong { font-size: 1.1rem; }
+.restoreWarning { margin: 1rem 0 0; line-height: 1.5; }
+.restoreActions {
+  margin-top: 1.6rem;
+  padding-top: 1.15rem;
+  border-top: 1px solid var(--app-line, #d5dfda);
+}
+.restoreActions button { min-height: 3rem; max-width: 100%; }
+.restoreCancel {
+  border: 1px solid var(--app-accent, #187053);
+  border-radius: .85rem;
+  background: transparent;
+  color: var(--app-text, #12352d);
+  padding: .65rem 1.5rem;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
