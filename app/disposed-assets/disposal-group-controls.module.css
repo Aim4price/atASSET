@@ -8,3 +8,4 @@
 .dialog fieldset label { display: flex; gap: .7rem; align-items: center; padding: .6rem; }
 .dialog small { display: block; }
 .dialog footer { display: flex; justify-content: flex-end; gap: .65rem; flex-wrap: wrap; }
+.heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }

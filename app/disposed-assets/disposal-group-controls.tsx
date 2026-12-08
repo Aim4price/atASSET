@@ -63,7 +63,10 @@ export default function DisposalGroupControls({ items, group, onSelect, onSaved 
     <button type="button" className={styles.secondaryButton} onClick={open}>{groups.length ? 'Manage groups' : 'Create group'}</button>
     <dialog ref={dialog} className={layout.dialog} aria-labelledby="disposal-group-title" onCancel={event => { if (busy) event.preventDefault(); }}>
       <form onSubmit={event => { event.preventDefault(); void save(); }}>
-        <h2 id="disposal-group-title">Group disposed assets</h2>
+        <header className={layout.heading}>
+          <h2 id="disposal-group-title">Group disposed assets</h2>
+          <button type="button" data-modal-close aria-label="Close group editor" disabled={busy} onClick={() => dialog.current?.close()} />
+        </header>
         {groups.length > 0 && <label><input type="checkbox" checked={remove} onChange={event => setRemove(event.target.checked)} /> Remove selected assets from their groups</label>}
         {!remove && <label className={layout.field}>Group name
           <input value={name} required maxLength={80} list="disposal-group-names" placeholder="Choose or enter a group name"
