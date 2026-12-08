@@ -3,7 +3,7 @@
    Layered important rules beat legacy unlayered modal overrides in any load order.
    Position/insets remain owned by each dialog's header or photo viewer. */
 @layer modal-close {
-  button[data-modal-close] {
+  button[data-modal-close]:where(:not([data-modal-close="text"])) {
     appearance: none !important;
     box-sizing: border-box !important;
     display: inline-flex !important;
@@ -31,8 +31,8 @@
     transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease !important;
   }
   /* One glyph even where legacy controls contain an SVG or a text wrapper. */
-  button[data-modal-close] > *, button[data-modal-close]::before { display: none !important; }
-  button[data-modal-close]::after {
+  button[data-modal-close]:where(:not([data-modal-close="text"])) > *, button[data-modal-close]:where(:not([data-modal-close="text"]))::before { display: none !important; }
+  button[data-modal-close]:where(:not([data-modal-close="text"]))::after {
     content: '×' !important;
     display: block !important;
     position: static !important;
@@ -51,22 +51,22 @@
     line-height: 1 !important;
     pointer-events: none !important;
   }
-  button[data-modal-close]:hover:not(:disabled) {
+  button[data-modal-close]:where(:not([data-modal-close="text"])):hover:not(:disabled) {
     border-color: var(--app-accent, #28815f) !important;
     background: var(--app-surface-soft, #eef5f0) !important;
     box-shadow: var(--modal-close-hover-shadow, 0 0 0 3px var(--app-success-soft, rgba(43, 138, 99, .12))) !important;
   }
-  button[data-modal-close]:focus-visible {
+  button[data-modal-close]:where(:not([data-modal-close="text"])):focus-visible {
     outline: 3px solid var(--app-accent, #28815f) !important;
     outline-offset: var(--action-focus-outline-offset, 3px) !important;
   }
-  button[data-modal-close]:disabled {
+  button[data-modal-close]:where(:not([data-modal-close="text"])):disabled {
     opacity: .55 !important;
     cursor: not-allowed !important;
     box-shadow: none !important;
   }
   @media (prefers-reduced-motion: reduce) {
-    button[data-modal-close] { transition: none !important; }
+    button[data-modal-close]:where(:not([data-modal-close="text"])) { transition: none !important; }
   }
 }
 
