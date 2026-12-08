@@ -428,11 +428,22 @@
 .financeTiles > button[data-next] { grid-template-columns: 2.85rem minmax(0, 1fr) auto; }
 .nextLabel { font-size: .8rem; padding-inline: .35rem; }
 @media (prefers-reduced-motion: no-preference) {
-  .financeTiles > button[data-next] { animation: nextPaperworkStep 1.25s ease-out 2; }
+  .financeTiles > button[data-next] {
+    --pulse-edge: #b87614;
+    --pulse-ring: #cf8a29a6;
+    --pulse-glow: #dc951c66;
+    animation: nextPaperworkStep 1.4s ease-in-out 3;
+  }
+  :global(html[data-app-theme="dark"]) .financeTiles > button[data-next] {
+    --pulse-edge: #ffcd70;
+    --pulse-ring: #f3b74d99;
+    --pulse-glow: #f3b74d52;
+  }
 }
 @keyframes nextPaperworkStep {
-  0%, 100% { box-shadow: 0 0 0 0 transparent; }
-  45% { box-shadow: 0 0 0 3px #c7994666; }
+  0%, 100% { box-shadow: inset 0 0 0 0 transparent, 0 0 0 0 transparent, 0 0 0 0 transparent; }
+  42% { box-shadow: inset 0 0 0 2px var(--pulse-edge), 0 0 0 4px var(--pulse-ring), 0 0 14px 5px var(--pulse-glow); }
+  78% { box-shadow: inset 0 0 0 0 transparent, 0 0 0 7px transparent, 0 0 18px 6px transparent; }
 }
 
 :global(html[data-app-theme="dark"]) .completionPercent { color: color-mix(in srgb, var(--action-ink, #24614a) 45%, white); }
