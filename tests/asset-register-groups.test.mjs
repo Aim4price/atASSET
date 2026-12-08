@@ -694,7 +694,10 @@ test('asset disposal uses a valid withdrawn marketplace state and reuses the umb
   const disposalModal = client.slice(client.indexOf('{disposalCandidateAsset ? ('), client.indexOf('{isExportModalOpen ? ('));
 
   assert.doesNotMatch(lifecycle, /marketplace_status[\s\S]{0,120}'off'/);
-  assert.equal((lifecycle.match(/marketplace_status = case when marketplace_status is null then null else 'withdrawn' end/g) ?? []).length, 2);
+  const transfers = await readFile(new URL('../lib/asset-transfers.ts', import.meta.url), 'utf8');
+  for (const implementation of [lifecycle, transfers]) {
+    assert.match(implementation, /marketplace_status = case when marketplace_status is null then null else 'withdrawn' end/i);
+  }
   assert.match(deleteHandler, /The asset could not be archived\. Please try again\./);
   assert.doesNotMatch(deleteHandler, /formatUnknownError\(error/);
   assert.match(client, /draft\.reason === 'mistake_duplicate'[\s\S]{0,100}\? \{ reason: draft\.reason \}/);
