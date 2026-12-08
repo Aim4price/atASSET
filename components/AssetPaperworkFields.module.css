@@ -388,11 +388,26 @@
 }
 .termsEstimate p { position:relative; padding-inline-start:2rem; }
 .termsEstimate p svg { position:absolute; inset-inline-start:0; width:1.3rem; height:1.3rem; }
-.balloonAmount { display:grid; gap:.85rem; }
-.balloonAmount > .balloonChoice { max-width:29rem; }
-.balloonValues { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr)); gap:.75rem; }
-.balloonValues output { padding:.65rem .8rem; border-radius:.65rem; background:var(--app-surface-soft); font-weight:700; }
-.purchaseBasis { border-top:1px solid var(--app-info-line); padding-top:.65rem; display:flex; align-items:center; flex-wrap:wrap; gap:.65rem; font-weight:600; }
-.purchaseInput { display:inline-flex; gap:.45rem; align-items:center; max-width:100%; }
-.purchaseInput input { box-sizing:border-box; min-width:0; width:12rem; padding:.5rem .75rem; font:inherit;
-  border-radius:.65rem; border:1px solid var(--app-info-line); background:var(--app-surface); color:var(--app-text); }
+.fields > .balloonAmount { gap:.875rem; padding:1rem; }
+.balloonAmount > .balloonChoice {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.25rem;
+  border-radius:.85rem; padding:.25rem; background:var(--app-surface-soft,#edf5f0);
+  border:1px solid var(--app-info-line,#cbded6);
+}
+.balloonAmount > .balloonChoice button { border-color:transparent; background:transparent; }
+.balloonAmount > .balloonChoice button[aria-pressed="true"] { background:var(--app-accent,#195e47); }
+.balloonValues { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr)); gap:.875rem; }
+.balloonValues > label { display:grid; align-content:end; gap:.45rem; min-width:0; }
+.balloonValues input, .purchaseInput {
+  border:1px solid var(--app-info-line,#cbded6); border-radius:.85rem;
+  background:var(--app-surface-soft,#edf5f0); color:var(--app-text,#173d32);
+}
+.balloonValues input { padding:.65rem .85rem; }
+.purchaseInput { display:flex; align-items:center; gap:.5rem; padding-inline:.85rem; min-height:3.75rem; box-sizing:border-box; }
+.purchaseInput input { width:100%; min-width:0; padding:0; border:0; background:transparent; font:inherit; }
+.purchaseInput:focus-within, .balloonValues > label > input:focus-visible { outline:2px solid var(--app-accent,#195e47); outline-offset:2px; }
+.purchaseInput input:focus { outline:0; }
+.balloonTotal { display:flex; align-items:baseline; flex-wrap:wrap; justify-content:space-between; gap:.5rem 1rem;
+  padding:.85rem 1rem; border-radius:.85rem; background:var(--app-surface-soft,#edf5f0); color:var(--app-text,#173d32); }
+.balloonTotal small { margin-inline-start:.25rem; font-weight:500; }
+.balloonTotal output { font-size:1.25rem; font-weight:800; font-variant-numeric:tabular-nums; }

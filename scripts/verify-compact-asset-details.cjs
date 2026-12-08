@@ -1153,6 +1153,12 @@ async function click(page, text) {
     assert.doesNotMatch(await agreementForm(),/What does this agreement cover|Financier|Agreement reference/i);
     await (await financeInput('Original loan amount')).type('80000');
     await click(page,'Has a balloon');
+    await page.waitForFunction(()=>{
+      const input=document.querySelector('[data-finance-slide] input[min="0.01"][max="100"]');
+      if (!input || document.activeElement!==input) return false;
+      const rect=input.getBoundingClientRect();
+      return rect.top>=0 && rect.bottom<=document.querySelector('[data-paperwork-save]').getBoundingClientRect().top;
+    });
     await page.type('input[aria-label="Purchase price excl. VAT"]','100000');
     await page.type('[data-finance-slide] input[max="100"][step="0.01"]','5');
     assert.match(await agreementForm(),/R 5 000/);
