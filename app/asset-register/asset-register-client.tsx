@@ -17890,7 +17890,11 @@ export default function AssetRegisterClient({
                       </div>
                     )}
 
-                    {hasLowerUsageDraft && isSavedAim4priceAsset(editingAsset) ? (
+                    {editingAsset && valuesAwaitingSave && assetAutosaveState === 'error' && (
+                    <button type="button" className={styles.secondaryButton}
+                      onClick={() => openUpdater(editingAsset, 'replacement')}>Discard unsaved changes</button>
+                  )}
+                  {hasLowerUsageDraft && isSavedAim4priceAsset(editingAsset) ? (
                       <section className={styles.assetSettingsSection} aria-label="Review lower usage reading">
                         <div className={styles.assetSettingsSectionCopy}>
                           <h4>Lower reading needs review</h4>
@@ -18220,7 +18224,7 @@ export default function AssetRegisterClient({
                               <div className={updateStyles.usageReading}>
                                 <span>{usageFieldLabel}</span>
                                 <button type="button" className={advancedStyles.readingTrigger}
-                                  disabled={['pending', 'saving', 'error'].includes(assetAutosaveState)}
+                                  disabled={isAssetAutosaveBusy}
                                   onClick={openAssetSettingsUsageView} aria-label={`Update ${usageFieldLabel.toLowerCase()}`}>
                                   {formatAssetSettingsUsageInput(editingAsset, settingsUsageMode) || 'Not set'}
                                 </button>
