@@ -124,12 +124,13 @@
 .surface .header.header.header.header.inset { padding: 0 0 1.15rem !important; }
 
 .surface.confirmation {
-  width: min(48rem, 100%);
+  width: min(64rem, var(--website-dialog-reference-width, calc(100vw - 2.5rem))) !important;
   grid-template-rows: auto auto;
   overflow-y: auto;
 }
 .confirmation .header.header.header.header {
-  padding-bottom: 1.25rem !important;
+  padding-bottom: var(--account-dialog-padding) !important;
+  border-bottom: 0 !important;
 }
 .confirmation .header.header.header.header p {
   color: var(--app-text, #254b3b) !important;
@@ -137,12 +138,21 @@
   font-size: 1rem !important;
 }
 .confirmation .footer.footer.footer.footer {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 12rem));
-  justify-content: end;
-  border-top: 0 !important;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  margin-inline: var(--account-dialog-padding) !important;
+  padding: 1.25rem 0 var(--account-dialog-padding) !important;
 }
-.confirmation .footer > button { min-width: 0; }
+.confirmation .footer > button {
+  flex: 0 1 auto;
+  min-height: 3rem;
+  min-width: 0;
+  padding-inline: 1.65rem;
+}
+@media (max-width: 32rem) {
+  .confirmation .footer > button { flex: 1 1 100%; }
+}
 .confirmation .discard {
   border: 1px solid var(--app-danger, #a32b32);
   border-radius: .85rem;
