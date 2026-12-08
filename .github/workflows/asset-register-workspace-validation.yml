@@ -37,7 +37,7 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Verify audience-scoped sharing and dated paperwork
-        run: node --test tests/register-audience-sharing.test.cjs tests/register-finance-facility.test.cjs tests/insurance-accounting-paperwork.test.cjs tests/asset-usual-location.test.cjs
+        run: node --test tests/disposed-register.test.cjs tests/register-audience-sharing.test.cjs tests/register-finance-facility.test.cjs tests/insurance-accounting-paperwork.test.cjs tests/asset-usual-location.test.cjs
       - name: Site-wide keyboard navigation in mobile landscape
         run: node --test tests/site-keyboard-navigation.test.cjs
       - run: npm run typecheck

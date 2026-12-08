@@ -1047,7 +1047,7 @@ export default function MyInvoicesClient({
   const [pickerSearch, setPickerSearch] = useState('');
   const [pickerOwnerId, setPickerOwnerId] = useState('');
   const [invoiceSearch, setInvoiceSearch] = useState('');
-  const [activeFilters, setActiveFilters] = useState<InvoiceFilterState>(DEFAULT_FILTERS);
+  const [activeFilters, setActiveFilters] = useState<InvoiceFilterState>(initialReturnTo?.startsWith('/disposed-assets') && initialAssetId ? {...DEFAULT_FILTERS,assetId:initialAssetId} : DEFAULT_FILTERS);
   const [draftFilters, setDraftFilters] = useState<InvoiceFilterState>(DEFAULT_FILTERS);
 
   const [filterOpen, setFilterOpen] = useState(false);

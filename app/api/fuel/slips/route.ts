@@ -32,6 +32,7 @@ export async function POST(request: Request) {
     }
     const result = await saveFuelSlipTransaction(workspace.ownerUserId, {
       ...payload,
+      historicalDisposalEntry: !workspace.team && payload.historicalDisposalEntry === true,
       ...(workspace.team ? {updateAssetUsage:workspace.team.grant.permissions.updateUsage && payload.updateAssetUsage !== false,latitude:workspace.team.grant.permissions.updateLocation ? payload.latitude : null,longitude:workspace.team.grant.permissions.updateLocation ? payload.longitude : null,locationText:workspace.team.grant.permissions.updateLocation ? payload.locationText : ''} : {}),
       auditActorUserId: workspace.actorUserId,
       auditActorName: workspace.actorName,

@@ -2531,6 +2531,12 @@ export async function getAssetRegisterItemById(userId: string, assetId: string, 
   return row ? mapAssetRegisterRow(row) : null;
 }
 
+export async function requestedDisposedAsset(userId: string, assetId?: string | null) {
+  if (!assetId) return null;
+  const result = await getDb().query("SELECT id FROM asset_register_items WHERE user_id=$1 AND id::text=$2 AND lifecycle_state IN ('disposed','transfer_pending')",[userId,assetId]);
+  return result.rowCount ? getAssetRegisterItemById(userId,assetId) : null;
+}
+
 export async function getAssetRegisterItemsByRefs(
   refs: Array<{ userId: string; assetId: string }>,
   activeOnly = false,

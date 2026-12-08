@@ -29,7 +29,7 @@ export type AssetLifecycleReportItem = {
   id: string;
   assetId: string;
   assetTitle: string;
-  eventType: 'acquired' | 'existing_added' | 'disposed' | 'deleted_duplicate';
+  eventType: 'acquired' | 'existing_added' | 'disposed' | 'disposal_reversed' | 'deleted_duplicate';
   reason: string;
   effectiveDate: string;
   amountExVat: number | null;

@@ -28,6 +28,7 @@ try {
   await client.query(await readFile(new URL('../database/migrations/180-insured-schedule-values.sql', import.meta.url), 'utf8'));
   await client.query(await readFile(new URL('../database/migrations/181-finance-repayments.sql', import.meta.url), 'utf8'));
   await client.query(await readFile(new URL('../database/migrations/182-finance-balloon-basis.sql', import.meta.url), 'utf8'));
+  await client.query(await readFile(new URL('../database/migrations/183-disposal-register.sql', import.meta.url), 'utf8'));
   const adminLogin = await client.query(`
     SELECT EXISTS (SELECT 1 FROM pg_constraint
       WHERE conrelid = to_regclass('public."user"') AND conname = 'atasset_admin_login_owner') AS ready

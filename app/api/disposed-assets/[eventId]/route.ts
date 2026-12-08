@@ -1,0 +1,68 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { getServerSession } from '../../../../lib/auth-session';
+import { getAssetRegisterAccountAccess } from '../../../../lib/asset-register-account-access';
+import { getDb } from '../../../../lib/db';
+import { isTrustedRequestOrigin } from '../../../../lib/trusted-request-origin';
+import { getAccountDocument } from '../../../../lib/account-documents';
+import { ensureAssetLifecycleSchema } from '../../../../lib/asset-lifecycle';
+
+const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+class ValidationError extends Error {}
+export async function POST(request:NextRequest,{params}:{params:{eventId:string}}) {
+  if (!isTrustedRequestOrigin(request.headers.get('origin'),request.nextUrl.origin)) return new Response(null,{status:403});
+  const session = await getServerSession({requireActive:true,allowBusinessWorkspace:true});
+  if (!session || !await getAssetRegisterAccountAccess(session)) return new Response(null,{status:403});
+  const body = await request.json().catch(()=>null);
+  if (!body || !uuid.test(params.eventId)) return new Response(null,{status:400});
+  const owner = session.user.id;
+  await ensureAssetLifecycleSchema();
+  const client = await getDb().connect();
+  try {
+    await client.query('BEGIN');
+    // A claimed record belongs to the seller as a historical receipt. Never lock or edit the buyer's asset.
+    const receipt = await client.query("SELECT *,asset_register_item_id AS asset_id FROM asset_lifecycle_events WHERE id=$1 AND owner_user_id=$2 AND event_type='disposed' AND transfer_status='claimed' FOR UPDATE",[params.eventId,owner]);
+    const result = receipt.rows.length ? receipt : await client.query(`SELECT e.*, a.id AS asset_id FROM asset_lifecycle_events e
+      JOIN asset_register_items a ON a.id=e.asset_register_item_id AND a.user_id=e.owner_user_id
+      WHERE e.id=$1 AND e.owner_user_id=$2 AND e.event_type='disposed' AND a.lifecycle_state IN ('disposed','transfer_pending')
+      AND e.id=(SELECT id FROM asset_lifecycle_events WHERE owner_user_id=$2 AND asset_register_item_id=a.id
+        AND event_type='disposed' ORDER BY created_at DESC,id DESC LIMIT 1) FOR UPDATE OF e,a`,[params.eventId,owner]);
+    const event = result.rows[0];
+    if (!event) throw new ValidationError('This asset is no longer in your disposed register.');
+    let token: string | undefined;
+    if (body.action==='restore') {
+      if (event.transfer_status==='claimed') throw new ValidationError('The asset has been transferred to another account.');
+      if (event.transfer_offer_id) {
+        await client.query("UPDATE asset_transfer_offers SET status='cancelled',cancelled_at=now(),updated_at=now() WHERE id=$1 AND seller_user_id=$2 AND status='pending'",[event.transfer_offer_id,owner]);
+      }
+      await client.query("UPDATE asset_lifecycle_events SET event_type='disposal_reversed',transfer_status=CASE WHEN transfer_status='pending' THEN 'cancelled' ELSE transfer_status END WHERE id=$1",[event.id]);
+      await client.query("UPDATE asset_register_items SET lifecycle_state='active',updated_at=now() WHERE user_id=$1 AND id=$2",[owner,event.asset_id]);
+      await client.query('DELETE FROM disposal_record_shares WHERE event_id=$1',[event.id]);
+    } else if (body.action==='edit') {
+      const day=String(body.day ?? '');
+      const date=new Date(day+'T00:00:00Z');
+      if (!Number.isFinite(+date) || date.toISOString().slice(0,10)!==day) throw new ValidationError('Enter a valid disposal date.');
+      const amount=body.amount;
+      if (amount!==null && (typeof amount!=='number'||!Number.isFinite(amount)||amount<0||amount>=1e12)) throw new ValidationError('Enter a valid disposal amount.');
+      const doc=String(body.documentId||'');
+      if (doc && (!uuid.test(doc) || !(await getAccountDocument(owner,doc))?.assetLinks.some(a=>a.id===event.asset_id))) throw new ValidationError('Select an invoice linked to this asset.');
+      await client.query('UPDATE asset_lifecycle_events SET effective_date=$2,amount_ex_vat=$3,note=$4,source_document_reference=$5 WHERE id=$1',[event.id,day,amount,String(body.note||'').slice(0,4000),doc||null]);
+    } else if (body.action==='share' || body.action==='revoke') {
+      const email=String(body.email||'').trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length>254) throw new ValidationError('Enter the recipient’s atASSET email address.');
+      if (body.action==='revoke') await client.query('DELETE FROM disposal_record_shares WHERE event_id=$1 AND recipient_email=$2',[event.id,email]);
+      else {
+        const share=await client.query(`INSERT INTO disposal_record_shares(event_id,recipient_email,document_id) VALUES($1,$2,$3)
+          ON CONFLICT(event_id,recipient_email) DO UPDATE SET document_id=excluded.document_id RETURNING token`,[event.id,email,body.includeInvoice && uuid.test(event.source_document_reference||'') ? event.source_document_reference : null]);
+        token=share.rows[0].token;
+      }
+    } else throw new ValidationError('Unknown disposal action.');
+    await client.query(`INSERT INTO access_audit_events(owner_user_id,actor_user_id,event_type,entity_type,entity_id,metadata_json,created_at)
+      VALUES ($1,$1,$2,'asset_register_item',$3,$4::jsonb,now())`,[owner,'asset_disposal_'+body.action,event.asset_id,JSON.stringify({eventId:event.id,previousDate:event.effective_date,previousAmount:event.amount_ex_vat})]);
+    await client.query('COMMIT');
+    return NextResponse.json({ok:true,token});
+  } catch(error) {
+    await client.query('ROLLBACK');
+    if (error instanceof ValidationError) return NextResponse.json({error:error.message},{status:409});
+    throw error;
+  } finally {client.release();}
+}

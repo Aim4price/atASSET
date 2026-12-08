@@ -1728,6 +1728,9 @@ export default function AccountClient({
                       </button>
                     ) : null}
 
+                    {isAssetRegisterAccount && <a className={styles.quickActionButton} href="/disposed-assets" target="_blank" rel="noopener noreferrer">
+                      <QuickActionIcon name="registers" /><strong>Disposed assets</strong>
+                    </a>}
                     {isAssetRegisterAccount ? (
                       <button
                         type="button"
