@@ -64,6 +64,8 @@ import { stagedDocumentFormData, type StagedAssetDocument } from '../../lib/stag
 import SavedDocumentPreviewButton from '../../components/documents/SavedDocumentPreviewButton';
 import { documentFileAccept } from '../../components/documents/DocumentFilePicker';
 import PaperworkDocumentPicker from '../../components/documents/PaperworkDocumentPicker';
+import {CompletionPercent, PaperworkMenuSummary} from '../../components/PaperworkHub';
+import {completionPercentage} from '../../lib/paperwork-progress';
 import AssetPaperworkFields, {type AssetStatusDraft} from '../../components/AssetPaperworkFields';
 import AssetActionIcon, { DownloadIcon } from '../../components/asset-register/AssetActionIcon';
 import LeadActionDialog from '../../components/leads/LeadActionDialog';
@@ -15356,12 +15358,19 @@ export default function AssetRegisterClient({
   const manualAssetType = isLivestockEntry ? LIVESTOCK_ENTRY : getManualAssetOption(assetFormKind);
   const selectedManualAssetType = assetFormKind === 'other' && assetDraft.customAssetType
     ? { ...manualAssetType, label: assetDraft.customAssetType } : manualAssetType;
-  const updateDetailFields = [
-    assetFormKind === 'property' && draftRules.year ? draftRules.yearLabel : 'Name',
-    draftRules.area && draftRules.areaLabel.toLowerCase(),
-    draftRules.condition && 'condition',
-    draftRules.usage && (showUsageHoursField || showPercentUsageField) && 'usage',
-  ].filter((field): field is string => typeof field === 'string');
+  const machineIdentity = assetFormKind !== 'property' && assetFormKind !== 'stock';
+  const detailChecks = [
+    {label:'asset name',value:assetDraft.title},
+    ...(machineIdentity ? [
+      {label:'make',value:assetDraft.brandName}, {label:'model',value:assetDraft.modelName},
+      {label:'serial number',value:assetDraft.serialNumber},
+    ] : []),
+    ...(draftRules.year ? [{label:yearFieldLabel.toLowerCase(),value:assetDraft.yearModel}] : []),
+    ...(draftRules.area ? [{label:draftRules.areaLabel.toLowerCase(),value:assetDraft.propertySize}] : []),
+    ...(showConditionField ? [{label:'condition',value:assetFormKind==='stock' ? assetDraft.stockCondition : assetDraft.condition}] : []),
+    ...(showUsageHoursField || showPercentUsageField ? [{label:'usage',value:showPercentUsageField ? assetDraft.lifeWorkedPercent : assetDraft.hours}] : []),
+  ];
+  const missingDetails = detailChecks.filter(field=>!field.value.trim());
   const isLandPropertyDraft = assetFormKind === 'property' && assetDraft.propertyAssetSubtype === 'land';
   const assetFormSummary = [
     draftRules.year && assetDraft.yearModel.trim() && `${yearFieldLabel}: ${assetDraft.yearModel}`,
@@ -17738,7 +17747,14 @@ export default function AssetRegisterClient({
                       <AssetUpdateSectionIcon section={section.step === 2 ? 'details' : section.step === 3 ? 'paperwork' : 'documents'} className={styles.buttonIcon} />
                       <span>
                         <strong>{section.step === 2 ? 'Asset details' : section.step === 4 ? 'Documents & photos' : section.label}</strong>
-                        <small>{section.step === 2 ? new Intl.ListFormat('en-GB').format(updateDetailFields) : section.step === 3 ? 'Finance, insurance, licensing & accounting' : 'Upload and view files'}</small>
+                        {section.step === 2 ? <>
+                          <small>{missingDetails.length ? 'Add the '+missingDetails[0].label : 'Core asset details complete'}</small>
+                          <CompletionPercent value={completionPercentage(detailChecks.length-missingDetails.length,detailChecks.length)}/>
+                        </> : section.step === 3 && editingAsset && !desktopAccess ? <PaperworkMenuSummary key={editingAsset.id}
+                          assetId={editingAsset.id} draft={assetStatusDraft} showLicence={assetLicenseApplicable}
+                          financeContext={{documents:0,queuedDocuments:0,savedDraft:buildAssetStatusDraftFromAsset(editingAsset),statusRecorded:Boolean(readSpecsText(editingAsset,['financeStatus','finance_status','financedStatus','financed_status']))}}
+                          insuranceContext={{documents:0,queuedDocuments:0,statusRecorded:Boolean(readSpecsText(editingAsset,['insuranceStatus','insurance_status','insuredStatus','insured_status']))}}/>
+                        : <small>{section.step===3 ? 'Finance, insurance, licensing & accounting' : 'Upload and view files'}</small>}
                       </span>
                     </RegisterActionButton>
                   ))}
