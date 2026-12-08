@@ -15,6 +15,7 @@ import styles from './AssetChoiceCards.module.css';
 
 type Props<T extends string> = {
   label: string;
+  fieldLabel?: string;
   value: T | '';
   options: ModalSelectOption<T>[];
   onChange: (value: T) => void;
@@ -30,7 +31,7 @@ type Props<T extends string> = {
   disabled?: boolean;
 };
 
-export default function AssetChoiceCards<T extends string>({ label, value, options, onChange, placeholder, className, hideLabel, compactLabel, subtitle, labelNote, confirmLabel, singleLine, wrapDescriptions, disabled }: Props<T>) {
+export default function AssetChoiceCards<T extends string>({ label, fieldLabel, value, options, onChange, placeholder, className, hideLabel, compactLabel, subtitle, labelNote, confirmLabel, singleLine, wrapDescriptions, disabled }: Props<T>) {
   const [pending, setPending] = useState<T | ''>(value);
   const [open, setOpen] = useState(false);
   const [confirmedValue, setConfirmedValue] = useState<T | null>(null);
@@ -40,7 +41,7 @@ export default function AssetChoiceCards<T extends string>({ label, value, optio
   const display = selected?.label || placeholder || 'Choose an option';
 
   return <div className={className || styles.field}>
-    {!hideLabel && <span>{label}{labelNote && <small> · {labelNote}</small>}</span>}
+    {!hideLabel && <span>{fieldLabel ?? label}{labelNote && <small> · {labelNote}</small>}</span>}
     <button type="button" disabled={disabled} className={compactLabel ? field.trigger : `${field.trigger} ${styles.questionTrigger}`} data-answered={answered} aria-label={`${question} — ${display}`} aria-haspopup="dialog" aria-expanded={open} onClick={() => { setPending(value); setOpen(true); }}>
       <span>{compactLabel ?? display}</span>
       {!compactLabel && <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg>}
@@ -52,8 +53,9 @@ export default function AssetChoiceCards<T extends string>({ label, value, optio
   </div>;
 }
 
-export function AssetChoiceDialog<T extends string>({ title, subtitle = '', singleLine, wrapDescriptions, value, selectedValues, options, busy = false, onClose, onBack, onSelect, renderOptionAction, beforeBackAction, confirmAction, error }: {
+export function AssetChoiceDialog<T extends string>({ title, groupLabel = title, subtitle = '', singleLine, wrapDescriptions, value, selectedValues, options, busy = false, onClose, onBack, onSelect, renderOptionAction, beforeBackAction, confirmAction, error }: {
   title: string;
+  groupLabel?: string;
   subtitle?: string;
   selectedValues?: readonly string[];
   singleLine?: boolean;
@@ -80,7 +82,7 @@ export function AssetChoiceDialog<T extends string>({ title, subtitle = '', sing
   return createPortal(<LeadActionDialog title={title} assetTitle={subtitle} busy={busy} className={`${cards.categoryDialog} ${styles.dialog} ${paged ? styles.financeChoices : ''} ${confirmAction ? styles.confirmChoice : ''}`}
       closeLabel={`Close ${title} choices`} onClose={onClose}
       footer={<>{beforeBackAction}<button type="button" className={styles.back} disabled={busy} onClick={onBack}>Back</button>{confirmAction}</>}>
-      <div ref={ref} className={`${cards.cards} ${styles.grid} ${paperwork ? layout.paperworkGrid : ''}`} role="group" aria-label={title}>
+      <div ref={ref} className={`${cards.cards} ${styles.grid} ${paperwork ? layout.paperworkGrid : ''}`} role="group" aria-label={groupLabel}>
         {options.slice(start, start + pageSize).map((option, index) => {
           const action = renderOptionAction?.(option);
           const selected = selectedValues ? selectedValues.includes(option.value) : value === option.value;
