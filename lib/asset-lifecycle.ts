@@ -102,7 +102,7 @@ async function ensureLifecycleSchemaOnce(): Promise<void> {
       actor_user_id, actor_name, actor_organisation, asset_snapshot_json,
       aim4price_sale_influence, aim4price_outcome_influence,
       original_owner_user_id, transfer_status, transfer_offer_id,
-      transferred_to_user_id, created_at
+      transferred_to_user_id, disposal_group_name, created_at
     from public.asset_lifecycle_events
     where false
   `));
@@ -127,7 +127,8 @@ async function ensureLifecycleSchemaOnce(): Promise<void> {
       add column if not exists original_owner_user_id text,
       add column if not exists transfer_status text,
       add column if not exists transfer_offer_id uuid,
-      add column if not exists transferred_to_user_id text
+      add column if not exists transferred_to_user_id text,
+      add column if not exists disposal_group_name text
   `);
 }
 
