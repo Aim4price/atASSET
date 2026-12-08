@@ -20,8 +20,8 @@ export async function POST(request:NextRequest,{params}:{params:{eventId:string}
   try {
     await client.query('BEGIN');
     // A claimed record belongs to the seller as a historical receipt. Never lock or edit the buyer's asset.
-    const receipt = await client.query("SELECT *,asset_register_item_id AS asset_id FROM asset_lifecycle_events WHERE id=$1 AND owner_user_id=$2 AND event_type='disposed' AND transfer_status='claimed' FOR UPDATE",[params.eventId,owner]);
-    const result = receipt.rows.length ? receipt : await client.query(`SELECT e.*, a.id AS asset_id FROM asset_lifecycle_events e
+    const receipt = await client.query("SELECT *,xmin::text AS version,asset_register_item_id AS asset_id FROM asset_lifecycle_events WHERE id=$1 AND owner_user_id=$2 AND event_type='disposed' AND transfer_status='claimed' FOR UPDATE",[params.eventId,owner]);
+    const result = receipt.rows.length ? receipt : await client.query(`SELECT e.*, e.xmin::text AS version, a.id AS asset_id FROM asset_lifecycle_events e
       JOIN asset_register_items a ON a.id=e.asset_register_item_id AND a.user_id=e.owner_user_id
       WHERE e.id=$1 AND e.owner_user_id=$2 AND e.event_type='disposed' AND a.lifecycle_state IN ('disposed','transfer_pending')
       AND e.id=(SELECT id FROM asset_lifecycle_events WHERE owner_user_id=$2 AND asset_register_item_id=a.id
@@ -38,14 +38,25 @@ export async function POST(request:NextRequest,{params}:{params:{eventId:string}
       await client.query("UPDATE asset_register_items SET lifecycle_state='active',updated_at=now() WHERE user_id=$1 AND id=$2",[owner,event.asset_id]);
       await client.query('DELETE FROM disposal_record_shares WHERE event_id=$1',[event.id]);
     } else if (body.action==='edit') {
+      if (body.version !== undefined && body.version !== event.version) throw new ValidationError('This disposal changed. Reopen its details before saving.');
+      const reason=body.reason ?? event.reason;
+      if (reason!==event.reason && (!['sold','traded_in','scrapped','written_off','other'].includes(reason) || event.transfer_offer_id || ['pending','claimed'].includes(event.transfer_status))) {
+        throw new ValidationError('This outcome cannot be changed for this disposal.');
+      }
+      const previousInfluence=event.aim4price_outcome_influence ?? event.aim4price_sale_influence ?? null;
+      const impactRequired=['sold','traded_in','scrapped'].includes(reason);
+      const influence=impactRequired ? (body.influence===undefined ? previousInfluence : body.influence) : null;
+      if (impactRequired && !['yes','no','unsure'].includes(influence) && !(reason===event.reason && influence===null && previousInfluence===null)) {
+        throw new ValidationError('Choose whether atASSET helped with this outcome.');
+      }
       const day=String(body.day ?? '');
       const date=new Date(day+'T00:00:00Z');
       if (!Number.isFinite(+date) || date.toISOString().slice(0,10)!==day) throw new ValidationError('Enter a valid disposal date.');
       const amount=body.amount;
       if (amount!==null && (typeof amount!=='number'||!Number.isFinite(amount)||amount<0||amount>=1e12)) throw new ValidationError('Enter a valid disposal amount.');
       const doc=String(body.documentId||'');
-      if (doc && (!uuid.test(doc) || !(await getAccountDocument(owner,doc))?.assetLinks.some(a=>a.id===event.asset_id))) throw new ValidationError('Select an invoice linked to this asset.');
-      await client.query('UPDATE asset_lifecycle_events SET effective_date=$2,amount_ex_vat=$3,note=$4,source_document_reference=$5 WHERE id=$1',[event.id,day,amount,String(body.note||'').slice(0,4000),doc||null]);
+      if (doc && doc!==event.source_document_reference && (!uuid.test(doc) || !(await getAccountDocument(owner,doc))?.assetLinks.some(a=>a.id===event.asset_id))) throw new ValidationError('Select an invoice linked to this asset.');
+      await client.query('UPDATE asset_lifecycle_events SET effective_date=$2,amount_ex_vat=$3,note=$4,source_document_reference=$5,reason=$6,aim4price_outcome_influence=$7,aim4price_sale_influence=$8 WHERE id=$1',[event.id,day,amount,String(body.note||'').slice(0,4000),doc||null,reason,influence,reason==='sold' ? influence : null]);
     } else if (body.action==='share' || body.action==='revoke') {
       const email=String(body.email||'').trim().toLowerCase();
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length>254) throw new ValidationError('Enter the recipient’s atASSET email address.');
@@ -57,7 +68,7 @@ export async function POST(request:NextRequest,{params}:{params:{eventId:string}
       }
     } else throw new ValidationError('Unknown disposal action.');
     await client.query(`INSERT INTO access_audit_events(owner_user_id,actor_user_id,event_type,entity_type,entity_id,metadata_json,created_at)
-      VALUES ($1,$1,$2,'asset_register_item',$3,$4::jsonb,now())`,[owner,'asset_disposal_'+body.action,event.asset_id,JSON.stringify({eventId:event.id,previousDate:event.effective_date,previousAmount:event.amount_ex_vat})]);
+      VALUES ($1,$1,$2,'asset_register_item',$3,$4::jsonb,now())`,[owner,'asset_disposal_'+body.action,event.asset_id,JSON.stringify({eventId:event.id,previousReason:event.reason,previousDate:event.effective_date,previousAmount:event.amount_ex_vat})]);
     await client.query('COMMIT');
     return NextResponse.json({ok:true,token});
   } catch(error) {
