@@ -1,3 +1,4 @@
+import {matchingBalloonBasis} from './finance-repayments';
 import { parseFinanceMoney, normalizeFinanceStatusChoice, type AssetFinanceStatus } from './asset-finance-status';
 import { licenceApplies, parseLicenceStatus, licenceCanRenew, licenceShowsRegistration } from './licence-share-readiness';
 type AssetStatusChoice = 'yes' | 'no' | 'unknown' | 'not_applicable' | 'expired' | 'deregistered' | 'deregistration_pending';
@@ -18,6 +19,7 @@ type StatusRequestBody = {
   financeMonthlyPaymentExVat?: unknown;
   financeInterestRatePercent?: unknown;
   financeTermMonths?: unknown;
+  financeBalloonBasis?: unknown;
   financeBalloonPaymentExVat?: unknown;
   financeSettlementDate?: unknown;
   financeReferenceNumber?: unknown;
@@ -180,6 +182,9 @@ export function buildFinanceSpecsUpdate(body: StatusRequestBody, financeStatus: 
   const originalAmount = hasFinanceHistory ? financeMoney(body.financeOriginalAmountExVat, 'Original financed amount') : null;
   const monthlyPayment = hasFinanceHistory ? financeMoney(body.financeMonthlyPaymentExVat, 'Monthly payment') : null;
   const balloonPayment = hasFinanceHistory ? financeMoney(body.financeBalloonPaymentExVat, 'Balloon / residual amount') : null;
+  const basis=hasFinanceHistory ? matchingBalloonBasis(body.financeBalloonBasis,balloonPayment) : undefined;
+  if (hasFinanceHistory && body.financeBalloonBasis && !basis)
+    throw Error('Check the balloon percentage and purchase price.');
   const interestRate = hasFinanceHistory ? normalizeOptionalNumber(body.financeInterestRatePercent, 'Interest rate') : null;
   const termMonths = hasFinanceHistory ? normalizeOptionalWholeNumber(body.financeTermMonths, 'Finance term months') : null;
   const financierName = hasFinanceHistory ? normalizeOptionalText(body.financierName) : '';
@@ -203,6 +208,8 @@ export function buildFinanceSpecsUpdate(body: StatusRequestBody, financeStatus: 
   applyPair(specs, 'financeMonthlyPaymentExVat', 'finance_monthly_payment_ex_vat', monthlyPayment);
   applyPair(specs, 'financeInterestRatePercent', 'finance_interest_rate_percent', interestRate);
   applyPair(specs, 'financeTermMonths', 'finance_term_months', termMonths);
+  if (!hasFinanceHistory || Object.hasOwn(body,'financeBalloonBasis'))
+    specs.financeBalloonBasis=basis ?? null;
   applyPair(specs, 'financeBalloonPaymentExVat', 'finance_balloon_payment_ex_vat', balloonPayment);
   applyPair(specs, 'financeSettlementDate', 'finance_settlement_date', settlementDate);
   applyPair(specs, 'financeReferenceNumber', 'finance_reference_number', referenceNumber);

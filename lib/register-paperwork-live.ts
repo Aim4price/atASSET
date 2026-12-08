@@ -72,6 +72,7 @@ export async function applyLivePaperwork(db:PoolClient,owner:string,id:string,se
     // Persist explicit status choices even when they match an inferred default.
     if(!confirmingPurchase && !(key===section+'Status' && confirmedStatus) && (previous[key] || '')===(next[key] || ''))continue;
     const text=next[key] || '';
+    if (key==='financeBalloonPaymentExVat' && Number(previous[key])!==Number(text)) specs.financeBalloonBasis=null;
     if(key===section+'Status') {
       const status=Object.entries(statusLabels[section]).find(([,label])=>label===text)?.[0] || 'unknown';
       pair(key,status);

@@ -22,6 +22,7 @@ test('group finance reopens from every member, records one balance and rolls bac
     await pg.exec(fs.readFileSync('database/migrations/170-register-paperwork.sql','utf8'));
     const schema = fs.readFileSync('database/migrations/66-accounting-collaboration-foundation.sql','utf8');
     await pg.exec(schema.slice(schema.indexOf('create table if not exists public.asset_finance_agreements'),schema.indexOf('create table if not exists public.asset_accounting_value_snapshots')));
+    await pg.exec(fs.readFileSync('database/migrations/182-finance-balloon-basis.sql','utf8'));
     for (const [i,id] of ids.entries()) await pg.query('INSERT INTO asset_register_items(id,user_id,title) VALUES($1,$2,$3)',[id,i===3?'other':'owner','Tractor '+i]);
     const input = {assetId:ids[0],specsJson:{financeReferenceNumber:'F123',financierName:'Bank'}};
     const selection = {members:ids.slice(0,3),balance:'500000',day:'2026-12-01',version:''};
@@ -54,14 +55,14 @@ test('group finance reopens from every member, records one balance and rolls bac
     assert.equal(figures.financeBoughtForExVat,42000);
     assert.equal((await pg.query('SELECT * FROM asset_finance_agreement_snapshots')).rows.length,2);
     const edited=await readFinanceFacility('owner',ids[0]);
-    await saveFinanceFacility('owner',input,{members:edited.members,version:edited.version,terms:{original:'750000',rate:'9.75',balloon:'200000'}});
+    await saveFinanceFacility('owner',input,{members:edited.members,version:edited.version,terms:{original:'750000',rate:'9.75',balloon:'200000',basis:{purchasePrice:'1000000',percent:'20'}}});
     const fromPeer=await readFinanceFacility('owner',ids[1]);
-    assert.deepEqual(fromPeer.terms,{original:'750000.00',rate:'9.7500',balloon:'200000.00'});
+    assert.deepEqual(fromPeer.terms,{original:'750000.00',rate:'9.7500',balloon:'200000.00',basis:{purchasePrice:'1000000',percent:'20'}});
     assert.equal(Number(fromPeer.balance),0);
     assert.equal(fromPeer.day,edited.day);
     assert.equal((await pg.query('SELECT * FROM asset_finance_agreement_snapshots')).rows.length,2);
     await assert.rejects(saveFinanceFacility('owner',input,{members:edited.members,version:edited.version,terms:{original:'100',rate:'0'}}),/changed/);
-    await saveFinanceFacility('owner',input,{members:fromPeer.members,version:fromPeer.version,terms:{...fromPeer.terms,balloon:'0'}});
+    await saveFinanceFacility('owner',input,{members:fromPeer.members,version:fromPeer.version,terms:{...fromPeer.terms,balloon:'0',basis:null}});
     assert.equal(Number((await readFinanceFacility('owner',ids[1])).terms.balloon),0);
     assert.equal(second.id,first.id);
     assert.deepEqual(second.members,ids.slice(0,2));
@@ -132,6 +133,7 @@ test('owners agree to a dated estimate independently of lender statements; a fac
     await pg.exec(sql('170-register-paperwork'));
     const schema=sql('66-accounting-collaboration-foundation');
     await pg.exec(schema.slice(schema.indexOf('create table if not exists public.asset_finance_agreements'),schema.indexOf('create table if not exists public.asset_accounting_value_snapshots')));
+    await pg.exec(fs.readFileSync('database/migrations/182-finance-balloon-basis.sql','utf8'));
     await pg.exec(sql('181-finance-repayments'));
     await pg.exec(sql('181-finance-repayments'));
     for (const [i,id] of ids.entries()) await client.query('INSERT INTO asset_register_items(id,user_id,title,specs_json) VALUES($1,$2,$3,$4)',[id,'owner','Tractor '+i,
@@ -210,4 +212,18 @@ test('agreement and repayment views use the same balloon and maturity for the Jo
   assert.equal(without.instalment,'26091.64');
   assert.equal(balloonSummary(without),'No balloon');
   assert.equal(balloonSummary(terms),'Assumes no balloon');
+});
+
+test('percentage balloons use the purchase price, round once and preserve a matching basis',()=>{
+  const {percentageBalloon,matchingBalloonBasis,balloonSummary,monthlyInstalmentProposal}=load('lib/finance-repayments.ts');
+  const basis={percent:'5',purchasePrice:'1200000'};
+  assert.equal(percentageBalloon(basis),'60000.00');
+  assert.equal(percentageBalloon({percent:'5',purchasePrice:'100.10'}),'5.01');
+  for (const percent of ['','0','101','-5','3.123']) assert.equal(percentageBalloon({...basis,percent}),'');
+  assert.equal(percentageBalloon({...basis,purchasePrice:''}),'');
+  assert.equal(matchingBalloonBasis(basis,'60001'),undefined);
+  const p={...plan,original:'1000000',rate:'11',start:'2024-12-05',end:'2029-12-05',due:'2025-01-05',
+    balloonBasis:basis,balloon:percentageBalloon(basis)};
+  assert.match(balloonSummary(p),/R 60 000 · 5% of R 1 200 000 excl. VAT · Due 5 Dec 2029/);
+  assert.equal(monthlyInstalmentProposal(p).instalment,monthlyInstalmentProposal({...p,balloonBasis:undefined,balloon:'60000'}).instalment);
 });
