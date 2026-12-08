@@ -28,7 +28,7 @@ import {
   type SVGProps,
 } from 'react';
 import AppHeader from '../../components/AppHeader';
-import {
+import { isAssetInvoiceType,
   ACCOUNT_DOCUMENT_CATEGORY_LABELS,
   ACCOUNT_DOCUMENT_TYPES,
   getAccountDocumentType,
@@ -361,6 +361,8 @@ async function readVaultResponse(response: Response, fallback: string): Promise<
 type ClientAsset = { id: string; title: string; client: string; endpoint: string };
 
 type AssetUploadContext = {
+  defaultType?: DocumentType;
+  disposalEventId?: string;
   initialFiles?: File[];
   allowedTypes?: readonly string[];
   endpoint?: string;
@@ -371,11 +373,13 @@ type AssetUploadContext = {
 };
 
 /** The vault wizard, opened in place from an asset card with its link fixed. */
-export function AssetDocumentUploadFlow({ assetId, assetTitle, endpoint, allowedTypes, initialFiles, onClose, onUploaded, onStage }: {
+export function AssetDocumentUploadFlow({ assetId, assetTitle, endpoint, allowedTypes, defaultType, disposalEventId, initialFiles, onClose, onUploaded, onStage }: {
   assetId: string;
   assetTitle: string;
   endpoint?: string;
   allowedTypes?: AssetUploadContext['allowedTypes'];
+  defaultType?: DocumentType;
+  disposalEventId?: string;
   initialFiles?: File[];
   onClose: AssetUploadContext['onClose'];
   onUploaded?: AssetUploadContext['onUploaded'];
@@ -388,7 +392,7 @@ export function AssetDocumentUploadFlow({ assetId, assetTitle, endpoint, allowed
     return () => trigger?.focus({ preventScroll: true });
   }, []);
   if (!mounted) return null;
-  return <DocumentsClient initialAssetId={assetId} uploadContext={{ asset: { id: assetId, title: assetTitle, meta: '' }, endpoint, allowedTypes, initialFiles, onClose, onUploaded, onStage }} />;
+  return <DocumentsClient initialAssetId={assetId} uploadContext={{ asset: { id: assetId, title: assetTitle, meta: '' }, endpoint, allowedTypes, defaultType, disposalEventId, initialFiles, onClose, onUploaded, onStage }} />;
 }
 
 type DocumentsClientProps = {
@@ -421,7 +425,8 @@ export default function DocumentsClient({ businessVault = false, initialAssetId 
   const [uploadStep, setUploadStep] = useState<DocumentSlide>('assets');
   const [editingDocument, setEditingDocument] = useState<VaultDocument | null>(null);
   const [documentPendingDelete, setDocumentPendingDelete] = useState<VaultDocument | null>(null);
-  const [draft, setDraft] = useState<DocumentDraft>(() => ({ ...createEmptyDraft(), title: uploadContext?.initialFiles?.length === 1 ? titleFromFileName(uploadContext.initialFiles[0].name) : '', assetIds: uploadContext?.asset.id ? [uploadContext.asset.id] : [] }));
+  const [draft, setDraft] = useState<DocumentDraft>(() => ({ ...createEmptyDraft(), documentType: uploadContext?.defaultType ?? '',
+    category: getAccountDocumentType(uploadContext?.defaultType)?.category ?? '', title: uploadContext?.initialFiles?.length === 1 ? titleFromFileName(uploadContext.initialFiles[0].name) : '', assetIds: uploadContext?.asset.id ? [uploadContext.asset.id] : [] }));
   const [documentExpires, setDocumentExpires] = useState(false);
   const [filePage, setFilePage] = useState(0);
   const [selectedFiles, setSelectedFiles] = useState<File[]>(uploadContext?.initialFiles ?? []);
@@ -672,7 +677,7 @@ export default function DocumentsClient({ businessVault = false, initialAssetId 
     ? editingDocument?.documentType : null;
   const filteredDocumentTypes = ACCOUNT_DOCUMENT_TYPES.filter(option => {
     if (uploadContext?.allowedTypes && !uploadContext.allowedTypes.includes(option.value)) return false;
-    if (!uploadContext?.allowedTypes && clientEndpoint && option.value === 'invoice-proof-of-purchase') return false;
+    if (!uploadContext?.allowedTypes && clientEndpoint && isAssetInvoiceType(option.value)) return false;
     const currentEditType = option.value === retainedEditType;
     if (!currentEditType && option.scope !== 'both' && option.scope !== typeScope) return false;
     if (typeGroup && option.category !== typeGroup) return false;
@@ -972,6 +977,10 @@ export default function DocumentsClient({ businessVault = false, initialAssetId 
         setModalNotice({ tone: 'error', message: 'Choose at least one asset.' });
         return;
       }
+      if (uploadContext?.defaultType && draft.documentType) {
+        setUploadStep('files');
+        return;
+      }
       setDocumentTypeSearch('');
       setTypeGroup(null);
       setShowDocumentTypeOptions(true);
@@ -1062,6 +1071,7 @@ export default function DocumentsClient({ businessVault = false, initialAssetId 
 
           try {
             const formData = stagedDocumentFormData(describeFile(file),uploadContext?.asset.id ?? draft.assetIds);
+            if (uploadContext?.disposalEventId) formData.set('disposalEventId',uploadContext.disposalEventId);
             const request: RequestInit = {method:'POST',body:formData};
             const response = clientEndpoint
               ? await fetch(clientEndpoint, request)
@@ -1585,6 +1595,10 @@ export default function DocumentsClient({ businessVault = false, initialAssetId 
                 </div>}
                 {modalMode === 'upload' && uploadStep === 'files' ? (
                   <>
+                  {uploadContext?.defaultType && <button type="button" className={styles.actionButton}
+                    onClick={()=>{setTypeGroup(null);setDocumentTypeSearch('');setShowDocumentTypeOptions(true);}}>
+                    {getAccountDocumentTypeLabel(draft.documentType)} · Change type
+                  </button>}
                   <DocumentFilePicker count={selectedFiles.length} disabled={busy} onFiles={addSelectedFiles} />
 
                   {selectedFiles.length ? (
@@ -1642,7 +1656,7 @@ export default function DocumentsClient({ businessVault = false, initialAssetId 
                       Document title
                       {modalMode === 'edit' ? <b>*</b> : <em>Defaults to filename</em>}
                     </span>
-                    <input value={draft.title} onChange={(event) => updateDraft('title', event.target.value)} maxLength={180} placeholder="e.g. Company registration certificate" required={modalMode === 'edit'} />
+                    <input value={draft.title} onChange={(event) => updateDraft('title', event.target.value)} maxLength={180} placeholder={draft.documentType === 'sales-invoice' ? 'e.g. Sales invoice INV-1042' : 'e.g. Company registration certificate'} required={modalMode === 'edit'} />
                   </label> : null}
                   <div className={styles.expiryFields}>
                     <label className={styles.expiryToggle}>

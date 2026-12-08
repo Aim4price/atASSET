@@ -1187,6 +1187,7 @@ export async function DELETE(request: NextRequest) {
       assetId,
       reason,
       disposalDate: body.disposalDate,
+      documentId: body.documentId,
       disposalAmountExVat: body.disposalAmountExVat,
       note: body.note,
       aim4priceOutcomeInfluence: impactQuestionRequired
@@ -1198,6 +1199,7 @@ export async function DELETE(request: NextRequest) {
     });
   } catch (error) {
     console.error('asset register delete failed', error);
+    if (error instanceof Error && error.message === 'DISPOSAL_DOCUMENT_INVALID') return NextResponse.json({ok:false,error:'Choose a document linked to this asset.'},{status:400});
     if (error instanceof Error && error.message === 'ASSET_ALREADY_DISPOSED') return NextResponse.json({ok:false,error:'This asset is already disposed. Revive it from Disposed assets.'},{status:409});
     if (error instanceof Error && error.message === 'ASSET_DELETE_HAS_DEPENDENCIES') {
       return NextResponse.json(

@@ -72,6 +72,7 @@ export type AccountDocumentInput = {
 
 export type CreateAccountDocumentInput = AccountDocumentInput & {
   requestKey?: string;
+  disposalEventId?: string;
   uploadId: string;
   fileName: string;
   contentType: string;
@@ -368,8 +369,18 @@ async function replaceAssetLinks(
   userId: string,
   documentId: string,
   assetIds: string[],
+  disposalEventId?: string,
 ): Promise<void> {
-  await assertOwnedAssetIds(client, userId, assetIds);
+  if (disposalEventId) {
+    const receipt = await client.query(
+      `SELECT 1 FROM public.asset_lifecycle_events WHERE id::text=$1 AND owner_user_id=$2
+         AND asset_register_item_id::text=$3 AND event_type='disposed' AND transfer_status='claimed'`,
+      [disposalEventId,userId,assetIds[0]],
+    );
+    if (assetIds.length !== 1 || !receipt.rowCount) throw new Error('DOCUMENT_ASSET_NOT_FOUND');
+  } else {
+    await assertOwnedAssetIds(client, userId, assetIds);
+  }
   await client.query('delete from public.account_document_asset_links where document_id = $1::uuid', [documentId]);
 
   if (!assetIds.length) return;
@@ -684,7 +695,6 @@ export async function createAccountDocument(
     }
     if(existingId) documentId=existingId;
     else {
-    await assertOwnedAssetIds(client, userId, assetIds);
     await client.query(
       `
         insert into public.account_documents (
@@ -703,7 +713,7 @@ export async function createAccountDocument(
       `,
       [documentId, userId, uploadId, title, category, documentType, notes, expiryDate, fileName, contentType, byteSize],
     );
-    await replaceAssetLinks(client, userId, documentId, assetIds);
+    await replaceAssetLinks(client, userId, documentId, assetIds, input.disposalEventId);
     await hooks?.after?.(client, documentId);
     }
     await client.query('commit');

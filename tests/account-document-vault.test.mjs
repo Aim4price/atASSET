@@ -382,6 +382,7 @@ test('vault downloads authorize owner or approved desktop document before readin
   let references = [], byteReads = 0;
   const dependencies = {
     'next/server': { NextResponse: Response },
+    '../../../../../lib/disposed-documents': { listDisposedDocuments: async () => [] },
     '../../../../../lib/desktop-workspace': { getDesktopScope: async () => desktop },
     '../../../../../lib/team-access': { teamDocuments: async () => approved },
     '../../../../../lib/auth-session': { getServerSession: async () => session },
@@ -404,6 +405,9 @@ test('vault downloads authorize owner or approved desktop document before readin
   assert.equal((await get('known')).status,200);
   assert.deepEqual(references,[['owner','known']]); assert.equal(byteReads,1);
   assert.equal((await get('missing')).status,404); assert.equal(byteReads,1);
+  request.nextUrl.searchParams.set('scope','disposed');
+  assert.equal((await get('known')).status,404); assert.equal(byteReads,1);
+  request.nextUrl.searchParams.delete('scope');
   allowedAccount = false;
   assert.equal((await get('known')).status,403); assert.equal(byteReads,1);
   desktop = {grant:{ownerId:'delegated-owner'}}; session = {user:{id:'unrelated-personal-account'}};

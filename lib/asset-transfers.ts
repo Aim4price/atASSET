@@ -390,6 +390,7 @@ export async function ensureAssetTransferSchema(): Promise<void> {
 }
 
 export async function createAssetTransferOffer(input: {
+  documentId?: string;
   sellerUserId: string;
   asset: AssetRegisterItem;
   disposalDate: string;
@@ -443,14 +444,14 @@ export async function createAssetTransferOffer(input: {
          (owner_user_id, register_id, asset_register_item_id, event_type, reason, effective_date,
           amount_ex_vat, note, actor_user_id, actor_name, actor_organisation, asset_snapshot_json,
           aim4price_sale_influence, aim4price_outcome_influence, original_owner_user_id,
-          transfer_status, transfer_offer_id, created_at)
+          transfer_status, transfer_offer_id, source_document_reference, created_at)
        values ($1, $2::uuid, $3::uuid, 'disposed', $4, $5::date, $6, $7, $8, $9, $10,
-               $11::jsonb, $12, $12, $1, 'pending', $13::uuid, now())
+               $11::jsonb, $12, $12, $1, 'pending', $13::uuid, $14, now())
        returning id::text`,
       [input.sellerUserId, input.asset.registerId, input.asset.id, input.transferReason, input.disposalDate,
         input.disposalAmountExVat, input.note || null, input.actorUserId, input.actorName,
         input.actorOrganisation, JSON.stringify(snapshotForTransfer(input.asset)),
-        input.aim4priceSaleInfluence, offerId],
+        input.aim4priceSaleInfluence, offerId, input.documentId || null],
     );
 
     await client.query(

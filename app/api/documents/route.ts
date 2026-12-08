@@ -215,6 +215,7 @@ export async function POST(request: NextRequest) {
     savedUploadId = upload.id;
     const document = await createAccountDocument(owner.userId, {
       ...input,
+      disposalEventId: owner.team ? undefined : String(formData.get('disposalEventId') || ''),
       requestKey: requestId ? JSON.stringify([owner.team?.actor.id ?? owner.userId, requestId]) : undefined,
       uploadId: upload.id,
       fileName: upload.fileName,

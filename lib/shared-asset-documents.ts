@@ -6,7 +6,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { contributionScope, type ContributionTarget } from './shared-asset-contributions';
 import { createAccountDocument, listAccountDocuments, getAccountDocumentUploadReference, removeUnusedAccountDocumentUpload } from './account-documents';
 import { createAssetRegisterUpload, isAllowedAssetRegisterDocument, MAX_DOCUMENT_VAULT_UPLOAD_BYTES, resolveAssetRegisterUploadBytes } from './asset-register-uploads';
-import { getAccountDocumentType, getAccountDocumentTypeCategory, isAccountDocumentType } from './account-document-taxonomy';
+import { isAssetInvoiceType, getAccountDocumentType, getAccountDocumentTypeCategory, isAccountDocumentType } from './account-document-taxonomy';
 import { ensureSharingFoundation, recordSharingUsage } from './sharing-foundation';
 import { ensureSharedAssetActivity, recordSharedAssetActivity } from './shared-asset-activity';
 import { businessJson, businessError, requireBusinessOrigin } from './business-network-api';
@@ -26,7 +26,7 @@ export async function sharedAssetDocuments(request:NextRequest,target:Contributi
    const own=roleScope ? (await getDb().query('SELECT document_id FROM asset_share_uploaded_documents WHERE token=$1 AND actor_id=$2 AND asset_id=$3',[scope.token,scope.user.id,scope.assetId])).rows.map(row=>String(row.document_id)) : [];
    const permitted=new Set([...(roleScope?.lead.details?.documentIds || []),...own]);
    const allFinance=roleScope?.audience==='Financier' && roleScope.lead.details?.documentIds===undefined && roleScope.lead.details?.roleActions?.includes('viewDocuments');
-   const documents=(await listAccountDocuments(scope.ownerId,{assetId:scope.assetId})).filter(d=>role ? (allFinance || permitted.has(d.id)) && documentForAudience(role,d.category,d.documentType) : d.documentType!=='invoice-proof-of-purchase');
+   const documents=(await listAccountDocuments(scope.ownerId,{assetId:scope.assetId})).filter(d=>role ? (allFinance || permitted.has(d.id)) && documentForAudience(role,d.category,d.documentType) : !isAssetInvoiceType(d.documentType));
    const embedded=role ? (await (await import('./register-share-documents')).embeddedShareDocuments(scope.ownerId,[scope.assetId],role)).filter(d=>allFinance || permitted.has(d.id)) : [];
    const id=request.nextUrl.searchParams.get('id');
    if(!id)return businessJson({documents:[
@@ -55,7 +55,7 @@ export async function sharedAssetDocuments(request:NextRequest,target:Contributi
   if(Number(request.headers.get('content-length')||0)>MAX_DOCUMENT_VAULT_UPLOAD_BYTES+1024*1024)throw new Error('Document is too large.');
   const form=await request.formData(),file=form.get('file'),type=form.get('documentType'),key=String(form.get('requestId')||'');
   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(key))throw new Error('Reopen the upload and try again.');
-  if(!isAccountDocumentType(type)||getAccountDocumentType(type)?.scope==='general'||(!role && type==='invoice-proof-of-purchase') || (role && !documentForAudience(role,String(getAccountDocumentTypeCategory(type)),type)))throw new Error('Asset documents only — no invoices. Use Add cost for invoices.');
+  if(!isAccountDocumentType(type)||getAccountDocumentType(type)?.scope==='general'||(!role && isAssetInvoiceType(type)) || (role && !documentForAudience(role,String(getAccountDocumentTypeCategory(type)),type)))throw new Error('Asset documents only — no invoices. Use Add cost for invoices.');
   if(!file||typeof file==='string'||!file.size||file.size>MAX_DOCUMENT_VAULT_UPLOAD_BYTES||!isAllowedAssetRegisterDocument(file))throw new Error('Choose a supported document up to 25 MB.');
   if(type==='other'&&!String(form.get('notes')||'').trim())throw new Error('Describe this document in Notes.');
   await ensureSharingFoundation();await ensureSharedAssetActivity();

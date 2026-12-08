@@ -127,6 +127,14 @@ export const ACCOUNT_DOCUMENT_TYPES = [
     keywords: ['settlement', 'paid up'],
   },
   {
+    value: 'sales-invoice',
+    scope: 'asset',
+    label: 'Sales invoice',
+    category: 'tax-accounting',
+    description: 'Asset sale',
+    keywords: ['sold invoice', 'disposal', 'sale', 'invoice number'],
+  },
+  {
     value: 'invoice-proof-of-purchase',
     scope: 'asset',
     label: 'Invoice / proof of purchase',
@@ -241,4 +249,8 @@ export function getAccountDocumentTypeLabel(value: unknown): string | null {
 
 export function getAccountDocumentTypeCategory(value: unknown): AccountDocumentCategory | null {
   return getAccountDocumentType(value)?.category ?? null;
+}
+
+export function isAssetInvoiceType(value: unknown) {
+  return value === 'invoice-proof-of-purchase' || value === 'sales-invoice';
 }

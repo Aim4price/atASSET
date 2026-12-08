@@ -12,7 +12,7 @@ import {
   type FormEvent,
   type KeyboardEvent,
 } from 'react';
-import {
+import { isAssetInvoiceType,
   ACCOUNT_DOCUMENT_CATEGORY_LABELS,
   ACCOUNT_DOCUMENT_TYPES,
   getAccountDocumentType,
@@ -127,7 +127,7 @@ export default function AssetDocumentUploadModal({
   const selectedType = useMemo(() => getAccountDocumentType(documentType), [documentType]);
   const filteredTypes = useMemo(() => {
     const query = documentTypeSearch.trim().toLowerCase();
-    const types = excludeInvoices ? ACCOUNT_DOCUMENT_TYPES.filter(option=>option.value!=='invoice-proof-of-purchase') : ACCOUNT_DOCUMENT_TYPES;
+    const types = excludeInvoices ? ACCOUNT_DOCUMENT_TYPES.filter(option=>!isAssetInvoiceType(option.value)) : ACCOUNT_DOCUMENT_TYPES;
     if (!query || documentType) return types;
     return types.filter((option) => [
       option.label,
