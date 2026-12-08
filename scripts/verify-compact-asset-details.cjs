@@ -891,7 +891,7 @@ async function click(page, text) {
     await openAccounting('Value in your accounts');
     await expectAccountingStep('Value in your accounts');
     const accountValueHelp = 'Choose a reporting date to estimate the figures';
-    assert.ok((await page.$eval('[data-asset-paperwork]',el=>el.textContent)).includes(accountValueHelp));
+    assert.ok((await page.$eval('[data-paperwork-header]',el=>el.textContent)).includes(accountValueHelp));
     await page.click('button[aria-label^="Carrying amount VAT"]');
     const vatOptions = '[role=group][aria-label="Carrying amount VAT"] button';
     await page.waitForSelector(vatOptions);
