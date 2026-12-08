@@ -302,7 +302,13 @@ function PaperworkEditor(props: EditorProps) {
     const update = form?.updateAssetStatusDraftField ?? record.change;
     if (kind === 'amount') {
       return <AssetNetAmountField explainBasis={section === 'finance' || Boolean(insuranceBoard)} wholeRand={section === 'insurance'} key={key} label={label.replace(/ (excl\.|excluding) VAT$/i,'')} value={value} className={ui.field}
-        onChange={value=>key === 'insuredValueExVat' ? form?.handleInsuredValueChange(value) : update(key,value)}/>;
+        onChange={value=>{
+          if (key==='insuredValueExVat') form?.handleInsuredValueChange(value);
+          else {
+            update(key,value);
+            if (key==='financeOriginalAmountExVat') syncBalloonPrice(value);
+          }
+        }}/>;
     }
     const numeric = kind === 'percent' || kind === 'months';
     function change(value: string) {
@@ -352,12 +358,16 @@ function PaperworkEditor(props: EditorProps) {
   const percent=basis?.percent ?? '';
   const acquisitionPrice=groupFinance ? '' : draft?.financeBoughtForExVat || '';
   const originalLoan=groupFinance ? facilityTerms?.original : draft?.financeOriginalAmountExVat;
-  const purchasePrice=entryMode==='percent' ? basis?.purchasePrice ?? '' : basis?.purchasePrice || acquisitionPrice || originalLoan || '';
+  const purchasePrice=entryMode==='percent' ? basis?.purchasePrice ?? '' : basis?.purchasePrice || originalLoan || acquisitionPrice || '';
   const balloonHint=percentMode ? 'Enter the purchase price and a balloon percentage up to 100%.' : 'Enter the final balloon amount.';
   function changePercentage(price:string,rate:string) {
     setEntryMode('percent');
     const next={purchasePrice:price,percent:rate};
     form?.changeOwnerBalloon?.(percentageBalloon(next),next);
+  }
+  function syncBalloonPrice(amount:string) {
+    if (!hasBalloon || !percentMode || !basis || (!percent && entryMode!=='percent')) return;
+    if (Number(basis.purchasePrice)===Number(originalLoan ?? '')) changePercentage(amount,percent);
   }
   const granted = partner ? actionFields('finance',partner.action).filter(key=>record.allowedFields?.includes(key)) : [];
   const financeApplies = (key:string) => (!partner || granted.includes(key)) && financeQuestionApplies(key,
@@ -482,7 +492,10 @@ function PaperworkEditor(props: EditorProps) {
           onChange={checked=>ownerPaperwork ? record.change(key,checked?'Yes':'No') : setTermsChoice(checked)}/>;
         case 'groupAssets': return bulkFinanceControl;
         case 'facilityOriginal': return facilityTerms && <AssetNetAmountField className={ui.field} label="Original loan amount" explainBasis
-          value={facilityTerms.original} onChange={value=>facilityTerms.change('original',value)}/>;
+          value={facilityTerms.original} onChange={value=>{
+            facilityTerms.change('original',value);
+            syncBalloonPrice(value);
+          }}/>;
         case 'facilityRate': return facilityTerms && <label className={ui.field}><span>Interest rate %</span>
           <input type="number" min="0" max="1000" step="any" placeholder="Optional" value={facilityTerms.rate}
             onChange={event=>facilityTerms.change('rate',event.target.value)}/></label>;

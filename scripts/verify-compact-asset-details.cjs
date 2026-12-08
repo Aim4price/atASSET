@@ -819,7 +819,7 @@ async function click(page, text) {
     assert.deepEqual(mutations.filter(method => method !== 'PUT /api/asset-register'),[...Array(4).fill('POST /api/asset-register/1/tracking'),'PATCH /api/asset-register/status'],'Only tracking pairing and the explicit facility save mutate other data');
     assert.equal(facilityFixture.members.length,25);
     assets[0].kind = 'tractor';
-    assets[0].specsJson = {financeStatus:'yes', financeType:'asset_specific',financeCurrentOutstandingExVat:12345.67,
+    assets[0].specsJson = {financeStatus:'yes', financeType:'asset_specific',financeCurrentOutstandingExVat:12345.67,financeBoughtForExVat:120000,
       licenseStatus:'yes',licenseRenewalDate:'2001-11-30'};
     await page.setViewport({width:1920,height:1080});
     async function openPaperwork(section) {

@@ -459,7 +459,8 @@ h3:has(+ .overviewHeader > .taskHeader),
 .purchaseInput input { width:100%; min-width:0; padding:0; border:0; background:transparent; font:inherit; }
 .purchaseInput:focus-within, .balloonValues > label > input:focus-visible { outline:2px solid var(--app-accent,#195e47); outline-offset:2px; }
 .purchaseInput input:focus { outline:0; }
-.balloonTotal { display:flex; align-items:baseline; flex-wrap:wrap; justify-content:space-between; gap:.5rem 1rem;
+.balloonAmount > .field { display:grid; gap:.625rem; }
+.balloonTotal { margin-block-start:.625rem; display:flex; align-items:baseline; flex-wrap:wrap; justify-content:space-between; gap:.5rem 1rem;
   padding:.85rem 1rem; border-radius:.85rem; background:var(--app-surface-soft,#edf5f0); color:var(--app-text,#173d32); }
 .balloonTotal small { margin-inline-start:.25rem; font-weight:500; }
 .balloonTotal output { font-size:1.25rem; font-weight:800; font-variant-numeric:tabular-nums; }
