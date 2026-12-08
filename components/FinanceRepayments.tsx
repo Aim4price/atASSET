@@ -9,6 +9,7 @@ import AssetNetAmountField from './asset-register/AssetNetAmountField';
 import AssetChoiceCards from './asset-register/AssetChoiceCards';
 import {createPortal} from './WebsitePortal';
 import ui from './AssetPaperworkFields.module.css';
+import PaperworkTaskHeader from './PaperworkTaskHeader';
 import styles from '../app/asset-register/page.module.css';
 
 export type RepaymentEditor={hasEdits:()=>boolean};
@@ -88,9 +89,10 @@ export default forwardRef<RepaymentEditor,Props>(function FinanceRepayments({dat
       {busy ? 'Saving…' : view==='schedule' ? 'Save repayments' : 'Save statement balance'}</button>}
   </div>;
   return <>
+    <PaperworkTaskHeader title={view==='review' ? 'Repayments' : view==='schedule' ? 'What is the repayment schedule?' : 'What balance does the statement show?'}
+      hint={data.shared && !data.needsFacility ? 'One repayment schedule and balance apply to all assets on this facility.' : undefined}/>
     <fieldset className={ui.fields} data-repayment-review={view==='review' || undefined} disabled={busy} aria-label="Repayments">
       {data.needsFacility ? <p className={ui.sectionHelp}>Save the shared facility and choose its assets first.</p> : <>
-        {data.shared && <p className={ui.sectionHelp+' '+ui.wide}>One repayment schedule and balance apply to all assets on this facility.</p>}
         {view==='review' && <>
           <div className={ui.repaymentSummary}>
             <div className={ui.estimateCopy}>

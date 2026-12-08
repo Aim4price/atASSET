@@ -125,7 +125,7 @@ function InsurancePaperworkDialog({asset,section,onClose,onSaved,share,canUpload
       field.key===key && allowed.includes(key) && visibleQuestion(field,current.answers) && (!share.field || (allowed.includes(share.field) && focusedTopic?.includes(field.key))))));
   }
   const visibleFields=record ? fieldsForRecord(record) : [];
-  return createPortal(<PaperworkCardContext.Provider value><LeadActionDialog className={cards.categoryDialog} title="Listing and cover details" assetTitle={asset.title} onClose={exit} busy={busy}
+  return createPortal(<PaperworkCardContext.Provider value><LeadActionDialog className={cards.categoryDialog} title="How is this asset listed and covered?" assetTitle="Use the details from the policy schedule." onClose={exit} busy={busy}
     footer={record && <button type="button" data-paperwork-save className={styles.primaryButton} disabled={busy || Boolean(conflicts.length)} onClick={()=>void save()}>{busy ? 'Saving…' : 'Save'}</button>}>
     {followUp && <p role="status">{followUp}</p>}
     {conflicts.length>0 && record && <div role="group">{conflicts.map(key=><p key={key}>{fields.find(f=>f.key===key)?.label || key} · Saved: {initial.current[key] || 'Empty'} · Yours: {record.answers[key] || 'Empty'}</p>)}

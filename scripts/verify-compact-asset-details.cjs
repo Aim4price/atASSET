@@ -842,6 +842,7 @@ async function click(page, text) {
         next:el.querySelector('button')?.textContent,
       }));
       assert.equal(header.title,kind[0].toUpperCase()+kind.slice(1)+' paperwork');
+      assert.ok(await page.$eval('[data-paperwork-header]',host=>host.previousElementSibling.getBoundingClientRect().height>0),'Overview shows the asset name');
       assert.doesNotMatch(header.identity,/Usage:|Condition:|Year model:/i);
       assert.equal(await page.$(board+' [aria-live]'),null);
       assert.equal(header.next,await page.$eval(board,el=>el.querySelector('button[data-next] small')?.textContent));
@@ -890,7 +891,7 @@ async function click(page, text) {
     await openAccounting('Value in your accounts');
     await expectAccountingStep('Value in your accounts');
     const accountValueHelp = 'Choose a reporting date to estimate the figures';
-    assert.ok((await page.$eval('[data-asset-paperwork]',el=>el.textContent)).includes(accountValueHelp));
+    assert.ok((await page.$eval('[data-paperwork-header]',el=>el.textContent)).includes(accountValueHelp));
     await page.click('button[aria-label^="Carrying amount VAT"]');
     const vatOptions = '[role=group][aria-label="Carrying amount VAT"] button';
     await page.waitForSelector(vatOptions);
@@ -1172,6 +1173,14 @@ async function click(page, text) {
     await openPaperwork('finance');
     await openSectionTile(page,'Agreement details');
     const agreementForm=()=>page.$eval('[data-finance-slide]',el=>el.textContent);
+    async function expectTaskTitle(title) {
+      await page.waitForFunction(title=>{
+        const host=document.querySelector('[data-paperwork-header]');
+        return host?.querySelector('h3')?.textContent===title && host.querySelector('h3').getBoundingClientRect().height>0 &&
+          !host.previousElementSibling.getBoundingClientRect().height && !host.querySelector('h4').getBoundingClientRect().height;
+      },{},title);
+    }
+    await expectTaskTitle('What are the agreement details?');
     assert.doesNotMatch(await agreementForm(),/Original loan amount|Interest rate|Agreement start date/i);
     assert.doesNotMatch(await agreementForm(),/Outstanding balance|Balance as at|Settlement quote/);
     // Editing the agreement cannot overwrite a statement posted after the form opened.
@@ -1181,6 +1190,7 @@ async function click(page, text) {
     await Promise.all([response(),page.click('[data-paperwork-save]')]);
     await openSectionTile(page,'Agreement terms');
     assert.doesNotMatch(await agreementForm(),/What does this agreement cover|Financier|Agreement reference/i);
+    await expectTaskTitle('What are the repayment terms?');
     await (await financeInput('Original loan amount')).type('80000');
     await click(page,'Has a balloon');
     await page.waitForFunction(()=>{

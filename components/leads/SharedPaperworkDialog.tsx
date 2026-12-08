@@ -8,6 +8,8 @@ import SharedPaperworkDocuments from '../documents/SharedPaperworkDocuments';
 import {useLeadDialog} from './useLeadDialog';
 import styles from '../../app/asset-register/page.module.css';
 import layout from '../../app/asset-register/asset-update-refinements.module.css';
+import {PaperworkHeaderContext} from '../asset-register/paperworkCardLayout';
+import ui from '../AssetPaperworkFields.module.css';
 import account from '../../app/account/page.module.css';
 
 type Props = {
@@ -18,12 +20,13 @@ type Props = {
   onDialogChange?:(open:boolean)=>void; onClose:(saved:boolean)=>void;
 };
 
-export default function SharedPaperworkDialog({title,subtitle,assetId,endpoint,finance,accounting,initialAccountingTopic,accountingFlow,licenceDocumentCount=0,canUploadDocuments,canDownload,onDialogChange,onClose}:Props) {
+export default function SharedPaperworkDialog({title,assetId,endpoint,finance,accounting,initialAccountingTopic,accountingFlow,licenceDocumentCount=0,canUploadDocuments,canDownload,onDialogChange,onClose}:Props) {
   const router=useRouter();
   const exit = useRef<(()=>void)|null>(null);
   const saved = useRef(false);
   const [busy,setBusy] = useState(false);
   const [footer,setFooter] = useState<HTMLDivElement|null>(null);
+  const [header,setHeader] = useState<HTMLDivElement|null>(null);
   const close = () => exit.current?.();
   const dialog = useLeadDialog(close,busy);
   useEffect(()=>{
@@ -44,17 +47,22 @@ export default function SharedPaperworkDialog({title,subtitle,assetId,endpoint,f
       className={`${styles.modalCard} ${styles.assetFormModal} ${layout.pagedDialog} ${styles.managementAccountModal} ${account.modalTheme} ${styles.assetUpdateModal}`}>
       <div className={`${styles.modalHeader} ${styles.assetFormModalHeader} ${styles.manualWizardHeader} ${styles.assetFormModalChromeHeader}`}>
         <div className={styles.assetUpdateHeaderContent}><div className={styles.assetUpdateIdentity}>
-          <h3>{title}</h3>{subtitle && <p>{subtitle}</p>}
+          <h3>{title}</h3>
+          <div ref={setHeader} className={ui.overviewHeader} data-paperwork-header>
+            <h4 tabIndex={-1} className={ui.heading}>{name[0].toUpperCase()+name.slice(1)} paperwork</h4>
+          </div>
         </div></div>
         <button type="button" className={`${account.modalCloseButton} ${account.passwordModalCloseButton}`}
           onClick={close} disabled={busy} aria-label={'Back to '+name+' management'} data-modal-close="true"><span aria-hidden="true">×</span></button>
       </div>
       <div className={`${styles.modalScrollBody} ${styles.manualStepScrollBody} ${layout.pagedBody}`}>
         <form className={`${styles.modalForm} ${styles.manualAssetForm} ${styles.manualStepForm}`} onSubmit={e=>e.preventDefault()}>
+          <PaperworkHeaderContext.Provider value={header}>
           <SharedPaperworkFields section={section} sharedRecord={{finance,accounting,endpoint:endpoint+'/role-paperwork?action='+encodeURIComponent(accounting?.action ?? finance?.action ?? 'licence'),
             setSaving:setBusy,returnToPaperwork:()=>onClose(saved.current),onPersisted:()=>{saved.current=true;if(accounting?.action==='accountingPaperwork')router.refresh();}}}
             accountingOverview={accounting?.action==='accountingPaperwork' ? {documents:documentCount,queuedDocuments:0} : undefined}
             initialAccountingTopic={initialAccountingTopic} accountingFlow={accountingFlow} licenceOverview={licenceOverview} documentControls={{[section]:documents}} exitRef={exit} isSavingAssetStatus={busy} footerHost={footer}/>
+          </PaperworkHeaderContext.Provider>
         </form>
       </div>
       <div className={styles.assetUpdateFooter}>

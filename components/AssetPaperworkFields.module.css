@@ -16,6 +16,12 @@
 .overviewHeader { display: grid; gap: .25rem; min-width: 0; }
 .overviewHeader .guidance { white-space: normal; overflow-wrap: anywhere; }
 .overviewHeader .guidance button { text-align: start; }
+/* A section takes over the existing header slot. Returning to the overview restores the asset identity. */
+h3:has(+ .overviewHeader > .taskHeader),
+.overviewHeader:has(> .taskHeader) > h4 { display: none; }
+.taskHeader { display: grid; gap: .35rem; min-width: 0; }
+.taskHeader h3, .taskHeader p { margin: 0; }
+.taskHeader h3:focus { outline: none; }
 .heading:focus { outline: none; }
 
 .fields {

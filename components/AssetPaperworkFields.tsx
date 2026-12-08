@@ -8,6 +8,7 @@ import {type BalloonBasis, percentageBalloon, agreementEndFromTerm, monthlyInsta
 import {financeDateHints} from './finance-paperwork-copy';
 import {depreciationStatus, depreciationStatusChoices} from '../lib/accounting-paperwork';
 import {financeAnswerText} from '../lib/secured-facilities';
+import PaperworkTaskHeader from './PaperworkTaskHeader';
 import PaperworkDiscardDialog from './PaperworkDiscardDialog';
 import FinanceRepayments, {type RepaymentEditor} from './FinanceRepayments';
 import SettlementConfirmation from './SettlementConfirmation';
@@ -190,6 +191,23 @@ const sharedFinanceSections = {
 } as const;
 type SharedFinanceTopic = keyof typeof sharedFinanceSections;
 type BoardTopic = SharedFinanceTopic | FinanceSection | InsuranceSection | AccountingSection | LicenceSection;
+const taskQuestions: Partial<Record<BoardTopic,string>> = {
+  'Agreement details':'What are the agreement details?',
+  'Agreement terms':'What are the repayment terms?',
+  'Shared facility':'Which assets share this agreement?',
+  Security:'What secures this agreement?',
+  'Policy details':'What are the policy details?',
+  'Policy schedule':'How is this asset listed on the policy?',
+  'Sum insured':'How much is this asset insured for?',
+  'Group cover':'What cover do these assets share?',
+  'Usual location':'Where is this asset usually kept?',
+  'Acquisition details':'How was this asset acquired?',
+  'Asset status':'Is this asset still in use?',
+  'Depreciation setup':'How is depreciation recorded?',
+  'Value in your accounts':'What is the value in your accounts?',
+  'Licence details':'What are the licence details?',
+};
+
 type PaperworkGroup = { sharedFinanceTopic?:SharedFinanceTopic; licenceTopic?: LicenceSection; accountingTopic?: AccountingSection; insuranceTopic?: InsuranceSection; topic?: FinanceSection; title: string; fields: ReactNode; requiresFacility?: boolean };
 
 function isSecurityField(key: string) {
@@ -269,10 +287,9 @@ function PaperworkEditor(props: EditorProps) {
   const [eventChoice,setEventChoice] = useState('');
   const headerHost = useContext(PaperworkHeaderContext);
   const editor = useRef<HTMLDivElement>(null);
-  const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    if (openTopic || !lastTopic.current) (heading.current ?? headerHost?.querySelector('h4'))?.focus();
-  }, [openTopic,headerHost]);
+    if (hasBoard && !openTopic && !lastTopic.current) headerHost?.querySelector('h4')?.focus();
+  }, [openTopic,headerHost,hasBoard]);
 
   function field(key: TextFieldKey, label: string, { kind, placeholder = 'Optional' }: FieldOptions = {}) {
     if (!form && !partner) return null;
@@ -452,7 +469,7 @@ function PaperworkEditor(props: EditorProps) {
             else if (active && value==='paid') {setSettlementDate('');setSettlementOpen(true);}
             else form?.setAssetFinanceStatus(value);
           }}/>;
-        case 'financeType': return form && <AssetChoiceCards singleLine wrapDescriptions subtitle="Check which assets are listed in the agreement." confirmLabel="Save type" className={ui.field} label="What does this agreement cover?"
+        case 'financeType': return form && <AssetChoiceCards singleLine wrapDescriptions subtitle="Check which assets are listed in the agreement." confirmLabel="Save type" className={ui.field} fieldLabel="Agreement cover" label="What does this agreement cover?"
           value={draft?.financeType ?? ''} options={FINANCE_TYPE_OPTIONS} onChange={form.setAssetFinanceType} placeholder="Choose agreement coverage"/>;
         case 'showPaymentTerms': return <FinanceOption title="Payment terms" caption="Instalments, interest and dates" checked={includeTerms}
           onChange={checked=>ownerPaperwork ? record.change(key,checked?'Yes':'No') : setTermsChoice(checked)}/>;
@@ -864,6 +881,16 @@ function PaperworkEditor(props: EditorProps) {
 
   const showPurchaseUpload = section === 'accounting' && documentsGroupData && groups.some(group=>group.title==='Acquisition details');
   const editorTitle = atOverview || !hasBoard ? PAPERWORK_LABELS[section]+' paperwork' : openTopic==='Depreciation terms' ? groups[0]?.title || openTopic : openTopic;
+  const taskTitle = openTopic ? taskQuestions[openTopic] || editorTitle : groups.length===1 ? groups[0].title : editorTitle;
+  const facilitySize = board?.facility?.members ?? 0;
+  let taskHint: string | undefined;
+  if (board && groupFinance && facilitySize>1 && ['Agreement details','Agreement terms','Shared facility'].includes(openTopic || '')) {
+    taskHint = facilitySize===2 ? 'Applies to both selected assets.' : `Applies to all ${facilitySize} selected assets.`;
+  } else if (insuranceBoard && record.answers.groupAssetIds?.includes(',') && ['Policy details','Policy schedule','Group cover'].includes(openTopic || '')) {
+    taskHint = `Applies to ${record.answers.groupAssetIds.split(',').length} selected assets. Each asset keeps its own insured value and excess.`;
+  } else if (accountingBoard && openTopic) {
+    taskHint = accountingSectionHelp(openTopic as AccountingSection);
+  }
   const loading = Boolean(ownerPaperwork && !record.loaded);
   const onlySecurityEdits = section === 'finance' && record.dirty && record.dirtyKeys.every(isSecurityField);
   const waitingForAsset = Boolean(ownerContext?.assetSavePending && record.dirty && !onlySecurityEdits);
@@ -1008,9 +1035,9 @@ function PaperworkEditor(props: EditorProps) {
           }
           void navigate(returnToOverview,{treatment:value,customTreatment:custom});
         }}/>}
-      {(insuranceBoard || licenceBoard) && statusSelection !== undefined && <AssetChoiceDialog title={licenceBoard ? 'Licence status' : 'Insurance status'}
+      {(insuranceBoard || licenceBoard) && statusSelection !== undefined && <AssetChoiceDialog groupLabel={licenceBoard ? 'Licence status' : 'Insurance status'} title={licenceBoard ? 'What is the current licence status?' : 'Is this asset insured?'}
         subtitle={licenceBoard ? (clearsLicenceDetails ? 'Saving this status clears details specific to the previous status. Your registration number, notes and documents stay with the asset.' : 'Choose the current status from the asset’s licensing records.') : insuranceStatus === 'Insured' && statusSelection !== 'yes' ?
-          'Saving this status clears the current policy and cover details. Your notes and documents stay with the asset.' : 'What is the current cover status of this asset?'}
+          'Saving this status clears the current policy and cover details. Your notes and documents stay with the asset.' : ''}
         singleLine wrapDescriptions options={licenceBoard ? QUICK_LICENSE_STATUS_OPTIONS : QUICK_INSURANCE_STATUS_OPTIONS} value={statusSelection} busy={sectionBlocked}
         onSelect={setStatusSelection} onBack={cancelStatusChoice} onClose={cancelStatusChoice}
         error={record.error} confirmAction={<button type="button" className={styles.primaryButton} disabled={sectionBlocked || !statusSelection} onClick={()=>{
@@ -1036,7 +1063,7 @@ function PaperworkEditor(props: EditorProps) {
             onBack={()=>setChoosingReason(false)} onClose={()=>setStatusSelection(undefined)}
             confirmAction={<button type="button" className={styles.primaryButton} disabled={sectionBlocked || !useReason}
               onClick={()=>useReason && void saveFinanceChoice('not_applicable',useReason)}>Save status</button>}/>
-        : <AssetChoiceDialog key="finance-status" title="Finance status" subtitle="Which best describes this asset?"
+        : <AssetChoiceDialog key="finance-status" groupLabel="Finance status" title="How was this asset financed?"
             singleLine wrapDescriptions options={[...currentFinanceOptions]} value={statusSelection}
             busy={sectionBlocked} error={record.error || form?.assetStatusError} onSelect={setStatusSelection}
             onBack={()=>setStatusSelection(undefined)} onClose={()=>setStatusSelection(undefined)}
@@ -1071,12 +1098,8 @@ function PaperworkEditor(props: EditorProps) {
           }
         }} />}
       <div ref={editor} className={ui.editor}>
-        {(!headerHost || (hasBoard && !atOverview)) && <h4 ref={heading} tabIndex={-1} className={ui.heading}>{editorTitle}</h4>}
-        {accountingBoard && openTopic && <p className={ui.sectionHelp}>{accountingSectionHelp(openTopic as AccountingSection)}</p>}
-        {insuranceBoard && record.answers.groupAssetIds?.includes(',') && ['Policy details','Policy schedule','Group cover'].includes(openTopic || '') &&
-          <p className={ui.sectionHelp}>Policy details, schedule details and the group limit apply to all {record.answers.groupAssetIds.split(',').length} selected assets. Each asset keeps its own insured value and excess.</p>}
-        {board && (board.facility?.members ?? 0)>1 && ['Agreement details','Agreement terms','Shared facility'].includes(openTopic || '') &&
-          <p className={ui.sectionHelp}>These agreement details apply to all {board.facility?.members} selected assets.</p>}
+        {atOverview ? !headerHost && <h4 className={ui.heading}>{editorTitle}</h4> :
+          !(editingRepayments && record.repayments) && <PaperworkTaskHeader title={taskTitle || PAPERWORK_LABELS[section]+' paperwork'} hint={taskHint}/>}
         {showPurchaseUpload && !loading && <button type="button" className={ui.textAction} disabled={busy}
           onClick={()=>{
             if (accountingBoard && ownerContext) leaveOwnerEditor(()=>openBoardTopic('Documents'));
@@ -1122,7 +1145,7 @@ function PaperworkEditor(props: EditorProps) {
           : groups.map(group=><fieldset key={group.title} className={section === 'finance' ? `${ui.fields} ${ui.financeFields}` : ui.fields}
               ref={group===documentsGroupData ? documentsGroup : undefined} tabIndex={group===documentsGroupData ? -1 : undefined}
               disabled={isSavingAssetStatus || savingSection} aria-label={group.title}>
-              {group.title!==editorTitle && <legend className={ui.groupHeading}>{group.title}</legend>}
+              {group.title!==editorTitle && group.title!==taskTitle && <legend className={ui.groupHeading}>{group.title}</legend>}
               {accounting && !accountingBoard && group.accountingTopic && <p className={ui.sectionHelp+' '+ui.wide}>{accountingSectionHelp(group.accountingTopic)}</p>}
               {group.fields}
             </fieldset>)}
