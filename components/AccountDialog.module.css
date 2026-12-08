@@ -139,6 +139,7 @@
 }
 .confirmation .footer.footer.footer.footer {
   display: flex;
+  container: discard-actions / inline-size;
   flex-wrap: wrap;
   justify-content: space-between;
   margin-inline: var(--account-dialog-padding) !important;
@@ -150,7 +151,7 @@
   min-width: 0;
   padding-inline: 1.65rem;
 }
-@media (max-width: 32rem) {
+@container discard-actions (max-width: 25rem) {
   .confirmation .footer > button { flex: 1 1 100%; }
 }
 .confirmation .discard {
