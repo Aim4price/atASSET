@@ -56,7 +56,7 @@ export async function readFinanceFacility(owner: string, assetId: string, db: Qu
       AND a.agreement_status='active'`, [owner,assetId]);
   if (rows.length > 1) throw new FinanceFacilityError('This asset has several active agreements. Review its finance agreements first.');
   const row = rows[0];
-  if (!row) return {...await readLegacyGroup(db, owner, assetId), details:undefined, terms:{original:'',rate:'',balloon:''}};
+  if (!row) return {...await readLegacyGroup(db, owner, assetId), details:undefined, terms:{original:'',rate:'',balloon:'',basis:undefined}};
   const members: string[] = (row?.members ?? []).filter((entry: {id: string; specs: Record<string, unknown> | null}) => {
     const specs = entry.specs ?? {};
     const type = specs.financeType ?? specs.finance_type;
