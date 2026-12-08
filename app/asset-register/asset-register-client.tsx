@@ -67,7 +67,8 @@ import { documentFileAccept } from '../../components/documents/DocumentFilePicke
 import PaperworkDocumentPicker from '../../components/documents/PaperworkDocumentPicker';
 import {CompletionPercent, PaperworkMenuSummary} from '../../components/PaperworkHub';
 import {completionPercentage} from '../../lib/paperwork-progress';
-import AssetPaperworkFields, {type AssetStatusDraft} from '../../components/AssetPaperworkFields';
+import {PaperworkHeaderContext} from '../../components/asset-register/paperworkCardLayout';
+import AssetPaperworkFields, {PAPERWORK_LABELS, type AssetStatusDraft} from '../../components/AssetPaperworkFields';
 import AssetActionIcon, { DownloadIcon } from '../../components/asset-register/AssetActionIcon';
 import LeadActionDialog from '../../components/leads/LeadActionDialog';
 const SharedAssetWorkDialog = dynamic(() => import('../../components/leads/SharedAssetWorkDialog'));
@@ -5844,6 +5845,7 @@ export default function AssetRegisterClient({
   const [assetStatusEditView, setAssetStatusEditView] = useState<AssetStatusEditView>('hub');
   const [reportRequest,setReportRequest] = useState<{mode:'summary'|'download';audience?:Audience} | null>(null);
   const paperworkExitRef = useRef<(() => void) | null>(null);
+  const [paperworkHeader,setPaperworkHeader] = useState<HTMLDivElement | null>(null);
   const [paperworkFooter, setPaperworkFooter] = useState<HTMLDivElement | null>(null);
   const [assetStatusAdvancedOpen, setAssetStatusAdvancedOpen] = useState(false);
   const [assetStatusError, setAssetStatusError] = useState('');
@@ -17746,7 +17748,11 @@ export default function AssetRegisterClient({
                       {assetDraft.title.trim() ||
                         (editingAsset ? editingAsset.title : `Add ${selectedManualAssetType.label.toLowerCase()}`)}
                     </h3>
-                    {isPagedAssetForm ? (assetFormSummary && <p>{assetFormSummary}</p>) : isMediaStep && editingAsset ? <p>Documents &amp; photos</p> : !editingAsset ? <p>Adding to <strong>{addAssetTargetRegisterName}</strong></p> : assetUpdateMenuEnabled ? <p>{ASSET_FORM_SECTION_TABS.find((section) => section.step === manualAssetStep)?.label}</p> : null}
+                    {isAssetStatusFocusedView ? (
+                      <div ref={setPaperworkHeader} className={financeLayout.overviewHeader} data-paperwork-header>
+                        <h4 tabIndex={-1} className={financeLayout.heading}>{PAPERWORK_LABELS[assetStatusEditView]} paperwork</h4>
+                      </div>
+                    ) : isPagedAssetForm ? (assetFormSummary && <p>{assetFormSummary}</p>) : isMediaStep && editingAsset ? <p>Documents &amp; photos</p> : !editingAsset ? <p>Adding to <strong>{addAssetTargetRegisterName}</strong></p> : assetUpdateMenuEnabled ? <p>{ASSET_FORM_SECTION_TABS.find((section) => section.step === manualAssetStep)?.label}</p> : null}
                   </div>
                 </div>
               )}
@@ -18369,6 +18375,7 @@ export default function AssetRegisterClient({
                 ) : null}
 
                 {manualAssetStep === 3 ? (
+                  <PaperworkHeaderContext.Provider value={paperworkHeader}>
                   <AssetPaperworkFields
                     ownerPaperwork={editingAsset && !desktopAccess ? {
                       assetId: editingAsset.id,
@@ -18515,6 +18522,7 @@ export default function AssetRegisterClient({
                       ...facility.terms, change:(key,value)=>setFacility({...facility,terms:{...facility.terms,[key]:value}}),
                     } : undefined}
                   />
+                  </PaperworkHeaderContext.Provider>
                 ) : null}
 
                 {isMediaStep ? (

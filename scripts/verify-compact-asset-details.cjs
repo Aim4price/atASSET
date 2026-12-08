@@ -105,7 +105,9 @@ async function openSectionTile(page, topic, section='finance') {
   const tile = '[data-'+section+'-section="'+topic+'"]';
   await page.waitForSelector(board);
   await page.waitForSelector(tile+':enabled');
-  await page.click(tile);
+  const nextLink = '[data-paperwork-header] button';
+  if (await page.$(tile+'[data-next]') && await page.$(nextLink)) await page.click(nextLink);
+  else await page.click(tile);
 }
 
 async function returnToOverview(page, section='finance') {
@@ -811,7 +813,19 @@ async function click(page, text) {
       const card='[data-asset-paperwork] [data-manage-action="'+section+'"]';
       await page.waitForSelector(card,{visible:true});
       await page.$eval(card,button=>button.click());
-      await page.waitForSelector('[data-'+(section==='license'?'licence':section)+'-overview]',{visible:true});
+      const kind = section==='license' ? 'licence' : section;
+      const board = '[data-'+kind+'-overview]';
+      await page.waitForSelector(board,{visible:true});
+      await page.waitForSelector('[data-paperwork-header] [aria-live="polite"]',{visible:true});
+      const header = await page.$eval('[data-paperwork-header]',el=>({
+        title:el.querySelector('h4').textContent, identity:el.parentElement.textContent,
+        next:el.querySelector('button')?.textContent,
+      }));
+      assert.equal(header.title,kind[0].toUpperCase()+kind.slice(1)+' paperwork');
+      assert.doesNotMatch(header.identity,/Usage:|Condition:|Year model:/i);
+      assert.equal(await page.$(board+' [aria-live]'),null);
+      assert.equal(header.next,await page.$eval(board,el=>el.querySelector('button[data-next] small')?.textContent));
+
     }
     const initialPolicy = insuranceAnswers;
     insuranceAnswers = {...initialPolicy,listing:'Individually',scheduledAmount:'700000',vatBasis:'Including VAT'};

@@ -13,6 +13,9 @@
   font-weight: 800;
   line-height: 1.35;
 }
+.overviewHeader { display: grid; gap: .25rem; min-width: 0; }
+.overviewHeader .guidance { white-space: normal; overflow-wrap: anywhere; }
+.overviewHeader .guidance button { text-align: start; }
 .heading:focus { outline: none; }
 
 .fields {

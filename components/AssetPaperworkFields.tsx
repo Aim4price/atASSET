@@ -2,7 +2,7 @@
 import { financeUseReasons, type FinanceUseReason, assetFinanceStatus, normalizeFinanceStatusChoice, ownFinancePledge, financeLabels, financeQuestionApplies } from '../lib/asset-finance-status';
 import { licenceExpiryNotice } from '../lib/licence-summary';
 import { licenceLabels, licenceCanRenew, licenceShowsRegistration, parseLicenceStatus } from '../lib/licence-share-readiness';
-import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import GroupedCurrencyInput from './GroupedCurrencyInput';
 import {type BalloonBasis, percentageBalloon, agreementEndFromTerm, monthlyInstalmentProposal, balloonSummary, financeMoney, formatFinanceDate, rand} from '../lib/finance-repayments';
 import {financeDateHints} from './finance-paperwork-copy';
@@ -29,7 +29,7 @@ import InsuranceGroupedAssets from './InsuranceGroupedAssets';
 import {insuranceTile,type InsuranceOverviewContext,type InsuranceSection} from './insurance-paperwork-overview';
 import FinancePaperworkOverview, {type FinanceOverviewContext, type FinanceSection} from './FinancePaperworkOverview';
 import AssetChoiceCards, {AssetChoiceDialog} from './asset-register/AssetChoiceCards';
-import {PaperworkCardContext} from './asset-register/paperworkCardLayout';
+import {PaperworkCardContext, PaperworkHeaderContext} from './asset-register/paperworkCardLayout';
 import styles from '../app/asset-register/page.module.css';
 export type AssetStatusChoice = 'yes'|'no'|'unknown'|'not_applicable'|'expired'|'deregistered' | 'deregistration_pending';
 export type FinanceStatusChoice = AssetStatusChoice|'paid'|'outright';
@@ -105,7 +105,7 @@ const FINANCE_TYPE_OPTIONS: Array<{ value: string; label: string; description: s
 ];
 
 type Section = Exclude<PaperworkSection, 'accounting'>;
-const PAPERWORK_LABELS: Record<PaperworkSection, string> = { accounting: 'Accounting', finance: 'Finance', insurance: 'Insurance', license: 'Licence' };
+export const PAPERWORK_LABELS: Record<PaperworkSection, string> = { accounting: 'Accounting', finance: 'Finance', insurance: 'Insurance', license: 'Licence' };
 
 type Props = {
   assetStatusDraft: AssetStatusDraft;
@@ -267,10 +267,12 @@ function PaperworkEditor(props: EditorProps) {
   const hasRelease = Boolean(record.answers.released);
   const [confirmEvent,setConfirmEvent] = useState<{proceed:()=>Promise<void>}>();
   const [eventChoice,setEventChoice] = useState('');
+  const headerHost = useContext(PaperworkHeaderContext);
+  const editor = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    if (openTopic || !lastTopic.current) heading.current?.focus();
-  }, [openTopic]);
+    if (openTopic || !lastTopic.current) (heading.current ?? headerHost?.querySelector('h4'))?.focus();
+  }, [openTopic,headerHost]);
 
   function field(key: TextFieldKey, label: string, { kind, placeholder = 'Optional' }: FieldOptions = {}) {
     if (!form && !partner) return null;
@@ -878,7 +880,7 @@ function PaperworkEditor(props: EditorProps) {
     const securityOnly = overrides ? securityChoice : onlySecurityEdits;
     if (navigating.current || isSavingAssetStatus || (saveTopic==='Agreement terms' && incompleteBalloon)) return false;
     if (!securityOnly && ownerContext?.assetSavePending && (record.dirty || overrides)) return false;
-    if (!securityChoice && heading.current?.parentElement?.querySelector<HTMLInputElement>('input:invalid')?.reportValidity() === false) return false;
+    if (!securityChoice && editor.current?.querySelector<HTMLInputElement>('input:invalid')?.reportValidity() === false) return false;
     if (partner && !confirmed && record.dirtyKeys.includes('settled') && record.answers.settled && record.saved.financeStatus==='Financed') {
       setConfirmEvent({proceed:async()=>{setConfirmEvent(undefined);await navigate(destination,overrides,true,saveTopic);}});
       return false;
@@ -1068,8 +1070,8 @@ function PaperworkEditor(props: EditorProps) {
             form?.setAssetFinanceStatus('paid');
           }
         }} />}
-      <div className={ui.editor}>
-        <h4 ref={heading} tabIndex={-1} className={ui.heading}>{editorTitle}</h4>
+      <div ref={editor} className={ui.editor}>
+        {(!headerHost || (hasBoard && !atOverview)) && <h4 ref={heading} tabIndex={-1} className={ui.heading}>{editorTitle}</h4>}
         {accountingBoard && openTopic && <p className={ui.sectionHelp}>{accountingSectionHelp(openTopic as AccountingSection)}</p>}
         {insuranceBoard && record.answers.groupAssetIds?.includes(',') && ['Policy details','Policy schedule','Group cover'].includes(openTopic || '') &&
           <p className={ui.sectionHelp}>Policy details, schedule details and the group limit apply to all {record.answers.groupAssetIds.split(',').length} selected assets. Each asset keeps its own insured value and excess.</p>}
