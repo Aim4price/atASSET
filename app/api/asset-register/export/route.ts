@@ -3315,7 +3315,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ ok: false, error: 'Asset Register export is only available to Owner and Business inventory accounts.' }, { status: 403 });
     }
 
-    const exportItems = params.get('disposed') === '1' && !sharedScope && resolved?.ok && !resolved.context.team && !ownerAppAccess
+    const exportItems = params.get('disposed') === '1' && !sharedScope && resolved?.ok && !resolved.context.team && ownerAppAccess?.sessionKind !== 'owner-app-user'
       ? listDisposedRegister : listAssetRegisterItems;
     const countReport = async () => {
       if (request.method === 'HEAD') return;

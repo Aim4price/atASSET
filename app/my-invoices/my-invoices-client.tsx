@@ -1200,7 +1200,7 @@ export default function MyInvoicesClient({
     return () => {
       cancelled = true;
     };
-  }, [canManageBudgets]);
+  }, [canManageBudgets, budgetLaunchAssetId, budgetLaunchReturnTo]);
 
   useEffect(() => {
     if (!budgetsPage || !canManageBudgets || budgetsLoading || budgetLoadError
@@ -1982,7 +1982,10 @@ export default function MyInvoicesClient({
   }
 
   async function fetchCostBudgetData(): Promise<{ budgets: CostBudgetProgress[]; assets: AssetOption[]; registers: Array<{value:string;label:string}> }> {
-    const response = await desktop.request('/api/my-invoices/budgets', {
+    const url = budgetLaunchAssetId && budgetLaunchReturnTo.startsWith('/disposed-assets')
+      ? '/api/my-invoices/budgets?disposedAssetId=' + encodeURIComponent(budgetLaunchAssetId)
+      : '/api/my-invoices/budgets';
+    const response = await desktop.request(url, {
       credentials: 'include',
       cache: 'no-store',
     });
