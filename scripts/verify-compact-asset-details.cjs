@@ -503,7 +503,7 @@ async function click(page, text) {
           const patch = body.answers;
           Object.assign(financeAnswers,patch);
           if (patch.released) financeAnswers.pledged = 'No';
-          return request.respond({contentType:'application/json',body:JSON.stringify({answers:financeAnswers,version:'updated'})});
+          return request.respond({contentType:'application/json',body:JSON.stringify({answers:financeAnswers,repayments,version:'updated'})});
         }
         if (request.method() === 'GET' && url.pathname === '/api/asset-register/1/paperwork') {
           if (url.searchParams.has('bookDate')) return request.respond({contentType:'application/json',
