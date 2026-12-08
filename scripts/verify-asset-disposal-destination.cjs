@@ -78,9 +78,9 @@ const lifecycleToday=()=>'2026-10-26';
 ${freshDraft}
 function Fixture({reason,editing}){
  const savedDisposal=editing ? {reason,day:'2026-10-26',influence:'yes'} : undefined;
- const invoiceId='',disposalEditError='',disposalDocuments=[];
- const [showIntro,setShowIntro]=React.useState(!reason);
- const [disposalWizardStep,setDisposalWizardStep]=React.useState(reason ? 4 : 1);
+ const disposalEditError='';
+ const [showIntro,setShowIntro]=React.useState(!reason || editing);
+ const [disposalWizardStep,setDisposalWizardStep]=React.useState(reason && !editing ? 4 : 1);
  const [disposalInformationView,setDisposalInformationView]=React.useState('summary');
  const [disposalDraft,setDisposalDraft]=React.useState(()=>reason ? {...createDisposalDraft(),reason,disposalAmountExVat:'5000',aim4priceOutcomeInfluence:'yes'} : createDisposalDraft());
  window.disposalDraft=disposalDraft;
@@ -88,7 +88,7 @@ function Fixture({reason,editing}){
  const setNotice=()=>{},setDisposalCandidateAsset=()=>{};
  function handleConfirmDisposal(event){event.preventDefault();window.saved={...disposalDraft};}
  ${next}
- const deleteCandidateAsset=disposalCandidateAsset,handleConfirmDeleteAsset=()=>setShowIntro(false),closeDeleteConfirmDialog=()=>{},buildAssetMeta=()=>'2022 · Good',money=()=>'R 50 000';
+ const deleteCandidateAsset={...disposalCandidateAsset,summary:'2022 · Good · R 50 000',saved:savedDisposal},handleConfirmDeleteAsset=()=>setShowIntro(false),closeDeleteConfirmDialog=()=>{};
  if(showIntro)return <main className={styles.page}>${intro}</main>;
  return <div className={disposalStyles.backdrop}>${jsx}</div>;
 }
@@ -222,10 +222,15 @@ const fixture=ts.transpileModule(source,{compilerOptions:{jsx:ts.JsxEmit.React,m
  await click(save+' & create code');assert.equal(await page.evaluate(()=>window.saved.transferAction),'claim_code');
  }
  await page.evaluate(()=>window.renderFixture('sold',true));
- await page.waitForSelector('#asset-disposal-information-title');
+ await click('Choose outcome');
+ await page.waitForSelector('#asset-disposal-outcome-title');
  assert.equal(await page.$eval('#disposal-title',el=>el.textContent),'Disposal details');
- await click('Back');await click('Back');await click('Back');
- await click('Scrapped');await click('Next');await click('Next');await click('No');await click('Next');
+ await click('Scrapped');await click('Next');
+ assert.equal(await page.$('select'),null);
+ assert(!await page.evaluate(()=>document.body.textContent.includes('Upload a document')));
+ await click('Next');await click('No');await click('Next');
+ assert(!await page.evaluate(()=>document.body.textContent.includes('Supporting invoice')));
+ assert(await page.evaluate(()=>document.body.textContent.includes('Archive and retain history')));
  await click('Save changes');
  assert.equal(await page.evaluate(()=>window.saved.reason),'scrapped');
  assert.equal(await page.evaluate(()=>window.saved.aim4priceOutcomeInfluence),'no');
