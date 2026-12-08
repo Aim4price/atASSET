@@ -1196,10 +1196,10 @@ async function click(page, text) {
     const endDate=await financeInput('Agreement end date');
     await term.type('1');
     await startDate.type('31/01/2024');
-    assert.equal(await endDate.evaluate(input=>input.value),'29/02/2024');
+    await page.waitForFunction(input=>input.value==='29/02/2024',{},endDate);
     await term.click({clickCount:3});
     await term.type('2');
-    assert.equal(await endDate.evaluate(input=>input.value),'31/03/2024');
+    await page.waitForFunction(input=>input.value==='31/03/2024',{},endDate);
     await (await financeInput('Original loan amount')).type('80000');
     await click(page,'Has a balloon');
     await page.waitForFunction(()=>{
