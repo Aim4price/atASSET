@@ -26,7 +26,7 @@ async function repaymentState(db:Db,owner:string,assetId:string,answers:Answers)
     (await db.query("SELECT specs_json->'financeBalloonBasis' AS basis FROM asset_register_items WHERE user_id=$1 AND id=$2",[owner,assetId])).rows[0]?.basis : null;
   const plan:RepaymentPlan={
     revolving:extra.revolving ?? /overdraft|revolving/i.test(agreement?.agreement_type || ''),frequency,
-    instalment:(shared ? agreement?.instalment_amount : frequency==='Monthly' ? answers.financeMonthlyPaymentExVat : answers.scheduledInstalment) || '',
+    instalment:(shared ? agreement?.instalment_amount : frequency==='Monthly' || !frequency && answers.financeMonthlyPaymentExVat ? answers.financeMonthlyPaymentExVat : answers.scheduledInstalment) || '',
     original:(shared ? agreement?.original_amount : answers.financeOriginalAmountExVat) || '',
     start:answers.agreementStart || '',end:answers.agreementEnd || '',term:(shared ? extra.term : answers.financeTermMonths) || '',
     rate:(shared ? agreement?.interest_rate : answers.financeInterestRatePercent) || '',

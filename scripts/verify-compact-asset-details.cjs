@@ -1277,7 +1277,7 @@ async function click(page, text) {
         await checkPaperworkScroll(page,financeDialog);
         if (topic==='Agreement details') assert.doesNotMatch(await agreementForm(),/Outstanding balance|Balance as at|Settlement quote/i);
         for (const trigger of await page.$$(financeSlide+' button[aria-haspopup="dialog"]')) {
-          if (!await trigger.evaluate(el=>el.getBoundingClientRect().height)) continue;
+          if (!await trigger.evaluate(el=>el.getBoundingClientRect().height && !el.closest('details:not([open])'))) continue;
           const label = await trigger.evaluate(el=>el.getAttribute('aria-label')?.split(' —')[0]);
           if (!label || label==='Open calendar' || visitedFinance.has(label) || width!==1920) continue;
           await trigger.click();
