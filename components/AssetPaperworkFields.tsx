@@ -3,7 +3,8 @@ import { assetFinanceStatus, normalizeFinanceStatusChoice, ownFinancePledge, fin
 import { licenceExpiryNotice } from '../lib/licence-summary';
 import { licenceLabels, licenceCanRenew, licenceShowsRegistration, parseLicenceStatus } from '../lib/licence-share-readiness';
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import {agreementEndFromTerm, monthlyInstalmentProposal, balloonSummary, financeMoney, formatFinanceDate, rand} from '../lib/finance-repayments';
+import GroupedCurrencyInput from './GroupedCurrencyInput';
+import {type BalloonBasis, percentageBalloon, agreementEndFromTerm, monthlyInstalmentProposal, balloonSummary, financeMoney, formatFinanceDate, rand} from '../lib/finance-repayments';
 import {financeDateHints} from './finance-paperwork-copy';
 import {depreciationStatus, depreciationStatusChoices} from '../lib/accounting-paperwork';
 import {financeAnswerText} from '../lib/secured-facilities';
@@ -44,6 +45,8 @@ export type AssetStatusDraft = {
   financeMonthlyPaymentExVat: string;
   financeInterestRatePercent: string;
   financeTermMonths: string;
+  financeBalloonPercent?: string;
+  financeBalloonPrice?: string;
   financeBalloonPaymentExVat: string;
   financeSettlementDate: string;
   financeReferenceNumber: string;
@@ -130,7 +133,8 @@ type Props = {
   insuranceAssets?:RegisterAsset[];
   insuranceOverview?: InsuranceOverviewContext;
   bulkFinanceControl?: ReactNode;
-  facilityTerms?: {original:string; rate:string; balloon:string; change:(key:'original'|'rate'|'balloon',value:string)=>void};
+  changeOwnerBalloon?: (amount:string,basis:BalloonBasis|null)=>void;
+  facilityTerms?: {basis?:BalloonBasis|null; original:string; rate:string; balloon:string; change:(key:'original'|'rate'|'balloon',value:string)=>void};
   facilityReady?: boolean;
   saveSharedDraft?: () => Promise<void>;
   sharedDraftDirty?: boolean;
@@ -322,9 +326,17 @@ function PaperworkEditor(props: EditorProps) {
   const balloon=(groupFinance ? facilityTerms?.balloon : draft?.financeBalloonPaymentExVat) ?? '';
   const hasBalloon=enteringBalloon || Number(balloon)>0;
   const incompleteBalloon=openTopic==='Agreement terms' && hasBalloon && (!financeMoney(balloon) || Number(balloon)<=0);
-  function changeBalloon(value:string) {
-    if (groupFinance) facilityTerms?.change('balloon',value);
-    else form?.updateAssetStatusDraftField('financeBalloonPaymentExVat',value);
+  const [entryMode,setEntryMode]=useState<'percent'|'rand'>();
+  const basis=groupFinance ? facilityTerms?.basis : draft && {percent:draft.financeBalloonPercent,purchasePrice:draft.financeBalloonPrice};
+  const percentMode=(entryMode ?? (basis?.percent || !Number(balloon) ? 'percent' : 'rand'))==='percent';
+  const percent=basis?.percent ?? '';
+  const acquisitionPrice=groupFinance ? '' : draft?.financeBoughtForExVat || '';
+  const purchasePrice=entryMode==='percent' ? basis?.purchasePrice ?? '' : basis?.purchasePrice || acquisitionPrice;
+  const balloonHint=percentMode ? 'Enter the purchase price and a balloon percentage up to 100%.' : 'Enter the final balloon amount.';
+  function changePercentage(price:string,rate:string) {
+    setEntryMode('percent');
+    const next={purchasePrice:price,percent:rate};
+    form?.changeOwnerBalloon?.(percentageBalloon(next),next);
   }
   const granted = partner ? actionFields('finance',partner.action).filter(key=>record.allowedFields?.includes(key)) : [];
   const financeApplies = (key:string) => (!partner || granted.includes(key)) && financeQuestionApplies(key,
@@ -466,17 +478,43 @@ function PaperworkEditor(props: EditorProps) {
               const selected=yes ? hasBalloon : !hasBalloon && balloon!=='';
               return <button type="button" key={label} aria-pressed={selected} onClick={()=>{
                 setEnteringBalloon(yes);
-                if (!yes) changeBalloon('0');
+                if (!yes) {setEntryMode(undefined);form?.changeOwnerBalloon?.('0',null);}
               }}>{selected && '✓ '}{label}</button>;
             })}
           </div>
         </div>;
-        case 'balloonAmount': return hasBalloon && <AssetNetAmountField className={ui.field+' '+ui.balloonAmount}
-          label="Final balloon amount" explainBasis value={Number(balloon)>0 ? balloon : ''} onChange={changeBalloon}/>;
+        case 'balloonAmount': return hasBalloon && <div className={ui.fieldBox+' '+ui.balloonAmount}>
+          <div className={ui.balloonChoice} role="group" aria-label="Enter balloon as">
+            <button type="button" aria-pressed={percentMode} onClick={()=>{
+              if (percentMode) return;
+              setEnteringBalloon(true);setEntryMode('percent');
+              const rate=Number(purchasePrice)>0 && Number(balloon)>0 ? String(Number((Number(balloon)*100/Number(purchasePrice)).toFixed(2))) : '';
+              changePercentage(purchasePrice,rate);
+            }}>% of purchase price</button>
+            <button type="button" aria-pressed={!percentMode} onClick={()=>{
+              if (!percentMode) return;
+              setEnteringBalloon(true);setEntryMode('rand');form?.changeOwnerBalloon?.(balloon,null);
+            }}>Rand amount</button>
+          </div>
+          {percentMode ? <>
+            <div className={ui.balloonValues}>
+              <label className={ui.field}><span>Balloon percentage (%)</span>
+                <input type="number" min="0.01" max="100" step="0.01" value={percent}
+                  onChange={event=>{setEnteringBalloon(true);changePercentage(purchasePrice,event.target.value);}}/>
+              </label>
+              <div className={ui.field}><span>Final balloon</span><output>{Number(balloon)>0 ? rand(balloon) : '—'}</output></div>
+            </div>
+            <label className={ui.purchaseBasis}><span>{groupFinance ? 'Agreement purchase price' : 'Purchase price'} (excl. VAT)</span>
+              <span className={ui.purchaseInput}><b aria-hidden="true">R</b><GroupedCurrencyInput aria-label="Purchase price excl. VAT" placeholder="Enter purchase price" value={purchasePrice}
+                onValueChange={price=>{setEnteringBalloon(true);changePercentage(price,percent);}}/></span>
+            </label>
+          </> : <AssetNetAmountField className={ui.field} label="Final balloon amount" explainBasis
+            value={Number(balloon)>0 ? balloon : ''} onChange={amount=>{setEnteringBalloon(true);form?.changeOwnerBalloon?.(amount,null);}}/>}
+        </div>;
         case 'monthlyEstimate': {
           const saved=record.repayments?.plan;
           if (!saved || saved.revolving) return null;
-          const plan={...saved,balloon,balloonDate:Number(balloon)>0 ? saved.balloonDate : '',
+          const plan={...saved,balloon,balloonBasis:undefined,balloonDate:Number(balloon)>0 ? saved.balloonDate : '',
             original:(groupFinance ? facilityTerms?.original : draft?.financeOriginalAmountExVat) || '',
             rate:(groupFinance ? facilityTerms?.rate : draft?.financeInterestRatePercent) || '',
             start:record.answers.agreementStart || '',end:record.answers.agreementEnd || '',
@@ -486,10 +524,10 @@ function PaperworkEditor(props: EditorProps) {
           return <aside className={ui.termsEstimate}>
             <strong>Estimated monthly instalment</strong>
             <output aria-live="polite">{proposal ? rand(proposal.instalment) : '—'}</output>
-            {proposal ? <span>excl. VAT</span> : <small>{incompleteBalloon ? 'Enter the final balloon amount.' :
+            {proposal ? <span>excl. VAT</span> : <small>{incompleteBalloon ? balloonHint :
               'Check the loan amount, annual rate and agreement dates.'}</small>}
             {proposal && <p><CalendarIcon/>First monthly payment<b>{formatFinanceDate(proposal.due)}</b></p>}
-            <p><CalendarIcon/>Final balloon<b>{incompleteBalloon ? 'Enter amount' : balloonSummary(plan)}</b></p>
+            <p><CalendarIcon/>Final balloon<b>{incompleteBalloon ? '—' : balloonSummary(plan)}</b></p>
           </aside>;
         }
         case 'agreementEnd': if (!ownerPaperwork) return date('financeSettlementDate','Agreement end'); break;
@@ -794,6 +832,7 @@ function PaperworkEditor(props: EditorProps) {
   }
   function openBoardTopic(topic: BoardTopic) {
     setEnteringBalloon(false);
+    setEntryMode(undefined);
     lastTopic.current = topic;
     if (topic==='Repayments' && ownerContext) record.retry();
     if (topic === 'Accounting treatment') setChooseTreatment(true);

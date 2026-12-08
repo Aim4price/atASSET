@@ -138,7 +138,11 @@ export default forwardRef<RepaymentEditor,Props>(function FinanceRepayments({dat
                 'You can enter the amount from your agreement.'}</p>}
               {!suggested && !plan.instalment && plan.frequency && <p className={ui.fieldHelp+' '+ui.wide}>To calculate the instalment, enter the original amount, annual rate, agreement dates and first payment date. <button type="button" className={ui.textAction} onClick={openTerms}>Open agreement terms</button></p>}
             </>}
-            {amount('Additional final balloon',plan.balloon,value=>edit('balloon',value))}
+            {amount('Additional final balloon',plan.balloon,value=>{
+              setPlan(current=>({...current,balloon:value,balloonBasis:Number(value)===Number(current.balloon) ? current.balloonBasis : undefined}));
+              setError('');
+            })}
+            {plan.balloonBasis && <p className={ui.fieldHelp}>{balloonSummary(plan)}</p>}
             {Number(plan.balloon)>0 && date('Balloon due date',plan.balloonDate,value=>edit('balloonDate',value))}
           </>}
         </>}

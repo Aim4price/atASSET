@@ -1152,7 +1152,13 @@ async function click(page, text) {
     await openSectionTile(page,'Agreement terms');
     assert.doesNotMatch(await agreementForm(),/What does this agreement cover|Financier|Agreement reference/i);
     await (await financeInput('Original loan amount')).type('80000');
+    await click(page,'Has a balloon');
+    await page.type('input[aria-label="Purchase price excl. VAT"]','100000');
+    await page.type('[data-finance-slide] input[max="100"][step="0.01"]','5');
+    assert.match(await agreementForm(),/R 5 000/);
     await Promise.all([response(),page.click('[data-paperwork-save]')]);
+    assert.deepEqual(financeWrites.at(-1).financeBalloonBasis,{purchasePrice:'100000',percent:'5'});
+    assert.equal(financeWrites.at(-1).financeBalloonPaymentExVat,5000);
     assert.ok(!Object.hasOwn(financeWrites.at(-1),'financeCurrentOutstandingExVat'));
     assert.equal(assets[0].specsJson.financeCurrentOutstandingExVat,12654.32);
     await page.waitForSelector('[data-finance-overview]');
@@ -1160,6 +1166,8 @@ async function click(page, text) {
     assert.doesNotMatch(await page.$eval('[data-finance-section="Agreement details"]',el=>el.textContent),/statement date/);
     await openSectionTile(page,'Agreement terms');
     assert.equal(await (await financeInput('Original loan amount')).evaluate(input=>input.value),'80 000');
+    await click(page,'Rand amount');
+    assert.equal(await (await financeInput('Final balloon amount')).evaluate(input=>input.value),'5 000');
     await returnToOverview(page);
     await openSectionTile(page,'Repayments');
     await click(page,'Enter statement balance');
