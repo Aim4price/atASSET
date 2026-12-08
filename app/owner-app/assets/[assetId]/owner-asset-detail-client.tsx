@@ -1,4 +1,5 @@
 'use client';
+import DisposalConfirmation from '../../../../components/asset-register/DisposalConfirmation';
 import { ATASSET_CONTACT_EMAIL } from '../../../../lib/email-brand';
 import { financeCardLabel, financeLabels, normalizeFinanceStatusChoice } from '../../../../lib/asset-finance-status';
 import { usePaperworkRecord, RegisterPaperworkField } from '../../../../components/RegisterPaperworkRecord';
@@ -134,7 +135,7 @@ function createDisposalDraft(): DisposalDraft {
     disposalAmountExVat: '',
     note: '',
     aim4priceOutcomeInfluence: '',
-    transferAction: '',
+    transferAction: 'archive',
   };
 }
 
@@ -142,10 +143,6 @@ const DISPOSAL_WIZARD_STEPS = ['Outcome', 'Details', 'atASSET impact', 'Informat
 
 function disposalImpactRequired(reason: DisposalDraft['reason']): boolean {
   return reason === 'sold' || reason === 'traded_in' || reason === 'scrapped';
-}
-
-function disposalTransferAvailable(reason: DisposalDraft['reason']): boolean {
-  return reason === 'sold' || reason === 'traded_in';
 }
 
 function disposalReasonLabel(reason: DisposalDraft['reason']): string {
@@ -856,15 +853,6 @@ export default function OwnerAssetDetailClient({ assetId, view = 'summary', sect
       setNotice({ tone: 'error', message: 'Tell us whether atASSET helped with this outcome.' });
       return;
     }
-    if (disposalTransferAvailable(disposalDraft.reason) && !disposalDraft.transferAction) {
-      setNotice({
-        tone: 'error',
-        message: disposalDraft.reason === 'traded_in'
-          ? 'Choose whether to archive the trade-in or send it to the dealer or supplier inventory.'
-          : 'Choose whether to archive the asset or send it to another atASSET account.',
-      });
-      return;
-    }
     setActionBusy('delete');
     setNotice(null);
     try {
@@ -872,7 +860,7 @@ export default function OwnerAssetDetailClient({ assetId, view = 'summary', sect
         method: 'DELETE',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(disposalDraft),
+        body: JSON.stringify(disposalDraft.reason === 'mistake_duplicate' ? { reason: disposalDraft.reason } : disposalDraft),
       });
       const payload = await response.json().catch(() => null) as {
         ok?: boolean;
@@ -1577,12 +1565,12 @@ export default function OwnerAssetDetailClient({ assetId, view = 'summary', sect
         )}
       </section> : null}
       {section === 'delete' ? <section className={`${styles.section} ${styles.deleteSection}`}>
-        {editorHeader('Sell or remove asset', 'Complete one clear step at a time. Genuine disposals remain in reports and history; only a record added by mistake leaves the active register without a disposal.')}
-        <ol className={styles.disposalProgress} aria-label={`Step ${disposalWizardStep} of 4`}>{DISPOSAL_WIZARD_STEPS.map((label, index) => <li key={label} className={index + 1 === disposalWizardStep ? styles.disposalProgressCurrent : index + 1 < disposalWizardStep ? styles.disposalProgressComplete : ''}><span>{index + 1}</span><small>{label}</small></li>)}</ol>
+        {editorHeader(disposalWizardStep < 4 ? 'Sell or remove asset' : disposalDraft.reason === 'mistake_duplicate' ? 'Delete asset?' : disposalDraft.reason === 'traded_in' ? 'Confirm trade-in' : disposalDraft.reason === 'sold' ? 'Confirm sale' : 'Confirm disposal', '')}
+        {disposalDraft.reason !== 'mistake_duplicate' && <ol className={styles.disposalProgress} aria-label={`Step ${disposalWizardStep} of 4`}>{DISPOSAL_WIZARD_STEPS.map((label, index) => <li key={label} className={index + 1 === disposalWizardStep ? styles.disposalProgressCurrent : index + 1 < disposalWizardStep ? styles.disposalProgressComplete : ''}><span>{index + 1}</span><small>{label}</small></li>)}</ol>}
 
         {disposalWizardStep === 1 ? <div className={styles.disposalStep}>
           <div className={styles.disposalStepHeader}><strong>What happened to this asset?</strong><span>Choose the closest outcome.</span></div>
-          <div className={styles.choiceRow} role="group" aria-label="What happened to this asset?">{DISPOSAL_REASONS.map((reason) => <button key={reason.value} type="button" className={disposalDraft.reason === reason.value ? styles.choiceActive : ''} aria-pressed={disposalDraft.reason === reason.value} onClick={() => setDisposalDraft((current) => ({ ...current, reason: reason.value, aim4priceOutcomeInfluence: disposalImpactRequired(reason.value) ? current.aim4priceOutcomeInfluence : '', transferAction: disposalTransferAvailable(reason.value) ? current.transferAction : '' }))} disabled={Boolean(actionBusy)}>{reason.label}</button>)}</div>
+          <div className={styles.choiceRow} role="group" aria-label="What happened to this asset?">{DISPOSAL_REASONS.map((reason) => <button key={reason.value} type="button" className={disposalDraft.reason === reason.value ? styles.choiceActive : ''} aria-pressed={disposalDraft.reason === reason.value} onClick={() => { setDisposalDraft((current) => ({ ...current, reason: reason.value, aim4priceOutcomeInfluence: disposalImpactRequired(reason.value) ? current.aim4priceOutcomeInfluence : '', transferAction: current.reason === reason.value ? current.transferAction : 'archive' })); if (reason.value === 'mistake_duplicate') setDisposalWizardStep(4); }} disabled={Boolean(actionBusy)}>{reason.label}</button>)}</div>
         </div> : null}
 
         {disposalWizardStep === 2 ? <div className={styles.disposalStep}>
@@ -1602,16 +1590,16 @@ export default function OwnerAssetDetailClient({ assetId, view = 'summary', sect
         </div> : null}
 
         {disposalWizardStep === 4 ? <div className={styles.disposalStep}>
-          <div className={styles.disposalStepHeader}><strong>What should happen to the asset information?</strong><span>Review the outcome before saving. Private account information is never sent with an asset.</span></div>
-          <dl className={styles.disposalSummary}><div><dt>Outcome</dt><dd>{disposalReasonLabel(disposalDraft.reason)}</dd></div>{disposalDraft.reason !== 'mistake_duplicate' ? <><div><dt>Date</dt><dd>{disposalDraft.disposalDate}</dd></div><div><dt>Amount</dt><dd>{disposalDraft.disposalAmountExVat ? `R ${disposalDraft.disposalAmountExVat}` : 'Not recorded'}</dd></div></> : null}{disposalImpactRequired(disposalDraft.reason) ? <div><dt>atASSET helped</dt><dd>{disposalDraft.aim4priceOutcomeInfluence === 'yes' ? 'Yes' : disposalDraft.aim4priceOutcomeInfluence === 'no' ? 'No' : 'Not sure'}</dd></div> : null}</dl>
-          {disposalTransferAvailable(disposalDraft.reason) ? <section className={styles.saleQuestion} aria-labelledby="asset-transfer-choice-title">
-            <div className={styles.saleQuestionHeader}><strong id="asset-transfer-choice-title">Where should the portable asset record go?</strong><span>{disposalDraft.reason === 'traded_in' ? 'Archive it here, or create a secure dealer or supplier intake code.' : 'Archive it here, or create a secure one-time claim code for the buyer.'}</span></div>
-            <div className={styles.transferChoiceGrid} role="group" aria-label={disposalDraft.reason === 'traded_in' ? 'Choose what happens to the traded-in asset record' : 'Choose what happens to the sold asset record'}><button type="button" className={disposalDraft.transferAction === 'archive' ? styles.transferChoiceActive : ''} aria-pressed={disposalDraft.transferAction === 'archive'} onClick={() => setDisposalDraft((current) => ({ ...current, transferAction: 'archive' }))} disabled={Boolean(actionBusy)}><strong>{disposalDraft.reason === 'traded_in' ? 'Archive after trade-in' : 'Archive after sale'}</strong><span>{disposalDraft.reason === 'traded_in' ? 'Use this when the dealer or supplier does not use atASSET or no digital hand-over is needed.' : 'The buyer does not use atASSET, or no transfer is needed.'}</span></button><button type="button" className={disposalDraft.transferAction === 'claim_code' ? styles.transferChoiceActive : ''} aria-pressed={disposalDraft.transferAction === 'claim_code'} onClick={() => setDisposalDraft((current) => ({ ...current, transferAction: 'claim_code' }))} disabled={Boolean(actionBusy)}><strong>{disposalDraft.reason === 'traded_in' ? 'Send to dealer or supplier inventory' : 'Send to buyer'}</strong><span>{disposalDraft.reason === 'traded_in' ? 'Create a one-time code that only an active Business account can claim.' : 'Create a one-time code so an Owner or Business account can claim the asset.'}</span></button></div>
-            {disposalDraft.transferAction === 'claim_code' ? <div className={styles.transferExplainer}><strong>What moves with the asset</strong><p>Asset details, valuation and maintenance history, scan history, photos and portable asset documents move to the receiving account. Your private invoices, finance, insurance and dealer or supplier access stay on your account.</p>{!draft.serialNumber ? <p><strong>Tip:</strong> this asset has no saved serial number, so its atASSET Asset ID will be used with the code.</p> : null}</div> : null}
-          </section> : disposalDraft.reason === 'mistake_duplicate' ? <div className={styles.disposalInformationDanger}><strong>Remove duplicate from the active register</strong><p>atASSET retains the final snapshot and deletion audit.</p></div> : <div className={styles.disposalInformation}><strong>Archive and retain history</strong><p>The asset leaves active totals while its lifecycle and reporting history remain available.</p></div>}
+          {disposalDraft.reason === 'mistake_duplicate' ? <p className={styles.disposalInformationDanger}>
+            This asset will be deleted from your active register. It will never appear in Disposed Assets.
+          </p> : <DisposalConfirmation title={[draft.yearModel, draft.brandName, draft.modelName || draft.typedModelName].filter(Boolean).join(' ') || draft.title}
+            photo={draft.photos[0]} recipient={disposalDraft.reason === 'traded_in' ? 'dealer' : disposalDraft.reason === 'sold' ? 'buyer' : undefined}
+            sharing={disposalDraft.transferAction === 'claim_code'} disabled={Boolean(actionBusy)}
+            onShare={enabled => setDisposalDraft(current => ({ ...current, transferAction: enabled ? 'claim_code' : 'archive' }))} />}
+
         </div> : null}
 
-        <div className={styles.actions}>{disposalWizardStep > 1 ? <button type="button" className={styles.secondaryButton} onClick={() => setDisposalWizardStep((current) => Math.max(1, current - 1) as DisposalWizardStep)} disabled={Boolean(actionBusy)}>Back</button> : null}{disposalWizardStep < 4 ? <button type="button" className={styles.primaryButton} onClick={advanceDisposalWizard} disabled={Boolean(actionBusy) || (disposalWizardStep === 1 && !disposalDraft.reason) || (disposalWizardStep === 3 && disposalImpactRequired(disposalDraft.reason) && !disposalDraft.aim4priceOutcomeInfluence)}>Next</button> : <button type="button" className={styles.dangerButton} onClick={() => void deleteAsset()} disabled={Boolean(actionBusy) || (disposalTransferAvailable(disposalDraft.reason) && !disposalDraft.transferAction)}>{actionBusy === 'delete' ? 'Saving…' : disposalDraft.reason === 'mistake_duplicate' ? 'Delete duplicate' : disposalDraft.reason === 'traded_in' && disposalDraft.transferAction === 'claim_code' ? 'Save trade-in & create code' : disposalDraft.reason === 'traded_in' ? 'Save trade-in' : disposalDraft.reason === 'sold' && disposalDraft.transferAction === 'claim_code' ? 'Save sale & create code' : disposalDraft.reason === 'sold' ? 'Save sale' : 'Save disposal'}</button>}</div>
+        <div className={styles.actions}>{disposalWizardStep > 1 ? <button type="button" className={styles.secondaryButton} onClick={() => setDisposalWizardStep((current) => (disposalDraft.reason === 'mistake_duplicate' ? 1 : Math.max(1, current - 1)) as DisposalWizardStep)} disabled={Boolean(actionBusy)}>Back</button> : null}{disposalWizardStep < 4 ? <button type="button" className={styles.primaryButton} onClick={advanceDisposalWizard} disabled={Boolean(actionBusy) || (disposalWizardStep === 1 && !disposalDraft.reason) || (disposalWizardStep === 3 && disposalImpactRequired(disposalDraft.reason) && !disposalDraft.aim4priceOutcomeInfluence)}>Next</button> : <button type="button" className={disposalDraft.reason === 'mistake_duplicate' ? styles.dangerButton : styles.primaryButton} onClick={() => void deleteAsset()} disabled={Boolean(actionBusy)}>{actionBusy === 'delete' ? 'Saving…' : disposalDraft.reason === 'mistake_duplicate' ? 'Delete asset' : disposalDraft.reason === 'traded_in' ? 'Save trade-in' : disposalDraft.reason === 'sold' ? 'Save sale' : 'Save disposal'}</button>}</div>
       </section> : null}
 
       {transferReceipt ? <div className={styles.reportFilterDialog} role="dialog" aria-modal="true" aria-labelledby="asset-transfer-ready-title">

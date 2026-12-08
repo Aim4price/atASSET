@@ -41903,11 +41903,11 @@ button.documentOpenLink {
 }
 .ownerGroupPreview strong { min-width:0; overflow-wrap:anywhere; }
 .ownerGroupFrame .assetGroupIdentity h2 { overflow-wrap:anywhere; }
-.page .assetCard .valueBlock:has(.assetValueVatAmountRow > button[aria-pressed]),
+.page .assetCard:where([id^="asset-card-"]) .valueBlock:has(.assetValueVatAmountRow > button[aria-pressed]),
 .page .ownerGroupFrame .valueBlock {
   padding-inline-end:2.2rem !important;
 }
-.assetCard .assetValueVatAmountRow > button[aria-pressed],
+.assetCard:where([id^="asset-card-"]) .assetValueVatAmountRow > button[aria-pressed],
 .ownerGroupFrame .assetValueVatAmountRow > button[aria-pressed] { right:-2.2rem; }
 .ownerGroupMembers > .assetCardRow {
   grid-template-columns:minmax(0, 1fr) !important;

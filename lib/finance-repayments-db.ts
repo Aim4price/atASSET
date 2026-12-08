@@ -26,7 +26,7 @@ async function repaymentState(db:Db,owner:string,assetId:string,answers:Answers)
     (await db.query("SELECT specs_json->'financeBalloonBasis' AS basis FROM asset_register_items WHERE user_id=$1 AND id=$2",[owner,assetId])).rows[0]?.basis : null;
   const plan:RepaymentPlan={
     revolving:extra.revolving ?? /overdraft|revolving/i.test(agreement?.agreement_type || ''),frequency,
-    instalment:(shared ? agreement?.instalment_amount : frequency==='Monthly' ? answers.financeMonthlyPaymentExVat : answers.scheduledInstalment) || '',
+    instalment:(shared ? agreement?.instalment_amount : frequency==='Monthly' || !frequency && answers.financeMonthlyPaymentExVat ? answers.financeMonthlyPaymentExVat : answers.scheduledInstalment) || '',
     original:(shared ? agreement?.original_amount : answers.financeOriginalAmountExVat) || '',
     start:answers.agreementStart || '',end:answers.agreementEnd || '',term:(shared ? extra.term : answers.financeTermMonths) || '',
     rate:(shared ? agreement?.interest_rate : answers.financeInterestRatePercent) || '',
@@ -38,7 +38,7 @@ async function repaymentState(db:Db,owner:string,assetId:string,answers:Answers)
   const agreed=result.rows[0]?.agreed ?? null;
   const version=createHash('sha256').update(JSON.stringify([owner, shared ? facilityId : assetId, facility?.members,answers.financeStatus,
     answers.financierName,answers.financeReferenceNumber,plan,statement,result.rows[0]?.id])).digest('hex');
-  const data:RepaymentData={shared,needsFacility:shared && !facilityId,version,agreed,plan,statement,firstDueConfirmed:!!due && extra.confirmedDue===due};
+  const data:RepaymentData={shared,needsFacility:shared && !facilityId,version,agreed,plan,statement,automaticInstalment:!!extra.automaticAmount && Number(extra.automaticAmount)===Number(plan.instalment),firstDueConfirmed:!!due && extra.confirmedDue===due};
   return {data,facilityId,extra};
 }
 export async function ownerRepayments(owner:string,assetId:string,answers:Answers) {
@@ -57,7 +57,7 @@ export async function saveRepayment(owner:string,assetId:string,version:string,a
     const record=await readPaperwork(owner,assetId,'finance',db);
     if (record.answers.financeStatus!=='Financed') fail('Choose an active finance agreement.');
     const {data,facilityId,extra}=await repaymentState(db,owner,assetId,record.answers);
-    if (version!==data.version) throw Error('Another user updated the repayments. Reopen Repayments to review the latest figures.');
+    if (version!==data.version) throw Error('Another user updated the repayments. Reopen the agreement to review the latest figures.');
     if (data.needsFacility) fail('Save the shared facility and its assets before recording repayments.');
     let details=extra, agreed=data.agreed;
     let patch:Answers={};
@@ -83,7 +83,7 @@ export async function saveRepayment(owner:string,assetId:string,version:string,a
       const p=action.plan;
       const issue=scheduleIssue(p);
       if (issue) fail(issue);
-      details={revolving:p.revolving,dated:p.dated,confirmedDue:p.due,balloonDate:p.balloonDate};
+      details={automaticAmount:action.automaticInstalment ? p.instalment : null,revolving:p.revolving,dated:p.dated,confirmedDue:p.due,balloonDate:p.balloonDate};
       if (facilityId) {
         Object.assign(details,{term:p.term,description:p.description});
         patch={agreementStart:p.start,agreementEnd:p.end};
