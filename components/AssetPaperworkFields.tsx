@@ -322,6 +322,7 @@ function PaperworkEditor(props: EditorProps) {
   const financeStatus = financeLabels[statusChoice];
   const financeStatusRecorded = Boolean(board?.statusRecorded || statusConfirmed || record.saved.financeStatusConfirmed==='Yes');
   const groupFinance = partner ? record.answers.sharedFacility==='Yes' : draft?.financeType === 'bulk_group';
+  const balloonDetails=useRef<HTMLDivElement>(null);
   const [enteringBalloon,setEnteringBalloon]=useState(false);
   const balloon=(groupFinance ? facilityTerms?.balloon : draft?.financeBalloonPaymentExVat) ?? '';
   const hasBalloon=enteringBalloon || Number(balloon)>0;
@@ -478,12 +479,20 @@ function PaperworkEditor(props: EditorProps) {
               const selected=yes ? hasBalloon : !hasBalloon && balloon!=='';
               return <button type="button" key={label} aria-pressed={selected} onClick={()=>{
                 setEnteringBalloon(yes);
-                if (!yes) {setEntryMode(undefined);form?.changeOwnerBalloon?.('0',null);}
+                if (yes) {
+                  requestAnimationFrame(()=>{
+                    const input=balloonDetails.current?.querySelector('input');
+                    input?.focus({preventScroll:true});
+                    input?.scrollIntoView({block:'center',inline:'nearest',
+                      behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'});
+                  });
+                } else {setEntryMode(undefined);form?.changeOwnerBalloon?.('0',null);}
               }}>{selected && '✓ '}{label}</button>;
             })}
           </div>
         </div>;
-        case 'balloonAmount': return hasBalloon && <div className={ui.fieldBox+' '+ui.balloonAmount}>
+        case 'balloonAmount': return hasBalloon && <div ref={balloonDetails} className={ui.fieldBox+' '+ui.balloonAmount}>
+          <strong>Balloon details</strong>
           <div className={ui.balloonChoice} role="group" aria-label="Enter balloon as">
             <button type="button" aria-pressed={percentMode} onClick={()=>{
               if (percentMode) return;
@@ -502,12 +511,14 @@ function PaperworkEditor(props: EditorProps) {
                 <input type="number" min="0.01" max="100" step="0.01" value={percent}
                   onChange={event=>{setEnteringBalloon(true);changePercentage(purchasePrice,event.target.value);}}/>
               </label>
-              <div className={ui.field}><span>Final balloon</span><output>{Number(balloon)>0 ? rand(balloon) : '—'}</output></div>
+              <label className={ui.field}><span>{groupFinance ? 'Agreement purchase price' : 'Purchase price'} (excl. VAT)</span>
+                <span className={ui.purchaseInput}><b aria-hidden="true">R</b><GroupedCurrencyInput aria-label="Purchase price excl. VAT" placeholder="Enter purchase price" value={purchasePrice}
+                  onValueChange={price=>{setEnteringBalloon(true);changePercentage(price,percent);}}/></span>
+              </label>
             </div>
-            <label className={ui.purchaseBasis}><span>{groupFinance ? 'Agreement purchase price' : 'Purchase price'} (excl. VAT)</span>
-              <span className={ui.purchaseInput}><b aria-hidden="true">R</b><GroupedCurrencyInput aria-label="Purchase price excl. VAT" placeholder="Enter purchase price" value={purchasePrice}
-                onValueChange={price=>{setEnteringBalloon(true);changePercentage(price,percent);}}/></span>
-            </label>
+            <div className={ui.balloonTotal}><strong>Final balloon <small>excl. VAT</small></strong>
+              <output>{Number(balloon)>0 ? rand(balloon) : '—'}</output>
+            </div>
           </> : <AssetNetAmountField className={ui.field} label="Final balloon amount" explainBasis
             value={Number(balloon)>0 ? balloon : ''} onChange={amount=>{setEnteringBalloon(true);form?.changeOwnerBalloon?.(amount,null);}}/>}
         </div>;
