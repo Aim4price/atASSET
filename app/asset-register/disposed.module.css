@@ -13,7 +13,7 @@
 .manageClose { grid-column: -2; }
 
 .restoreDialog {
-  width: min(92%, var(--website-dialog-reference-width, 100%));
+  width: min(calc(var(--website-visible-width, 100vw) * .92), var(--website-dialog-reference-width, calc(100vw - 2.5rem)));
   max-height: calc(var(--website-visible-height, 100dvh) - 2.5rem);
   overflow-y: auto;
   padding: var(--account-dialog-padding);
