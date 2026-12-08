@@ -11,7 +11,7 @@ import register from './page.module.css';
 export type DisposalAction = 'edit'|'restore'|'share';
 const tiles = [
   ['edit','Disposal details','Edit the date, proceeds and invoice.','reports'],
-  ['restore','Revive asset','Return this asset to its original register.','history'],
+  ['restore','Revive asset','Restore to register.','history'],
 ] as const;
 export function DisposalTiles({onSelect}:{onSelect:(action:'edit'|'restore')=>void}) {
   return <>{tiles.map(([action,title,copy,icon])=><RegisterActionButton key={action} type="button" data-manage-action={action}

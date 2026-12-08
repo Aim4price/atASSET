@@ -2642,8 +2642,9 @@ function hasAssetGpsCoordinates(asset: RegisterAsset | null | undefined): asset 
   return latitude !== 0 || longitude !== 0;
 }
 
-function buildFocusedAssetMapHref(asset: Pick<RegisterAsset, 'id'>): string {
-  return `/asset-map?assetId=${encodeURIComponent(asset.id)}`;
+function buildFocusedAssetMapHref(asset: Pick<RegisterAsset, 'id' | 'disposal'>): string {
+  const scope = asset.disposal ? '&scope=disposed' : '';
+  return `/asset-map?assetId=${encodeURIComponent(asset.id)}${scope}`;
 }
 
 function formatAssetSettingsLastScanned(asset: RegisterAsset): string {
@@ -15567,7 +15568,7 @@ export default function AssetRegisterClient({
   const savedRegisterTitle = activeRegister?.businessName || buildOwnerName(reportProfile);
   useEffect(()=>{
     const name=activeRegister?.businessName || accountProfile?.businessName;
-    if (disposedMode && name) document.title=name+' — Disposed assets | atASSET';
+    if (disposedMode && name) document.title=name+' - Disposed assets | atASSET';
   },[disposedMode,activeRegister?.businessName,accountProfile?.businessName]);
   const registerPageTitle = isLoading
     ? 'Loading...'
@@ -15597,7 +15598,7 @@ export default function AssetRegisterClient({
           <div className={styles.registerHeader}>
             <div className={`${styles.registerTitleBlock} ${styles.businessRegisterTitleBlock}`}>
               <div className={styles.businessRegisterTitleCard}>
-                <PageHelpHeading topic="register"><h1>{disposedMode ? [activeRegister?.businessName || accountProfile?.businessName, 'Disposed assets'].filter(Boolean).join(' — ') : desktopAccess ? (activeRegister?.businessName || desktopAccess.data.name) : registerPageTitle}</h1></PageHelpHeading>
+                <PageHelpHeading topic="register"><h1>{disposedMode ? [activeRegister?.businessName || accountProfile?.businessName, 'Disposed assets'].filter(Boolean).join(' - ') : desktopAccess ? (activeRegister?.businessName || desktopAccess.data.name) : registerPageTitle}</h1></PageHelpHeading>
                 {!disposedMode && canOpenRegisterSwitcher ? (
                   <button
                     type="button"
@@ -19637,13 +19638,13 @@ export default function AssetRegisterClient({
             <div className={`${styles.modalHeader} ${styles.optionsModalHeader}`}>
               <div className={styles.modalHeaderText}>
                 <h3 id="asset-manage-title">{activeAsset.title}</h3>
-                <p>{activeAsset.disposal ? disposalDate(activeAsset.disposal) : buildAssetMeta(activeAsset)}</p>
+                <p>{activeAsset.disposal ? disposalDate(activeAsset.disposal, activeAsset.disposal.reason === 'other' ? 'Disposed' : undefined) : buildAssetMeta(activeAsset)}</p>
               </div>
 
-              {activeAsset.disposal && <div className={disposedStyles.price}>{disposalValue(activeAsset.disposal)}{activeAsset.disposal.amount!==null && <small>Excl. VAT</small>}</div>}
+              {activeAsset.disposal && (activeAsset.disposal.reason !== 'other' || activeAsset.disposal.amount !== null) && <div className={disposedStyles.price}>{disposalValue(activeAsset.disposal)}{activeAsset.disposal.amount!==null && <small>Excl. VAT</small>}</div>}
               <button
                 type="button"
-                className={`${accountStyles.modalCloseButton} ${accountStyles.passwordModalCloseButton}`}
+                className={`${accountStyles.modalCloseButton} ${accountStyles.passwordModalCloseButton} ${disposedMode ? disposedStyles.manageClose : ''}`}
                 onClick={closeActionDialog}
                 aria-label="Close asset management"
                 data-modal-close="true"
@@ -19740,13 +19741,15 @@ export default function AssetRegisterClient({
                     </span>
                   </RegisterActionButton>
 
-                  <RegisterActionButton data-manage-action="suggestValue" data-access-restricted={desktopAccess ? "true" : undefined} aria-disabled={Boolean(desktopAccess)} type="button" className={`${styles.optionActionButton} ${styles.ownerCommandAction} ${actionColours.ownerPricingAction}`} onClick={openPricingDialog}>
-                    <TrendIcon className={styles.buttonIcon} />
-                    <span>
-                      <strong>Manage pricing</strong>
-                      <small>Values &amp; forecasts.</small>
-                    </span>
-                  </RegisterActionButton>
+                  {!disposedMode && (
+                    <RegisterActionButton data-manage-action="suggestValue" data-access-restricted={desktopAccess ? "true" : undefined} aria-disabled={Boolean(desktopAccess)} type="button" className={`${styles.optionActionButton} ${styles.ownerCommandAction} ${actionColours.ownerPricingAction}`} onClick={openPricingDialog}>
+                      <TrendIcon className={styles.buttonIcon} />
+                      <span>
+                        <strong>Manage pricing</strong>
+                        <small>Values &amp; forecasts.</small>
+                      </span>
+                    </RegisterActionButton>
+                  )}
 
                   {(canUseOwnerOnlyAssetActions || desktopAccess) ? (
                     <RegisterActionButton data-manage-action="location" data-access-restricted={desktopAccess && !desktopAccess.data.permissions.viewMap ? "true" : undefined} aria-disabled={Boolean(desktopAccess && !desktopAccess.data.permissions.viewMap)}
@@ -19763,7 +19766,7 @@ export default function AssetRegisterClient({
                     </RegisterActionButton>
                   ) : null}
 
-                  {(canUseOwnerOnlyAssetActions || desktopAccess) ? (
+                  {!disposedMode && (canUseOwnerOnlyAssetActions || desktopAccess) ? (
                     <RegisterActionButton data-manage-action="qr" data-access-restricted={desktopAccess ? "true" : undefined} aria-disabled={Boolean(desktopAccess)} type="button" className={`${styles.optionActionButton} ${styles.ownerCommandAction}`} onClick={openQrDialog}>
                       <QrIcon className={styles.buttonIcon} />
                       <span>
@@ -19773,7 +19776,7 @@ export default function AssetRegisterClient({
                     </RegisterActionButton>
                   ) : null}
 
-                  {(canUseMarketplaceActions || desktopAccess) && isMarketplaceEligible(activeAsset) ? (
+                  {!disposedMode && (canUseMarketplaceActions || desktopAccess) && isMarketplaceEligible(activeAsset) ? (
                     <RegisterActionButton data-manage-action="marketplace" data-access-restricted={desktopAccess ? "true" : undefined} aria-disabled={Boolean(desktopAccess)} type="button" className={`${styles.optionActionButton} ${styles.ownerCommandAction}`} onClick={() => handlePublishFromDialog(activeAsset)}>
                       <CartIcon className={styles.buttonIcon} />
                       <span>

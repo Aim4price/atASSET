@@ -329,17 +329,20 @@ export async function GET(request: Request) {
       }),
     );
 
-    const registerBundles = await Promise.all(
-      registerContexts.map(async (register) => ({
-        register,
-        items: await listAssetRegisterItems(session.user.id, register.id),
-      })),
-    );
-
-    const focusedId = new URL(request.url).searchParams.get('assetId');
+    const params = new URL(request.url).searchParams;
+    const focusedId = params.get('assetId');
+    const disposedOnly = params.get('scope') === 'disposed';
     const disposed = !workspace.team && focusedId ? await requestedDisposedAsset(session.user.id, focusedId) : null;
-    const disposedRegister = disposed && registerBundles.find(bundle => bundle.register.id === disposed.registerId);
-    if (disposed && disposedRegister) disposedRegister.items.push(disposed);
+    const visibleRegisters = disposedOnly
+      ? registerContexts.filter(register => register.id === disposed?.registerId)
+      : registerContexts;
+    const registerBundles = await Promise.all(
+      visibleRegisters.map(async register => {
+        const items = disposedOnly ? [] : await listAssetRegisterItems(session.user.id, register.id);
+        if (disposed && disposed.registerId === register.id) items.push(disposed);
+        return { register, items };
+      }),
+    );
 
     const assets = registerBundles.flatMap(({ register, items }) =>
       items.filter(item => !allowedIds || allowedIds.has(item.id)).map((item) => ({ ...mapAssetForMap(item, register), disposed: item.id === disposed?.id })),
@@ -392,7 +395,7 @@ export async function GET(request: Request) {
 
     const registerFilters: AssetMapFilterOption[] = [
       { id: "all", label: "All Assets", registerId: null },
-      ...registerContexts.filter(register => !allowedIds || assets.some(asset => asset.registerId === register.id)).map((register) => ({
+      ...visibleRegisters.filter(register => !allowedIds || assets.some(asset => asset.registerId === register.id)).map((register) => ({
         id: register.id,
         label: register.label,
         registerId: register.id,

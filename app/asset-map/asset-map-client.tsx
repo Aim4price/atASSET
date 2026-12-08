@@ -566,11 +566,14 @@ function buildAssetMapReportHref(options: {
   format: "pdf" | "xlsx";
   registerId?: RegisterFilterId;
   assetCode?: string;
+  assetId?: string;
 }): string {
   const params = new URLSearchParams();
   params.set("format", options.format);
 
-  if (options.assetCode) {
+  if (options.assetId) {
+    params.set("assetId", options.assetId);
+  } else if (options.assetCode) {
     params.set("assetCode", options.assetCode);
   } else {
     params.set("registerId", options.registerId || ALL_REGISTER_FILTER_ID);
@@ -711,8 +714,12 @@ export default function AssetMapClient() {
       }
 
       try {
-        const focusedId = new URLSearchParams(window.location.search).get("assetId");
-        const response = await desktop.request(focusedId ? `/api/asset-map?assetId=${encodeURIComponent(focusedId)}` : "/api/asset-map", {
+        const pageParams = new URLSearchParams(window.location.search);
+        const params = new URLSearchParams();
+        const focusedId = pageParams.get("assetId");
+        if (focusedId) params.set("assetId", focusedId);
+        if (pageParams.get("scope") === "disposed") params.set("scope", "disposed");
+        const response = await desktop.request(params.size ? `/api/asset-map?${params}` : "/api/asset-map", {
           credentials: "include",
           cache: "no-store",
           signal: controller.signal,
@@ -1359,13 +1366,16 @@ export default function AssetMapClient() {
   );
   const showCardRegisterLabel = selectedRegisterId === ALL_REGISTER_FILTER_ID;
   const exportScopeHasMappedAssets = exportScopedAssets.length > 0;
+  const scopedAssetId = assets.length === 1 && assets[0].disposed ? assets[0].id : undefined;
   const exportPdfHref = buildAssetMapReportHref({
     format: "pdf",
     registerId: exportRegisterId,
+    assetId: scopedAssetId,
   });
   const exportXlsxHref = buildAssetMapReportHref({
     format: "xlsx",
     registerId: exportRegisterId,
+    assetId: scopedAssetId,
   });
   const selectedExportHref =
     exportFormat === "pdf" ? exportPdfHref : exportXlsxHref;
