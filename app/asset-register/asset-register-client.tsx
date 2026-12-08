@@ -75,7 +75,6 @@ import AssetDetailsFields from '../../components/AssetDetailsFields';
 import AssetOptionIcon from '../../components/asset-register/AssetOptionIcon';
 import CustomAssetTypeDialog from '../../components/asset-register/CustomAssetTypeDialog';
 import {PaperworkMoneyField} from '../../components/AccountingPaperworkField';
-import {insuredAmountCaption} from '../../components/insurance-paperwork-overview';
 import {insuranceSchedule, scheduledAmountExVat} from '../../lib/insurance-schedule';
 import AssetVatPicker, {type AssetVatBasis} from '../../components/asset-register/AssetVatPicker';
 import AssetChoiceCards, { AssetChoiceDialog } from '../../components/asset-register/AssetChoiceCards';
@@ -86,7 +85,6 @@ import AssetDocumentsRow,{AddDocumentButton} from '../../components/asset-regist
 import AssetAccessSettingsDialog from '../../components/asset-register/AssetAccessSettingsDialog';
 import LicenceShareReview from '../../components/asset-register/LicenceShareReview';
 import { loadOwnerLicenceFacts } from '../../lib/licence-report';
-import { licenceExpiryNotice } from '../../lib/licence-summary';
 import { licenceStatusCounts, assetLicenceStatus, licenceApplies, licenceCanRenew, licenceLabels, licenceShareMissingDetails, licenceShowsRegistration, type LicenceStatus } from '../../lib/licence-share-readiness';
 import ShareModalCloseButton from '../../components/asset-register/ShareModalCloseButton';
 import DateInput from '../../components/DateInput';
@@ -3257,24 +3255,12 @@ function financeStatusSummary(draft: AssetStatusDraft): string {
 }
 
 function insuranceStatusSummary(draft: AssetStatusDraft): string {
-  if (draft.insuranceStatus !== 'yes') {
-    return statusChoiceSentenceLabel(draft.insuranceStatus, {
-      yes: 'Insured',
-      no: 'Not insured',
-      unknown: 'Not sure',
-      notApplicable: 'Not applicable',
-    });
-  }
-
-  if (draft.insuredScheduleAmount) return insuredAmountCaption(draft.insuredScheduleAmount, draft.insuredScheduleVatBasis);
-  return 'Insured';
-}
-
-function licenseStatusSummary(draft: AssetStatusDraft): string {
-  const label = licenceLabels[draft.licenseStatus];
-  const plate = normalizeLicenseRegistrationText(draft.licenseRegistrationNumber);
-  return [label, licenceShowsRegistration(draft.licenseStatus) && plate,
-    licenceExpiryNotice(draft.licenseStatus, draft.licenseRenewalDate)].filter(Boolean).join(' · ');
+  return statusChoiceSentenceLabel(draft.insuranceStatus, {
+    yes: 'Insured',
+    no: 'Not insured',
+    unknown: 'Not sure',
+    notApplicable: 'Not applicable',
+  });
 }
 
 function optionalMoneyForStatusPayload(value: string): number | null {
@@ -17760,7 +17746,7 @@ export default function AssetRegisterClient({
                           assetId={editingAsset.id} draft={assetStatusDraft} showLicence={assetLicenseApplicable}
                           financeContext={{documents:0,queuedDocuments:0,savedDraft:buildAssetStatusDraftFromAsset(editingAsset),statusRecorded:Boolean(readSpecsText(editingAsset,['financeStatus','finance_status','financedStatus','financed_status']))}}
                           insuranceContext={{documents:0,queuedDocuments:0,statusRecorded:Boolean(readSpecsText(editingAsset,['insuranceStatus','insurance_status','insuredStatus','insured_status']))}}/>
-                        : <small>{section.step===3 ? 'Finance, insurance, licensing & accounting' : 'Upload and view files'}</small>}
+                        : <small>{section.step===3 ? 'Finance, Insurance, Licence & Accounting' : 'Upload and view files'}</small>}
                       </span>
                     </RegisterActionButton>
                   ))}
@@ -18436,7 +18422,7 @@ export default function AssetRegisterClient({
                     finishAssetStatusSection={finishAssetStatusSection}
                     isSavingAssetStatus={isSavingAssetStatus}
                     assetStatusError={assetStatusError}
-                    summaries={{finance:financeStatusSummary(assetStatusDraft),insurance:insuranceStatusSummary(assetStatusDraft),license:licenseStatusSummary(assetStatusDraft)}}
+                    summaries={{finance:financeStatusSummary(assetStatusDraft),insurance:insuranceStatusSummary(assetStatusDraft),license:licenceLabels[assetStatusDraft.licenseStatus]}}
                     documentControls={desktopAccess && !desktopAccess.data.permissions.uploadDocuments ? undefined :
                       Object.fromEntries((['finance', 'insurance', 'license', 'accounting'] as const).map(section => {
                         const category = normalizeAssetDocumentCategory(section);

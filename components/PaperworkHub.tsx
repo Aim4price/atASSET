@@ -4,16 +4,14 @@ import type {PaperworkSection} from '../lib/register-paperwork';
 import {assetFinanceStatus, financeQuestionApplies, financeLabels} from '../lib/asset-finance-status';
 import {canDepreciate, treatmentLabel} from '../lib/accounting-paperwork';
 import {liabilityOnly} from '../lib/asset-insurance-cover';
-import {licenceExpiryNotice} from '../lib/licence-summary';
 import {licenceTile, type LicenceSection} from './licence-paperwork-overview';
 import {paperworkProgress, completionPercentage} from '../lib/paperwork-progress';
-import {licenceShowsRegistration, parseLicenceStatus} from '../lib/licence-share-readiness';
+import {licenceLabels, licenceShowsRegistration, parseLicenceStatus} from '../lib/licence-share-readiness';
 import {usePaperworkRecord} from './RegisterPaperworkRecord';
 import type {AssetStatusDraft} from './AssetPaperworkFields';
 import {financeSectionSummary, type FinanceOverviewContext, type FinanceSection} from './FinancePaperworkOverview';
-import {insuranceTile, insuredAmountCaption, type InsuranceOverviewContext, type InsuranceSection} from './insurance-paperwork-overview';
+import {insuranceTile, type InsuranceOverviewContext, type InsuranceSection} from './insurance-paperwork-overview';
 import {accountingTile, type AccountingSection} from './accounting-paperwork-overview';
-import type {SectionSummary} from './PaperworkSectionOverview';
 import AssetUpdateSectionIcon from './asset-register/AssetUpdateSectionIcon';
 import RegisterActionButton from './asset-register/RegisterActionButton';
 import actions from './leads/ManageActionGrid.module.css';
@@ -36,8 +34,7 @@ function usePaperworkProgress({assetId,draft,showLicence,financeContext,insuranc
   const accounting = usePaperworkRecord(base && base+'accounting','accounting');
   const licence = usePaperworkRecord(showLicence && base ? base+'license' : undefined,'license');
   const scores:Partial<Record<PaperworkSection,ReturnType<typeof paperworkProgress>>> = {};
-  const hints:Partial<Record<PaperworkSection,string>> = {};
-  const captions:Partial<Record<PaperworkSection,string>> = {accounting:accounting.error ? 'Open to review' : 'Loading…'};
+  const captions:Partial<Record<PaperworkSection,string>> = {accounting:accounting.error ? 'Unavailable' : 'Loading…'};
 
   if (finance.loaded) {
     const status = assetFinanceStatus({specsJson:{financeStatus:draft.financeStatus}});
@@ -49,14 +46,12 @@ function usePaperworkProgress({assetId,draft,showLicence,financeContext,insuranc
     scores.finance = paperworkProgress(topics.map(title=>({title,...financeSectionSummary(title,draft,status,finance.saved,{
       ...noDocuments,savedDraft:draft,statusRecorded:status!=='unknown',...financeContext,repayments:finance.repayments,
     })})));
-    hints.finance = scores.finance.next?.caption;
   }
   if (insurance.loaded) {
     const a = insurance.saved;
+    if (a.insuranceStatus) captions.insurance = a.insuranceStatus;
     const topics:InsuranceSection[] = ['Insurance status'];
     if (a.insuranceStatus==='Insured') {
-      const amount = a.listing==='Under a group' ? a.assetGroupAmount ?? a.scheduledAmount : a.scheduledAmount;
-      if (amount) captions.insurance = insuredAmountCaption(amount,a.vatBasis);
       topics.push('Policy schedule','Policy details');
       if (a.listing==='Under a group') topics.push('Group cover');
       else if (a.listing==='Individually' && !liabilityOnly(a)) topics.push('Sum insured');
@@ -66,11 +61,10 @@ function usePaperworkProgress({assetId,draft,showLicence,financeContext,insuranc
     scores.insurance = paperworkProgress(topics.map(topic=>insuranceTile(topic,a,recorded,{
       ...noDocuments,statusRecorded:recorded,...insuranceContext,
     })));
-    hints.insurance = scores.insurance.next?.caption;
   }
   if (accounting.loaded) {
     const a = accounting.saved;
-    captions.accounting = a.treatment==='Needs review' ? 'Ask my accountant' : treatmentLabel(a.treatment,a.customTreatment) || 'Choose treatment';
+    captions.accounting = a.treatment==='Needs review' ? 'Needs review' : treatmentLabel(a.treatment,a.customTreatment) || 'Not recorded';
     const topics:AccountingSection[] = ['Accounting treatment'];
     if (a.treatment && a.treatment!=='Needs review') {
       topics.push('Acquisition details','Asset status');
@@ -82,31 +76,20 @@ function usePaperworkProgress({assetId,draft,showLicence,financeContext,insuranc
       topics.push('Value in your accounts');
     }
     scores.accounting = paperworkProgress(topics.map(topic=>accountingTile(topic,a,noDocuments)));
-    hints.accounting = scores.accounting.next?.caption;
-    if (!a.treatment) captions.accounting = '';
   }
   if (licence.loaded && showLicence) {
     const answers = licence.saved;
     const status = parseLicenceStatus(answers.licenseStatus) ?? draft.licenseStatus;
+    captions.license = licenceLabels[status];
     const topics:LicenceSection[] = ['Licence status'];
     if (licenceShowsRegistration(status)) topics.push('Licence details');
     if (status==='no') topics.push('First application');
     if (status==='deregistered' || status==='deregistration_pending') topics.push('Deregistration');
     const recorded = status!=='unknown' || licence.hasRevision || Boolean(draft.licenseStatusConfirmed);
     scores.license = paperworkProgress(topics.map(topic=>licenceTile(topic,status,recorded,answers,{...noDocuments,draft:false})));
-    hints.license = scores.license.next?.caption;
   }
-  const expired = showLicence && (licenceExpiryNotice(draft.licenseStatus,draft.licenseRenewalDate) ||
-    (draft.licenseStatus==='expired' ? 'Disc expired' : ''));
-  if (assetId && expired) {
-    hints.license = expired;
-    captions.license = draft.licenseRegistrationNumber;
-  }
-
   const sections:PaperworkSection[] = ['finance','insurance',...(showLicence ? ['license' as const] : []),...(assetId ? ['accounting' as const] : [])];
-  const settled = [finance,insurance,accounting,...(showLicence ? [licence] : [])].every(record=>record.loaded || record.error);
-  const priority = expired ? 'license' : settled ? sections.find(section=>hints[section]) : undefined;
-  return {sections,scores,captions,hints,priority};
+  return {sections,scores,captions};
 }
 
 export function CompletionPercent({value}:{value:number}) {
@@ -114,18 +97,18 @@ export function CompletionPercent({value}:{value:number}) {
 }
 
 export function PaperworkMenuSummary(props:ProgressProps) {
-  const {sections,scores,hints,priority} = usePaperworkProgress(props);
+  const {sections,scores} = usePaperworkProgress(props);
   const loaded = sections.every(section=>scores[section]);
   const totals = Object.values(scores);
   const percent = loaded ? completionPercentage(totals.reduce((n,s)=>n+s.complete,0),totals.reduce((n,s)=>n+s.total,0)) : undefined;
-  return <><small>{priority ? labels[priority]+' · '+hints[priority] : 'Finance, insurance, licensing & accounting'}</small>
+  return <><small>Finance, Insurance, Licence &amp; Accounting</small>
     {percent!==undefined && <CompletionPercent value={percent}/>}</>;
 }
 
 export default function PaperworkHub(props:ProgressProps & {
   summaries:Record<Section,string>; busy:boolean; onOpen:(section:PaperworkSection)=>void;
 }) {
-  const {sections,scores,hints,captions,priority} = usePaperworkProgress(props);
+  const {sections,scores,captions} = usePaperworkProgress(props);
   const {busy,onOpen} = props;
   const summary = {...props.summaries,...captions};
   return <div className={`${styles.assetUpdateMenuBody} ${styles.ownerCommandModal} ${actions.paperworkHub}`}>
@@ -134,9 +117,7 @@ export default function PaperworkHub(props:ProgressProps & {
         data-manage-action={section} disabled={busy} onClick={()=>onOpen(section)}>
         <AssetUpdateSectionIcon section={section} className={styles.buttonIcon}/>
         <span><strong>{labels[section]}</strong><small className={ui.hubCaption}>
-          {summary[section]}{hints[section] && <>{summary[section] && ' · '}
-            {priority===section && <i aria-hidden="true" className={ui.priorityDot}/>}
-            {hints[section]}</>}
+          {summary[section]}
         </small>{scores[section] && <CompletionPercent value={scores[section].percent}/>}</span>
       </RegisterActionButton>)}
     </div>

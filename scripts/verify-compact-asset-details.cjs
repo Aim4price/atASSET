@@ -131,13 +131,14 @@ async function checkRegisterActionDialogs(page, width) {
   }
   await page.$eval(manage + ' [data-manage-action="details"]',e=>e.click());
   rows.push(...await readActionLayout(page, '[role="dialog"][aria-label="Update asset"]', '[data-asset-update-section]'));
+  assert.equal(await page.$eval('[data-asset-update-section="3"] small', el=>el.textContent), 'Finance, Insurance, Licence & Accounting');
   await page.$eval('[data-asset-update-section="3"]', button => button.click());
   await page.waitForFunction(() => [...document.querySelectorAll('[role="status"]')].some(status =>
     status.textContent.includes('Opening paperwork') && status.querySelector('i')?.getBoundingClientRect().width > 0));
   const paperworkChoices = '[data-asset-paperwork] [data-manage-action]';
   const paperwork = await readActionLayout(page, '[role="dialog"][aria-label="Update asset"]', paperworkChoices);
   assert.deepEqual(paperwork.map(row => row.label), ['Finance', 'Insurance', 'Licence', 'Accounting']);
-  assert.equal(await page.$eval(paperworkChoices + '[data-manage-action="license"] small', node => node.textContent), 'Licensed · CAW 35092 · Add the disc expiry date');
+  assert.equal(await page.$eval(paperworkChoices + '[data-manage-action="license"] small', node => node.textContent), 'Licensed');
   await checkUpdateMenuText(page, width, paperworkChoices, 2);
   rows.push(...paperwork);
   let referenceType;
@@ -816,15 +817,10 @@ async function click(page, text) {
     insuranceAnswers = {...initialPolicy,listing:'Individually',scheduledAmount:'700000',vatBasis:'Including VAT'};
     await openPaperwork();
     const hub = '[data-asset-paperwork] [data-manage-action]';
-    await page.waitForFunction(selector=>Array.from(document.querySelectorAll(selector)).some(card=>
-      card.textContent.includes('Insured for R 700 000 incl. VAT')),{},hub);
-    await page.waitForFunction(selector=>document.querySelector(selector+'[data-manage-action="finance"]').textContent.includes('Add the financier name'),{},hub);
-    assert.deepEqual(await page.$$eval(hub+' small i',dots=>dots.map(dot=>dot.closest('button').dataset.manageAction)),['license']);
-    await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'no-preference'}]);
-    assert.equal(await page.$eval(hub+' small i',dot=>getComputedStyle(dot).animationIterationCount),'2');
-    await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);
-    assert.equal(await page.$eval(hub+' small i',dot=>getComputedStyle(dot).animationName),'none');
-    await page.emulateMediaFeatures([]);
+    await page.waitForFunction(selector=>document.querySelectorAll(selector+' b[aria-label$="% complete"]').length===4,{},hub);
+    for (const [section,status] of Object.entries({finance:'Financed',insurance:'Insured',license:'Licensed'})) {
+      assert.equal(await page.$eval(hub+'[data-manage-action="'+section+'"] small',el=>el.textContent.trim()),status);
+    }
     insuranceAnswers = initialPolicy;
     async function checkPaperworkDatePicker(scope) {
       const field=scope+' [data-paperwork-date]';
