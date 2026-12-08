@@ -104,3 +104,12 @@
     }
   }
 }
+
+@layer registerActionLayout {
+  .action > span:has(> b) {
+    grid-template-columns: minmax(0, 1fr) auto !important;
+    column-gap: .75rem !important;
+  }
+  .action > span:has(> b) > :is(strong, small) { grid-column: 1; }
+  .action > span > b { grid-area: 1 / 2 / span 2; align-self: center; }
+}

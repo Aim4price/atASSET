@@ -396,3 +396,16 @@
 .purchaseInput { display:inline-flex; gap:.45rem; align-items:center; max-width:100%; }
 .purchaseInput input { box-sizing:border-box; min-width:0; width:12rem; padding:.5rem .75rem; font:inherit;
   border-radius:.65rem; border:1px solid var(--app-info-line); background:var(--app-surface); color:var(--app-text); }
+
+.completionPercent { font-size: .95rem; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--action-ink, inherit); }
+.financeTiles > button[data-next] { grid-template-columns: 2.85rem minmax(0, 1fr) auto; }
+.nextLabel { font-size: .8rem; padding-inline: .35rem; }
+@media (prefers-reduced-motion: no-preference) {
+  .financeTiles > button[data-next] { animation: nextPaperworkStep 1.25s ease-out 2; }
+}
+@keyframes nextPaperworkStep {
+  0%, 100% { box-shadow: 0 0 0 0 transparent; }
+  45% { box-shadow: 0 0 0 3px #c7994666; }
+}
+
+:global(html[data-app-theme="dark"]) .completionPercent { color: color-mix(in srgb, var(--action-ink, #24614a) 45%, white); }
