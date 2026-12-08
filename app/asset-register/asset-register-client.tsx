@@ -213,6 +213,10 @@ import {
   type AssetGroupSaveInput,
 } from '../../lib/asset-groups-shared';
 import styles from './page.module.css';
+import disposedStyles from './disposed.module.css';
+import DisposedHeader from './DisposedHeader';
+import { DisposalDialog, DisposalTiles, type DisposalAction } from './DisposedActions';
+import { disposalDate, disposalValue, type DisposalSummary } from '../../lib/disposal-summary';
 import futureStyles from './future-value.module.css';
 import revalueStyles from './recalculate-value.module.css';
 import actionColours from '../../components/leads/ManageActionGrid.module.css';
@@ -807,6 +811,7 @@ type OpenPartnerNote = {
 };
 
 export type RegisterAsset = {
+  disposal?: DisposalSummary;
   id: string;
   userId: string;
   registerId: string | null;
@@ -965,7 +970,9 @@ type AssetRegisterSummary = {
   updatedAtIso: string;
 };
 
+type TransferReceipt = DisposalSummary & {assetId:string;title:string;serial:string};
 type AssetRegisterApiResponse = {
+  transferred?: TransferReceipt[];
   ok: boolean;
   items?: RegisterAsset[];
   assets?: RegisterAsset[];
@@ -5734,6 +5741,7 @@ function extractApiError(payload: unknown, fallback: string): string {
 
 
 export default function AssetRegisterClient({
+  disposedMode = false,
   meterBusinessCredits = false,
   desktopAccess,
   showAppHeader = true,
@@ -5742,6 +5750,7 @@ export default function AssetRegisterClient({
   dealerRegisterBaseHref = '/asset-register',
 }: {
 
+  disposedMode?: boolean;
   meterBusinessCredits?: boolean;
   desktopAccess?: { data: TeamRegisterData; membership: string; onManage: (id: string, section?: "details" | "maintenance" | "documents" | "photos") => void; onUpload: (id: string, kind: "photos" | "documents", files: File[]) => Promise<void>; onSave: (id: string, patch: Record<string, unknown>) => Promise<void>; onRefresh: () => void };
   showAppHeader?: boolean;
@@ -5750,6 +5759,20 @@ export default function AssetRegisterClient({
   dealerRegisterBaseHref?: string;
 } = {}) {
 
+  const [receipts,setReceipts]=useState<TransferReceipt[]>([]);
+  const [receiptAction,setReceiptAction]=useState<{receipt:TransferReceipt;action:'share'|'edit'}|null>(null);
+  const [disposalAction,setDisposalAction] = useState<{action:DisposalAction;asset:RegisterAsset & {disposal:DisposalSummary}}|null>(null);
+  function selectDisposalAction(action:DisposalAction,asset:RegisterAsset) {
+    if (!asset.disposal) return;
+    closeActionDialog();
+    setDisposalAction({action,asset:{...asset,disposal:asset.disposal}});
+    if (action==='edit') void loadVaultDocuments(asset.id);
+  }
+  function registerDataUrl(registerId:string) {
+    if (!disposedMode) return buildAssetRegisterApiUrl(registerId);
+    const id=new URLSearchParams(window.location.search).get('registerId');
+    return '/api/disposed-assets'+(id?'?registerId='+encodeURIComponent(id):'');
+  }
   const openManage = useMeteredManage(meterBusinessCredits,message => setNotice({tone:'error',message}));
   const desktop = useDesktopControls();
   const buildOwnerAssetPageHref = (...args: Parameters<typeof ownerAssetPageHref>) => desktopUrl(ownerAssetPageHref(...args), desktopAccess?.membership);
@@ -7358,7 +7381,7 @@ export default function AssetRegisterClient({
         setActiveRegisterId(requestedRegisterId);
         void loadAccountProfile();
 
-        const registerUrl = buildAssetRegisterApiUrl(requestedRegisterId);
+        const registerUrl = registerDataUrl(requestedRegisterId);
         const assetsResponse = await ownerFetch(registerUrl, {
           cache: 'no-store',
           credentials: 'include',
@@ -7379,6 +7402,7 @@ export default function AssetRegisterClient({
             : [];
 
         setAssets(loadedAssets);
+        if (disposedMode) setReceipts(assetsData.transferred ?? []);
         setAssetGroups(Array.isArray(assetsData.groups) ? assetsData.groups : []);
 
         if (assetsData.profile) {
@@ -7454,7 +7478,7 @@ export default function AssetRegisterClient({
     try {
       const requestedRegisterId = readRegisterIdFromLocation() || activeRegister?.id || activeRegisterId;
 
-      const registerUrl = buildAssetRegisterApiUrl(requestedRegisterId);
+      const registerUrl = registerDataUrl(requestedRegisterId);
       const assetsResponse = await ownerFetch(registerUrl, {
         cache: 'no-store',
         credentials: 'include',
@@ -7474,6 +7498,7 @@ export default function AssetRegisterClient({
 
       if (requestVersion !== registerRequestVersion.current) return;
       setAssets(loadedAssets);
+        if (disposedMode) setReceipts(assetsData.transferred ?? []);
       setAssetGroups(Array.isArray(assetsData.groups) ? assetsData.groups : []);
 
       if (assetsData.profile) {
@@ -10657,7 +10682,7 @@ export default function AssetRegisterClient({
   function preserveLicenseRenewalAlert(previous: RegisterAsset | null | undefined, nextAsset: RegisterAsset): RegisterAsset {
     if (!previous) return nextAsset;
 
-    const merged = { ...nextAsset };
+    const merged: RegisterAsset = { ...nextAsset, disposal: nextAsset.disposal ?? previous.disposal };
     for (const field of ['licenseRenewalAlert', 'dealerAssetCorrection', 'openPartnerNote', 'openPartnerNotes', 'partnerNotes',
       'latestMaintenanceStatus', 'maintenanceStatuses', 'latestIssueNoteStatus', 'issueNoteStatuses', 'maintenanceAlert', 'maintenanceAlerts'] as const) {
       if (typeof nextAsset[field] === 'undefined') Object.assign(merged, { [field]: previous[field] });
@@ -11735,6 +11760,10 @@ export default function AssetRegisterClient({
       };
     });
     await loadVaultDocuments(asset.id, { quiet: true });
+    if (disposalAction?.action==='edit') {
+      if (outcome.complete) setDocumentUploadAsset(null);
+      return;
+    }
     setExpandedAssetId(asset.id);
     if (!outcome.complete) return;
 
@@ -15532,6 +15561,10 @@ export default function AssetRegisterClient({
     !pricingPreviewHasUnpreviewedReplacementInput,
   );
   const savedRegisterTitle = activeRegister?.businessName || buildOwnerName(reportProfile);
+  useEffect(()=>{
+    const name=activeRegister?.businessName || accountProfile?.businessName;
+    if (disposedMode && name) document.title=name+' — Disposed assets | atASSET';
+  },[disposedMode,activeRegister?.businessName,accountProfile?.businessName]);
   const registerPageTitle = isLoading
     ? 'Loading...'
     : dealerRegisterMode === 'dealer'
@@ -15541,7 +15574,7 @@ export default function AssetRegisterClient({
   return (
     <main data-page-scroll-lock={anyModalOpen || undefined} className={`${styles.page} ${desktopAccess ? styles.delegatedRegister : ""}`} onClickCapture={event => { if (desktopAccess && (event.target as HTMLElement).closest('[data-access-restricted="true"]')) {event.preventDefault(); event.stopPropagation(); desktop.unavailable();} }}>
       {desktop.dialog}
-      {showAppHeader ? <AppHeader active="asset-register" brandAlignment="working-column" /> : null}
+      {disposedMode ? <DisposedHeader/> : showAppHeader ? <AppHeader active="asset-register" brandAlignment="working-column" /> : null}
 
       <section className={styles.shell}>
         {notice ? (
@@ -15557,7 +15590,7 @@ export default function AssetRegisterClient({
         ) : null}
 
         <section className={styles.registerPanel}>
-          <div className={styles.registerHeader}>
+          {!disposedMode && <><div className={styles.registerHeader}>
             <div className={`${styles.registerTitleBlock} ${styles.businessRegisterTitleBlock}`}>
               <div className={styles.businessRegisterTitleCard}>
                 <PageHelpHeading topic="register"><h1>{desktopAccess ? (activeRegister?.businessName || desktopAccess.data.name) : registerPageTitle}</h1></PageHelpHeading>
@@ -16099,6 +16132,7 @@ export default function AssetRegisterClient({
             </div>
           </div>
 
+          </>}
           {registerLoadError && (
             <div className={`${styles.notice} ${styles.noticeError} ${styles.registerRetryNotice}`} role="alert">
               <span>{registerLoadError}</span>
@@ -16322,7 +16356,7 @@ export default function AssetRegisterClient({
                           }}
                         >
                         <span aria-hidden="true" className={`${styles.controlTooltip} ${styles.cardToggleHint}`} data-tooltip={isExpanded ? 'Close Asset' : 'Open Asset'} />
-                        {(canUseOwnerOnlyAssetActions) ? (
+                        {(canUseOwnerOnlyAssetActions && !disposedMode) ? (
                           <div className={`${styles.assetSideActions} ${styles.assetGroupMemberActions}`} aria-label={`Actions for ${asset.title}`}>
                             <button
                               type="button"
@@ -16382,8 +16416,8 @@ export default function AssetRegisterClient({
                             <h2>{asset.title}</h2>{asset.specsJson?.includeInRegisterTotal === false ? <small>Excluded from register total</small> : asset.registerIncludedInCombinedTotals === false ? <small>Register excluded from combined totals</small> : null}
                             <p>{buildAssetMeta(asset)}</p>
                             <div className={styles.assetMetaRow}>
-                              <span className={styles.assetValueMethodLabel}>{asset.selectedMethod === 'manual' ? 'Manual value' : asset.selectedMethod === 'aim4price' ? 'atASSET Value' : `${methodLabel(asset.selectedMethod)} value`}</span>
-                              <span className={styles.assetSavedDateLabel}>{assetStatusDateLabel(asset)}</span>
+                              {asset.disposal ? <span>{disposalDate(asset.disposal)}</span> : <><span className={styles.assetValueMethodLabel}>{asset.selectedMethod === 'manual' ? 'Manual value' : asset.selectedMethod === 'aim4price' ? 'atASSET Value' : `${methodLabel(asset.selectedMethod)} value`}</span>
+                              <span className={styles.assetSavedDateLabel}>{assetStatusDateLabel(asset)}</span></>}
                             </div>
 
                             {isFlagged || costBudgetStatus ? (
@@ -16396,7 +16430,7 @@ export default function AssetRegisterClient({
                               <span className={styles.marketplaceLiveStatus}><span aria-hidden="true" />Live on Marketplace</span>
                             ) : null}
 
-                            {isManualValueAsset && !importPending(asset) ? (
+                            {!disposedMode && isManualValueAsset && !importPending(asset) ? (
                               <div className={styles.manualValueNotice} role="note">
                                 <span className={styles.manualValueNoticeIcon} aria-hidden="true">i</span>
                                 <span>Manual value is fixed — it will not automatically update by itself.</span>
@@ -16410,16 +16444,16 @@ export default function AssetRegisterClient({
                               <div className={styles.assetValueVatDisplay}>
                                 <div className={styles.assetValueVatText}>
                                   <div className={styles.assetValueVatAmountRow}>
-                                    <strong>{valuesRestricted ? hiddenValue : importPending(asset) ? 'Awaiting valuation' : money(displayedAssetValue)}</strong>
-                                    {!importPending(asset) && <CardVatToggle included={assetValueVatMode === 'included'} onToggle={() => handleAssetValueVatToggle(asset.id)} label={assetValueVatToggleLabel} />}
+                                    <strong>{asset.disposal ? disposalValue(asset.disposal) : valuesRestricted ? hiddenValue : importPending(asset) ? 'Awaiting valuation' : money(displayedAssetValue)}</strong>
+                                    {!disposedMode && !importPending(asset) && <CardVatToggle included={assetValueVatMode === 'included'} onToggle={() => handleAssetValueVatToggle(asset.id)} label={assetValueVatToggleLabel} />}
                                   </div>
-                                  <span>{!importPending(asset) && assetValueVatLabel}{estimateNeedsUpdate ? ' · Previous value' : ''}</span>
+                                  <span>{asset.disposal ? (asset.disposal.amount!==null ? 'Excl. VAT' : '') : !importPending(asset) && assetValueVatLabel}{!disposedMode && estimateNeedsUpdate ? ' · Previous value' : ''}</span>
                                 </div>
                               </div>
                             </div>
 
                             <div className={`${styles.assetHeaderActions} ${''}`}>
-                              {estimateNeedsUpdate && canUseOwnerOnlyAssetActions ? (
+                              {!disposedMode && estimateNeedsUpdate && canUseOwnerOnlyAssetActions ? (
                                 <button
                                   type="button"
                                   className={`${styles.expandButton} ${styles.updateEstimateInlineButton}`}
@@ -16443,7 +16477,7 @@ export default function AssetRegisterClient({
                                 <button
                                   type="button"
                                   className={`${styles.optionsButton} ${styles.cardOptionsButton}`}
-                                  onClick={() => openAssetQuoteOptions(asset)}
+                                  onClick={() => disposedMode ? selectDisposalAction('share',asset) : openAssetQuoteOptions(asset)}
                                       data-tooltip="Share asset"
                                 >
                                   <ShareIcon className={styles.buttonIcon} />
@@ -17175,7 +17209,7 @@ export default function AssetRegisterClient({
               </div>
             )
           ) : !isLoading && !registerLoadError ? (
-            showRegisterGuide ? (
+            disposedMode && receipts.length ? null : disposedMode ? <div className={styles.emptyState}><h3>No disposed assets yet</h3><p>Assets you dispose of in your register will appear here.</p></div> : showRegisterGuide ? (
               <AssetRegisterGuide onAdd={openAddAssetChoiceModal} />
             ) : (
               <div className={styles.emptyState}>
@@ -17183,6 +17217,14 @@ export default function AssetRegisterClient({
               </div>
             )
           ) : null}
+          {disposedMode && receipts.map(receipt=><article key={receipt.eventId} className={disposedStyles.record}>
+            <h2>{receipt.title}</h2><strong>{disposalValue(receipt)} {receipt.amount!==null && 'excl. VAT'}</strong>
+            <p>{disposalDate(receipt)} · Transferred to another account</p>
+            <details><summary>View details</summary><p>{receipt.serial && 'Serial number · '+receipt.serial}</p><p>{receipt.note}</p></details>
+            <div className={styles.assetHeaderActions}><button className={styles.optionsButton} onClick={()=>setReceiptAction({receipt,action:'share'})}>Share</button>
+            <button className={styles.optionsButton} onClick={()=>setReceiptAction({receipt,action:'edit'})}>Disposal details</button></div></article>)}
+          {receiptAction && <DisposalDialog action={receiptAction.action} asset={{id:receiptAction.receipt.assetId,title:receiptAction.receipt.title,disposal:receiptAction.receipt}}
+            documents={[]} costLinks={null} onClose={()=>setReceiptAction(null)} onSaved={()=>{setReceiptAction(null);void handleRefreshAssetRegister(true);}}/>}
         </section>
       </section>
 
@@ -19582,9 +19624,10 @@ export default function AssetRegisterClient({
             <div className={`${styles.modalHeader} ${styles.optionsModalHeader}`}>
               <div className={styles.modalHeaderText}>
                 <h3 id="asset-manage-title">{activeAsset.title}</h3>
-                <p>{buildAssetMeta(activeAsset)}</p>
+                <p>{activeAsset.disposal ? disposalDate(activeAsset.disposal) : buildAssetMeta(activeAsset)}</p>
               </div>
 
+              {activeAsset.disposal && <div className={disposedStyles.price}>{disposalValue(activeAsset.disposal)}{activeAsset.disposal.amount!==null && <small>Excl. VAT</small>}</div>}
               <button
                 type="button"
                 className={`${accountStyles.modalCloseButton} ${accountStyles.passwordModalCloseButton}`}
@@ -19599,7 +19642,11 @@ export default function AssetRegisterClient({
             <div className={`${styles.modalScrollBody} ${styles.optionsScrollBody} ${styles.ownerCommandScrollBody}`}>
               <div className={styles.optionsContent}>
                 <div className={`${styles.optionsGrid} ${styles.assetOptionsGrid} ${styles.ownerCommandGrid} ${actionColours.grid}`} data-manage-actions>
-                  <RegisterActionButton data-manage-action="history" data-access-restricted={desktopAccess ? "true" : undefined} aria-disabled={Boolean(desktopAccess)} type="button" className={`${styles.optionActionButton} ${styles.ownerCommandAction}`} onClick={()=>setHistoryAsset({id:activeAsset.id,title:activeAsset.title,details:buildAssetMeta(activeAsset)})}><AssetActionIcon action="history" className={styles.buttonIcon} /><span><strong>History</strong><small>View asset changes and corrections.</small></span></RegisterActionButton>
+                  {disposedMode ? <DisposalTiles onSelect={action=>{
+                    if (action==='update') {const asset=activeAsset;closeActionDialog();openUpdater(asset);}
+                    else if (action==='history') {setHistoryAsset({id:activeAsset.id,title:activeAsset.title,details:buildAssetMeta(activeAsset)});closeActionDialog();}
+                    else selectDisposalAction(action,activeAsset);
+                  }}/> : <><RegisterActionButton data-manage-action="history" data-access-restricted={desktopAccess ? "true" : undefined} aria-disabled={Boolean(desktopAccess)} type="button" className={`${styles.optionActionButton} ${styles.ownerCommandAction}`} onClick={()=>setHistoryAsset({id:activeAsset.id,title:activeAsset.title,details:buildAssetMeta(activeAsset)})}><AssetActionIcon action="history" className={styles.buttonIcon} /><span><strong>History</strong><small>View asset changes and corrections.</small></span></RegisterActionButton>
                   <RegisterActionButton data-manage-action="details" data-access-restricted={desktopAccess && !(desktopAccess.data.permissions.editDetails || desktopAccess.data.permissions.updateUsage || desktopAccess.data.permissions.uploadPhotos || desktopAccess.data.permissions.uploadDocuments) ? "true" : undefined}
                     type="button"
                     className={`${styles.optionActionButton} ${styles.optionFeaturedButton} ${styles.ownerCommandAction}`}
@@ -19741,6 +19788,7 @@ export default function AssetRegisterClient({
                       </span>
                     </RegisterActionButton>
                   ) : null}
+</>}
                 </div>
               </div>
             </div>
@@ -19748,6 +19796,11 @@ export default function AssetRegisterClient({
         </div>
       ) : null}
 
+      {disposalAction && <DisposalDialog key={disposalAction.asset.id+disposalAction.action} action={disposalAction.action} asset={disposalAction.asset}
+        documents={vaultDocumentsByAssetId[disposalAction.asset.id]??[]} onUpload={()=>setDocumentUploadAsset(disposalAction.asset)}
+        onClose={()=>setDisposalAction(null)} onSaved={()=>{setDisposalAction(null);void handleRefreshAssetRegister(true);}}
+        costLinks={<>{([['/my-invoices','Costs'],['/fuel','Fuel'],['/maintenance','Maintenance']] as const).filter(([page])=>page!=='/fuel'||canAssetReceiveFuel(disposalAction.asset)).map(([page,label])=>
+          <a key={page} href={buildOwnerAssetPageHref(page,disposalAction.asset.id,{add:true,maintenanceAction:page==='/maintenance'?'record':undefined},window.location.pathname+window.location.search)}>{label}</a>)}</>}/>}
       {activeAsset && partsOpen && createPortal(<AssetPartsModal endpoint={`/api/asset-register/${activeAsset.id}/parts`} assetTitle={activeAsset.title} assetSubtitle={buildAssetMeta(activeAsset)} onClose={() => setPartsOpen(false)} />, document.body)}
 
       {activeAsset && ownerAssetCommandPanel && !partsOpen ? (

@@ -4,7 +4,7 @@ import {installMaintenanceAssetLifecycle} from './maintenance-asset-lifecycle';
 import {installAssetHistoryTriggers} from './asset-history-schema';
 import { maintenanceIdentity, validateMaintenanceWork, type MaintenanceIdentity, type MaintenanceWorkSnapshot } from './maintenance-catalogue';
 import { getDb } from './db';
-import { getAssetRegisterItemById, listAssetRegisterItems, type AssetRegisterItem } from './asset-register-db';
+import { requestedDisposedAsset, getAssetRegisterItemById, listAssetRegisterItems, type AssetRegisterItem } from './asset-register-db';
 import { listAssetRegisters } from './asset-registers';
 import { resolveAssetUsage, confirmedAssetUsage } from './asset-usage';
 import { ensureOwnerAppTables, listOwnerAppUsers } from './owner-app';
@@ -956,7 +956,7 @@ export async function ensureAssetMaintenanceTables(): Promise<void> {
   return assetMaintenanceTablesPromise;
 }
 
-export async function listAssetMaintenanceAssets(userId: string): Promise<AssetMaintenanceAssetOption[]> {
+export async function listAssetMaintenanceAssets(userId: string, requestedId?: string | null): Promise<AssetMaintenanceAssetOption[]> {
   try {
     const registers = await listAssetRegisters(userId);
     const assetGroups = await Promise.all(
@@ -978,6 +978,10 @@ export async function listAssetMaintenanceAssets(userId: string): Promise<AssetM
       }
     }
 
+    if (requestedId && !assetOptionsById.has(requestedId)) {
+      const disposed = await requestedDisposedAsset(userId,requestedId);
+      if (disposed) assetOptionsById.set(disposed.id,mapAssetOption(disposed));
+    }
     return Array.from(assetOptionsById.values()).sort((left, right) => left.title.localeCompare(right.title));
   } catch (error) {
     if (error instanceof Error && error.message === 'ASSET_REGISTER_NOT_FOUND') return [];
@@ -1335,7 +1339,7 @@ export async function listAssetMaintenanceData(
   options: AssetMaintenanceDataOptions = {},
 ): Promise<AssetMaintenanceListResult> {
   const [assets, fieldManagers, persistedRecords] = await Promise.all([
-    listAssetMaintenanceAssets(userId),
+    listAssetMaintenanceAssets(userId,filters.assetId),
     listAssetMaintenanceFieldManagers(userId),
     listAssetMaintenanceRecords(userId, filters),
   ]);

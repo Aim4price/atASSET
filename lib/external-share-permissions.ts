@@ -31,6 +31,7 @@ export function normalizeExternalPermissions(value: unknown): ExternalSharePermi
     return { ...Object.fromEntries(EXTERNAL_SHARE_OPTIONS.map(({ key }) => [key, input[key] === true])), directUpdates: input.directUpdates === true, allReports: input.allReports === true } as ExternalSharePermissions;
 }
 export function sharedEnquiryReturnTo(value: unknown): string | null {
+    if (typeof value === 'string' && /^\/shared-disposal\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value)) return value;
     if (typeof value === "string" && /^\/parts-share\/[0-9a-f]{64}$/.test(value)) return value;
     if (typeof value === 'string' && /^\/parts(?:\/[0-9a-f-]{36}|\/join\?token=[0-9a-f]{64})?$/i.test(value)) return value;
     if (value === '/team' || value === '/account/team-access') return value;

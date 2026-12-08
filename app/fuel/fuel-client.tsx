@@ -1946,7 +1946,7 @@ export default function FuelClient({
     }
 
     try {
-      const ledgerUrl = costLedgerEntry ? `/api/fuel?invoiceId=${encodeURIComponent(costLedgerEntry.invoiceId)}` : '/api/fuel';
+      const ledgerUrl = costLedgerEntry ? `/api/fuel?invoiceId=${encodeURIComponent(costLedgerEntry.invoiceId)}` : initialReturnTo?.startsWith('/disposed-assets') ? '/api/fuel?disposedAssetId='+encodeURIComponent(initialAssetId) : '/api/fuel';
       const response = await desktop.request(ledgerUrl, { credentials: 'include', cache: 'no-store' });
       const payload = (await response.json()) as FuelLedgerResponse;
       const data = payload;
@@ -2842,7 +2842,7 @@ export default function FuelClient({
 
     if (!fuelSlipDraft.id && targetType === 'asset') {
       const targetAsset = assets.find((asset) => asset.id === targetId);
-      if (!targetAsset || !isIncludedFuelEntryAsset(targetAsset)) {
+      if (!targetAsset || (!isIncludedFuelEntryAsset(targetAsset) && !(initialReturnTo?.startsWith('/disposed-assets') && targetAsset.id===initialAssetId && targetAsset.canReceiveFuel && !targetAsset.workUseExcluded))) {
         setFuelSlipDraft((current) => ({ ...current, targetKey: '' }));
         setFuelSlipFlow(fuelSlipDraft.mode === 'manual' ? 'target-manual' : 'target-automatic');
         setNotice({
@@ -2933,7 +2933,7 @@ export default function FuelClient({
           method: reviewingExistingSlip ? 'PATCH' : 'POST',
           credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
+          body: JSON.stringify({...payload,historicalDisposalEntry: initialReturnTo?.startsWith('/disposed-assets') && payload.assetId===initialAssetId}),
         },
       );
 

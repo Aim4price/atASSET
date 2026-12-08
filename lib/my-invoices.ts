@@ -4,7 +4,7 @@ import type { WorkspaceWriteGuard } from './team-write-guard';
 import {installAssetHistoryTriggers} from './asset-history-schema';
 import type { PoolClient } from 'pg';
 import { getDb } from './db';
-import { getAssetRegisterItemById, listAssetRegisterItems, type AssetRegisterItem } from './asset-register-db';
+import { requestedDisposedAsset, getAssetRegisterItemById, listAssetRegisterItems, type AssetRegisterItem } from './asset-register-db';
 import { listAssetRegisters } from './asset-registers';
 import { buildAssetRegisterUploadUrl, normalizeUploadId, resolveAssetRegisterUploadBytes } from './asset-register-uploads';
 
@@ -882,7 +882,7 @@ export async function ensureMyInvoiceTables(): Promise<void> {
   return myInvoiceTablesPromise;
 }
 
-export async function listMyInvoiceAssets(userId: string): Promise<MyInvoiceAssetOption[]> {
+export async function listMyInvoiceAssets(userId: string, requestedId?: string | null): Promise<MyInvoiceAssetOption[]> {
   try {
     const registers = await listAssetRegisters(userId);
     const assetGroups = await Promise.all(
@@ -904,6 +904,10 @@ export async function listMyInvoiceAssets(userId: string): Promise<MyInvoiceAsse
       }
     }
 
+    if (requestedId && !assetOptionsById.has(requestedId)) {
+      const disposed = await requestedDisposedAsset(userId,requestedId);
+      if (disposed) assetOptionsById.set(disposed.id,mapMyInvoiceAssetOption(disposed));
+    }
     return Array.from(assetOptionsById.values());
   } catch (error) {
     if (error instanceof Error && error.message === 'ASSET_REGISTER_NOT_FOUND') return [];
@@ -1143,7 +1147,7 @@ export function calculateMyInvoiceSummary(invoices: MyInvoiceRecord[]): MyInvoic
 
 export async function listMyInvoicesData(userId: string, filters: MyInvoiceListFilters = {}): Promise<MyInvoiceListResult> {
   const [assets, invoices] = await Promise.all([
-    listMyInvoiceAssets(userId),
+    listMyInvoiceAssets(userId,filters.assetId),
     listMyInvoices(userId, filters),
   ]);
 

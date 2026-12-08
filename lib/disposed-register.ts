@@ -1,0 +1,30 @@
+import { getDb } from './db';
+import { ensureAssetLifecycleSchema } from './asset-lifecycle';
+import { getAssetRegisterItemsByRefs } from './asset-register-db';
+import type { DisposalSummary } from './disposal-summary';
+
+const summaryColumns = `e.id AS "eventId", e.reason, e.effective_date::text AS day,
+  e.amount_ex_vat::float8 AS amount, coalesce(e.note,'') AS note,
+  coalesce(e.source_document_reference,'') AS "documentId", coalesce(e.transfer_status='pending',false) AS "pendingTransfer"`;
+
+export async function listDisposedRegister(owner: string, registerId: string | null) {
+  await ensureAssetLifecycleSchema();
+  const result = await getDb().query<DisposalSummary & {assetId:string}>(`SELECT DISTINCT ON (a.id)
+    a.id AS "assetId", ${summaryColumns}
+    FROM asset_register_items a JOIN asset_lifecycle_events e ON e.asset_register_item_id=a.id AND e.owner_user_id=a.user_id
+    WHERE a.user_id=$1 AND a.lifecycle_state IN ('disposed','transfer_pending') AND e.event_type='disposed'
+      AND ($2::uuid IS NULL OR a.register_id=$2::uuid)
+    ORDER BY a.id,e.created_at DESC,e.id DESC`, [owner, registerId]);
+  const summaries = new Map(result.rows.map(row => [row.assetId,row]));
+  const items = await getAssetRegisterItemsByRefs(result.rows.map(row => ({userId:owner,assetId:row.assetId})));
+  return items.map(item => ({...item,disposal:summaries.get(item.id)!})).sort((a,b)=>b.disposal.day.localeCompare(a.disposal.day));
+}
+
+/** After a claim the buyer owns the live row. Only read the seller's retained facts. */
+export async function transferredDisposals(owner:string, registerId:string|null) {
+  const result=await getDb().query<DisposalSummary & {assetId:string;title:string;serial:string}>(`SELECT ${summaryColumns},
+    e.asset_register_item_id AS "assetId",e.asset_snapshot_json->>'title' AS title,e.asset_snapshot_json->>'serialNumber' AS serial
+    FROM asset_lifecycle_events e WHERE e.owner_user_id=$1 AND e.event_type='disposed' AND e.transfer_status='claimed'
+    AND ($2::uuid IS NULL OR e.register_id=$2::uuid) ORDER BY e.effective_date DESC,e.created_at DESC`,[owner,registerId]);
+  return result.rows;
+}

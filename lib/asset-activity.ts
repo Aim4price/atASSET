@@ -64,6 +64,7 @@ function sentence(parts: Array<string | null | undefined>): string {
 function lifecycleTitle(eventType: string, reason: string): string {
   if (eventType === 'acquired') return 'Asset acquired';
   if (eventType === 'existing_added') return 'Asset added';
+  if (eventType === 'disposal_reversed') return 'Disposal reversed';
   if (eventType === 'disposed') return reason === 'sold' ? 'Asset sold' : 'Asset disposed';
   if (eventType === 'deleted_duplicate') return 'Asset record removed';
   return 'Asset record updated';

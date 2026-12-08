@@ -2647,7 +2647,7 @@ async function getFuelStorageByPublicCode(publicFuelStorageCode: string): Promis
   return row ? mapStorageRow(row) : null;
 }
 
-export async function listFuelAssetsForUser(userId: string): Promise<FuelLedgerAsset[]> {
+export async function listFuelAssetsForUser(userId: string, disposedAssetId = ''): Promise<FuelLedgerAsset[]> {
   await ensureFuelLedgerTables();
   const db = getDb();
 
@@ -2694,10 +2694,10 @@ export async function listFuelAssetsForUser(userId: string): Promise<FuelLedgerA
       left join public.fuel_asset_exclusions fae
         on fae.user_id = a.user_id and fae.asset_register_item_id = a.id
       where a.user_id = $1
-        and ${operationalAssetSql('a')}
+        and (${operationalAssetSql('a')} OR (a.id::text=$2 AND a.lifecycle_state IN ('disposed','transfer_pending')))
       order by lower(coalesce(a.title, '')), a.id::text
     `,
-    [userId],
+    [userId,disposedAssetId],
   );
 
   return result.rows.map(mapFuelAssetRow);
@@ -2954,7 +2954,7 @@ export async function getFuelSlipTransactionById(userId: string, fuelSlipId: str
   return result.rows[0] ? mapFuelSlipRow(result.rows[0]) : null;
 }
 
-export async function listFuelLedger(userId: string, options: { assetInvoiceId?: string } = {}): Promise<FuelLedgerData> {
+export async function listFuelLedger(userId: string, options: { assetInvoiceId?: string; disposedAssetId?: string } = {}): Promise<FuelLedgerData> {
   await ensureFuelLedgerTables();
   const db = getDb();
 
@@ -2971,7 +2971,7 @@ export async function listFuelLedger(userId: string, options: { assetInvoiceId?:
     ),
     listFuelEvents(userId, { limit: 80 }),
     listFuelSlips(userId, { limit: 2000, assetInvoiceId: options.assetInvoiceId }),
-    listFuelAssetsForUser(userId),
+    listFuelAssetsForUser(userId,options.disposedAssetId),
     db.query<{ issued_30: string | number | null; filled_30: string | number | null }>(
       `
         select
@@ -4791,6 +4791,7 @@ type SaveFuelSlipInput = {
   odometerReading?: unknown;
   hourMeterReading?: unknown;
   usageNotApplicable?: unknown;
+  historicalDisposalEntry?: boolean;
   updateAssetUsage?: unknown;
   operatorName?: unknown;
   operatorNotApplicable?: unknown;
@@ -5258,7 +5259,7 @@ export async function saveFuelSlipTransaction(userId: string, input: SaveFuelSli
   // Existing Fuel Ledger entry points keep their current behaviour when this new
   // field is omitted. Admin Capture passes false unless the reviewer explicitly
   // chooses to advance the asset's saved usage.
-  const updateAssetUsage = normalizeBoolean(input.updateAssetUsage) !== false && !usageNotApplicable;
+  const updateAssetUsage = normalizeBoolean(input.updateAssetUsage) !== false && !usageNotApplicable && !input.historicalDisposalEntry;
   const odometerReading = usageNotApplicable ? null : normalizeUsageReading(input.odometerReading);
   const hourMeterReading = usageNotApplicable ? null : normalizeUsageReading(input.hourMeterReading);
   const operatorName = operatorNotApplicable ? '' : sanitizeFuelSlipTextField(input.operatorName, 100);
@@ -5387,7 +5388,11 @@ export async function saveFuelSlipTransaction(userId: string, input: SaveFuelSli
       workUseExclusionReason = assetWorkUse.reason;
       const preservesExistingAsset = Boolean(existingSlip?.asset_register_item_id)
         && asText(existingSlip?.asset_register_item_id) === assetId;
-      if (!preservesExistingAsset) assertFuelAssetAvailableForEntry(asset, assetWorkUse);
+      if (input.historicalDisposalEntry && ['disposed','transfer_pending'].includes(assetRow.lifecycle_state || '')) {
+        const event = await client.query("SELECT effective_date::text AS day FROM asset_lifecycle_events WHERE owner_user_id=$1 AND asset_register_item_id=$2 AND event_type='disposed' ORDER BY created_at DESC,id DESC LIMIT 1",[userId,assetId]);
+        if (!documentDate || !event.rows[0] || documentDate > event.rows[0].day) throw Error('Enter a fuel slip date on or before disposal.');
+        if (!asset.canReceiveFuel || assetWorkUse.excluded) throw Error('This asset is excluded from fuel entry.');
+      } else if (!preservesExistingAsset) assertFuelAssetAvailableForEntry(asset, assetWorkUse);
       assetFuelPercentBefore = asset.fuelPercent ?? inputAssetFuelPercentBefore;
 
       if (usageNotApplicable) {
@@ -5842,7 +5847,7 @@ export async function saveFuelSlipTransaction(userId: string, input: SaveFuelSli
         : fuelSlipSpecs;
 
       if (updateAssetUsage && usageReading !== null) await client.query("SELECT set_config('aim4price.confirm_usage','on',true)");
-      await client.query(
+      if (!input.historicalDisposalEntry) await client.query(
         `
           update public.asset_register_items
           set

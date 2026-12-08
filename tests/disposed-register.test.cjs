@@ -1,0 +1,55 @@
+const {test} = require('node:test');
+const assert = require('node:assert/strict');
+const {readFileSync} = require('node:fs');
+const {randomUUID} = require('node:crypto');
+const {PGlite} = require('@electric-sql/pglite');
+const load = require('./helpers/load-ts.cjs');
+
+test('disposal is owner scoped, sharing is recipient scoped, and restore cancels the transfer and link together', async()=>{
+  const pg=new PGlite();
+  const query=(sql,params)=>pg.query(sql,params);
+  const db={query,connect:async()=>({query,release(){}})};
+  let actor={id:'owner',email:'owner@example.test',emailVerified:true};
+  const session={getServerSession:async()=>({user:actor})};
+  const overrides={
+    '../../../../lib/auth-session':session,'./auth-session':session,
+    '../../../../lib/asset-register-account-access':{getAssetRegisterAccountAccess:async()=>true},
+    '../../../../lib/account-documents':{},'../../../../lib/db':{getDb:()=>db},'./db':{getDb:()=>db},
+    '../../../../lib/asset-lifecycle':{ensureAssetLifecycleSchema:async()=>{}},
+  };
+  const {POST}=load('app/api/disposed-assets/[eventId]/route.ts',overrides);
+  const {sharedDisposal}=load('lib/shared-disposal.ts',overrides);
+  const id=randomUUID(),event=randomUUID(),offer=randomUUID();
+  const mutate=(body)=>POST({headers:new Headers({origin:'https://www.atasset.co.za'}),nextUrl:new URL('https://www.atasset.co.za'),json:async()=>body},{params:{eventId:event}});
+  try {
+    await pg.exec(`CREATE TABLE asset_register_items(id uuid primary key,user_id text,lifecycle_state text,updated_at timestamptz);
+      CREATE TABLE asset_lifecycle_events(id uuid primary key,owner_user_id text,asset_register_item_id uuid,event_type text,reason text,effective_date date,
+        amount_ex_vat numeric,note text,source_document_reference text,transfer_status text,transfer_offer_id uuid,created_at timestamptz default now(),asset_snapshot_json jsonb);
+      CREATE TABLE asset_transfer_offers(id uuid,seller_user_id text,status text,cancelled_at timestamptz,updated_at timestamptz);
+      CREATE TABLE access_audit_events(owner_user_id text,actor_user_id text,event_type text,entity_type text,entity_id uuid,metadata_json jsonb,created_at timestamptz);`);
+    await pg.exec(readFileSync('database/migrations/183-disposal-register.sql','utf8'));
+    await query("INSERT INTO asset_register_items VALUES($1,'owner','disposed',now())",[id]);
+    await query("INSERT INTO asset_lifecycle_events(id,owner_user_id,asset_register_item_id,event_type,reason,effective_date,amount_ex_vat,transfer_status,transfer_offer_id,asset_snapshot_json) VALUES($1,'owner',$2,'disposed','sold','2026-11-18',185000,'pending',$3,$4)",[event,id,offer,{title:'2018 Massey Ferguson 4708'}]);
+    await query("INSERT INTO asset_transfer_offers VALUES($1,'owner','pending',NULL,now())",[offer]);
+    actor.id='other';
+    assert.equal((await mutate({action:'restore'})).status,409);
+    actor.id='owner';
+    assert.equal((await mutate({action:'edit',day:'2026-02-30',amount:130000})).status,409);
+    assert.equal((await mutate({action:'edit',day:'2026-11-18',amount:0})).status,200);
+    const {token}=await (await mutate({action:'share',email:'ACCOUNTANT@example.test'})).json();
+    assert.ok(token);
+    assert.equal(await sharedDisposal(token),null);
+    actor.email='accountant@example.test';
+    assert.equal((await sharedDisposal(token)).amount,0);
+    assert.equal((await mutate({action:'restore'})).status,200);
+    assert.equal(await sharedDisposal(token),null);
+    assert.equal((await query('SELECT lifecycle_state FROM asset_register_items')).rows[0].lifecycle_state,'active');
+    assert.equal((await query('SELECT status FROM asset_transfer_offers')).rows[0].status,'cancelled');
+    assert.equal((await mutate({action:'restore'})).status,409);
+    await query("UPDATE asset_register_items SET user_id='buyer'");
+    await query("UPDATE asset_lifecycle_events SET event_type='disposed',transfer_status='claimed'");
+    assert.equal((await mutate({action:'restore'})).status,409);
+    assert.equal((await mutate({action:'edit',amount:185000,day:'2026-11-19'})).status,200);
+    assert.equal((await query('SELECT user_id FROM asset_register_items')).rows[0].user_id,'buyer');
+  } finally {await pg.close();}
+});
