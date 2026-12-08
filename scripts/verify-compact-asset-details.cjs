@@ -1170,6 +1170,8 @@ async function click(page, text) {
     assert.equal(await (await financeInput('Final balloon amount')).evaluate(input=>input.value),'5 000');
     await returnToOverview(page);
     await openSectionTile(page,'Repayments');
+    assert.deepEqual(await page.$$eval('dl[aria-label="Repayment details"] dt',nodes=>nodes.map(node=>node.textContent)),
+      ['Scheduled instalment','Final balloon','Last agreed estimate']);
     await click(page,'Enter statement balance');
     const editedBalance=await financeInput('Outstanding balance');
     assert.equal(await editedBalance.evaluate(input=>input.value),'12 654.32');

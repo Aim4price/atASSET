@@ -1,9 +1,10 @@
 'use client';
 
-import {forwardRef,useImperativeHandle,useMemo,useRef,useState} from 'react';
-import {balloonSummary, calculatedInstalment, monthlyInstalmentProposal, suggestedFirstDue, estimateBalance, isDated, localFinanceDay, rand, repaymentFrequencies, scheduleIssue,
+import {forwardRef,useImperativeHandle,useMemo,useRef,useState,type ReactNode} from 'react';
+import {balloonDetails, formatFinanceDate, balloonSummary, calculatedInstalment, monthlyInstalmentProposal, suggestedFirstDue, estimateBalance, isDated, localFinanceDay, rand, repaymentFrequencies, scheduleIssue,
   type RepaymentAction, type RepaymentData, type RepaymentPlan} from '../lib/finance-repayments';
-import DateInput from './DateInput';
+import DateInput, {CalendarIcon} from './DateInput';
+import {DocumentIcon,MoneyBagIcon} from './asset-register/ShareRecipientIcons';
 import AssetNetAmountField from './asset-register/AssetNetAmountField';
 import AssetChoiceCards from './asset-register/AssetChoiceCards';
 import {createPortal} from './WebsitePortal';
@@ -15,6 +16,12 @@ type Props={data:RepaymentData; busy:boolean; footer?:HTMLElement|null; close:()
   onSave:(version:string,action:RepaymentAction)=>Promise<void>};
 const frequencyHints=['Every month','Every week','Every three months','Every six months','Once a year','Payments on seasonal dates','Enter the dates from your agreement'];
 const displayDay=(day:string)=>day.split('-').reverse().join('/');
+
+function RepaymentCard({title,icon,children}:{title:string;icon:ReactNode;children:ReactNode}) {
+  return <div className={ui.repaymentCard}><dt><span className={ui.repaymentIcon}>{icon}</span>{title}</dt>
+    <dd>{children}</dd>
+  </div>;
+}
 
 export default forwardRef<RepaymentEditor,Props>(function FinanceRepayments({data,busy,footer,close,openTerms,onSave},ref) {
   const [view,setView]=useState<'review'|'schedule'|'statement'>('review');
@@ -29,6 +36,10 @@ export default forwardRef<RepaymentEditor,Props>(function FinanceRepayments({dat
     monthlyInstalmentProposal(data.plan) : null,[data.plan]);
   const offerMonthly=monthly && (!data.firstDueConfirmed || !data.plan.instalment ||
     Number(monthly.instalment)!==Number(data.plan.instalment));
+  const balloon=balloonDetails(data.plan);
+  const instalment=offerMonthly && monthly ? monthly.instalment : data.plan.instalment;
+  const frequency=data.plan.frequency;
+  const instalmentLabel=frequency && frequency!=='Monthly' ? 'Scheduled instalment' : 'Monthly instalment';
   const scheduled=Boolean(data.plan.frequency || data.plan.revolving);
   const hasEstimate='amount' in estimate;
   function chooseFrequency(frequency:string) {
@@ -84,32 +95,37 @@ export default forwardRef<RepaymentEditor,Props>(function FinanceRepayments({dat
           <div className={ui.repaymentSummary}>
             <div className={ui.estimateCopy}>
               <strong>Estimated balance</strong>
-              <strong className={ui.repaymentFigure}>{hasEstimate ? rand(estimate.amount)+' excl. VAT' :
+              <strong className={ui.repaymentFigure}>{hasEstimate ? <>{rand(estimate.amount)} <small>excl. VAT</small></> :
                 scheduled ? 'Estimate unavailable' : 'Awaiting repayment schedule'}</strong>
-              <small>{hasEstimate ? 'Based on '+estimate.source.toLowerCase()+'. Assumes scheduled payments were made, with daily simple interest and no extra fees.' :
+              <small>{hasEstimate ? 'Based on '+estimate.source.toLowerCase().replace(/ · (\d{4}-\d{2}-\d{2})$/,(_,day:string)=>' dated '+formatFinanceDate(day))+'. Assumes scheduled payments were made, with daily simple interest and no extra fees.' :
                 !scheduled && estimate.issue==='Choose how often repayments are due.' ? 'Set up repayments to calculate your balance.' : estimate.issue}</small>
               {!hasEstimate && (!data.plan.rate || (!data.statement.amount && (!data.plan.original || !data.plan.start))) && !data.plan.revolving &&
                 <button type="button" className={ui.textAction} onClick={openTerms}>Open agreement terms</button>}
             </div>
             {date('Estimate as at',asAt,setAsAt)}
           </div>
-          {!data.plan.revolving && <p className={ui.fieldHelp+' '+ui.wide}>Final balloon · {balloonSummary(data.plan)}</p>}
-          {offerMonthly && monthly && <div className={ui.repaymentSummary}>
-            <div className={ui.estimateCopy}>
-              <strong>Estimated monthly instalment</strong>
-              <strong className={ui.repaymentFigure}>{rand(monthly.instalment)} excl. VAT</strong>
-              <small>First monthly payment · {displayDay(monthly.due)}{data.plan.instalment &&
-                ' · Recorded instalment '+rand(data.plan.instalment)}</small>
-            </div>
-            <button type="button" className={styles.primaryButton} onClick={()=>void save({kind:'schedule',plan:monthly})}>
-              Confirm monthly instalment
-            </button>
-          </div>}
+          <dl className={ui.repaymentCards} aria-label="Repayment details">
+            {!data.plan.revolving && <>
+              <RepaymentCard title={offerMonthly ? 'Estimated monthly instalment' : instalmentLabel} icon={<CalendarIcon/>}>
+                {isDated(frequency) ? <strong>Dated payments</strong> : instalment ?
+                  <strong>{rand(instalment)} <small>excl. VAT</small></strong> : <strong>Not recorded</strong>}
+                {frequency && frequency!=='Monthly' && <span>{frequency}</span>}
+                {offerMonthly && monthly && <>
+                  <span>First monthly payment · {formatFinanceDate(monthly.due)}</span>
+                  {data.plan.instalment && <span>Recorded instalment · {rand(data.plan.instalment)}</span>}
+                  <button type="button" className={styles.secondaryButton} onClick={()=>void save({kind:'schedule',plan:monthly})}>Confirm monthly instalment</button>
+                </>}
+              </RepaymentCard>
+              <RepaymentCard title="Final balloon" icon={<MoneyBagIcon/>}>
+                <strong>{balloon.value}</strong>{balloon.basis && <span>{balloon.basis}</span>}{balloon.due && <span>{balloon.due}</span>}
+              </RepaymentCard>
+            </>}
+            <RepaymentCard title="Last agreed estimate" icon={<DocumentIcon/>}>
+              <strong>{data.agreed ? rand(data.agreed.amount) : 'Not yet confirmed'}</strong>
+              {data.agreed && <span>{formatFinanceDate(data.agreed.day)}</span>}
+            </RepaymentCard>
+          </dl>
           {data.statement.amount && <p className={ui.fieldHelp+' '+ui.wide}>Lender statement · {rand(data.statement.amount)}{data.statement.day && ' · '+displayDay(data.statement.day)}</p>}
-          {data.plan.frequency==='Monthly' && data.plan.instalment && !offerMonthly && <p className={ui.fieldHelp+' '+ui.wide}>
-            Monthly instalment · {rand(data.plan.instalment)} excl. VAT
-          </p>}
-          {data.agreed && <p className={ui.fieldHelp+' '+ui.wide}>Last agreed estimate · {rand(data.agreed.amount)} · {displayDay(data.agreed.day)}</p>}
           <div className={ui.repaymentActions}><button type="button" className={scheduled || hasEstimate || offerMonthly ? styles.secondaryButton : styles.primaryButton} onClick={()=>open('schedule')}>{data.plan.frequency || data.plan.revolving ? 'Edit repayment schedule' : 'Set up repayments'}</button>
           <button type="button" className={styles.secondaryButton} onClick={()=>open('statement')}>Enter statement balance</button></div>
         </>}
