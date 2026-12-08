@@ -350,33 +350,50 @@
 }
 
 .repaymentSummary {
-  grid-column: 1 / -1;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 1rem 2rem;
-  padding: 1.25rem;
-  border: 1px solid var(--app-info-line, #cbded6);
-  border-radius: 1rem;
-  background: var(--app-surface-soft, #edf5f0);
-  color: var(--app-text, #173d32);
+  grid-column:1 / -1;
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  align-items:start;
+  gap:1rem 2rem;
+  padding:clamp(1rem,2cqi,1.5rem);
+  border:1px solid var(--app-info-line,#cbded6);
+  border-radius:1rem;
+  background:var(--app-surface-soft,#edf5f0);
+  color:var(--app-text,#173d32);
 }
-.repaymentSummary > label { flex: 1 1 14rem; min-width: 0; }
-.repaymentSummary button { justify-self: start; }
-.repaymentFigure { font-size:clamp(1.5rem,3.2cqi,2.15rem); line-height:1.15; font-variant-numeric:tabular-nums; }
-.repaymentFigure small, .repaymentCard strong small { font-size:.75em; font-weight:600; white-space:nowrap; }
-.repaymentCards { grid-column:1 / -1; margin:0; display:grid; gap:.75rem; grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr)); }
-.repaymentCard { position:relative; min-width:0; border:1px solid var(--app-info-line,#cbded6); border-radius:1rem;
-  padding:1rem 1rem 1rem 3.65rem; background:var(--app-surface,#fff); color:var(--app-text,#173d32); }
-.repaymentCard dt { font-weight:700; }
-.repaymentIcon { position:absolute; inset:1rem auto 1rem .85rem; width:2.2rem; display:flex; align-items:center;
-  border-right:1px solid var(--app-info-line,#cbded6); }
-.repaymentIcon svg { width:1.5rem; height:1.5rem; }
-.repaymentCard dd { margin:.4rem 0 0; display:grid; gap:.35rem; overflow-wrap:anywhere; }
+@container (min-width:40rem) {
+  .repaymentSummary { grid-template-columns:minmax(0,1fr) minmax(12rem,22%); }
+}
+.repaymentSummary > label { min-width:0; }
+.repaymentSummary button { justify-self:start; }
+.repaymentFigure { font-size:clamp(1.55rem,3.2cqi,2.15rem); line-height:1.15; font-variant-numeric:tabular-nums; }
+.repaymentFigure small, .repaymentCard strong small { font-size:.7em; font-weight:550; white-space:nowrap; }
+.repaymentCards {
+  grid-column:1 / -1; margin:0; display:grid; gap:.4rem .875rem;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));
+}
+.repaymentCard {
+  position:relative; display:grid; grid-template-rows:subgrid; grid-row:span 2;
+  min-width:0; border:1px solid var(--app-info-line,#cbded6); border-radius:1rem;
+  padding:1rem 1rem 1rem 4.1rem; background:var(--app-surface,#fff); color:var(--app-text,#173d32);
+}
+.repaymentCard dt { font-weight:700; line-height:1.3; }
+.repaymentIcon {
+  position:absolute; inset:1rem auto auto 1rem; width:2.35rem; height:2.35rem;
+  display:grid; place-items:center; border-radius:.7rem; background:var(--app-surface-soft,#edf5f0);
+}
+.repaymentIcon svg { width:1.4rem; height:1.4rem; }
+.repaymentCard dd { margin:0; display:grid; align-content:start; gap:.3rem; overflow-wrap:anywhere; }
 .repaymentCard strong { font-size:1.15rem; font-weight:750; font-variant-numeric:tabular-nums; }
 .repaymentCard dd > span { font-size:.88rem; }
 .repaymentCard button { justify-self:start; margin-top:.35rem; }
-.repaymentActions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .75rem; }
+.repaymentActions { grid-column:1 / -1; display:flex; flex-wrap:wrap; gap:.65rem; }
+.repaymentActions button { display:inline-flex; gap:.5rem; align-items:center; justify-content:center; }
+.repaymentActions svg { width:1.2rem; height:1.2rem; flex:none; }
+@container (max-width:30rem) {
+  .repaymentCards { grid-template-columns:1fr; row-gap:.6rem; }
+  .repaymentActions button { flex:1 1 100%; }
+}
 
 .balloonChoice { display:flex; gap:.25rem; align-items:stretch; }
 .balloonChoice button {

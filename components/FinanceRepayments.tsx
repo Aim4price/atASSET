@@ -4,7 +4,7 @@ import {forwardRef,useImperativeHandle,useMemo,useRef,useState,type ReactNode} f
 import {balloonDetails, formatFinanceDate, balloonSummary, calculatedInstalment, monthlyInstalmentProposal, suggestedFirstDue, estimateBalance, isDated, localFinanceDay, rand, repaymentFrequencies, scheduleIssue,
   type RepaymentAction, type RepaymentData, type RepaymentPlan} from '../lib/finance-repayments';
 import DateInput, {CalendarIcon} from './DateInput';
-import {DocumentIcon,MoneyBagIcon} from './asset-register/ShareRecipientIcons';
+import {DocumentIcon} from './asset-register/ShareRecipientIcons';
 import AssetNetAmountField from './asset-register/AssetNetAmountField';
 import AssetChoiceCards from './asset-register/AssetChoiceCards';
 import {createPortal} from './WebsitePortal';
@@ -88,7 +88,7 @@ export default forwardRef<RepaymentEditor,Props>(function FinanceRepayments({dat
       {busy ? 'Saving…' : view==='schedule' ? 'Save repayments' : 'Save statement balance'}</button>}
   </div>;
   return <>
-    <fieldset className={ui.fields} disabled={busy} aria-label="Repayments">
+    <fieldset className={ui.fields} data-repayment-review={view==='review' || undefined} disabled={busy} aria-label="Repayments">
       {data.needsFacility ? <p className={ui.sectionHelp}>Save the shared facility and choose its assets first.</p> : <>
         {data.shared && <p className={ui.sectionHelp+' '+ui.wide}>One repayment schedule and balance apply to all assets on this facility.</p>}
         {view==='review' && <>
@@ -97,7 +97,7 @@ export default forwardRef<RepaymentEditor,Props>(function FinanceRepayments({dat
               <strong>Estimated balance</strong>
               <strong className={ui.repaymentFigure}>{hasEstimate ? <>{rand(estimate.amount)} <small>excl. VAT</small></> :
                 scheduled ? 'Estimate unavailable' : 'Awaiting repayment schedule'}</strong>
-              <small>{hasEstimate ? 'Based on '+estimate.source.toLowerCase().replace(/ · (\d{4}-\d{2}-\d{2})$/,(_,day:string)=>' dated '+formatFinanceDate(day))+'. Assumes scheduled payments were made, with daily simple interest and no extra fees.' :
+              <small>{hasEstimate ? <>Based on the {estimate.source.toLowerCase().replace(/ · (\d{4}-\d{2}-\d{2})$/,(_,day:string)=>' dated '+formatFinanceDate(day))}.<br/>Assumes scheduled payments, daily simple interest and no extra fees.</> :
                 !scheduled && estimate.issue==='Choose how often repayments are due.' ? 'Set up repayments to calculate your balance.' : estimate.issue}</small>
               {!hasEstimate && (!data.plan.rate || (!data.statement.amount && (!data.plan.original || !data.plan.start))) && !data.plan.revolving &&
                 <button type="button" className={ui.textAction} onClick={openTerms}>Open agreement terms</button>}
@@ -116,7 +116,10 @@ export default forwardRef<RepaymentEditor,Props>(function FinanceRepayments({dat
                   <button type="button" className={styles.secondaryButton} onClick={()=>void save({kind:'schedule',plan:monthly})}>Confirm monthly instalment</button>
                 </>}
               </RepaymentCard>
-              <RepaymentCard title="Final balloon" icon={<MoneyBagIcon/>}>
+              <RepaymentCard title="Final balloon" icon={<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+                <ellipse cx="9" cy="12" rx="6" ry="2.5"/><path d="M3 12v6c0 3.3 12 3.3 12 0v-6M3 15c0 3.3 12 3.3 12 0"/>
+                <ellipse cx="15" cy="5" rx="6" ry="2.5"/><path d="M9 5v3m12-3v9c0 1.3-2.4 2.3-5 2.5M21 8c0 1.4-2.7 2.5-6 2.5"/>
+              </svg>}>
                 <strong>{balloon.value}</strong>{balloon.basis && <span>{balloon.basis}</span>}{balloon.due && <span>{balloon.due}</span>}
               </RepaymentCard>
             </>}
@@ -126,8 +129,9 @@ export default forwardRef<RepaymentEditor,Props>(function FinanceRepayments({dat
             </RepaymentCard>
           </dl>
           {data.statement.amount && <p className={ui.fieldHelp+' '+ui.wide}>Lender statement · {rand(data.statement.amount)}{data.statement.day && ' · '+displayDay(data.statement.day)}</p>}
-          <div className={ui.repaymentActions}><button type="button" className={scheduled || hasEstimate || offerMonthly ? styles.secondaryButton : styles.primaryButton} onClick={()=>open('schedule')}>{data.plan.frequency || data.plan.revolving ? 'Edit repayment schedule' : 'Set up repayments'}</button>
-          <button type="button" className={styles.secondaryButton} onClick={()=>open('statement')}>Enter statement balance</button></div>
+          <div className={ui.repaymentActions}><button type="button" className={styles.secondaryButton} onClick={()=>open('schedule')}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true"><path d="m4 15-1 6 6-1L21 8l-5-5zM13 6l5 5"/></svg>{data.plan.frequency || data.plan.revolving ? 'Edit repayment schedule' : 'Set up repayments'}</button>
+          <button type="button" className={styles.secondaryButton} onClick={()=>open('statement')}><DocumentIcon/>Enter statement balance</button></div>
         </>}
         {view==='statement' && <>
           {amount('Outstanding balance',statement.amount,value=>setStatement({...statement,amount:value}))}

@@ -332,3 +332,7 @@
 .pagedDialog:has([data-finance-slide]) > header,
 .pagedDialog:has([data-finance-slide]) > div:first-child { padding-block: .75rem !important; }
 .pagedDialog:has([data-finance-slide]) > div:last-child { flex: none; padding-block: .65rem !important; }
+
+/* Keep the repayment panel and footer on the same inset when the summary fits. */
+.pagedDialog:has([data-repayment-review]) .pagedBody.pagedBody { scrollbar-gutter:auto !important; }
+.pagedDialog:has([data-repayment-review]) > div:last-child > [role="status"]:empty::before { display:none; }
