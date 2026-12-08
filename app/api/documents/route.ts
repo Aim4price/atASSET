@@ -1,3 +1,4 @@
+import { listDisposedVaultAssets } from '../../../lib/disposed-documents';
 import { getDesktopScope } from '../../../lib/desktop-workspace';
 import { resolveOwnerWorkspaceContext, getWorkspaceAssetIds } from '../../../lib/owner-workspace-access';
 import { teamDocuments, requireTeamAsset, lockTeamScope, auditTeam } from '../../../lib/team-access';
@@ -32,6 +33,9 @@ function unauthorized() {
 
 async function requireAssetRegisterUser(request: Request) {
   const team = await getDesktopScope(new URL(request.url).searchParams.get('desktopMembershipId') || undefined);
+  if (team && new URL(request.url).searchParams.get('scope') === 'disposed') {
+    return {ok:false as const,response:NextResponse.json({ok:false,error:'Forbidden'},{status:403})};
+  }
   if (team) {
     const resolved = await resolveOwnerWorkspaceContext(request);
     if (!resolved.ok) return resolved;
@@ -125,6 +129,22 @@ export async function GET(request: NextRequest) {
     }
     const includeDeleted = request.nextUrl.searchParams.get('view') === 'recycle-bin';
     const assetId = String(request.nextUrl.searchParams.get('assetId') ?? '').trim().slice(0, 120);
+    const params = request.nextUrl.searchParams;
+    if (params.get('scope') === 'disposed') {
+      const disposedRegisterId = params.get('registerId') || '';
+      const assets = await listDisposedVaultAssets(owner.userId, disposedRegisterId);
+      const byId = new Map(assets.map(asset => [asset.id, asset]));
+      const [records, summary] = await Promise.all([
+        listAccountDocuments(owner.userId, {includeDeleted, assetId, disposedRegisterId}),
+        getAccountDocumentSummary(owner.userId, disposedRegisterId),
+      ]);
+      const documents = records.flatMap(doc => {
+        const assetLinks = doc.assetLinks.flatMap(link => byId.get(link.id) ?? []);
+        if (!assetLinks.length || (assetId && !byId.has(assetId))) return [];
+        return [{...doc, assetLinks, sharedOutsideRegister: assetLinks.length !== doc.assetLinks.length}];
+      });
+      return NextResponse.json({ok:true, documents, summary, assets, selectedAsset:byId.get(assetId) ?? null});
+    }
     const [documents, summary, assets] = await Promise.all([
       listAccountDocuments(owner.userId, { includeDeleted, assetId }),
       getAccountDocumentSummary(owner.userId),
@@ -174,6 +194,12 @@ export async function POST(request: NextRequest) {
       );
     }
     const assetIds = parseAssetIds(formData.get('assetIds'));
+    const params = request.nextUrl.searchParams;
+    const disposedRegisterId = params.get('scope') === 'disposed' ? params.get('registerId') || '' : undefined;
+    if (disposedRegisterId !== undefined) {
+      const allowed = new Set((await listDisposedVaultAssets(owner.userId, disposedRegisterId)).map(asset => asset.id));
+      if (!assetIds.length || assetIds.some(id => !allowed.has(id))) throw new Error('DOCUMENT_ASSET_NOT_FOUND');
+    }
     if (owner.team) {
       if (!assetIds.length) return NextResponse.json({ok:false,error:'Choose at least one accessible asset.'},{status:400});
       for (const id of assetIds) await requireTeamAsset(owner.team,id);
@@ -215,6 +241,7 @@ export async function POST(request: NextRequest) {
     savedUploadId = upload.id;
     const document = await createAccountDocument(owner.userId, {
       ...input,
+      disposedRegisterId,
       disposalEventId: owner.team ? undefined : String(formData.get('disposalEventId') || ''),
       requestKey: requestId ? JSON.stringify([owner.team?.actor.id ?? owner.userId, requestId]) : undefined,
       uploadId: upload.id,
@@ -228,6 +255,7 @@ export async function POST(request: NextRequest) {
       after: async (client,id) => { await (await import('../../../lib/business-credits')).spendBusinessCredit(client,owner.userId,'Uploaded a document','vault-upload:'+id); },
     } : undefined);
     savedUploadId = '';
+    if (disposedRegisterId !== undefined) return NextResponse.json({ok:true},{status:201});
     if (owner.team) return NextResponse.json({ok:true,message:'Document uploaded. Its viewing access is controlled by the account holder.'},{status:201});
     const summary = await getAccountDocumentSummary(owner.userId).catch((summaryError) => {
       console.error('atASSET Document Vault summary refresh failed after upload.', summaryError);

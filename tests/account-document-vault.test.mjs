@@ -243,8 +243,8 @@ test('Documents activates the full vault with the Asset Register visual system',
   assert.match(page, /import DocumentsClient from '.\/documents-client'/);
   assert.match(page, /<DocumentsClient/);
   assert.doesNotMatch(page, /ComingSoon/);
-  assert.match(client, /<AppHeader active="documents"/);
-  assert.match(client, /id="document-vault-title">Document Vault/);
+  assert.match(client, /<AppHeader active=\{disposed \? 'disposed-documents' : 'documents'\}/);
+  assert.match(client, /id="document-vault-title">\{disposed \? 'Disposed asset documents' : 'Document Vault'\}/);
   assert.match(client, /Recycle Bin/);
   assert.match(client, /Summary/);
   assert.match(client, /<Icon name="filter" \/> Filter/);

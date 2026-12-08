@@ -10,7 +10,7 @@ async function main() {
  let server, browser;
  try {
   await fs.mkdir(fixture, {recursive:true});
-  await fs.writeFile(path.join(fixture,'page.tsx'), "import DocumentsClient from '../documents/documents-client';\nexport default function Page({searchParams}:{searchParams?:{business?:string}}){return <DocumentsClient businessVault={searchParams?.business === '1'} />;}\n");
+  await fs.writeFile(path.join(fixture,'page.tsx'), "import DocumentsClient from '../documents/documents-client';\nexport default function Page({searchParams}:{searchParams?:{business?:string;disposed?:string}}){return <DocumentsClient disposedRegisterId={searchParams?.disposed} businessVault={searchParams?.business === '1'} />;}\n");
   await fs.mkdir(path.join(fixture, 'asset'), {recursive:true});
   await fs.writeFile(path.join(fixture, 'asset/page.tsx'), `'use client';
 import {useState} from 'react';
@@ -53,6 +53,11 @@ export default function Page({searchParams}:{searchParams?:{readOnly?:string}}){
    const u=new URL(r.url());if(!u.pathname.startsWith('/api/'))return r.continue();
    const user={id:'fixture',name:'Test Owner',email:'test@example.invalid',accountType:'owner'};
    const doc={id:'fixture',title:'Saved title',category:'insurance',documentType:legacyDocument ? null : 'insurance-policy',notes:'Keep these notes',expiryDate:'2027-01-30',fileName:'policy.pdf',contentType:'application/pdf',byteSize:100,assetLinks:[assets[0]],createdAtIso:'2026-10-01',updatedAtIso:'2026-10-01',deletedAtIso:null};
+   if(u.pathname==='/api/documents' && u.searchParams.get('scope')==='disposed'){
+    assert.equal(u.searchParams.get('registerId'),'farm');
+    const inBin=u.searchParams.get('view')==='recycle-bin';
+    return r.respond({contentType:'application/json',body:JSON.stringify({ok:true,documents:inBin?[]:[doc],assets:[assets[0]],summary:{totalDocuments:1,linkedDocuments:1,storageBytes:100,expiringSoon:0}})});
+   }
    if(u.pathname==='/api/documents/client-assets')return r.respond({contentType:'application/json',body:JSON.stringify({assets:[{id:'client-tractor',client:'Client Farm',title:'Tractor X',endpoint:'/api/asset-leads/fixture/documents'}]})});
    if(u.pathname==='/api/asset-share-links/fixture/assets/fixture-tractor/documents'){
     if(r.method()==='GET'&&u.searchParams.get('id')==='new'){
@@ -395,6 +400,16 @@ export default function Page({searchParams}:{searchParams?:{readOnly?:string}}){
   await (await page.$('input[type=file]')).uploadFile('/tmp/document-picker-fixture.txt');
   await click('Next');await page.waitForSelector('textarea');
   await click('Upload document');await page.waitForFunction(()=>document.body.textContent.includes('Saved to Client Farm · Tractor X.'));
+  await page.goto('http://127.0.0.1:3049/document-type-validation?disposed=farm',{waitUntil:'networkidle0'});
+  assert.equal(await page.$eval('#document-vault-title',el=>el.textContent),'Disposed asset documents');
+  await click('Upload documents');await page.waitForSelector(row);
+  assert.deepEqual(await page.$$eval(row+' [data-asset-choice-copy] > strong',els=>els.map(el=>el.textContent)),['Tractor 1']);
+  await page.click(row);await click('Next');await page.waitForSelector('#document-type-title');
+  await click('Insurance');await click('Policy');await page.waitForSelector('input[type=file]');
+  await page.keyboard.press('Escape');
+  await page.goto('http://127.0.0.1:3049/document-type-validation?disposed=farm',{waitUntil:'networkidle0'});
+  await click('Recycle Bin');
+  await page.waitForFunction(()=>document.body.innerText.includes('Your Recycle Bin is empty'));
   console.log('PASS scrollable document asset list, search, bulk selection, edit and upload, fixed links, partial retry, and desktop/mobile fit');
  } finally {if(browser)await browser.close();if(server&&server.exitCode===null&&server.signalCode===null){const exited=new Promise(resolve=>server.once('exit',resolve));server.kill('SIGTERM');await exited;}await fs.rm(fixture,{recursive:true,force:true});await fs.rm(path.join(root,'.next/types/app/document-type-validation'),{recursive:true,force:true});}
 }

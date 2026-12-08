@@ -77,6 +77,8 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
   const owner = await requireAssetRegisterUser();
   if (!owner.ok) return owner.response;
 
+  const params = request.nextUrl.searchParams;
+  const disposedRegisterId = params.get('scope') === 'disposed' ? params.get('registerId') || '' : undefined;
   const documentId = String(context.params?.documentId ?? '').trim();
   if (!documentId) return NextResponse.json({ ok: false, error: 'Document not found.' }, { status: 404 });
 
@@ -84,10 +86,10 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
     const body = await request.json() as AccountDocumentInput & { action?: unknown };
     const action = String(body.action ?? '').trim().toLowerCase();
     const document = action === 'restore'
-      ? await restoreAccountDocument(owner.userId, documentId)
-      : await updateAccountDocument(owner.userId, documentId, body);
+      ? await restoreAccountDocument(owner.userId, documentId, disposedRegisterId)
+      : await updateAccountDocument(owner.userId, documentId, body, disposedRegisterId);
 
-    return NextResponse.json({ ok: true, document });
+    return NextResponse.json(disposedRegisterId === undefined ? { ok: true, document } : { ok:true });
   } catch (error) {
     console.error('atASSET Document Vault PATCH failed.', error);
     return errorResponse(error);
@@ -98,13 +100,15 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
   const owner = await requireAssetRegisterUser();
   if (!owner.ok) return owner.response;
 
+  const params = request.nextUrl.searchParams;
+  const disposedRegisterId = params.get('scope') === 'disposed' ? params.get('registerId') || '' : undefined;
   const documentId = String(context.params?.documentId ?? '').trim();
   if (!documentId) return NextResponse.json({ ok: false, error: 'Document not found.' }, { status: 404 });
   const permanent = request.nextUrl.searchParams.get('permanent') === '1';
 
   try {
-    if (permanent) await permanentlyDeleteAccountDocument(owner.userId, documentId);
-    else await moveAccountDocumentToRecycleBin(owner.userId, documentId);
+    if (permanent) await permanentlyDeleteAccountDocument(owner.userId, documentId, disposedRegisterId);
+    else await moveAccountDocumentToRecycleBin(owner.userId, documentId, disposedRegisterId);
     return NextResponse.json({ ok: true });
   } catch (error) {
     console.error('atASSET Document Vault DELETE failed.', error);

@@ -88,6 +88,7 @@ type AssetLink = {
 };
 
 export type VaultDocument = {
+  sharedOutsideRegister?: boolean;
   id: string;
   title: string;
   category: DocumentCategory;
@@ -396,13 +397,20 @@ export function AssetDocumentUploadFlow({ assetId, assetTitle, endpoint, allowed
 }
 
 type DocumentsClientProps = {
+  disposedRegisterId?: string;
   businessVault?: boolean;
   initialAssetId?: string;
   initialReturnTo?: string;
   uploadContext?: AssetUploadContext;
 };
 
-export default function DocumentsClient({ businessVault = false, initialAssetId = '', initialReturnTo = '', uploadContext }: DocumentsClientProps) {
+export default function DocumentsClient({ disposedRegisterId, businessVault = false, initialAssetId = '', initialReturnTo = '', uploadContext }: DocumentsClientProps) {
+  const disposed = disposedRegisterId !== undefined;
+  const vaultUrl = useCallback((path: string) => {
+    if (disposedRegisterId === undefined) return path;
+    const scope = new URLSearchParams({scope:'disposed', registerId:disposedRegisterId});
+    return path + (path.includes('?') ? '&' : '?') + scope.toString();
+  }, [disposedRegisterId]);
   const desktop = useDesktopControls();
   const [documents, setDocuments] = useState<VaultDocument[]>([]);
   const [summary, setSummary] = useState<VaultSummary>(EMPTY_SUMMARY);
@@ -481,7 +489,7 @@ export default function DocumentsClient({ businessVault = false, initialAssetId 
       if (targetView === 'recycle-bin') searchParams.set('view', 'recycle-bin');
       if (initialAssetId) searchParams.set('assetId', initialAssetId);
       const query = searchParams.size ? `?${searchParams.toString()}` : '';
-      const response = await desktop.request(`/api/documents${query}`, { cache: 'no-store' });
+      const response = await desktop.request(vaultUrl(`/api/documents${query}`), { cache: 'no-store' });
       const data = await readVaultResponse(response, 'The Document Vault could not be loaded.');
       if (!response.ok || !data.ok) throw new Error(data.error || 'The Document Vault could not be loaded.');
       if (sequence !== requestSequence.current) return false;
@@ -503,7 +511,7 @@ export default function DocumentsClient({ businessVault = false, initialAssetId 
     } finally {
       if (sequence === requestSequence.current) setLoading(false);
     }
-  }, [initialAssetId]);
+  }, [initialAssetId, vaultUrl]);
 
   useEffect(() => {
     if (!uploadContext) void loadDocuments(view);
@@ -755,7 +763,7 @@ export default function DocumentsClient({ businessVault = false, initialAssetId 
     setDocumentTypeSearch('');
     setShowDocumentTypeOptions(false);
     setModalNotice(null);
-    setUploadStep(initialAssetId || desktop.workspace ? 'assets' : businessVault ? 'destination' : 'scope');
+    setUploadStep(disposed || initialAssetId || desktop.workspace ? 'assets' : businessVault ? 'destination' : 'scope');
     setTypeGroup(null);
     setModalMode('upload');
     setNotice(null);
@@ -799,7 +807,7 @@ export default function DocumentsClient({ businessVault = false, initialAssetId 
     setTypeGroup(null);
     setShowDocumentTypeOptions(false);
     setModalNotice(null);
-    setUploadStep('scope');
+    setUploadStep(disposed ? 'assets' : 'scope');
     setModalMode('filter');
   }
 
@@ -1005,7 +1013,8 @@ export default function DocumentsClient({ businessVault = false, initialAssetId 
       updateDraft('assetIds', []);
       setAssetSearch('');
       setUploadStep('destination');
-    } else if (modalMode !== 'upload' || (!initialAssetId && !desktop.workspace)) setUploadStep('scope');
+    } else if (disposed && uploadStep === 'assets' && modalMode !== 'edit') closeModal();
+    else if (modalMode !== 'upload' || (!initialAssetId && !desktop.workspace)) setUploadStep('scope');
     else closeModal();
   }
 
@@ -1071,7 +1080,7 @@ export default function DocumentsClient({ businessVault = false, initialAssetId 
             const request: RequestInit = {method:'POST',body:formData};
             const response = clientEndpoint
               ? await fetch(clientEndpoint, request)
-              : await desktop.request('/api/documents', request);
+              : await desktop.request(vaultUrl('/api/documents'), request);
             const data = await readVaultResponse(response, `${file.name} could not be saved.`);
             if (!response.ok || !data.ok) throw new Error(data.error || `${file.name} could not be saved.`);
             uploadedCount += 1;
@@ -1127,7 +1136,7 @@ export default function DocumentsClient({ businessVault = false, initialAssetId 
           });
         }
       } else {
-        const response = await desktop.request(`/api/documents/${encodeURIComponent(editingDocument?.id ?? '')}`, {
+        const response = await desktop.request(vaultUrl(`/api/documents/${encodeURIComponent(editingDocument?.id ?? '')}`), {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(draft),
@@ -1168,7 +1177,7 @@ export default function DocumentsClient({ businessVault = false, initialAssetId 
     setNotice(null);
     setModalNotice(null);
     try {
-      const response = await desktop.request(`/api/documents/${encodeURIComponent(document.id)}`, { method: 'DELETE' });
+      const response = await desktop.request(vaultUrl(`/api/documents/${encodeURIComponent(document.id)}`), { method: 'DELETE' });
       const data = await readVaultResponse(response, 'The document could not be moved.');
       if (!response.ok || !data.ok) throw new Error(data.error || 'The document could not be moved.');
 
@@ -1190,7 +1199,7 @@ export default function DocumentsClient({ businessVault = false, initialAssetId 
     setNotice(null);
     setModalNotice(null);
     try {
-      const response = await desktop.request(`/api/documents/${encodeURIComponent(document.id)}?permanent=1`, { method: 'DELETE' });
+      const response = await desktop.request(vaultUrl(`/api/documents/${encodeURIComponent(document.id)}?permanent=1`), { method: 'DELETE' });
       const data = await readVaultResponse(response, 'The document could not be permanently deleted.');
       if (!response.ok || !data.ok) throw new Error(data.error || 'The document could not be permanently deleted.');
 
@@ -1211,7 +1220,7 @@ export default function DocumentsClient({ businessVault = false, initialAssetId 
     setOperationBusy(true);
     setNotice(null);
     try {
-      const response = await desktop.request(`/api/documents/${encodeURIComponent(document.id)}`, {
+      const response = await desktop.request(vaultUrl(`/api/documents/${encodeURIComponent(document.id)}`), {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'restore' }),
@@ -1231,7 +1240,7 @@ export default function DocumentsClient({ businessVault = false, initialAssetId 
   function renderDocumentCard(document: VaultDocument) {
     const isOpen = openDocumentId === document.id;
     const expiry = documentExpiryState(document.expiryDate);
-    const downloadUrl = desktop.url(`/api/documents/${encodeURIComponent(document.id)}/download`);
+    const downloadUrl = desktop.url(vaultUrl(`/api/documents/${encodeURIComponent(document.id)}/download`));
     const isDeleted = view === 'recycle-bin';
 
     return (
@@ -1295,7 +1304,7 @@ export default function DocumentsClient({ businessVault = false, initialAssetId 
             <DocumentFileLink href={`${downloadUrl}${downloadUrl.includes("?") ? "&" : "?"}download=1`} className={`${styles.actionButton} ${styles.downloadButton}`} download>
               <Icon name="download" /> Download
             </DocumentFileLink>
-            {isDeleted ? (
+            {document.sharedOutsideRegister ? <span>Manage this shared document in the main Document Vault.</span> : isDeleted ? (
               <>
                 <button type="button" className={styles.restoreButton} disabled={busy} onClick={() => void restoreDocument(document)}>
                   <Icon name="restore" /> Restore
@@ -1323,7 +1332,7 @@ export default function DocumentsClient({ businessVault = false, initialAssetId 
   const content = (
     <>
       {!uploadContext && <div ref={pageContentRef} className={styles.pageContent}>
-        <>{desktop.dialog}{!desktop.workspace?.native && <AppHeader active="documents" />}</>
+        <>{desktop.dialog}{!desktop.workspace?.native && <AppHeader active={disposed ? 'disposed-documents' : 'documents'} brandAlignment={disposed ? 'working-column' : undefined} />}</>
 
         <main className={styles.shell}>
           <div className={styles.vaultCanvas}>
@@ -1336,7 +1345,7 @@ export default function DocumentsClient({ businessVault = false, initialAssetId 
         ) : null}
 
         <section className={styles.hero} aria-labelledby="document-vault-title">
-          <PageHelpHeading topic="documents"><h1 id="document-vault-title">Document Vault</h1></PageHelpHeading>
+          <PageHelpHeading topic="documents"><h1 id="document-vault-title">{disposed ? 'Disposed asset documents' : 'Document Vault'}</h1></PageHelpHeading>
         </section>
 
         {initialAssetId ? (
@@ -1381,7 +1390,7 @@ export default function DocumentsClient({ businessVault = false, initialAssetId 
             aria-expanded={modalMode === 'filter'}
             aria-haspopup="dialog"
             disabled={loading || loadFailed || !hasDocumentsInView}
-           data-tooltip="Filter by asset or general document, then by type." data-tooltip-style="description">
+           data-tooltip={disposed ? 'Filter by disposed asset and document type.' : 'Filter by asset or general document, then by type.'} data-tooltip-style="description">
             <Icon name="filter" /> Filter
             {filter ? <span className={styles.activeFilterText}>1 active</span> : null}
           </button>
@@ -1522,6 +1531,7 @@ export default function DocumentsClient({ businessVault = false, initialAssetId 
                   ? 'Clear the filter or try another search.'
                   : initialAssetId
                     ? 'Upload a document here and it will be saved in the Document Vault already linked to this asset.'
+                  : disposed ? 'Upload documents and link them to assets in this disposed register.'
                   : 'Upload finance, accounting, insurance and licensing records in bulk. Files stay at account level unless you choose to link them to assets.'}
             </p>
             {view === 'documents' && !documents.length ? (
@@ -1580,7 +1590,7 @@ export default function DocumentsClient({ businessVault = false, initialAssetId 
                   <button type="button" className={categoryStyles.card} data-category="licence" onClick={() => setUploadStep('assets')}>
                     <span className={categoryStyles.icon}><Icon name="link" /></span><strong>{modalMode !== 'edit' ? 'Related to an asset' : draft.assetIds.length ? 'Change asset' : 'Link to an asset'}</strong>
                   </button>
-                  {(modalMode !== 'edit' || draft.assetIds.length > 0) && <button type="button" className={categoryStyles.card} onClick={() => {
+                  {!disposed && (modalMode !== 'edit' || draft.assetIds.length > 0) && <button type="button" className={categoryStyles.card} onClick={() => {
                     updateDraft('assetIds', []);
                     setDocumentTypeSearch('');
                     setTypeGroup(null);
@@ -1880,7 +1890,7 @@ export default function DocumentsClient({ businessVault = false, initialAssetId 
                   }) : <div className={styles.assetSelectionEmpty}>No assets match your search.</div>}
                 </div>
               ) : (
-                <div className={styles.assetSelectionEmpty}>No assets are available yet. You can still save these documents and link assets later.</div>
+                <div className={styles.assetSelectionEmpty}>{disposed ? 'No disposed assets in this register.' : 'No assets are available yet. You can still save these documents and link assets later.'}</div>
               )}
 
             </div>
