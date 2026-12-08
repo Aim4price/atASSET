@@ -307,7 +307,17 @@ async function check(browser, url) {
     const amount=()=>page.$eval(value,e=>Number(e.textContent.replace(/[^0-9]/g,'')));
     assert.equal(await amount(),327133,'stock asset value is displayed');
     assert.equal(await page.$('#asset-card-normal [aria-label="Value basis"]'),null,'stock card has no value selector');
+    const assertVatArrowInside = async () => {
+      const inside = await page.$eval(value, price => {
+        const card = price.closest('article').getBoundingClientRect();
+        const arrow = price.parentElement.querySelector('button').getBoundingClientRect();
+        return arrow.left >= price.getBoundingClientRect().right && arrow.right <= card.right;
+      });
+      assert.ok(inside, 'VAT arrow fits between the price and the ungrouped card edge');
+    };
+    await assertVatArrowInside();
     await click('#asset-card-normal button[aria-label="Show incl. VAT"]');
+    await assertVatArrowInside();
     assert.equal(await amount(),Math.round(327133*1.15),'VAT changes displayed value');
     await click('#asset-card-normal button[aria-label="Show excl. VAT"]');
     assert.equal(await amount(),327133,'VAT restores excluded value');
