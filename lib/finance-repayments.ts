@@ -151,12 +151,16 @@ export function formatFinanceDate(day:string) {
   return new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(day));
 }
 
-export function balloonSummary(plan:RepaymentPlan) {
-  if (!Number(plan.balloon)) return plan.balloon ? 'No balloon' : 'Assumes no balloon';
+export function balloonDetails(plan:RepaymentPlan) {
+  if (!Number(plan.balloon)) return {value:plan.balloon ? 'No balloon' : 'Assumes no balloon',basis:'',due:''};
   const due=plan.balloonDate || plan.end || agreementEndFromTerm(plan.start,plan.term);
   const basis=matchingBalloonBasis(plan.balloonBasis,plan.balloon);
-  const detail=basis ? ' · '+basis.percent+'% of '+rand(basis.purchasePrice)+' excl. VAT' : '';
-  return rand(plan.balloon)+detail+(financeDay(due) ? ' · Due '+formatFinanceDate(due) : '');
+  return {value:rand(plan.balloon),basis:basis ? basis.percent+'% of '+rand(basis.purchasePrice)+' excl. VAT' : '',
+    due:financeDay(due) ? 'Due '+formatFinanceDate(due) : ''};
+}
+export function balloonSummary(plan:RepaymentPlan) {
+  const {value,basis,due}=balloonDetails(plan);
+  return [value,basis,due].filter(Boolean).join(' · ');
 }
 
 export function monthlyInstalmentProposal(plan:RepaymentPlan) {
