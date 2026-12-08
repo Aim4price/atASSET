@@ -1,3 +1,4 @@
+import {disposedDocumentPredicate, disposedAssetsSql} from './disposed-document-scope';
 import { registerAssetDetailLine } from './asset-display-details';
 import {installAssetHistoryTriggers} from './asset-history-schema';
 import { createHash, randomUUID } from 'node:crypto';
@@ -71,6 +72,7 @@ export type AccountDocumentInput = {
 };
 
 export type CreateAccountDocumentInput = AccountDocumentInput & {
+  disposedRegisterId?: string;
   requestKey?: string;
   disposalEventId?: string;
   uploadId: string;
@@ -370,8 +372,13 @@ async function replaceAssetLinks(
   documentId: string,
   assetIds: string[],
   disposalEventId?: string,
+  disposedRegisterId?: string,
 ): Promise<void> {
-  if (disposalEventId) {
+  if (disposedRegisterId !== undefined) {
+    const scoped = await client.query(`SELECT DISTINCT id FROM (${disposedAssetsSql('$2')}) assets WHERE id=ANY($3::text[])`,
+      [userId, disposedRegisterId, assetIds]);
+    if (!assetIds.length || scoped.rows.length !== assetIds.length) throw new Error('DOCUMENT_ASSET_NOT_FOUND');
+  } else if (disposalEventId) {
     const receipt = await client.query(
       `SELECT 1 FROM public.asset_lifecycle_events WHERE id::text=$1 AND owner_user_id=$2
          AND asset_register_item_id::text=$3 AND event_type='disposed' AND transfer_status='claimed'`,
@@ -569,7 +576,7 @@ export async function removeUnusedAccountDocumentUpload(userId: string, uploadId
 
 export async function listAccountDocuments(
   userId: string,
-  options: { includeDeleted?: boolean; assetId?: string } = {},
+  options: { includeDeleted?: boolean; assetId?: string; disposedRegisterId?: string } = {},
 ): Promise<AccountDocument[]> {
   await ensureAccountDocumentTables();
   await purgeExpiredAccountDocuments(userId);
@@ -593,6 +600,7 @@ export async function listAccountDocuments(
         deleted_at
       from public.account_documents
       where user_id = $1
+        and ${options.disposedRegisterId !== undefined ? disposedDocumentPredicate('$3') : 'true'}
         and ${options.includeDeleted ? 'deleted_at is not null' : 'deleted_at is null'}
         and (
           $2 = ''
@@ -605,7 +613,7 @@ export async function listAccountDocuments(
         )
       order by ${options.includeDeleted ? 'deleted_at desc' : 'updated_at desc'}, created_at desc, id desc
     `,
-    [userId, assetId],
+    options.disposedRegisterId === undefined ? [userId, assetId] : [userId, assetId, options.disposedRegisterId],
   );
   const documentIds = result.rows.map((row) => String(row.id));
   const linksByDocument = await listDocumentLinks(userId, documentIds);
@@ -613,7 +621,7 @@ export async function listAccountDocuments(
   return result.rows.map((row) => mapDocumentRow(row, linksByDocument.get(String(row.id)) ?? []));
 }
 
-export async function getAccountDocumentSummary(userId: string): Promise<AccountDocumentSummary> {
+export async function getAccountDocumentSummary(userId: string, disposedRegisterId?: string): Promise<AccountDocumentSummary> {
   await ensureAccountDocumentTables();
   const result = await getDb().query<AccountDocumentSummaryRow>(
     `
@@ -627,15 +635,16 @@ export async function getAccountDocumentSummary(userId: string): Promise<Account
           where exists (
             select 1
             from public.account_document_asset_links link
-            where link.document_id = document.id
+            where link.document_id = account_documents.id
           )
         )::bigint as linked_documents,
         coalesce(sum(byte_size), 0)::bigint as storage_bytes
-      from public.account_documents document
+      from public.account_documents
       where user_id = $1
         and deleted_at is null
+        and ${disposedRegisterId !== undefined ? disposedDocumentPredicate('$2') : 'true'}
     `,
-    [userId],
+    disposedRegisterId === undefined ? [userId] : [userId, disposedRegisterId],
   );
   const row = result.rows[0];
 
@@ -713,7 +722,7 @@ export async function createAccountDocument(
       `,
       [documentId, userId, uploadId, title, category, documentType, notes, expiryDate, fileName, contentType, byteSize],
     );
-    await replaceAssetLinks(client, userId, documentId, assetIds, input.disposalEventId);
+    await replaceAssetLinks(client, userId, documentId, assetIds, input.disposalEventId, input.disposedRegisterId);
     await hooks?.after?.(client, documentId);
     }
     await client.query('commit');
@@ -767,6 +776,7 @@ export async function updateAccountDocument(
   userId: string,
   documentId: string,
   input: AccountDocumentInput,
+  disposedRegisterId?: string,
 ): Promise<AccountDocument> {
   await ensureAccountDocumentTables();
   const normalizedId = cleanText(documentId, 80);
@@ -794,13 +804,14 @@ export async function updateAccountDocument(
           updated_at = now()
         where user_id = $1
           and id::text = $2
+          and ${disposedRegisterId !== undefined ? disposedDocumentPredicate('$8', true) : 'true'}
           and deleted_at is null
         returning id
       `,
-      [userId, normalizedId, title, category, documentType, notes, expiryDate],
+      [userId, normalizedId, title, category, documentType, notes, expiryDate, ...(disposedRegisterId === undefined ? [] : [disposedRegisterId])],
     );
     if (updated.rowCount !== 1) throw new Error('DOCUMENT_NOT_FOUND');
-    await replaceAssetLinks(client, userId, normalizedId, assetIds);
+    await replaceAssetLinks(client, userId, normalizedId, assetIds, undefined, disposedRegisterId);
     await client.query('commit');
   } catch (error) {
     await client.query('rollback');
@@ -814,7 +825,7 @@ export async function updateAccountDocument(
   return document;
 }
 
-export async function moveAccountDocumentToRecycleBin(userId: string, documentId: string): Promise<void> {
+export async function moveAccountDocumentToRecycleBin(userId: string, documentId: string, disposedRegisterId?: string): Promise<void> {
   await ensureAccountDocumentTables();
   const result = await getDb().query(
     `
@@ -822,15 +833,16 @@ export async function moveAccountDocumentToRecycleBin(userId: string, documentId
       set deleted_at = now(), updated_at = now()
       where user_id = $1
         and id::text = $2
+          and ${disposedRegisterId !== undefined ? disposedDocumentPredicate('$3', true) : 'true'}
         and deleted_at is null
       returning id
     `,
-    [userId, cleanText(documentId, 80)],
+    [userId, cleanText(documentId, 80), ...(disposedRegisterId === undefined ? [] : [disposedRegisterId])],
   );
   if (result.rowCount !== 1) throw new Error('DOCUMENT_NOT_FOUND');
 }
 
-export async function permanentlyDeleteAccountDocument(userId: string, documentId: string): Promise<void> {
+export async function permanentlyDeleteAccountDocument(userId: string, documentId: string, disposedRegisterId?: string): Promise<void> {
   await ensureAccountDocumentTables();
   const normalizedId = cleanText(documentId, 80);
   const client = await getDb().connect();
@@ -843,10 +855,11 @@ export async function permanentlyDeleteAccountDocument(userId: string, documentI
         delete from public.account_documents
         where user_id = $1
           and id::text = $2
+          and ${disposedRegisterId !== undefined ? disposedDocumentPredicate('$3', true) : 'true'}
           and deleted_at is not null
         returning upload_id
       `,
-      [userId, normalizedId],
+      [userId, normalizedId, ...(disposedRegisterId === undefined ? [] : [disposedRegisterId])],
     );
     deletedUploadId = cleanText(deleted.rows[0]?.upload_id, 160);
     if (deleted.rowCount !== 1 || !deletedUploadId) throw new Error('DOCUMENT_NOT_FOUND');
@@ -881,7 +894,7 @@ export async function permanentlyDeleteAccountDocument(userId: string, documentI
   }
 }
 
-export async function restoreAccountDocument(userId: string, documentId: string): Promise<AccountDocument> {
+export async function restoreAccountDocument(userId: string, documentId: string, disposedRegisterId?: string): Promise<AccountDocument> {
   await ensureAccountDocumentTables();
   const normalizedId = cleanText(documentId, 80);
   const result = await getDb().query(
@@ -890,10 +903,11 @@ export async function restoreAccountDocument(userId: string, documentId: string)
       set deleted_at = null, updated_at = now()
       where user_id = $1
         and id::text = $2
+          and ${disposedRegisterId !== undefined ? disposedDocumentPredicate('$3', true) : 'true'}
         and deleted_at > now() - interval '90 days'
       returning id
     `,
-    [userId, normalizedId],
+    [userId, normalizedId, ...(disposedRegisterId === undefined ? [] : [disposedRegisterId])],
   );
   if (result.rowCount !== 1) throw new Error('DOCUMENT_NOT_FOUND');
 

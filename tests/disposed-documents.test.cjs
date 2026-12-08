@@ -5,7 +5,7 @@ const load=require('./helpers/load-ts.cjs');
 
 test('disposed documents follow owner, register and restoration, including seller receipts',async()=>{
   const db=new PGlite();
-  const {listDisposedDocuments}=load('lib/disposed-documents.ts',{
+  const {listDisposedDocuments,listDisposedVaultAssets}=load('lib/disposed-documents.ts',{
     './account-documents':{ensureAccountDocumentTables:async()=>{}},
     './asset-lifecycle':{ensureAssetLifecycleSchema:async()=>{}},
     './db':{getDb:()=>db},
@@ -20,6 +20,15 @@ test('disposed documents follow owner, register and restoration, including selle
       INSERT INTO asset_lifecycle_events VALUES ('a','owner','disposed',null,'r','{}'),('b','owner','disposed','claimed','s','{"title":"Seller name"}');
       INSERT INTO account_documents(id,user_id) VALUES ('1','owner'),('2','owner'),('3','owner'),('4','buyer'),('5','owner');
       INSERT INTO account_document_asset_links VALUES ('1','a'),('1','c'),('2','b'),('3','c'),('4','b');`);
+    const {disposedDocumentPredicate}=load('lib/disposed-document-scope.ts');
+    const scopedIds=async(exclusive,register='')=>(await db.query(
+      `SELECT id FROM account_documents WHERE user_id=$1 AND ${disposedDocumentPredicate('$2',exclusive)} ORDER BY id`,
+      ['owner',register])).rows.map(row=>row.id);
+    assert.deepEqual(await scopedIds(false), ['1','2']);
+    assert.deepEqual(await scopedIds(true), ['2']);
+    assert.deepEqual(await scopedIds(true,'r'), []);
+    assert.deepEqual((await listDisposedVaultAssets('owner','r')).map(a=>a.id), ['a']);
+    assert.deepEqual((await listDisposedVaultAssets('owner','s')).map(a=>a.title), ['Seller name']);
     const docs=await listDisposedDocuments('owner');
     assert.deepEqual(docs.map(d=>d.assets),[['Tractor'],['Seller name']]);
     assert.deepEqual((await listDisposedDocuments('owner','r')).map(d=>d.id),['1']);
