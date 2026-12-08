@@ -17740,7 +17740,7 @@ export default function AssetRegisterClient({
                       <span>
                         <strong>{section.step === 2 ? 'Asset details' : section.step === 4 ? 'Documents & photos' : section.label}</strong>
                         {section.step === 2 ? <>
-                          <small>{missingDetails.length ? 'Add the '+missingDetails[0].label : 'Core asset details complete'}</small>
+                          <small>Name, condition and usage</small>
                           <CompletionPercent value={completionPercentage(detailChecks.length-missingDetails.length,detailChecks.length)}/>
                         </> : section.step === 3 && editingAsset && !desktopAccess ? <PaperworkMenuSummary key={editingAsset.id}
                           assetId={editingAsset.id} draft={assetStatusDraft} showLicence={assetLicenseApplicable}
