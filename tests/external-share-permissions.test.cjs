@@ -325,7 +325,7 @@ test('asset links include photos and general reports while maintenance and costs
 test('owners can update through their own read-only link while recipients cannot; revocation still wins',async()=>{
  const x=await setup();try{
   const link=await x.leads.createGuestLead('owner',[A],true,{...x.details,permissions:permissions.EMPTY_EXTERNAL_PERMISSIONS},[]);
-  const live=load('lib/live-shared-asset-access.ts',{'./guest-leads':x.leads,'./external-lead-access':x.access});
+  const live=load('lib/live-shared-asset-access.ts',x.mocks);
   x.signIn();x.state.approved=true;await assert.rejects(live.requireLiveSharedAsset(link.token,A,'addPhotos',true));
   x.signIn({id:'owner',email:'owner@example.com'});x.state.type='owner';
   const scope=await live.requireLiveSharedAsset(link.token,A,'addPhotos',true);
