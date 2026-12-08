@@ -256,3 +256,19 @@ test('not-applicable finance preserves each use reason and clears it when status
   assert.throws(()=>buildFinanceSpecsUpdate({financeUseReason:'invalid'},'not_applicable'),/valid choice/);
   assert.equal(financePaperworkLabel('no'),'Not financed');
 });
+
+test('agreement payments follow the frequency and preserve a recorded instalment until Use estimate', () => {
+  const {resolvePayments} = load('lib/finance-repayments.ts');
+  const plan={frequency:'Monthly',original:'12000',rate:'0',start:'2026-01-01',end:'2027-01-01',term:'12',
+    instalment:'',due:'2024-01-01',dated:[],description:'',revolving:false,balloon:'',balloonDate:''};
+  const monthly=resolvePayments({plan},{});
+  assert.equal(monthly.plan.due,'2026-02-01');
+  assert.equal(monthly.plan.instalment,'1000.00');
+  const manual=resolvePayments({plan},{frequency:'Quarterly',due:'',instalment:'3500'});
+  assert.equal(manual.plan.due,'2026-04-01');
+  assert.equal(manual.plan.instalment,'3500');
+  assert.equal(manual.automatic,false);
+  assert.equal(resolvePayments({plan:manual.plan},{}).plan.instalment,'3500');
+  assert.equal(resolvePayments({plan:manual.plan},{instalment:''}).plan.instalment,'3000.00');
+  assert.equal(resolvePayments({plan:{...monthly.plan,original:'24000'},automaticInstalment:true},{}).plan.instalment,'2000.00');
+});

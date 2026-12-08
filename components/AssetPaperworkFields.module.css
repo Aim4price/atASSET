@@ -488,3 +488,16 @@ h3:has(+ .overviewHeader > .taskHeader),
 }
 
 :global(html[data-app-theme="dark"]) .completionPercent { color: color-mix(in srgb, var(--action-ink, #24614a) 45%, white); }
+
+.agreementPayments {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,18rem),1fr));
+  align-items: start;
+  gap: 1rem;
+}
+.agreementPayments summary, .termsEstimate summary { cursor: pointer; font-weight: 650; }
+.agreementPayments details[open] > *, .termsEstimate details[open] > * { margin-block-end: .75rem; }
+@container (min-width: 54rem) {
+  .fields.financeFields.financeFields:has(> .agreementPayments) { grid-template-columns: repeat(3,minmax(0,1fr)); }
+}

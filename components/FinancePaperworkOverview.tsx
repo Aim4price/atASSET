@@ -1,6 +1,6 @@
 'use client';
 
-import {estimateBalance,monthlyInstalmentProposal,monthlyInstalmentToReview,isDated,localFinanceDay,rand,type RepaymentData} from '../lib/finance-repayments';
+import {instalmentProposal,isDated,rand,type RepaymentData} from '../lib/finance-repayments';
 import {financePaperworkLabel, financeLabels, ownFinancePledge, type AssetFinanceStatus} from '../lib/asset-finance-status';
 import type {Answers} from '../lib/register-paperwork';
 import type {AssetStatusDraft} from './AssetPaperworkFields';
@@ -8,7 +8,7 @@ import PaperworkSectionOverview, {type SectionSummary} from './PaperworkSectionO
 
 const sections = {
   'Finance status': 'receipt', 'Agreement details': 'briefcase', 'Agreement terms': 'receipt', 'Shared facility': 'box',
-  Security: 'key', Repayments: 'clock', Notes: 'receipt', Documents: 'box',
+  Security: 'key', Notes: 'receipt', Documents: 'box',
 } as const;
 export type FinanceSection = keyof typeof sections;
 export type FinanceOverviewContext = {
@@ -45,9 +45,11 @@ export function financeSectionSummary(section: FinanceSection, draft: AssetStatu
     case 'Agreement terms': {
       if (context.repayments?.needsFacility) return deferred('Choose the assets on the shared facility');
       const plan = context.repayments?.plan;
-      if (plan && !plan.revolving && !monthlyInstalmentProposal(plan)) {
+      if (plan && !plan.revolving && !isDated(plan.frequency) && !instalmentProposal(plan)) {
         return partial('Enter agreement terms');
       }
+      if (context.repayments?.statement.amount && !context.repayments.statement.day) return partial('Add the statement date');
+      if (context.repayments?.statement.day && !context.repayments.statement.amount) return partial('Add the statement balance');
       const original = group ? plan?.original : draft.financeOriginalAmountExVat;
       const rate = group ? plan?.rate : draft.financeInterestRatePercent;
       const caption = [original && rand(original.replace(/\s/g,'')), rate && Number(rate)+'% interest'].filter(Boolean).join(' · ');
@@ -75,28 +77,6 @@ export function financeSectionSummary(section: FinanceSection, draft: AssetStatu
       if (a.securityAmountBasis === 'Unknown') return deferred('Secured amount to confirm');
       return complete(a.securityPurpose === 'An overdraft' ? 'Pledged against an overdraft' :
         a.securityPurpose === ownFinancePledge ? 'Secures this finance agreement' : a.securityPurposeOther || a.securityPurpose);
-    }
-    case 'Repayments': {
-      const data=context.repayments;
-      if (data?.needsFacility) return deferred('Save the shared facility');
-      if (data && monthlyInstalmentToReview(data)) return ready('Review monthly instalment');
-      if (data?.statement.amount && !data.statement.day) return partial('Add the statement date');
-      if (data?.statement.day && !data.statement.amount) return partial('Add the outstanding balance');
-      if (data?.plan.revolving) return data.statement.amount ? complete('Statement balance · '+rand(data.statement.amount)) : partial('Enter a lender statement');
-      const frequency=data?.plan.frequency || a.paymentFrequency;
-      const amount=data?.plan.instalment ?? (frequency==='Monthly' ? draft.financeMonthlyPaymentExVat : a.scheduledInstalment);
-      const count=data?.plan.dated.length || 0;
-      const schedule=frequency && isDated(frequency) ? [frequency,count && (count+' dated '+(count===1 ? 'payment' : 'payments'))].filter(Boolean).join(' · ') :
-        [amount && rand(amount),frequency?.toLowerCase()].filter(Boolean).join(' ');
-      const estimate=data && estimateBalance(data,localFinanceDay());
-      if (estimate && 'amount' in estimate) {
-        const agreed=data?.agreed?.day===localFinanceDay() && data.agreed.amount===estimate.amount;
-        const caption=[schedule,(agreed ? 'Agreed estimate ' : 'Estimated balance ')+rand(estimate.amount)].filter(Boolean).join(' · ');
-        return agreed ? complete(caption) : ready(caption);
-      }
-      if (data?.statement.amount) return ready('Statement balance · '+rand(data.statement.amount));
-      if (frequency==='Monthly' && !amount) return optional('Enter repayment details');
-      return schedule ? partial(schedule) : optional('Set up repayments');
     }
     case 'Notes':
       if (!draft.financeNote.trim()) return optional('Add a finance note');

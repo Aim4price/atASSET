@@ -24,10 +24,10 @@ export type RepaymentPlan = {
 };
 export type RepaymentData = {
   plan:RepaymentPlan; statement:DatedPayment; agreed:DatedPayment | null; version:string;
-  shared:boolean; needsFacility:boolean; firstDueConfirmed:boolean;
+  shared:boolean; needsFacility:boolean; firstDueConfirmed:boolean; automaticInstalment?:boolean;
 };
 export type RepaymentAction =
-  | {kind:'schedule'; plan:RepaymentPlan}
+  | {kind:'schedule'; plan:RepaymentPlan; automaticInstalment?:boolean}
   | {kind:'statement'; statement:DatedPayment}
   | {kind:'agree'; day:string; amount:string};
 
@@ -164,13 +164,16 @@ export function balloonSummary(plan:RepaymentPlan) {
 }
 
 export function monthlyInstalmentProposal(plan:RepaymentPlan) {
+  return instalmentProposal(plan,'Monthly');
+}
+
+export function instalmentProposal(plan:RepaymentPlan,frequency=plan.frequency || 'Monthly') {
   const end=plan.end || agreementEndFromTerm(plan.start,plan.term);
-  const useSavedDue=plan.frequency==='Monthly' && financeDay(plan.due) &&
-    plan.due>=plan.start && plan.due<=end;
-  const due=useSavedDue ? plan.due : suggestedFirstDue(plan.start,'Monthly');
-  const monthly={...plan,frequency:'Monthly',due,instalment:''};
-  const instalment=calculatedInstalment(monthly);
-  return instalment ? {...monthly,instalment} : null;
+  const useSavedDue=plan.frequency===frequency && financeDay(plan.due) && plan.due>=plan.start && plan.due<=end;
+  const due=useSavedDue ? plan.due : suggestedFirstDue(plan.start,frequency);
+  const regular={...plan,frequency,due,instalment:''};
+  const instalment=calculatedInstalment(regular);
+  return instalment ? {...regular,instalment} : null;
 }
 
 export function monthlyInstalmentToReview(data:RepaymentData) {
@@ -227,4 +230,14 @@ export function estimateBalance(data:Pick<RepaymentData,'plan'|'statement'|'firs
   const total=ledger.balance(to);
   if (!Number.isSafeInteger(total) || total>99999999999999) return {issue:'Check the agreement figures or enter a newer statement.'};
   return {amount:(total/100).toFixed(2),source};
+}
+
+export type PaymentEdits=Partial<Pick<RepaymentPlan,'frequency'|'due'|'dated'|'instalment'|'revolving'|'description'|'balloonDate'>>;
+export function resolvePayments(data:RepaymentData,edits:PaymentEdits) {
+  const plan={...data.plan,...edits,frequency:edits.frequency || data.plan.frequency || 'Monthly'};
+  const proposal=instalmentProposal(plan);
+  const automatic=edits.instalment===undefined ? !!data.automaticInstalment || !plan.instalment : !edits.instalment;
+  if (automatic) plan.instalment=proposal?.instalment || '';
+  if (proposal) plan.due=proposal.due;
+  return {plan,automatic,proposal};
 }
