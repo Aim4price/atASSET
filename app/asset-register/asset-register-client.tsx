@@ -14410,7 +14410,7 @@ export default function AssetRegisterClient({
       const summaryParams = new URLSearchParams(ownerSummaryUrl.split('?')[1]);
       const url = desktopAccess
         ? `/api/team-workspaces/${encodeURIComponent(desktopAccess.membership)}/export?${summaryParams}`
-        : ownerSummaryUrl + (disposedMode ? '&disposed=1' : '') + (disposedMode || filteredAssets.length !== assets.length ? '&assetIds='+filteredAssets.map(asset=>asset.id).join(',') : '');
+        : ownerSummaryUrl + (disposedMode ? '&disposed=1' : '') + (filteredAssets.length !== assets.length ? '&assetIds='+filteredAssets.map(asset=>asset.id).join(',') : '');
       const didOpen = openCanonicalReportUrl(url);
 
       if (!didOpen) {
@@ -14866,7 +14866,7 @@ export default function AssetRegisterClient({
       activeRegister?.id || (disposedMode ? COMBINED_REGISTER_ID : activeRegisterId),
       options.entityName ?? exportEntityName,
       assetRegisters.map((register) => register.id),
-      options.groupId, 'xlsx', disposedMode || filteredAssets.length !== assets.length ? filteredAssets.map(asset=>asset.id) : [],
+      options.groupId, 'xlsx', filteredAssets.length !== assets.length ? filteredAssets.map(asset=>asset.id) : [],
     ) + (disposedMode ? '&disposed=1' : '');
 
     if (externalShareReportScope === 'register') {

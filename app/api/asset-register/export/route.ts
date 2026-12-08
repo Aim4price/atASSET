@@ -3316,7 +3316,11 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ ok: false, error: 'Asset Register export is only available to Owner and Business inventory accounts.' }, { status: 403 });
     }
 
-    const exportItems = params.get('disposed') === '1' && !sharedScope && resolved?.ok && !resolved.context.team && ownerAppAccess?.sessionKind !== 'owner-app-user'
+    const disposedExport = params.get('disposed') === '1';
+    if (disposedExport && (sharedScope || !resolved?.ok || resolved.context.team || ownerAppAccess?.sessionKind === 'owner-app-user')) {
+      return NextResponse.json({error:'Disposed register exports require account access.'},{status:403});
+    }
+    const exportItems = disposedExport
       ? (await import('../../../../lib/disposed-register')).listDisposedRegister : listAssetRegisterItems;
     const countReport = async () => {
       if (request.method === 'HEAD') return;

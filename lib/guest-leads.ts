@@ -107,7 +107,7 @@ export async function readProtectedShareSenderName(token: string): Promise<strin
 }
 
 export async function readLeadPage(token:string){
- await ensureGuestLeadSchema();const row=(await getDb().query('SELECT user_id,lead_details,password_hash,removed_recipient_ids,asset_ids FROM asset_share_links WHERE token=$1 AND revoked_at IS NULL',[token])).rows[0];
+ await ensureGuestLeadSchema();const row=(await getDb().query('SELECT user_id,lead_details,password_hash,removed_recipient_ids,asset_ids,disposed FROM asset_share_links WHERE token=$1 AND revoked_at IS NULL',[token])).rows[0];
  if(!row||row.password_hash&&!await assetSharePasswordIsUnlocked(token,row.user_id,row.password_hash))return null;
  const viewer=await getServerSession({requireActive:false,allowDealerApp:true,allowOwnerApp:true});
  if(viewer?.user && row.removed_recipient_ids?.includes(viewer.user.id))return null;
@@ -120,7 +120,7 @@ export async function readLeadPage(token:string){
  const reports=row.lead_details && !superseded ? (await getDb().query<LeadReport>(`SELECT r.id,r.label FROM asset_share_reports r JOIN asset_share_links s ON s.token=r.token WHERE r.token=$1 AND ${originalReportAssetsLiveSql()} ORDER BY r.label,r.id`,[token])).rows : [];
  const details = row.lead_details as LeadDetails | null;
  if (details?.audience === 'Licence renewal partner') details.roleActions = licenceShareActions(details.roleActions);
- return {token,share,details,reports,ownerId:row.user_id as string,originalIds,indexAssetIds:row.asset_ids as string[],superseded};
+ return {token,share,details,reports,disposed:row.disposed === true,ownerId:row.user_id as string,originalIds,indexAssetIds:row.asset_ids as string[],superseded};
 }
 export async function resolveLeadAccess(ownerId:string,recipientEmail:string):Promise<LeadAccess>{
  const session=await getServerSession({requireActive:true,allowOwnerApp:true,allowDealerApp:true});

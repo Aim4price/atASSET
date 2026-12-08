@@ -21,7 +21,7 @@ export async function POST(request:NextRequest,{params}:{params:{token:string}})
   const ids=lead.share.assets.flatMap(asset=>asset.assetId?[asset.assetId]:[]);
   const selected=Array.isArray(body.ids)?new Set(body.ids):new Set(ids);
   if([...selected].some(id=>typeof id!=='string'||!ids.includes(id)))return new Response(null,{status:403});
-  const report=await buildAudienceReport(lead.ownerId,ids.filter(id=>selected.has(id)),audience,body.date,{...lead.details,token:params.token,actorId:user?.id,sharedValues:lead.share.assets});
+  const report=await buildAudienceReport(lead.ownerId,ids.filter(id=>selected.has(id)),audience,body.date,{...lead.details,disposed:lead.disposed,token:params.token,actorId:user?.id,sharedValues:lead.share.assets});
   if(body.format && body.summary && JSON.stringify(report.summary)!==JSON.stringify(body.expectedSummary))return NextResponse.json({error:'The summary changed. Refresh it before downloading.'},{status:409});
   if (body.format) {
     const file=await audienceExport({...report, businessName:report.businessName || lead.share.senderName || lead.details?.replyName},body.format,body.summary===true,'', new URL('/api/asset-share-links/'+encodeURIComponent(params.token)+'/assets/',request.headers.get('origin')!).href);
