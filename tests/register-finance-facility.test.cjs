@@ -227,3 +227,16 @@ test('percentage balloons use the purchase price, round once and preserve a matc
   assert.match(balloonSummary(p),/R 60 000 · 5% of R 1 200 000 excl. VAT · Due 5 Dec 2029/);
   assert.equal(monthlyInstalmentProposal(p).instalment,monthlyInstalmentProposal({...p,balloonBasis:undefined,balloon:'60000'}).instalment);
 });
+
+test('not-applicable finance preserves each use reason and clears it when status changes', () => {
+  const {buildFinanceSpecsUpdate} = load('lib/shared-asset-status-input.ts');
+  const {financeUseReasons,financePaperworkLabel} = load('lib/asset-finance-status.ts');
+  for (const {value,summary} of financeUseReasons) {
+    const specs = buildFinanceSpecsUpdate({financeUseReason:value},'not_applicable');
+    assert.equal(financePaperworkLabel(specs.financeStatus,specs.financeUseReason),summary);
+  }
+  assert.equal(buildFinanceSpecsUpdate({financeUseReason:'rented'},'paid').financeUseReason,null);
+  assert.equal(Object.hasOwn(buildFinanceSpecsUpdate({},'not_applicable'),'financeUseReason'),false);
+  assert.throws(()=>buildFinanceSpecsUpdate({financeUseReason:'invalid'},'not_applicable'),/valid choice/);
+  assert.equal(financePaperworkLabel('no'),'Not financed');
+});

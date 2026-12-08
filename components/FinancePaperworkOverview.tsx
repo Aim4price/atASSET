@@ -1,7 +1,7 @@
 'use client';
 
 import {estimateBalance,isDated,localFinanceDay,rand,type RepaymentData} from '../lib/finance-repayments';
-import {financeLabels, ownFinancePledge, type AssetFinanceStatus} from '../lib/asset-finance-status';
+import {financePaperworkLabel, financeLabels, ownFinancePledge, type AssetFinanceStatus} from '../lib/asset-finance-status';
 import type {Answers} from '../lib/register-paperwork';
 import type {AssetStatusDraft} from './AssetPaperworkFields';
 import PaperworkSectionOverview, {type SectionSummary} from './PaperworkSectionOverview';
@@ -34,8 +34,9 @@ export function financeSectionSummary(section: FinanceSection, draft: AssetStatu
   switch (section) {
     case 'Finance status':
       if (status === 'unknown') return context.statusRecorded ? deferred('Finance status to confirm') : partial('Choose finance status');
-      if (pending(status === 'yes' ? ['financeStatus','financeType'] : ['financeStatus'])) return partial(financeLabels[status] + ' · Awaiting save');
-      return complete([financeLabels[status], status === 'yes' && coverage].filter(Boolean).join(' · '));
+      if (status==='not_applicable' && !draft.financeUseReason) return partial('Choose why this asset is on your register');
+      if (pending(status === 'yes' ? ['financeStatus','financeType'] : status==='not_applicable' ? ['financeStatus','financeUseReason'] : ['financeStatus'])) return partial(financeLabels[status] + ' · Awaiting save');
+      return complete([financePaperworkLabel(status,draft.financeUseReason), status === 'yes' && coverage].filter(Boolean).join(' · '));
     case 'Agreement details':
       if (status==='yes' && !coverage) return draft.financeType==='unknown' ? deferred('Agreement scope to confirm') : partial('Choose which assets the agreement covers');
       if (!lender) return partial('Add the financier name');

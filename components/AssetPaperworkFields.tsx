@@ -1,5 +1,5 @@
 'use client';
-import { assetFinanceStatus, normalizeFinanceStatusChoice, ownFinancePledge, financeLabels, financeQuestionApplies } from '../lib/asset-finance-status';
+import { financeUseReasons, type FinanceUseReason, assetFinanceStatus, normalizeFinanceStatusChoice, ownFinancePledge, financeLabels, financeQuestionApplies } from '../lib/asset-finance-status';
 import { licenceExpiryNotice } from '../lib/licence-summary';
 import { licenceLabels, licenceCanRenew, licenceShowsRegistration, parseLicenceStatus } from '../lib/licence-share-readiness';
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
@@ -35,6 +35,7 @@ export type AssetStatusChoice = 'yes'|'no'|'unknown'|'not_applicable'|'expired'|
 export type FinanceStatusChoice = AssetStatusChoice|'paid'|'outright';
 export type AssetStatusDraft = {
   financeStatus: FinanceStatusChoice;
+  financeUseReason?: FinanceUseReason;
   financeType: string;
   financeCurrentOutstandingExVat: string;
   financierName: string;
@@ -74,15 +75,10 @@ const QUICK_FINANCE_STATUS_OPTIONS: Array<{ value: FinanceStatusChoice; label: s
 ];
 
 const currentFinanceOptions = [
-  {value:'yes',label:'Financed',description:'There is an active finance agreement'},
-  {value:'no',label:'No active finance',description:'The asset has no current finance agreement'},
-  {value:'unknown',label:'To confirm',description:'Check whether an agreement is active'},
-  {value:'not_applicable',label:'Not applicable',description:'Finance is outside the scope of this record'},
-] as const;
-const financeHistoryOptions = [
-  {value:'paid',label:'Paid off',description:'The finance agreement was settled'},
-  {value:'outright',label:'Bought outright',description:'Paid in full at purchase'},
-  {value:'no',label:'History unknown',description:'Record only that there is no active agreement'},
+  {value:'yes',label:'Financed',description:'There’s an active finance agreement.'},
+  {value:'paid',label:'Finance paid off',description:'The finance agreement has been settled.'},
+  {value:'outright',label:'Bought outright',description:'You paid in full at purchase.'},
+  {value:'not_applicable',label:'Not applicable',description:'You rent, borrow or hold it for someone else.'},
 ] as const;
 
 const QUICK_INSURANCE_STATUS_OPTIONS: Array<{ value: AssetStatusChoice; label: string; description: string }> = [
@@ -117,7 +113,7 @@ type Props = {
   assetLicenseApplicable: boolean;
   openAssetStatusEditView: (section: Section) => void;
   updateAssetStatusDraftField: <K extends keyof AssetStatusDraft>(key: K, value: AssetStatusDraft[K]) => void;
-  setAssetFinanceStatus: (value: FinanceStatusChoice) => void;
+  setAssetFinanceStatus: (value: FinanceStatusChoice, reason?:FinanceUseReason) => void;
   setAssetFinanceType: (value: string) => void;
   setAssetInsuranceStatus: (value: AssetStatusChoice) => void;
   setAssetLicenseStatus: (value: AssetStatusChoice) => void;
@@ -151,7 +147,7 @@ type Props = {
     financeDirty: boolean;
     discardFinanceEdits: () => void;
     saveFinanceSection: (topic: BoardTopic) => Promise<boolean>;
-    saveFinanceStatus: (status:FinanceStatusChoice) => Promise<boolean>;
+    saveFinanceStatus: (status:FinanceStatusChoice, reason?:FinanceUseReason) => Promise<boolean>;
   };
   exitRef?: {current: (() => void) | null};
   onReturn?: () => void;
@@ -248,7 +244,8 @@ function PaperworkEditor(props: EditorProps) {
   const [savingSection,setSavingSection] = useState(false);
   const [openTopic,setOpenTopic] = useState<BoardTopic | undefined>('initialAccountingTopic' in props ? props.initialAccountingTopic : undefined);
   const [statusSelection,setStatusSelection] = useState<FinanceStatusChoice|''>();
-  const [choosingHistory,setChoosingHistory] = useState(false);
+  const [choosingReason,setChoosingReason] = useState(false);
+  const [useReason,setUseReason] = useState<FinanceUseReason>();
   const [statusConfirmed,setStatusConfirmed] = useState(false);
   const repaymentEditor=useRef<RepaymentEditor>(null);
   const editingRepayments=Boolean(board && ownerContext && openTopic==='Repayments');
@@ -848,8 +845,9 @@ function PaperworkEditor(props: EditorProps) {
     if (topic==='Repayments' && ownerContext) record.retry();
     if (topic === 'Accounting treatment') setChooseTreatment(true);
     else if (topic === 'Finance status') {
-      setChoosingHistory(false);
-      setStatusSelection(statusChoice==='unknown' && !financeStatusRecorded ? '' : statusChoice);
+      setChoosingReason(false);
+      setUseReason(draft?.financeUseReason);
+      setStatusSelection(statusChoice==='unknown' || statusChoice==='no' ? '' : statusChoice);
     }
     else if (topic === 'Licence status') setStatusSelection(licenceRecorded ? licenceStatus : '');
     else if (topic === 'Insurance status') setStatusSelection(insuranceRecorded ?
@@ -915,15 +913,15 @@ function PaperworkEditor(props: EditorProps) {
     return navigate(()=>{if (sectionFinished) returnToOverview();},updates,false,openTopic);
   }
 
-  async function saveFinanceChoice(status:FinanceStatusChoice) {
+  async function saveFinanceChoice(status:FinanceStatusChoice, reason?:FinanceUseReason) {
     if (navigating.current) return;
     navigating.current=true;
     try {
       if (ownerContext) {
-        if (status!==statusChoice || !financeStatusRecorded) {
-          if (!await ownerContext.saveFinanceStatus(status)) return;
+        if (status!==statusChoice || reason!==draft?.financeUseReason || !financeStatusRecorded) {
+          if (!await ownerContext.saveFinanceStatus(status,reason)) return;
         }
-      } else form?.setAssetFinanceStatus(status);
+      } else form?.setAssetFinanceStatus(status,reason);
       setStatusConfirmed(true);
       setSettlementOpen(false);
       returnToOverview();
@@ -1029,23 +1027,31 @@ function PaperworkEditor(props: EditorProps) {
             returnToOverview();
           }, ownerPaperwork ? {[key]:selected.label} : undefined);
         }}>Save status</button>} />}
-      {board && statusSelection !== undefined && <AssetChoiceDialog key={choosingHistory ? 'history':'status'}
-        title={choosingHistory ? 'Finance history' : 'Finance status'}
-        subtitle={choosingHistory ? 'How was the asset paid for? Choose History unknown if you only know its current status.' : 'Is there an active finance agreement on this asset?'}
-        singleLine wrapDescriptions options={choosingHistory ? [...financeHistoryOptions] : [...currentFinanceOptions]}
-        error={record.error || form?.assetStatusError} value={!choosingHistory && ['paid','outright'].includes(statusSelection) ? 'no' : statusSelection} busy={sectionBlocked}
-        onSelect={value=>setStatusSelection(value==='no' && !choosingHistory && ['paid','outright'].includes(statusChoice) ? statusChoice : value)}
-        onBack={()=>choosingHistory ? setChoosingHistory(false) : setStatusSelection(undefined)} onClose={()=>setStatusSelection(undefined)}
-        confirmAction={<button type="button" className={styles.primaryButton} disabled={sectionBlocked || !statusSelection} onClick={()=>{
-          if (!choosingHistory && ['paid','outright','no'].includes(statusSelection)) { setChoosingHistory(true); return; }
-          if (statusSelection==='unknown' && statusChoice==='unknown' && ownerContext && !financeStatusRecorded) {
-            void navigate(()=>{setStatusConfirmed(true);returnToOverview();},{financeStatusConfirmed:'Yes'});
-            return;
-          }
-          if (statusChoice === 'yes' && statusSelection === 'paid') {
-            setStatusSelection(undefined); setSettlementDate(''); setSettlementOpen(true);
-          } else if (statusSelection) void saveFinanceChoice(statusSelection);
-        }}>{!choosingHistory && ['paid','outright','no'].includes(statusSelection) ? 'Continue' : 'Save status'}</button>} />}
+      {board && statusSelection !== undefined && (choosingReason
+        ? <AssetChoiceDialog key="finance-reason" title="Why is this asset on your register?"
+            singleLine wrapDescriptions options={[...financeUseReasons]} value={useReason ?? ''} busy={sectionBlocked}
+            error={record.error || form?.assetStatusError} onSelect={setUseReason}
+            onBack={()=>setChoosingReason(false)} onClose={()=>setStatusSelection(undefined)}
+            confirmAction={<button type="button" className={styles.primaryButton} disabled={sectionBlocked || !useReason}
+              onClick={()=>useReason && void saveFinanceChoice('not_applicable',useReason)}>Save status</button>}/>
+        : <AssetChoiceDialog key="finance-status" title="Finance status" subtitle="Which best describes this asset?"
+            singleLine wrapDescriptions options={[...currentFinanceOptions]} value={statusSelection}
+            busy={sectionBlocked} error={record.error || form?.assetStatusError} onSelect={setStatusSelection}
+            onBack={()=>setStatusSelection(undefined)} onClose={()=>setStatusSelection(undefined)}
+            confirmAction={<>
+              <button type="button" className={ui.textAction} disabled={sectionBlocked} onClick={()=>{
+                if (statusChoice==='unknown' && ownerContext && !financeStatusRecorded) {
+                  void navigate(()=>{setStatusConfirmed(true);returnToOverview();},{financeStatusConfirmed:'Yes'});
+                } else if (statusChoice==='unknown') void saveFinanceChoice('unknown');
+                else returnToOverview();
+              }}>Confirm later</button>
+              <button type="button" className={styles.primaryButton} disabled={sectionBlocked || !statusSelection} onClick={()=>{
+                if (statusSelection==='not_applicable') setChoosingReason(true);
+                else if (statusChoice==='yes' && statusSelection==='paid') {
+                  setStatusSelection(undefined); setSettlementDate(''); setSettlementOpen(true);
+                } else if (statusSelection) void saveFinanceChoice(statusSelection);
+              }}>{statusSelection==='not_applicable' ? 'Continue' : 'Save status'}</button>
+            </>}/> )}
       {confirmEvent && <SettlementConfirmation busy={busy} error={record.error}
         onClose={()=>setConfirmEvent(undefined)} onConfirm={()=>void confirmEvent.proceed()}/>}
       {settlementOpen && <SettlementConfirmation

@@ -3,6 +3,23 @@ export const financeLabels = {
 } as const;
 export type AssetFinanceStatus = keyof typeof financeLabels;
 
+export const financeUseReasons = [
+  {value:'rented', label:'Rented from someone else', summary:'Rented in'},
+  {value:'borrowed', label:'Borrowed', summary:'Borrowed'},
+  {value:'held', label:'Held on behalf of someone else', summary:'Held for someone else'},
+  {value:'other', label:'Other', summary:'Not applicable · Other'},
+] as const;
+export type FinanceUseReason = typeof financeUseReasons[number]['value'];
+
+export function readFinanceUseReason(value:unknown) {
+  return financeUseReasons.find(reason=>reason.value===value)?.value;
+}
+
+export function financePaperworkLabel(status:AssetFinanceStatus, reason?:FinanceUseReason) {
+  if (status==='not_applicable') return financeUseReasons.find(option=>option.value===reason)?.summary ?? financeLabels.not_applicable;
+  return status==='paid' ? 'Finance paid off' : financeLabels[status];
+}
+
 // Accept the decimal and grouped amounts used by owner and partner paperwork.
 export function parseFinanceMoney(input: string | number | null | undefined): number | null {
   if (input == null || String(input).trim() === '') return null;
