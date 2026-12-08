@@ -1,4 +1,3 @@
-import { listDisposedRegister } from '../../../../lib/disposed-register';
 import { ATASSET_CONTACT_EMAIL } from '../../../../lib/email-brand';
 import { assetFinanceStatus, financeLabels, withoutActiveFinance } from '../../../../lib/asset-finance-status';
 import { licenceStatusCounts, reportedLicenceStatus, licenceLabels, licenceShowsRegistration, licenceCanRenew, licenceShareRenewalDate, type LicenceStatus } from '../../../../lib/licence-share-readiness';
@@ -3240,6 +3239,7 @@ export async function GET(request: NextRequest) {
   const params = new URL(request.url).searchParams;
   const shareToken = params.get('shareToken');
   let sharedScope: Awaited<ReturnType<typeof import('../../../../lib/live-shared-asset-access').requireLiveSharedAsset>> | null = null;
+  let sharedItem: AssetRegisterItem | null = null;
   if (shareToken) {
     const selection = parseRequestedAssetIds(params);
     if (selection.error || selection.ids.length !== 1 || params.has('groupId') || params.has('scope') || params.has('registerId') || params.has('registerIds')) return NextResponse.json({error:'Shared exports require one shared asset.'},{status:403});
@@ -3249,6 +3249,7 @@ export async function GET(request: NextRequest) {
       const { getAssetRegisterItemById } = await import('../../../../lib/asset-register-db');
       const item = await getAssetRegisterItemById(sharedScope.lead.ownerId,selection.ids[0]);
       if (!item) return requestedAssetsNotFound();
+      sharedItem = item;
       if (item.registerId) params.set('registerId',item.registerId);
     } catch { return NextResponse.json({error:'Shared report access is no longer available.'},{status:403}); }
   }
@@ -3316,7 +3317,7 @@ export async function GET(request: NextRequest) {
     }
 
     const exportItems = params.get('disposed') === '1' && !sharedScope && resolved?.ok && !resolved.context.team && ownerAppAccess?.sessionKind !== 'owner-app-user'
-      ? listDisposedRegister : listAssetRegisterItems;
+      ? (await import('../../../../lib/disposed-register')).listDisposedRegister : listAssetRegisterItems;
     const countReport = async () => {
       if (request.method === 'HEAD') return;
       if (profile.accountType !== 'business' && !sharedScope?.business) return;
@@ -3539,7 +3540,7 @@ export async function GET(request: NextRequest) {
     };
 
     const [rawItems, groups] = await Promise.all([
-      exportItems(ownerUserId, register.id),
+      sharedItem ? [sharedItem] : exportItems(ownerUserId, register.id),
       listAssetGroups(ownerUserId, register.id),
     ]);
     const requestedGroup = requestedGroupId

@@ -639,8 +639,10 @@ async function loadScopedMappedAssets(
     })),
   );
 
-  if (selection.ids.length) {
-    const disposed = await getAssetRegisterItemsByRefs(selection.ids.filter(id => /^[0-9a-f-]{36}$/i.test(id)).map(assetId => ({userId, assetId})), 'disposed');
+  const activeIds = new Set(registerBundles.flatMap(bundle => bundle.items.map(item => item.id)));
+  const missingIds = selection.ids.filter(id => !activeIds.has(id) && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id));
+  if (missingIds.length) {
+    const disposed = await getAssetRegisterItemsByRefs(missingIds.map(assetId => ({userId, assetId})), 'disposed');
     for (const item of disposed) {
       registerBundles.find(bundle => bundle.register.id === item.registerId)?.items.push(item);
     }
