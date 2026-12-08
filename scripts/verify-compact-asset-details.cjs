@@ -1356,7 +1356,8 @@ async function click(page, text) {
     assert.equal(await page.$('[data-finance-section="Repayments"]'),null);
     await openPaperwork();
     await page.waitForFunction(()=>document.querySelector('[data-asset-paperwork] [data-manage-action="finance"] small')?.textContent.trim()==='Rented in');
-    assert.equal(await page.$eval('[data-asset-paperwork] [data-manage-action="finance"] b',el=>el.textContent),'100%');
+    const financeCompletion = await page.waitForSelector('[data-asset-paperwork] [data-manage-action="finance"] b');
+    assert.equal(await financeCompletion.evaluate(el=>el.textContent),'100%');
     await openPaperwork('finance');
     await openSectionTile(page,'Finance status');
     await page.click('[role=group][aria-label="Finance status"] button[title="Financed"]');
