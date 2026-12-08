@@ -1038,20 +1038,18 @@ function PaperworkEditor(props: EditorProps) {
             singleLine wrapDescriptions options={[...currentFinanceOptions]} value={statusSelection}
             busy={sectionBlocked} error={record.error || form?.assetStatusError} onSelect={setStatusSelection}
             onBack={()=>setStatusSelection(undefined)} onClose={()=>setStatusSelection(undefined)}
-            confirmAction={<>
-              <button type="button" className={ui.textAction} disabled={sectionBlocked} onClick={()=>{
+            beforeBackAction={<button type="button" className={ui.textAction} disabled={sectionBlocked} onClick={()=>{
                 if (statusChoice==='unknown' && ownerContext && !financeStatusRecorded) {
                   void navigate(()=>{setStatusConfirmed(true);returnToOverview();},{financeStatusConfirmed:'Yes'});
                 } else if (statusChoice==='unknown') void saveFinanceChoice('unknown');
                 else returnToOverview();
-              }}>Confirm later</button>
-              <button type="button" className={styles.primaryButton} disabled={sectionBlocked || !statusSelection} onClick={()=>{
+              }}>Confirm later</button>}
+            confirmAction={<button type="button" className={styles.primaryButton} disabled={sectionBlocked || !statusSelection} onClick={()=>{
                 if (statusSelection==='not_applicable') setChoosingReason(true);
                 else if (statusChoice==='yes' && statusSelection==='paid') {
                   setStatusSelection(undefined); setSettlementDate(''); setSettlementOpen(true);
                 } else if (statusSelection) void saveFinanceChoice(statusSelection);
-              }}>{statusSelection==='not_applicable' ? 'Continue' : 'Save status'}</button>
-            </>}/> )}
+              }}>{statusSelection==='not_applicable' ? 'Continue' : 'Save status'}</button>}/> )}
       {confirmEvent && <SettlementConfirmation busy={busy} error={record.error}
         onClose={()=>setConfirmEvent(undefined)} onConfirm={()=>void confirmEvent.proceed()}/>}
       {settlementOpen && <SettlementConfirmation
