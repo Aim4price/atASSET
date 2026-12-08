@@ -444,6 +444,9 @@ async function click(page, text) {
         if (request.method() === 'PATCH' && url.pathname === '/api/asset-register/status') {
           const patch = JSON.parse(request.postData());
           financeWrites.push(patch);
+          if (Object.hasOwn(patch,'financeBalloonPaymentExVat')) {
+            repayments.plan.balloon=String(patch.financeBalloonPaymentExVat ?? '');
+          }
           if (patch.facility) {
             if (patch.facility.version!==facilityFixture.version) return request.respond({status:409,body:'{"error":"Facility version changed"}'});
             facilityFixture={...facilityFixture,...patch.facility,version:facilityFixture.version+'-next'};
@@ -1201,7 +1204,11 @@ async function click(page, text) {
     await term.type('2');
     await page.waitForFunction(input=>input.value==='31/03/2024',{},agreementEndInput);
     await (await financeInput('Original loan amount')).type('80000');
+    await page.click('[aria-label="Balloon payment"] button:first-child');
+    const estimateText=()=>page.$eval('[data-finance-slide] aside',element=>element.textContent);
+    assert.doesNotMatch(await estimateText(),/balloon/i);
     await click(page,'Has a balloon');
+    assert.doesNotMatch(await estimateText(),/Final balloon/i);
     await page.waitForFunction(()=>{
       const input=document.querySelector('[data-finance-slide] input[min="0.01"][max="100"]');
       if (!input || document.activeElement!==input) return false;
@@ -1223,7 +1230,7 @@ async function click(page, text) {
     const netPrice=await page.waitForSelector('input[aria-label="Purchase price excl. VAT"]');
     assert.equal(await netPrice.evaluate(input=>input.value),'100 000');
     await page.type('[data-finance-slide] input[max="100"][step="0.01"]','5');
-    assert.match(await agreementForm(),/R 5 000/);
+    assert.match(await estimateText(),/Final balloon.*R 5 000/);
     await Promise.all([response(),page.click('[data-paperwork-save]')]);
     assert.deepEqual(financeWrites.at(-1).financeBalloonBasis,{purchasePrice:'100000',percent:'5'});
     assert.equal(financeWrites.at(-1).financeBalloonPaymentExVat,5000);

@@ -118,12 +118,12 @@ export default forwardRef<RepaymentEditor,Props>(function FinanceRepayments({dat
                   <button type="button" className={styles.secondaryButton} onClick={()=>void save({kind:'schedule',plan:monthly})}>Confirm monthly instalment</button>
                 </>}
               </RepaymentCard>
-              <RepaymentCard title="Final balloon" icon={<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+              {Number(data.plan.balloon)>0 && <RepaymentCard title="Final balloon" icon={<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
                 <ellipse cx="9" cy="12" rx="6" ry="2.5"/><path d="M3 12v6c0 3.3 12 3.3 12 0v-6M3 15c0 3.3 12 3.3 12 0"/>
                 <ellipse cx="15" cy="5" rx="6" ry="2.5"/><path d="M9 5v3m12-3v9c0 1.3-2.4 2.3-5 2.5M21 8c0 1.4-2.7 2.5-6 2.5"/>
               </svg>}>
                 <strong>{balloon.value}</strong>{balloon.basis && <span>{balloon.basis}</span>}{balloon.due && <span>{balloon.due}</span>}
-              </RepaymentCard>
+              </RepaymentCard>}
             </>}
             <RepaymentCard title="Last agreed estimate" icon={<DocumentIcon/>}>
               <strong>{data.agreed ? rand(data.agreed.amount) : 'Not yet confirmed'}</strong>

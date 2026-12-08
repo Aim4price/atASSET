@@ -578,7 +578,7 @@ function PaperworkEditor(props: EditorProps) {
             {proposal ? <span>excl. VAT</span> : <small>{incompleteBalloon ? balloonHint :
               'Check the loan amount, annual rate and agreement dates.'}</small>}
             {proposal && <p><CalendarIcon/>First monthly payment<b>{formatFinanceDate(proposal.due)}</b></p>}
-            <p><CalendarIcon/>Final balloon<b>{incompleteBalloon ? '—' : balloonSummary(plan)}</b></p>
+            {Number(balloon)>0 && <p><CalendarIcon/>Final balloon<b>{balloonSummary(plan)}</b></p>}
           </aside>;
         }
         case 'agreementEnd': if (!ownerPaperwork) return date('financeSettlementDate','Agreement end'); break;
