@@ -1210,8 +1210,18 @@ async function click(page, text) {
     });
     const purchaseInput=await page.$('input[aria-label="Purchase price excl. VAT"]');
     assert.equal(await purchaseInput.evaluate(input=>input.value),'80 000');
-    await purchaseInput.click({clickCount:3});
-    await purchaseInput.type('100000');
+    async function selectLoanVat(choice) {
+      await page.click('button[aria-label^="Original loan amount VAT"]');
+      await page.click('[role=group][aria-label="Original loan amount VAT"] button[title="'+choice+'"]');
+    }
+    await selectLoanVat('Including VAT');
+    const grossPrice=await page.waitForSelector('input[aria-label="Purchase price incl. VAT"]');
+    assert.equal(await grossPrice.evaluate(input=>input.value),'92 000');
+    await grossPrice.click({clickCount:3});
+    await grossPrice.type('115000');
+    await selectLoanVat('Excluding VAT');
+    const netPrice=await page.waitForSelector('input[aria-label="Purchase price excl. VAT"]');
+    assert.equal(await netPrice.evaluate(input=>input.value),'100 000');
     await page.type('[data-finance-slide] input[max="100"][step="0.01"]','5');
     assert.match(await agreementForm(),/R 5 000/);
     await Promise.all([response(),page.click('[data-paperwork-save]')]);

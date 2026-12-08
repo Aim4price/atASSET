@@ -3,7 +3,7 @@ import { financeUseReasons, type FinanceUseReason, assetFinanceStatus, normalize
 import { licenceExpiryNotice } from '../lib/licence-summary';
 import { licenceLabels, licenceCanRenew, licenceShowsRegistration, parseLicenceStatus } from '../lib/licence-share-readiness';
 import { Fragment, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import GroupedCurrencyInput from './GroupedCurrencyInput';
+import type {AssetVatBasis} from './asset-register/AssetVatPicker';
 import {type BalloonBasis, percentageBalloon, agreementEndFromTerm, monthlyInstalmentProposal, balloonSummary, financeMoney, formatFinanceDate, rand} from '../lib/finance-repayments';
 import {financeDateHints} from './finance-paperwork-copy';
 import {depreciationStatus, depreciationStatusChoices} from '../lib/accounting-paperwork';
@@ -19,7 +19,7 @@ import DateInput, {CalendarIcon} from './DateInput';
 import { RegisterPaperworkField, usePaperworkRecord } from './RegisterPaperworkRecord';
 import { actionFields, bookFields, paperworkFields, visibleQuestion, type Answers, type PaperworkSection } from '../lib/register-paperwork';
 import type { RegisterAsset } from '../app/asset-register/asset-register-client';
-import AssetNetAmountField from './asset-register/AssetNetAmountField';
+import AssetNetAmountField, {NetCurrencyInput} from './asset-register/AssetNetAmountField';
 import StraightLineBookValues, {type BookValueEditor} from './StraightLineBookValues';
 import {usesStraightLine} from '../lib/straight-line-estimate';
 import {AccountingTreatmentDialog} from './AccountingPaperworkField';
@@ -301,7 +301,7 @@ function PaperworkEditor(props: EditorProps) {
     const value = partner ? record.answers[key] ?? '' : draft?.[key] ?? '';
     const update = form?.updateAssetStatusDraftField ?? record.change;
     if (kind === 'amount') {
-      return <AssetNetAmountField explainBasis={section === 'finance' || Boolean(insuranceBoard)} wholeRand={section === 'insurance'} key={key} label={label.replace(/ (excl\.|excluding) VAT$/i,'')} value={value} className={ui.field}
+      return <AssetNetAmountField {...(key==='financeOriginalAmountExVat' && board && ownerContext ? loanVatProps : {})} explainBasis={section === 'finance' || Boolean(insuranceBoard)} wholeRand={section === 'insurance'} key={key} label={label.replace(/ (excl\.|excluding) VAT$/i,'')} value={value} className={ui.field}
         onChange={value=>{
           if (key==='insuredValueExVat') form?.handleInsuredValueChange(value);
           else {
@@ -347,6 +347,10 @@ function PaperworkEditor(props: EditorProps) {
   const financeStatus = financeLabels[statusChoice];
   const financeStatusRecorded = Boolean(board?.statusRecorded || statusConfirmed || record.saved.financeStatusConfirmed==='Yes');
   const groupFinance = partner ? record.answers.sharedFacility==='Yes' : draft?.financeType === 'bulk_group';
+  const [loanVat,setLoanVat]=useState<AssetVatBasis>('Excluding VAT');
+  const [loanGross,setLoanGross]=useState('');
+  const loanVatProps={basis:loanVat,onBasisChange:(next:AssetVatBasis)=>{setLoanVat(next);setLoanGross('');},onGrossEntry:setLoanGross};
+  const priceVatLabel=loanVat==='Including VAT' ? 'incl. VAT' : 'excl. VAT';
   const balloonDetails=useRef<HTMLDivElement>(null);
   const [enteringBalloon,setEnteringBalloon]=useState(false);
   const balloon=(groupFinance ? facilityTerms?.balloon : draft?.financeBalloonPaymentExVat) ?? '';
@@ -491,7 +495,7 @@ function PaperworkEditor(props: EditorProps) {
         case 'showPaymentTerms': return <FinanceOption title="Payment terms" caption="Instalments, interest and dates" checked={includeTerms}
           onChange={checked=>ownerPaperwork ? record.change(key,checked?'Yes':'No') : setTermsChoice(checked)}/>;
         case 'groupAssets': return bulkFinanceControl;
-        case 'facilityOriginal': return facilityTerms && <AssetNetAmountField className={ui.field} label="Original loan amount" explainBasis
+        case 'facilityOriginal': return facilityTerms && <AssetNetAmountField {...loanVatProps} className={ui.field} label="Original loan amount" explainBasis
           value={facilityTerms.original} onChange={value=>{
             facilityTerms.change('original',value);
             syncBalloonPrice(value);
@@ -547,9 +551,9 @@ function PaperworkEditor(props: EditorProps) {
                 <input type="number" min="0.01" max="100" step="0.01" value={percent}
                   onChange={event=>{setEnteringBalloon(true);changePercentage(purchasePrice,event.target.value);}}/>
               </label>
-              <label className={ui.field}><span>{groupFinance ? 'Agreement purchase price' : 'Purchase price'} (excl. VAT)</span>
-                <span className={ui.purchaseInput}><b aria-hidden="true">R</b><GroupedCurrencyInput aria-label="Purchase price excl. VAT" placeholder="Enter purchase price" value={purchasePrice}
-                  onValueChange={price=>{setEnteringBalloon(true);changePercentage(price,percent);}}/></span>
+              <label className={ui.field}><span>{groupFinance ? 'Agreement purchase price' : 'Purchase price'} ({priceVatLabel})</span>
+                <span className={ui.purchaseInput}><b aria-hidden="true">R</b><NetCurrencyInput key={loanVat} basis={loanVat} recordedGross={purchasePrice===originalLoan ? loanGross : undefined} aria-label={`Purchase price ${priceVatLabel}`} placeholder="Enter purchase price" value={purchasePrice}
+                  onChange={price=>{setEnteringBalloon(true);changePercentage(price,percent);}}/></span>
               </label>
             </div>
             <div className={ui.balloonTotal}><strong>Final balloon <small>excl. VAT</small></strong>
