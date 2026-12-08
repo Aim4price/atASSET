@@ -1,4 +1,4 @@
-import {ACCOUNT_DOCUMENT_TYPES, getAccountDocumentTypeCategory} from './account-document-taxonomy';
+import { isAssetInvoiceType,ACCOUNT_DOCUMENT_TYPES, getAccountDocumentTypeCategory} from './account-document-taxonomy';
 import {documentForAudience, type Audience, type PaperworkSection} from './register-paperwork';
 
 const audiences: Record<PaperworkSection,Audience> = {
@@ -11,6 +11,6 @@ export function paperworkDocumentMatches(section:PaperworkSection, document:{cat
 }
 
 export function paperworkDocumentTypes(section:PaperworkSection, includePurchaseInvoice=true) {
-  return ACCOUNT_DOCUMENT_TYPES.filter(type=>type.scope!=='general' && (includePurchaseInvoice || type.value!=='invoice-proof-of-purchase') &&
+  return ACCOUNT_DOCUMENT_TYPES.filter(type=>type.scope!=='general' && (includePurchaseInvoice || !isAssetInvoiceType(type.value)) &&
     paperworkDocumentMatches(section,{category:type.category,documentType:type.value})).map(type=>type.value);
 }

@@ -34,6 +34,7 @@ type ActivePage =
   | 'valuation'
   | 'invoices'
   | 'disposed-assets'
+  | 'disposed-documents'
   | 'asset-register'
   | 'documents'
   | 'asset-map'
@@ -78,10 +79,7 @@ type AccountMenuItem = {
   accountTypes?: AccountType[];
 };
 
-const DISPOSED_ACCOUNT_MENU_ITEMS: AccountMenuItem[] = [
-  { href: '/account', label: 'Account' },
-  { href: '/disposed-assets', label: 'Disposed account' },
-];
+
 
 type AccountLogoFields = {
   logo?: string | null;
@@ -1037,18 +1035,27 @@ export default function AppHeader({
   const role = desktopContext || isLoadingSession ? null : workspaceRole(session?.accountType, session?.accountSubtype, session?.sharingPlan);
   const freeBusinessMenu = role === 'business' && hasFreeSharingMenu;
   const { hidden: hiddenWorkspacePages } = useWorkspaceVisibility(freeBusinessMenu || role === 'owner' ? session?.id : undefined, role);
-  const disposedRegister = active === 'disposed-assets';
+  const disposedRegister = active === 'disposed-assets' || active === 'disposed-documents';
+  const registerId = disposedRegister && searchParams?.get('registerId');
+  const disposedQuery = registerId ? '?registerId=' + encodeURIComponent(registerId) : '';
+  const disposedDocumentsHref = '/disposed-assets/documents' + disposedQuery;
+  const disposedMenuItems: AccountMenuItem[] = [
+    {href:'/account',label:'Account'},
+    {href:'/disposed-assets'+disposedQuery,label:'Disposed account'},
+    {href:disposedDocumentsHref,label:'Documents'},
+  ];
   const navItems = useMemo<NavItem[]>(() => {
     if (disposedRegister) {
       return [
-        { key: active, href: '/disposed-assets', label: 'Disposed assets' },
+        { key: 'disposed-assets', href: '/disposed-assets' + disposedQuery, label: 'Disposed assets' },
+        { key: 'disposed-documents', href: disposedDocumentsHref, label: 'Documents' },
         { key: 'account', href: '/account', label: 'Account' },
       ];
     }
     if (role) return [...workspaceHeader(role, receivedAssetsHref(session?.accountType, session?.sharingPlan))];
     const items = buildNavItems(navAccountType, session?.accountSubtype);
     return partsAccess ? [...items, {key:'parts', href:'/parts', label:'Parts & Stock'}] : items;
-  }, [active, disposedRegister, role, navAccountType, partsAccess, session?.accountType, session?.accountSubtype, session?.sharingPlan]);
+  }, [active, disposedRegister, disposedQuery, disposedDocumentsHref, role, navAccountType, partsAccess, session?.accountType, session?.accountSubtype, session?.sharingPlan]);
   const mobileNavItems = useMemo(() => {
     if (disposedRegister || role || !session?.accountType) return navItems;
     const items = buildMobileNavItems(session.accountType, session.accountSubtype);
@@ -2507,7 +2514,7 @@ export default function AppHeader({
                       <div id="header-account-menu" className={styles.accountPopover} role="menu" aria-label="Workspace pages">
                         {(
                           <>
-                            {sortAccountMenuItems<AccountMenuItem>(disposedRegister ? DISPOSED_ACCOUNT_MENU_ITEMS : freeBusinessMenu
+                            {sortAccountMenuItems<AccountMenuItem>(disposedRegister ? disposedMenuItems : freeBusinessMenu
                                   ? freeBusinessManageItems(receivedAssetsHref(session?.accountType, session?.sharingPlan), hiddenWorkspacePages, session?.accountSubtype)
                                   : role === 'owner' && hiddenWorkspacePages.length > 0
                                   ? workspaceCards('owner', false, '').filter(card => !hiddenWorkspacePages.includes(card.key))

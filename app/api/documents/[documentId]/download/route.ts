@@ -1,3 +1,4 @@
+import { listDisposedDocuments } from '../../../../../lib/disposed-documents';
 import { getDesktopScope } from '../../../../../lib/desktop-workspace';
 import { teamDocuments } from '../../../../../lib/team-access';
 import { NextRequest, NextResponse } from 'next/server';
@@ -32,6 +33,10 @@ export async function GET(request: NextRequest, context: RouteContext) {
 
   try {
     if (desktop && !(await teamDocuments(desktop)).some(doc=>doc.id===documentId)) return new NextResponse('Not found',{status:404});
+    if (request.nextUrl.searchParams.get('scope') === 'disposed' &&
+        (desktop || !(await listDisposedDocuments(userId,request.nextUrl.searchParams.get('registerId') || '',documentId)).length)) {
+      return new NextResponse('Not found',{status:404});
+    }
     // Resolve the account-scoped metadata before touching the shared upload
     // catalog. Knowing an upload id is never enough to download a vault file.
     const reference = await getAccountDocumentUploadReference(userId, documentId);

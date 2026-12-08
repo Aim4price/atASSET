@@ -298,6 +298,7 @@ type AcquisitionDraft = {
 };
 
 type DisposalDraft = {
+  documentId: string;
   reason: DisposalReason | '';
   disposalDate: string;
   disposalAmountExVat: string;
@@ -330,6 +331,7 @@ function createAcquisitionDraft(): AcquisitionDraft {
 function createDisposalDraft(): DisposalDraft {
   return {
     reason: '',
+    documentId: '',
     disposalDate: lifecycleToday(),
     disposalAmountExVat: '',
     amountVatIncluded: null,
@@ -6015,6 +6017,7 @@ export default function AssetRegisterClient({
   const [busyDeleteId, setBusyDeleteId] = useState<string | null>(null);
   const [deleteCandidateAsset, setDeleteCandidateAsset] = useState<{id:string;title:string;summary:string;saved?:DisposalSummary} | null>(null);
   const [disposalCandidateAsset, setDisposalCandidateAsset] = useState<{id:string;title:string;saved?:DisposalSummary} | null>(null);
+  const [uploadingDisposalDocument,setUploadingDisposalDocument]=useState(false);
   const savedDisposal=disposalCandidateAsset?.saved;
   const [disposalEditError,setDisposalEditError]=useState('');
 
@@ -8148,7 +8151,7 @@ export default function AssetRegisterClient({
 
       // AssetDocumentUploadModal owns its Escape handling. Leaving this layer in
       // place keeps the parent Manage command centre available when it closes.
-      if (documentUploadAsset || editorDocumentFlow || documentRetry || assetDocumentListId || partsOpen) return;
+      if (uploadingDisposalDocument || documentUploadAsset || editorDocumentFlow || documentRetry || assetDocumentListId || partsOpen) return;
 
       if (ownerAssetCommandPanel) {
         setOwnerAssetCommandPanel(null);
@@ -8303,7 +8306,7 @@ export default function AssetRegisterClient({
     return () => {
       document.removeEventListener('keydown', handleEscape);
     };
-  }, [partsOpen, assetShareDestination, financeChoice, selectedQuoteOption, isExporting, isSendingQuoteLead, assetUpdateMenuEnabled, showAssetUpdateMenu, manualAssetStep, assetAutosaveState, activeAsset, anyModalOpen, assetRegisterMoveAsset, isCreatingUmbrellaFromMove, isCreatingRegisterFromMove, deleteCandidateAsset, disposalCandidateAsset, acquisitionDetailsAsset, isSavingAcquisitionDetails, isAcquisitionChoiceOpen, isAddAssetDestinationModalOpen, isAddChoiceModalOpen, isAssetGroupModalOpen, isAssetFilterOpen, isChangeRegisterModalOpen, isAssetModalOpen, isSavingAssetStatus, isAssetReportModalOpen, isExportModalOpen, isPricingModalOpen, saleabilityAsset, pricingPreview, isQrModalOpen, isRegisterShareModalOpen, isSummaryModalOpen, marketplaceAsset, ownerAssetCommandPanel, documentUploadAsset, editorDocumentFlow, documentRetry, assetDocumentListId, projectionAsset, isQuoteModalOpen, isQuoteTrackingSettingsOpen, quoteLeadStep, isAssetSettingsModalOpen, pendingUsageOverride, isManualConversionConfirmOpen, isSavingAssetSettings, replacementPriceRevaluePrompt, photoViewer]);
+  }, [partsOpen, assetShareDestination, financeChoice, selectedQuoteOption, isExporting, isSendingQuoteLead, assetUpdateMenuEnabled, showAssetUpdateMenu, manualAssetStep, assetAutosaveState, activeAsset, anyModalOpen, assetRegisterMoveAsset, isCreatingUmbrellaFromMove, isCreatingRegisterFromMove, deleteCandidateAsset, disposalCandidateAsset, acquisitionDetailsAsset, isSavingAcquisitionDetails, isAcquisitionChoiceOpen, isAddAssetDestinationModalOpen, isAddChoiceModalOpen, isAssetGroupModalOpen, isAssetFilterOpen, isChangeRegisterModalOpen, isAssetModalOpen, isSavingAssetStatus, isAssetReportModalOpen, isExportModalOpen, isPricingModalOpen, saleabilityAsset, pricingPreview, isQrModalOpen, isRegisterShareModalOpen, isSummaryModalOpen, marketplaceAsset, ownerAssetCommandPanel, uploadingDisposalDocument, documentUploadAsset, editorDocumentFlow, documentRetry, assetDocumentListId, projectionAsset, isQuoteModalOpen, isQuoteTrackingSettingsOpen, quoteLeadStep, isAssetSettingsModalOpen, pendingUsageOverride, isManualConversionConfirmOpen, isSavingAssetSettings, replacementPriceRevaluePrompt, photoViewer]);
 
   useEffect(() => {
     if (!isAssetSettingsModalOpen || assetSettingsView !== 'locationMap' || !assetSettingsMapElementRef.current) {
@@ -12348,6 +12351,7 @@ export default function AssetRegisterClient({
         : {
             reason: draft.reason,
             disposalDate: draft.disposalDate,
+            documentId: draft.documentId,
             disposalAmountExVat: draft.disposalAmountExVat,
             note: draft.note,
             aim4priceOutcomeInfluence: ['sold', 'traded_in', 'scrapped'].includes(draft.reason)
@@ -12415,12 +12419,13 @@ export default function AssetRegisterClient({
 
   function openDisposalReview(id:string,title:string,saved:DisposalSummary) {
     setDisposalDraft({...createDisposalDraft(),reason:saved.reason as DisposalReason,disposalDate:saved.day,
-      disposalAmountExVat:saved.amount?.toString() ?? '',amountVatIncluded:false,note:saved.note,
+      documentId:saved.documentId,disposalAmountExVat:saved.amount?.toString() ?? '',amountVatIncluded:false,note:saved.note,
       aim4priceOutcomeInfluence:saved.influence ?? ''});
     setDisposalEditError('');
     setDisposalWizardStep(1);
     setDisposalInformationView('summary');
     setDisposalCandidateAsset({id,title,saved});
+    void loadVaultDocuments(id);
   }
 
   function handleDeleteFromDialog(asset: RegisterAsset) {
@@ -12438,6 +12443,7 @@ export default function AssetRegisterClient({
     setDisposalWizardStep(1);
     setDisposalInformationView('summary');
     setDisposalCandidateAsset(deleteCandidateAsset);
+    void loadVaultDocuments(deleteCandidateAsset.id);
     setDeleteCandidateAsset(null);
   }
 
@@ -12452,7 +12458,7 @@ export default function AssetRegisterClient({
         const response=await ownerFetch('/api/disposed-assets/'+savedDisposal.eventId,{method:'POST',headers:{'Content-Type':'application/json'},
           body:JSON.stringify({action:'edit',version:savedDisposal.version,reason:disposalDraft.reason,day:disposalDraft.disposalDate,
             amount:disposalDraft.disposalAmountExVat==='' ? null : Number(disposalDraft.disposalAmountExVat),note:disposalDraft.note,
-            influence:disposalDraft.aim4priceOutcomeInfluence || null,documentId:savedDisposal.documentId})});
+            influence:disposalDraft.aim4priceOutcomeInfluence || null,documentId:disposalDraft.documentId})});
         const result=await response.json();
         if (!response.ok || !result.ok) {
           if (response.status===409) await handleRefreshAssetRegister(true);
@@ -20698,7 +20704,7 @@ export default function AssetRegisterClient({
         </div>
       ) : null}
 
-      {disposalCandidateAsset ? (
+      {disposalCandidateAsset && !uploadingDisposalDocument ? (
         <div
           className={disposalStyles.backdrop} data-website-overlay
           role="presentation"
@@ -20779,6 +20785,20 @@ export default function AssetRegisterClient({
                   </div>
                   <label className={`${disposalStyles.textField} ${disposalStyles.noteField}`}><span>Reference or note <small>Optional</small></span><textarea value={disposalDraft.note} onChange={(event) => setDisposalDraft((current) => ({ ...current, note: event.target.value }))} placeholder="Buyer, dealer, supplier, insurer or other reference" /></label>
                 </div>}
+                {disposalDraft.reason !== 'mistake_duplicate' && <section className={disposalStyles.step} aria-label="Disposal documents">
+                  <strong>Documents <small>Optional</small></strong>
+                  {(vaultDocumentsByAssetId[disposalCandidateAsset.id] ?? []).map(doc =>
+                    <a key={doc.id} href={assetVaultDocumentDownloadUrl(disposalCandidateAsset.id,doc.id)} target="_blank" rel="noreferrer">{doc.title || doc.fileName}</a>)}
+                  {Boolean(vaultDocumentsByAssetId[disposalCandidateAsset.id]?.length) && <label className={disposalStyles.textField}>
+                    <span>Supporting invoice <small>Optional</small></span>
+                    <select value={disposalDraft.documentId} onChange={e=>setDisposalDraft(current=>({...current,documentId:e.target.value}))}>
+                      <option value="">Choose a linked document</option>
+                      {vaultDocumentsByAssetId[disposalCandidateAsset.id].map(doc=><option key={doc.id} value={doc.id}>{doc.title || doc.fileName}</option>)}
+                    </select>
+                  </label>}
+                  {vaultDocumentsErrorByAssetId[disposalCandidateAsset.id] && <button type="button" className={styles.secondaryButton} onClick={()=>void loadVaultDocuments(disposalCandidateAsset.id)}>Retry loading documents</button>}
+                  <button type="button" className={styles.secondaryButton} onClick={()=>setUploadingDisposalDocument(true)}>Upload document</button>
+                </section>}
               </section> : null}
 
               {disposalWizardStep === 3 ? <section className={`${disposalStyles.step} ${disposalLayout.step}`} aria-labelledby="asset-disposal-impact-title">
@@ -21538,6 +21558,18 @@ export default function AssetRegisterClient({
         <p>{documentRetry.documents.map(doc=>doc.file.name).join(', ')}</p>
       </LeadActionDialog>}
 
+      {uploadingDisposalDocument && disposalCandidateAsset && <AssetDocumentUploadModal
+        assetId={disposalCandidateAsset.id} assetTitle={disposalCandidateAsset.title}
+        defaultType={disposalDraft.reason === 'sold' ? 'sales-invoice' : undefined}
+        disposalEventId={savedDisposal?.transferStatus === 'claimed' ? savedDisposal.eventId : undefined}
+        onClose={()=>setUploadingDisposalDocument(false)}
+        onUploaded={async (documents,outcome)=>{
+          const invoice=documents.find(doc=>doc.documentType === 'sales-invoice');
+          if (invoice) setDisposalDraft(current=>({...current,documentId:invoice.id}));
+          await loadVaultDocuments(disposalCandidateAsset.id);
+          if (outcome.complete) setUploadingDisposalDocument(false);
+        }}
+      />}
       {documentUploadAsset ? (
         <AssetDocumentUploadModal
           assetId={documentUploadAsset.id}
