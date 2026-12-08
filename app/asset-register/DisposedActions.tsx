@@ -62,7 +62,7 @@ function RestoreAssetDialog({title, disposal, busy, message, onClose, onConfirm}
       </div>}
       {message && <p role="alert">{message}</p>}
       <footer className={styles.restoreActions}>
-        <button ref={cancel} type="button" data-modal-close="text" aria-label="Cancel restore" className={styles.restoreCancel} disabled={busy} onClick={onClose}>Cancel</button>
+        <button ref={cancel} type="button" data-modal-close="text" aria-label="Cancel restore" className={register.secondaryButton} disabled={busy} onClick={onClose}>Cancel</button>
         <button type="button" className={register.primaryButton} disabled={busy} onClick={continueRestore}>
           {busy ? 'Restoring…' : confirming ? 'Yes, restore asset' : 'Restore to asset register'}
         </button>
