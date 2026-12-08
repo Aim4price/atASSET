@@ -152,7 +152,7 @@
 }
 .recordPhoto { width: 30%; aspect-ratio: 1.58; object-fit: cover; border-radius: .75rem; }
 .recordCopy { min-width: 0; overflow-wrap: anywhere; }
-.recordCopy > strong { font-size: clamp(1.2rem, 2vw, 1.65rem); font-weight: 800; }
+.recordCopy > strong { font-size: clamp(1.2rem, calc(var(--website-design-vw, 1vw) * 2), 1.65rem); font-weight: 800; }
 .recordCopy p { margin: .65rem 0; }
 .recordCopy p span { margin: 0 .35em; }
 .recordCopy small, .shareRow small { color: var(--app-muted, #55675f); line-height: 1.5; }
