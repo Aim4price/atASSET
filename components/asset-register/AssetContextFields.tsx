@@ -8,6 +8,12 @@ import AssetChoiceCards from './AssetChoiceCards';
 import styles from './AssetContextFields.module.css';
 export { readContextAnswers } from '../../lib/asset-context';
 
+const machineryUseCaptions: Record<string, string> = {
+  'Own work': 'For your own operations',
+  'Contract work': 'For paying clients',
+  'Both': 'For you and your clients',
+};
+
 export default function AssetContextFields({ kind, subtype, answers, onChange, className }: {
   kind: string;
   subtype: string;
@@ -24,7 +30,10 @@ export default function AssetContextFields({ kind, subtype, answers, onChange, c
     const change = (answer: string) => onChange({ ...answers, [key]: answer });
     if (options) return <AssetChoiceCards key={key} label={label} value={value} onChange={change}
       className={className} placeholder="Choose if known"
-      options={[...options.map(option => ({ value: option, label: option })), ...(value ? [{ value: '', label: 'Clear answer' }] : [])]} />;
+      options={[...options.map(option => ({
+        value: option, label: option,
+        description: key === 'machineryUse' ? machineryUseCaptions[option] : undefined,
+      })), ...(value ? [{ value: '', label: 'Clear answer' }] : [])]} />;
 
     const date = key === 'valueDate' || key === 'purchaseDate';
     const decimal = ['quantity', 'unitValue', 'solarCapacityKwp'].includes(key);
