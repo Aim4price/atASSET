@@ -1257,6 +1257,22 @@ async function click(page, text) {
     await openPaperwork('finance');
     assert.deepEqual(await page.$$eval('[data-finance-section]',els=>els.map(el=>el.dataset.financeSection)),['Finance status']);
     await openSectionTile(page,'Finance status');
+    const statusGroup = '[role=group][aria-label="Finance status"]';
+    assert.deepEqual(await page.$$eval(statusGroup+' button',buttons=>buttons.map(button=>button.title)),
+      ['Financed','Finance paid off','Bought outright','Not applicable']);
+    await page.click(statusGroup+' button[title="Not applicable"]');
+    await click(page,'Continue');
+    const reasonGroup = '[role=group][aria-label="Why is this asset on your register?"]';
+    await page.click(reasonGroup+' button[title="Rented from someone else"]');
+    await click(page,'Save status');
+    await page.waitForFunction(()=>document.querySelector('[data-finance-section="Finance status"] small')?.textContent==='Rented in');
+    assert.equal(assets[0].specsJson.financeUseReason,'rented');
+    assert.equal(await page.$('[data-finance-section="Repayments"]'),null);
+    await openPaperwork();
+    await page.waitForFunction(()=>document.querySelector('[data-asset-paperwork] [data-manage-action="finance"] small')?.textContent.trim()==='Rented in');
+    assert.equal(await page.$eval('[data-asset-paperwork] [data-manage-action="finance"] b',el=>el.textContent),'100%');
+    await openPaperwork('finance');
+    await openSectionTile(page,'Finance status');
     await page.click('[role=group][aria-label="Finance status"] button[title="Financed"]');
     await click(page,'Save status');
     await returnToOverview(page);

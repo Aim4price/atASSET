@@ -1,5 +1,5 @@
 import {matchingBalloonBasis} from './finance-repayments';
-import { parseFinanceMoney, normalizeFinanceStatusChoice, type AssetFinanceStatus } from './asset-finance-status';
+import { readFinanceUseReason, parseFinanceMoney, normalizeFinanceStatusChoice, type AssetFinanceStatus } from './asset-finance-status';
 import { licenceApplies, parseLicenceStatus, licenceCanRenew, licenceShowsRegistration } from './licence-share-readiness';
 type AssetStatusChoice = 'yes' | 'no' | 'unknown' | 'not_applicable' | 'expired' | 'deregistered' | 'deregistration_pending';
 type FinanceStatusChoice = AssetFinanceStatus;
@@ -9,6 +9,7 @@ type StatusRequestBody = {
   assetId?: unknown;
   section?: unknown;
   financeStatus?: unknown;
+  financeUseReason?: unknown;
   financeType?: unknown;
   financeCurrentOutstandingExVat?: unknown;
   financierName?: unknown;
@@ -196,6 +197,12 @@ export function buildFinanceSpecsUpdate(body: StatusRequestBody, financeStatus: 
   const specs: Record<string, unknown> = {};
 
   applyPair(specs, 'financeStatus', 'finance_status', financeStatus);
+  if (financeStatus !== 'not_applicable') specs.financeUseReason = null;
+  else if (hasOwn(body,'financeUseReason')) {
+    const reason = readFinanceUseReason(body.financeUseReason);
+    if (body.financeUseReason && !reason) throw new Error('Finance use reason must be a valid choice.');
+    specs.financeUseReason = reason ?? null;
+  }
   applyPair(specs, 'financeType', 'finance_type', financeType);
   if (!isFinanced || Object.hasOwn(body, 'financeCurrentOutstandingExVat')) {
     applyPair(specs, 'financeCurrentOutstandingExVat', 'finance_current_outstanding_ex_vat', currentOutstanding);

@@ -4,7 +4,7 @@ import { ATASSET_CONTACT_EMAIL } from '../../lib/email-brand';
 import { publicSiteUrl } from '../../lib/public-site-url';
 import { partnerDirectoryCopy } from '../../lib/partner-directory-copy';
 import { audienceDisplayLabel, dealerOrSupplier } from '../../lib/asset-partner-labels';
-import { assetFinanceStatus, parseFinanceMoney, financeLabels, financeCardLabel, withoutActiveFinance } from '../../lib/asset-finance-status';
+import { financePaperworkLabel, readFinanceUseReason, type FinanceUseReason, assetFinanceStatus, parseFinanceMoney, financeLabels, financeCardLabel, withoutActiveFinance } from '../../lib/asset-finance-status';
 import RegisterGroupCard, {RegisterGroupList} from '../../components/asset-register/RegisterGroupCard';
 import AssetPriceRow from '../../components/asset-register/AssetPriceRow';
 import AssetUpdateSectionIcon from '../../components/asset-register/AssetUpdateSectionIcon';
@@ -3205,6 +3205,7 @@ function buildAssetStatusDraftFromAsset(asset: RegisterAsset): AssetStatusDraft 
 
   return {
     financeStatus,
+    financeUseReason: financeStatus==='not_applicable' ? readFinanceUseReason(asset.specsJson.financeUseReason) : undefined,
     financeType: hasFinanceHistory ? readFinanceType(asset) : '',
     financeCurrentOutstandingExVat: financeStatus === 'yes'
       ? formatStatusNumberInput(readSpecsNumber(asset, ['financeCurrentOutstandingExVat', 'finance_current_outstanding_ex_vat']))
@@ -3258,7 +3259,7 @@ function statusChoiceSentenceLabel(value: AssetStatusChoice, labels: { yes: stri
 }
 
 function financeStatusSummary(draft: AssetStatusDraft): string {
-  return financeLabels[assetFinanceStatus({specsJson: {financeStatus: draft.financeStatus}})];
+  return financePaperworkLabel(assetFinanceStatus({specsJson: {financeStatus: draft.financeStatus}}),draft.financeUseReason);
 }
 
 function insuranceStatusSummary(draft: AssetStatusDraft): string {
@@ -3303,6 +3304,7 @@ function buildStatusSpecsFragment(draft: AssetStatusDraft, licenseApplicable: bo
   return {
     financeStatus,
     finance_status: financeStatus,
+    financeUseReason: financeStatus==='not_applicable' ? draft.financeUseReason ?? null : null,
     financeType: hasFinanceHistory ? draft.financeType || null : null,
     finance_type: hasFinanceHistory ? draft.financeType || null : null,
     financeCurrentOutstandingExVat,
@@ -10174,8 +10176,8 @@ export default function AssetRegisterClient({
     });
   }
 
-  function setAssetFinanceStatus(nextStatus: FinanceStatusChoice) {
-    setAssetStatusDraftWithSync(current=>({...current,financeStatus:nextStatus}));
+  function setAssetFinanceStatus(nextStatus: FinanceStatusChoice, reason?:FinanceUseReason) {
+    setAssetStatusDraftWithSync(current=>({...current,financeStatus:nextStatus,financeUseReason:reason}));
     if (nextStatus !== 'yes') {
       setBulkFinanceAssetIds(editingAsset ? [editingAsset.id] : []);
       setFacilityPickerIds(null);
@@ -10332,6 +10334,7 @@ export default function AssetRegisterClient({
         assetId: asset.id,
         section,
         financeStatus: draft.financeStatus,
+        financeUseReason: draft.financeUseReason,
         financeType: hasFinanceHistory ? draft.financeType || null : null,
         ...(balanceChanged ? {financeCurrentOutstandingExVat: balance} : {}),
         financierName: hasFinanceHistory ? statusOptionalText(draft.financierName) : '',
@@ -18384,7 +18387,7 @@ export default function AssetRegisterClient({
                       retryAssetSave: assetAutosaveState === 'error' && !hasLowerUsageDraft && !facilityAssetId
                         ? () => setAssetAutosaveState('idle') : undefined,
                       assetSavePending: isUploadingDocuments || paperworkAutosavePending || assetAutosaveState === 'error',
-                      saveFinanceStatus: status => saveAssetStatusSection('finance', true, false, {...assetStatusDraft,financeStatus:status}),
+                      saveFinanceStatus: (status,reason) => saveAssetStatusSection('finance', true, false, {...assetStatusDraft,financeStatus:status,financeUseReason:reason}),
                       financeDirty: financeEditAwaitingSave || groupFinanceDirty,
                       discardFinanceEdits: () => {
                         setAssetStatusDraft(current => ({...current,...savedFinanceFields}));
