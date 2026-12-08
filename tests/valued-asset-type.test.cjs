@@ -36,7 +36,7 @@ test('register category and valuation method changes persist on the owned asset 
         ('manual','owner','tools','manual',null,'Drill',1000,null,'{}',now());
     `);
     await db.exec(`ALTER TABLE asset_register_items ADD COLUMN replacement_price_used_ex_vat numeric,
-      ADD COLUMN condition text, ADD COLUMN serial_number text,
+      ADD COLUMN life_worked_percent numeric, ADD COLUMN condition text, ADD COLUMN serial_number text,
       ADD COLUMN year_model integer, ADD COLUMN brand_name text, ADD COLUMN model_name text;
       UPDATE asset_register_items SET replacement_price_used_ex_vat=800000, condition='good', serial_number='ABC' WHERE id='${assetId}'`);
     const client = { query: (...args) => db.query(...args), release() {} };
@@ -170,6 +170,23 @@ test('register category and valuation method changes persist on the owned asset 
     assert.ok(finalHistory.some(event => event.category === 'values' && event.after_data.value === 465000));
     assert.equal((await db.query('SELECT id FROM valuation_runs')).rows.length, 3);
     assert.equal((await db.query('SELECT id FROM asset_register_items')).rows.length, 3);
+    // Hour-based valuations may retain an older percentage in their specs.
+    await db.query(`UPDATE asset_register_items SET hours=2800, life_worked_percent=40,
+      specs_json='{"usageBasis":"reading","usageMetric":"hours","life_worked_percent":25}' WHERE id=$1`, [assetId]);
+    const updateReading = overrides => store.updateAssetRegisterItem(owner, {
+      assetId, kind:'tractor', title:'Tractor', value:465000, hours:2800, usageMetric:'hours',
+      lifeWorkedPercent:null, replacementPriceExVat:1400000, ...overrides,
+    });
+    const priceEdit = await updateReading({preserveUsageReading:true});
+    assert.equal(priceEdit.replacementPriceExVat, 1400000);
+    assert.equal(priceEdit.hours, 2800);
+    assert.equal(priceEdit.lifeWorkedPercent, 40);
+    assert.equal(priceEdit.specsJson.life_worked_percent, 40);
+    assert.equal((await updateReading({hours:2900})).hours, 2900);
+    await assert.rejects(updateReading({hours:2700}), /USAGE_READING_CANNOT_DECREASE/);
+    await db.query(`UPDATE asset_register_items SET hours=null, specs_json='{"usageBasis":"percent","life_worked_percent":40}' WHERE id=$1`, [assetId]);
+    await assert.rejects(updateReading({hours:null, usageMetric:null, lifeWorkedPercent:35}), /LIFE_WORKED_PERCENT_CANNOT_DECREASE/);
+    assert.equal((await updateReading({hours:null, usageMetric:null, lifeWorkedPercent:45})).lifeWorkedPercent, 45);
     owner = 'someone-else';
     assert.equal((await patch(assetId,'property')).status,404);
     owner = '';
