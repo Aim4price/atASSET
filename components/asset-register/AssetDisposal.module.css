@@ -144,3 +144,27 @@
 .linkedDocuments summary { cursor: pointer; font-weight: 700; }
 .linkedDocuments ul { padding-inline-start: 1.25rem; overflow-wrap: anywhere; }
 .linkedDocuments select { width: 100%; padding: .65rem; font: inherit; color: inherit; background: var(--app-surface, white); border: 1px solid var(--app-border, #cedbd5); border-radius: .65rem; }
+
+.recordCard, .shareRow {
+  display: flex; align-items: center; gap: 1.25rem; padding: 1rem;
+  border: 1px solid var(--app-line, #cddad4); border-radius: 1rem;
+  background: var(--app-surface, white); color: var(--app-text, #12352d);
+}
+.recordPhoto { width: 30%; aspect-ratio: 1.58; object-fit: cover; border-radius: .75rem; }
+.recordCopy { min-width: 0; overflow-wrap: anywhere; }
+.recordCopy > strong { font-size: clamp(1.2rem, 2vw, 1.65rem); font-weight: 800; }
+.recordCopy p { margin: .65rem 0; }
+.recordCopy p span { margin: 0 .35em; }
+.recordCopy small, .shareRow small { color: var(--app-muted, #55675f); line-height: 1.5; }
+.shareRow { width: 100%; text-align: left; cursor: pointer; font: inherit; }
+.shareRow strong { font-weight: 800; }
+.shareSwitch { flex: 0 0 2.65rem; height: 1.5rem; border-radius: 1rem; margin-left: auto; padding: .18rem; background: #85928d; }
+.shareSwitch::before { content: ''; display: block; width: 1.14rem; height: 1.14rem; background: white; border-radius: 50%; }
+.shareRow[aria-checked='true'] .shareSwitch { background: #18684e; }
+.shareRow[aria-checked='true'] .shareSwitch::before { transform: translateX(1.15rem); }
+@media (max-width: 600px) {
+  .recordCard { flex-flow: column; align-items: stretch; }
+  .recordPhoto { width: 100%; max-height: 10rem; object-fit: contain; }
+  .shareRow { gap: .65rem; }
+  .shareRow .choiceIcon { display: none; }
+}

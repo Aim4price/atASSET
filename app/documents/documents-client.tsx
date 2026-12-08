@@ -362,6 +362,7 @@ async function readVaultResponse(response: Response, fallback: string): Promise<
 type ClientAsset = { id: string; title: string; client: string; endpoint: string };
 
 type AssetUploadContext = {
+  disposalLabels?: Partial<Record<DocumentType, string>>;
   defaultType?: DocumentType;
   disposalEventId?: string;
   initialFiles?: File[];
@@ -374,11 +375,12 @@ type AssetUploadContext = {
 };
 
 /** The vault wizard, opened in place from an asset card with its link fixed. */
-export function AssetDocumentUploadFlow({ assetId, assetTitle, endpoint, allowedTypes, defaultType, disposalEventId, initialFiles, onClose, onUploaded, onStage }: {
+export function AssetDocumentUploadFlow({ assetId, assetTitle, endpoint, allowedTypes, disposalLabels, defaultType, disposalEventId, initialFiles, onClose, onUploaded, onStage }: {
   assetId: string;
   assetTitle: string;
   endpoint?: string;
   allowedTypes?: AssetUploadContext['allowedTypes'];
+  disposalLabels?: Partial<Record<DocumentType, string>>;
   defaultType?: DocumentType;
   disposalEventId?: string;
   initialFiles?: File[];
@@ -393,7 +395,7 @@ export function AssetDocumentUploadFlow({ assetId, assetTitle, endpoint, allowed
     return () => trigger?.focus({ preventScroll: true });
   }, []);
   if (!mounted) return null;
-  return <DocumentsClient initialAssetId={assetId} uploadContext={{ asset: { id: assetId, title: assetTitle, meta: '' }, endpoint, allowedTypes, defaultType, disposalEventId, initialFiles, onClose, onUploaded, onStage }} />;
+  return <DocumentsClient initialAssetId={assetId} uploadContext={{ asset: { id: assetId, title: assetTitle, meta: '' }, endpoint, allowedTypes, disposalLabels, defaultType, disposalEventId, initialFiles, onClose, onUploaded, onStage }} />;
 }
 
 type DocumentsClientProps = {
@@ -441,7 +443,7 @@ export default function DocumentsClient({ disposedRegisterId, businessVault = fa
   const [uploadProgress, setUploadProgress] = useState<UploadProgress | null>(null);
   const [assetSearch, setAssetSearch] = useState('');
   const [documentTypeSearch, setDocumentTypeSearch] = useState('');
-  const [showDocumentTypeOptions, setShowDocumentTypeOptions] = useState(Boolean(uploadContext?.initialFiles?.length));
+  const [showDocumentTypeOptions, setShowDocumentTypeOptions] = useState(Boolean(uploadContext?.initialFiles?.length || uploadContext?.disposalLabels));
   const choosingClient = modalMode === 'upload' && uploadStep === 'clients';
   const showAssetPicker = choosingClient && !showDocumentTypeOptions || Boolean(modalMode && !showDocumentTypeOptions && uploadStep === 'assets' && !(modalMode === 'upload' && (initialAssetId || uploadContext)));
   useEffect(() => {
@@ -677,23 +679,24 @@ export default function DocumentsClient({ disposedRegisterId, businessVault = fa
     </p>
   );
   const editTypeLabel = draft.documentType
-    ? shortTypeLabels[draft.documentType] ?? getAccountDocumentTypeLabel(draft.documentType)
+    ? uploadContext?.disposalLabels?.[draft.documentType] ?? shortTypeLabels[draft.documentType] ?? getAccountDocumentTypeLabel(draft.documentType)
     : 'Unclassified';
   const editTypeIcon = draft.documentType === 'service-record' ? 'service_plan' : documentIcons[draft.category || 'other'];
   const typeQuery = documentTypeSearch.trim().toLowerCase();
   const retainedEditType = modalMode === 'edit' && Boolean(editingDocument?.assetLinks.length) === Boolean(draft.assetIds.length)
     ? editingDocument?.documentType : null;
   const filteredDocumentTypes = ACCOUNT_DOCUMENT_TYPES.filter(option => {
+    if (uploadContext?.disposalLabels && !uploadContext.disposalLabels[option.value]) return false;
     if (uploadContext?.allowedTypes && !uploadContext.allowedTypes.includes(option.value)) return false;
-    if (!uploadContext?.allowedTypes && clientEndpoint && isAssetInvoiceType(option.value)) return false;
+    if (!uploadContext?.allowedTypes && !uploadContext?.disposalLabels && clientEndpoint && isAssetInvoiceType(option.value)) return false;
     const currentEditType = option.value === retainedEditType;
     if (!currentEditType && option.scope !== 'both' && option.scope !== typeScope) return false;
     if (typeGroup && option.category !== typeGroup) return false;
-    return !typeQuery || [shortTypeLabels[option.value], option.label, option.value, option.description,
+    return !typeQuery || [uploadContext?.disposalLabels?.[option.value], shortTypeLabels[option.value], option.label, option.value, option.description,
       assetTypeGroups[option.category], ACCOUNT_DOCUMENT_CATEGORY_LABELS[option.category], ...option.keywords]
       .some(label => label?.toLowerCase().includes(typeQuery));
   });
-  const showTypeGroups = typeScope === 'asset' && !typeGroup && (!typeQuery || filteredDocumentTypes.length > 12);
+  const showTypeGroups = !uploadContext?.disposalLabels && typeScope === 'asset' && !typeGroup && (!typeQuery || filteredDocumentTypes.length > 12);
   const visibleGroups = showTypeGroups
     ? (Object.keys(assetTypeGroups) as DocumentCategory[]).filter(group => filteredDocumentTypes.some(option => option.category === group))
     : [];
@@ -833,6 +836,7 @@ export default function DocumentsClient({ disposedRegisterId, businessVault = fa
     if (!option) return;
     setDraft((current) => ({
       ...current,
+      ...(uploadContext?.disposalLabels && (!current.title.trim() || (current.documentType && current.title === uploadContext.disposalLabels[current.documentType])) ? { title: documentType === 'other' ? '' : uploadContext.disposalLabels[documentType] || '' } : {}),
       documentType: option.value,
       category: option.category,
     }));
@@ -841,7 +845,7 @@ export default function DocumentsClient({ disposedRegisterId, businessVault = fa
   }
 
   function closeDocumentTypePicker() {
-    if (uploadContext?.initialFiles?.length && uploadStep === 'assets') { closeModal(); return; }
+    if ((uploadContext?.initialFiles?.length || uploadContext?.disposalLabels) && uploadStep === 'assets') { closeModal(); return; }
     showDocumentTypeOptionsRef.current = false;
     setShowDocumentTypeOptions(false);
   }
@@ -1601,9 +1605,9 @@ export default function DocumentsClient({ disposedRegisterId, businessVault = fa
                 </div>}
                 {modalMode === 'upload' && uploadStep === 'files' ? (
                   <>
-                  {uploadContext?.defaultType && <button type="button" className={styles.actionButton}
+                  {(uploadContext?.defaultType || uploadContext?.disposalLabels) && <button type="button" className={styles.actionButton}
                     onClick={()=>{setTypeGroup(null);setDocumentTypeSearch('');setShowDocumentTypeOptions(true);}}>
-                    {getAccountDocumentTypeLabel(draft.documentType)} · Change type
+                    {editTypeLabel} · Change type
                   </button>}
                   <DocumentFilePicker count={selectedFiles.length} disabled={busy} onFiles={addSelectedFiles} />
 
@@ -1662,7 +1666,7 @@ export default function DocumentsClient({ disposedRegisterId, businessVault = fa
                       Document title
                       {modalMode === 'edit' ? <b>*</b> : <em>Defaults to filename</em>}
                     </span>
-                    <input value={draft.title} onChange={(event) => updateDraft('title', event.target.value)} maxLength={180} placeholder={draft.documentType === 'sales-invoice' ? 'e.g. Sales invoice INV-1042' : 'e.g. Company registration certificate'} required={modalMode === 'edit'} />
+                    <input value={draft.title} onChange={(event) => updateDraft('title', event.target.value)} maxLength={180} placeholder={draft.documentType === 'sales-invoice' ? 'e.g. Sales invoice INV-1042' : uploadContext?.disposalLabels ? 'Document name' : 'e.g. Company registration certificate'} required={modalMode === 'edit'} />
                   </label> : null}
                   <div className={styles.expiryFields}>
                     <label className={styles.expiryToggle}>
@@ -1778,10 +1782,10 @@ export default function DocumentsClient({ disposedRegisterId, businessVault = fa
               ))}
               {visibleTypes.map((option) => {
                 const icon = option.value === 'service-record' ? 'service_plan' : documentIcons[option.category];
-                const label = (typeGroup && groupedTypeLabels[option.value]) || shortTypeLabels[option.value] || option.label;
+                const label = uploadContext?.disposalLabels?.[option.value] || (typeGroup && groupedTypeLabels[option.value]) || shortTypeLabels[option.value] || option.label;
                 return <button key={option.value} type="button" className={`${categoryStyles.card} ${styles.documentTile}`} data-category={icon} title={option.label} aria-pressed={draft.documentType === option.value} onClick={() => selectDocumentType(option.value)}>
                   <span className={categoryStyles.icon}><CategoryIcon kind={icon} /></span>
-                  <span className={categoryStyles.copy}><strong>{label}</strong><small>{option.description}</small></span>
+                  <span className={categoryStyles.copy}><strong>{label}</strong>{!uploadContext?.disposalLabels && <small>{option.description}</small>}</span>
                 </button>;
               })}
             </div>
