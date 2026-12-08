@@ -18,7 +18,7 @@ type Props = {
 export function SavedAssetSelectionRow({ selected, included, onToggle, children }: {
   selected: boolean; included: boolean; onToggle: () => void; children: ReactNode;
 }) {
-  return <label data-asset-choice-row="true" data-asset-choice-selected={selected}>
+  return <label className={styles.paperworkRow} data-asset-choice-row="true" data-asset-choice-selected={selected}>
     <input className={styles.checkbox} type="checkbox" checked={selected} disabled={included} onChange={onToggle} />
     <span data-asset-choice-copy="true">{children}</span>
     <span data-asset-choice-value="true">
