@@ -53,6 +53,7 @@ export function financeSectionSummary(section: FinanceSection, draft: AssetStatu
     }
     case 'Shared facility': {
       const facility = context.facility;
+      if (!facility && context.repayments?.shared && !context.repayments.needsFacility) return complete('Shared facility recorded');
       if (!facility) return ready('Open shared facility details');
       if (facility.members < 2) return partial('Choose at least two assets');
       if (facility.changed || pending(['financeType','financeStatus'])) return partial('Save the shared facility');

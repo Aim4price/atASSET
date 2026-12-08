@@ -363,7 +363,19 @@
 }
 .repaymentSummary > label { flex: 1 1 14rem; min-width: 0; }
 .repaymentSummary button { justify-self: start; }
-.repaymentFigure { font-size: 1.5rem; }
+.repaymentFigure { font-size:clamp(1.5rem,3.2cqi,2.15rem); line-height:1.15; font-variant-numeric:tabular-nums; }
+.repaymentFigure small, .repaymentCard strong small { font-size:.75em; font-weight:600; white-space:nowrap; }
+.repaymentCards { grid-column:1 / -1; margin:0; display:grid; gap:.75rem; grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr)); }
+.repaymentCard { position:relative; min-width:0; border:1px solid var(--app-info-line,#cbded6); border-radius:1rem;
+  padding:1rem 1rem 1rem 3.65rem; background:var(--app-surface,#fff); color:var(--app-text,#173d32); }
+.repaymentCard dt { font-weight:700; }
+.repaymentIcon { position:absolute; inset:1rem auto 1rem .85rem; width:2.2rem; display:flex; align-items:center;
+  border-right:1px solid var(--app-info-line,#cbded6); }
+.repaymentIcon svg { width:1.5rem; height:1.5rem; }
+.repaymentCard dd { margin:.4rem 0 0; display:grid; gap:.35rem; overflow-wrap:anywhere; }
+.repaymentCard strong { font-size:1.15rem; font-weight:750; font-variant-numeric:tabular-nums; }
+.repaymentCard dd > span { font-size:.88rem; }
+.repaymentCard button { justify-self:start; margin-top:.35rem; }
 .repaymentActions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .75rem; }
 
 .balloonChoice { display:flex; gap:.25rem; align-items:stretch; }
@@ -411,3 +423,16 @@
   padding:.85rem 1rem; border-radius:.85rem; background:var(--app-surface-soft,#edf5f0); color:var(--app-text,#173d32); }
 .balloonTotal small { margin-inline-start:.25rem; font-weight:500; }
 .balloonTotal output { font-size:1.25rem; font-weight:800; font-variant-numeric:tabular-nums; }
+
+.completionPercent { font-size: .95rem; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--action-ink, inherit); }
+.financeTiles > button[data-next] { grid-template-columns: 2.85rem minmax(0, 1fr) auto; }
+.nextLabel { font-size: .8rem; padding-inline: .35rem; }
+@media (prefers-reduced-motion: no-preference) {
+  .financeTiles > button[data-next] { animation: nextPaperworkStep 1.25s ease-out 2; }
+}
+@keyframes nextPaperworkStep {
+  0%, 100% { box-shadow: 0 0 0 0 transparent; }
+  45% { box-shadow: 0 0 0 3px #c7994666; }
+}
+
+:global(html[data-app-theme="dark"]) .completionPercent { color: color-mix(in srgb, var(--action-ink, #24614a) 45%, white); }

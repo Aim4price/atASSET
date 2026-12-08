@@ -65,6 +65,8 @@ import { stagedDocumentFormData, type StagedAssetDocument } from '../../lib/stag
 import SavedDocumentPreviewButton from '../../components/documents/SavedDocumentPreviewButton';
 import { documentFileAccept } from '../../components/documents/DocumentFilePicker';
 import PaperworkDocumentPicker from '../../components/documents/PaperworkDocumentPicker';
+import {CompletionPercent, PaperworkMenuSummary} from '../../components/PaperworkHub';
+import {completionPercentage} from '../../lib/paperwork-progress';
 import AssetPaperworkFields, {type AssetStatusDraft} from '../../components/AssetPaperworkFields';
 import AssetActionIcon, { DownloadIcon } from '../../components/asset-register/AssetActionIcon';
 import LeadActionDialog from '../../components/leads/LeadActionDialog';
@@ -73,7 +75,6 @@ import AssetDetailsFields from '../../components/AssetDetailsFields';
 import AssetOptionIcon from '../../components/asset-register/AssetOptionIcon';
 import CustomAssetTypeDialog from '../../components/asset-register/CustomAssetTypeDialog';
 import {PaperworkMoneyField} from '../../components/AccountingPaperworkField';
-import {insuredAmountCaption} from '../../components/insurance-paperwork-overview';
 import {insuranceSchedule, scheduledAmountExVat} from '../../lib/insurance-schedule';
 import AssetVatPicker, {type AssetVatBasis} from '../../components/asset-register/AssetVatPicker';
 import AssetChoiceCards, { AssetChoiceDialog } from '../../components/asset-register/AssetChoiceCards';
@@ -84,7 +85,6 @@ import AssetDocumentsRow,{AddDocumentButton} from '../../components/asset-regist
 import AssetAccessSettingsDialog from '../../components/asset-register/AssetAccessSettingsDialog';
 import LicenceShareReview from '../../components/asset-register/LicenceShareReview';
 import { loadOwnerLicenceFacts } from '../../lib/licence-report';
-import { licenceExpiryNotice } from '../../lib/licence-summary';
 import { licenceStatusCounts, assetLicenceStatus, licenceApplies, licenceCanRenew, licenceLabels, licenceShareMissingDetails, licenceShowsRegistration, type LicenceStatus } from '../../lib/licence-share-readiness';
 import ShareModalCloseButton from '../../components/asset-register/ShareModalCloseButton';
 import DateInput from '../../components/DateInput';
@@ -3255,24 +3255,12 @@ function financeStatusSummary(draft: AssetStatusDraft): string {
 }
 
 function insuranceStatusSummary(draft: AssetStatusDraft): string {
-  if (draft.insuranceStatus !== 'yes') {
-    return statusChoiceSentenceLabel(draft.insuranceStatus, {
-      yes: 'Insured',
-      no: 'Not insured',
-      unknown: 'Not sure',
-      notApplicable: 'Not applicable',
-    });
-  }
-
-  if (draft.insuredScheduleAmount) return insuredAmountCaption(draft.insuredScheduleAmount, draft.insuredScheduleVatBasis);
-  return 'Insured';
-}
-
-function licenseStatusSummary(draft: AssetStatusDraft): string {
-  const label = licenceLabels[draft.licenseStatus];
-  const plate = normalizeLicenseRegistrationText(draft.licenseRegistrationNumber);
-  return [label, licenceShowsRegistration(draft.licenseStatus) && plate,
-    licenceExpiryNotice(draft.licenseStatus, draft.licenseRenewalDate)].filter(Boolean).join(' · ');
+  return statusChoiceSentenceLabel(draft.insuranceStatus, {
+    yes: 'Insured',
+    no: 'Not insured',
+    unknown: 'Not sure',
+    notApplicable: 'Not applicable',
+  });
 }
 
 function optionalMoneyForStatusPayload(value: string): number | null {
@@ -15362,12 +15350,19 @@ export default function AssetRegisterClient({
   const manualAssetType = isLivestockEntry ? LIVESTOCK_ENTRY : getManualAssetOption(assetFormKind);
   const selectedManualAssetType = assetFormKind === 'other' && assetDraft.customAssetType
     ? { ...manualAssetType, label: assetDraft.customAssetType } : manualAssetType;
-  const updateDetailFields = [
-    assetFormKind === 'property' && draftRules.year ? draftRules.yearLabel : 'Name',
-    draftRules.area && draftRules.areaLabel.toLowerCase(),
-    draftRules.condition && 'condition',
-    draftRules.usage && (showUsageHoursField || showPercentUsageField) && 'usage',
-  ].filter((field): field is string => typeof field === 'string');
+  const machineIdentity = assetFormKind !== 'property' && assetFormKind !== 'stock';
+  const detailChecks = [
+    {label:'asset name',value:assetDraft.title},
+    ...(machineIdentity ? [
+      {label:'make',value:assetDraft.brandName}, {label:'model',value:assetDraft.modelName},
+      {label:'serial number',value:assetDraft.serialNumber},
+    ] : []),
+    ...(draftRules.year ? [{label:yearFieldLabel.toLowerCase(),value:assetDraft.yearModel}] : []),
+    ...(draftRules.area ? [{label:draftRules.areaLabel.toLowerCase(),value:assetDraft.propertySize}] : []),
+    ...(showConditionField ? [{label:'condition',value:assetFormKind==='stock' ? assetDraft.stockCondition : assetDraft.condition}] : []),
+    ...(showUsageHoursField || showPercentUsageField ? [{label:'usage',value:showPercentUsageField ? assetDraft.lifeWorkedPercent : assetDraft.hours}] : []),
+  ];
+  const missingDetails = detailChecks.filter(field=>!field.value.trim());
   const isLandPropertyDraft = assetFormKind === 'property' && assetDraft.propertyAssetSubtype === 'land';
   const assetFormSummary = [
     draftRules.year && assetDraft.yearModel.trim() && `${yearFieldLabel}: ${assetDraft.yearModel}`,
@@ -17744,7 +17739,14 @@ export default function AssetRegisterClient({
                       <AssetUpdateSectionIcon section={section.step === 2 ? 'details' : section.step === 3 ? 'paperwork' : 'documents'} className={styles.buttonIcon} />
                       <span>
                         <strong>{section.step === 2 ? 'Asset details' : section.step === 4 ? 'Documents & photos' : section.label}</strong>
-                        <small>{section.step === 2 ? new Intl.ListFormat('en-GB').format(updateDetailFields) : section.step === 3 ? 'Finance, insurance, licensing & accounting' : 'Upload and view files'}</small>
+                        {section.step === 2 ? <>
+                          <small>{missingDetails.length ? 'Add the '+missingDetails[0].label : 'Core asset details complete'}</small>
+                          <CompletionPercent value={completionPercentage(detailChecks.length-missingDetails.length,detailChecks.length)}/>
+                        </> : section.step === 3 && editingAsset && !desktopAccess ? <PaperworkMenuSummary key={editingAsset.id}
+                          assetId={editingAsset.id} draft={assetStatusDraft} showLicence={assetLicenseApplicable}
+                          financeContext={{documents:0,queuedDocuments:0,savedDraft:buildAssetStatusDraftFromAsset(editingAsset),statusRecorded:Boolean(readSpecsText(editingAsset,['financeStatus','finance_status','financedStatus','financed_status']))}}
+                          insuranceContext={{documents:0,queuedDocuments:0,statusRecorded:Boolean(readSpecsText(editingAsset,['insuranceStatus','insurance_status','insuredStatus','insured_status']))}}/>
+                        : <small>{section.step===3 ? 'Finance, Insurance, Licence & Accounting' : 'Upload and view files'}</small>}
                       </span>
                     </RegisterActionButton>
                   ))}
@@ -18420,7 +18422,7 @@ export default function AssetRegisterClient({
                     finishAssetStatusSection={finishAssetStatusSection}
                     isSavingAssetStatus={isSavingAssetStatus}
                     assetStatusError={assetStatusError}
-                    summaries={{finance:financeStatusSummary(assetStatusDraft),insurance:insuranceStatusSummary(assetStatusDraft),license:licenseStatusSummary(assetStatusDraft)}}
+                    summaries={{finance:financeStatusSummary(assetStatusDraft),insurance:insuranceStatusSummary(assetStatusDraft),license:licenceLabels[assetStatusDraft.licenseStatus]}}
                     documentControls={desktopAccess && !desktopAccess.data.permissions.uploadDocuments ? undefined :
                       Object.fromEntries((['finance', 'insurance', 'license', 'accounting'] as const).map(section => {
                         const category = normalizeAssetDocumentCategory(section);
