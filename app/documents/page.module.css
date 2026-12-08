@@ -4240,9 +4240,12 @@
   color: inherit;
   font: inherit;
 }
-.documentTile strong { white-space: nowrap; }
+[data-document-types] .documentTile :is(strong, small) { white-space: normal; overflow-wrap: anywhere; }
 [data-document-types]:has(.documentTile) {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 17.75rem), 1fr));
+}
+[data-document-types][data-disposal-types]:has(.documentTile) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
 }
 .documentTile[aria-pressed='true'] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
 
