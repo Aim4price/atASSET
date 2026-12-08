@@ -78,6 +78,12 @@ type AccountMenuItem = {
   accountTypes?: AccountType[];
 };
 
+const DISPOSED_ACCOUNT_MENU_ITEMS: AccountMenuItem[] = [
+  { href: '/account', label: 'Account' },
+  { href: '/asset-register', label: 'Asset register' },
+  { href: '/workspace', label: 'Workspace' },
+];
+
 type AccountLogoFields = {
   logo?: string | null;
   logoUrl?: string | null;
@@ -2497,11 +2503,7 @@ export default function AppHeader({
                       <div id="header-account-menu" className={styles.accountPopover} role="menu" aria-label="Workspace pages">
                         {(
                           <>
-                            {sortAccountMenuItems<AccountMenuItem>(disposedRegister ? [
-                                { href: '/asset-register', label: 'Asset register' },
-                                { href: '/workspace', label: 'Workspace' },
-                                { href: '/account', label: 'Account' },
-                              ] : freeBusinessMenu
+                            {sortAccountMenuItems<AccountMenuItem>(disposedRegister ? DISPOSED_ACCOUNT_MENU_ITEMS : freeBusinessMenu
                                   ? freeBusinessManageItems(receivedAssetsHref(session?.accountType, session?.sharingPlan), hiddenWorkspacePages, session?.accountSubtype)
                                   : role === 'owner' && hiddenWorkspacePages.length > 0
                                   ? workspaceCards('owner', false, '').filter(card => !hiddenWorkspacePages.includes(card.key))
