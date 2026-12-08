@@ -291,6 +291,11 @@ function PaperworkEditor(props: EditorProps) {
     if (hasBoard && !openTopic && !lastTopic.current) headerHost?.querySelector('h4')?.focus();
   }, [openTopic,headerHost,hasBoard]);
 
+  function updateAgreementEnd(start:string, months:string) {
+    const end=agreementEndFromTerm(start,months);
+    if (end && end!==record.answers.agreementEnd) record.change('agreementEnd',end);
+  }
+
   function field(key: TextFieldKey, label: string, { kind, placeholder = 'Optional' }: FieldOptions = {}) {
     if (!form && !partner) return null;
     const value = partner ? record.answers[key] ?? '' : draft?.[key] ?? '';
@@ -304,10 +309,8 @@ function PaperworkEditor(props: EditorProps) {
       if (kind === 'registration') update(key, value.toUpperCase());
       else {
         update(key, value);
-        if (key==='financeTermMonths' && board && ownerContext && record.answers.agreementEnd &&
-            record.answers.agreementEnd===agreementEndFromTerm(record.answers.agreementStart,draft?.financeTermMonths || '')) {
-          const end=agreementEndFromTerm(record.answers.agreementStart,value);
-          if (end) record.change('agreementEnd',end);
+        if (key==='financeTermMonths' && board && ownerContext) {
+          updateAgreementEnd(record.answers.agreementStart,value);
         }
       }
     }
@@ -348,7 +351,8 @@ function PaperworkEditor(props: EditorProps) {
   const percentMode=(entryMode ?? (basis?.percent || !Number(balloon) ? 'percent' : 'rand'))==='percent';
   const percent=basis?.percent ?? '';
   const acquisitionPrice=groupFinance ? '' : draft?.financeBoughtForExVat || '';
-  const purchasePrice=entryMode==='percent' ? basis?.purchasePrice ?? '' : basis?.purchasePrice || acquisitionPrice;
+  const originalLoan=groupFinance ? facilityTerms?.original : draft?.financeOriginalAmountExVat;
+  const purchasePrice=entryMode==='percent' ? basis?.purchasePrice ?? '' : basis?.purchasePrice || acquisitionPrice || originalLoan || '';
   const balloonHint=percentMode ? 'Enter the purchase price and a balloon percentage up to 100%.' : 'Enter the final balloon amount.';
   function changePercentage(price:string,rate:string) {
     setEntryMode('percent');
@@ -392,6 +396,9 @@ function PaperworkEditor(props: EditorProps) {
         ? {...field, options: field.options?.filter(option => option !== ownFinancePledge || ['yes','paid'].includes(statusChoice))} : field} value={record.answers[key] || (key==='disposition' && (record.answers.disposalDate || record.answers.proceeds || record.answers.disposalReference) ? 'Disposed' : '')}
         onChange={value => {
           record.change(key,value);
+          if (key==='agreementStart' && board && ownerContext && !groupFinance && draft?.financeTermMonths) {
+            updateAgreementEnd(value,draft.financeTermMonths);
+          }
           const updates={[key]:value};
           const next={...record.answers,...updates};
           if (accountingBoard && (key==='method' || key==='disposition' || key==='inUse')) {
@@ -590,8 +597,8 @@ function PaperworkEditor(props: EditorProps) {
       ...(!board && active && !groupFinance && !partner ? ['showPaymentTerms'] : []));
     if (partner || (active && (board ? individual : !groupFinance && includeTerms))) {
       const ownerTerms=board && ownerContext && openTopic==='Agreement terms' && !record.repayments?.plan.revolving;
-      financeGroup('Agreement terms','financeOriginalAmountExVat','financeInterestRatePercent','agreementStart',
-        ...(ownerTerms ? ['agreementEnd','financeTermMonths','balloonChoice','balloonAmount','monthlyEstimate'] : ['financeTermMonths','agreementEnd']));
+      financeGroup('Agreement terms','financeOriginalAmountExVat','financeInterestRatePercent','agreementStart','financeTermMonths','agreementEnd',
+        ...(ownerTerms ? ['balloonChoice','balloonAmount','monthlyEstimate'] : []));
       const instalment = ownerPaperwork && record.answers.paymentFrequency!=='Monthly' && (record.answers.paymentFrequency || !values?.financeMonthlyPaymentExVat)
         ? 'scheduledInstalment' : 'financeMonthlyPaymentExVat';
       if (!(board && ownerContext)) financeGroup('Repayments',...(board ? balanceKeys : []),'paymentFrequency','paymentFrequencyOther',instalment,'nextPayment','financeBalloonPaymentExVat');

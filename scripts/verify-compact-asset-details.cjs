@@ -1191,6 +1191,15 @@ async function click(page, text) {
     await openSectionTile(page,'Agreement terms');
     assert.doesNotMatch(await agreementForm(),/What does this agreement cover|Financier|Agreement reference/i);
     await expectTaskTitle('What are the repayment terms?');
+    const term=await financeInput('Finance term (months)');
+    const startDate=await financeInput('Agreement start date');
+    const endDate=await financeInput('Agreement end date');
+    await term.type('1');
+    await startDate.type('31/01/2024');
+    assert.equal(await endDate.evaluate(input=>input.value),'29/02/2024');
+    await term.click({clickCount:3});
+    await term.type('2');
+    assert.equal(await endDate.evaluate(input=>input.value),'31/03/2024');
     await (await financeInput('Original loan amount')).type('80000');
     await click(page,'Has a balloon');
     await page.waitForFunction(()=>{
@@ -1199,7 +1208,10 @@ async function click(page, text) {
       const rect=input.getBoundingClientRect();
       return rect.top>=0 && rect.bottom<=document.querySelector('[data-paperwork-save]').getBoundingClientRect().top;
     });
-    await page.type('input[aria-label="Purchase price excl. VAT"]','100000');
+    const purchaseInput=await page.$('input[aria-label="Purchase price excl. VAT"]');
+    assert.equal(await purchaseInput.evaluate(input=>input.value),'80 000');
+    await purchaseInput.click({clickCount:3});
+    await purchaseInput.type('100000');
     await page.type('[data-finance-slide] input[max="100"][step="0.01"]','5');
     assert.match(await agreementForm(),/R 5 000/);
     await Promise.all([response(),page.click('[data-paperwork-save]')]);
