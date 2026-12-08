@@ -164,7 +164,10 @@ export function balloonSummary(plan:RepaymentPlan) {
 }
 
 export function monthlyInstalmentProposal(plan:RepaymentPlan) {
-  const due=(plan.frequency==='Monthly' && plan.due) || suggestedFirstDue(plan.start,'Monthly');
+  const end=plan.end || agreementEndFromTerm(plan.start,plan.term);
+  const useSavedDue=plan.frequency==='Monthly' && financeDay(plan.due) &&
+    plan.due>=plan.start && plan.due<=end;
+  const due=useSavedDue ? plan.due : suggestedFirstDue(plan.start,'Monthly');
   const monthly={...plan,frequency:'Monthly',due,instalment:''};
   const instalment=calculatedInstalment(monthly);
   return instalment ? {...monthly,instalment} : null;
@@ -173,7 +176,7 @@ export function monthlyInstalmentProposal(plan:RepaymentPlan) {
 export function monthlyInstalmentToReview(data:RepaymentData) {
   if (data.plan.revolving || (data.plan.frequency && data.plan.frequency!=='Monthly')) return null;
   const proposal=monthlyInstalmentProposal(data.plan);
-  if (!proposal || (data.firstDueConfirmed && Number(data.plan.instalment)===Number(proposal.instalment))) return null;
+  if (!proposal || (data.firstDueConfirmed && data.plan.due===proposal.due && Number(data.plan.instalment)===Number(proposal.instalment))) return null;
   return proposal;
 }
 

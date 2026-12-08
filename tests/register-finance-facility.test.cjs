@@ -201,6 +201,22 @@ test('agreement terms preview carries the same monthly instalment and first date
   assert.equal(monthlyInstalmentProposal({...terms,revolving:true}),null);
 });
 
+test('monthly preview replaces a first payment outside the current agreement dates',()=>{
+  const {monthlyInstalmentProposal,monthlyInstalmentToReview}=load('lib/finance-repayments.ts');
+  const terms={...plan,frequency:'Monthly',original:'1000000',rate:'11',start:'2026-12-08',
+    term:'60',end:'2031-12-08',balloon:'0',due:'2025-01-05',instalment:'21745.70'};
+  for (const changed of [terms,{...terms,due:'2031-12-09'},{...terms,end:'',due:'2031-12-09'}]) {
+    const proposal=monthlyInstalmentProposal(changed);
+    assert.equal(proposal.due,'2027-01-08');
+    assert.equal(proposal.instalment,'21745.70');
+    assert.equal(monthlyInstalmentToReview({plan:changed,firstDueConfirmed:true}).due,proposal.due);
+  }
+  assert.equal(monthlyInstalmentProposal({...terms,start:'2028-01-31'}).due,'2028-02-29');
+  for (const due of [terms.start,terms.end,'2027-01-15']) {
+    assert.equal(monthlyInstalmentProposal({...terms,due}).due,due);
+  }
+});
+
 test('agreement and repayment views use the same balloon and maturity for the John Deere example',()=>{
   const {monthlyInstalmentProposal,balloonSummary}=load('lib/finance-repayments.ts');
   const terms={...plan,original:'1200000',start:'2024-12-05',end:'2029-12-05',rate:'11',due:'',frequency:''};
