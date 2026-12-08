@@ -81,9 +81,11 @@ function Fixture({reason,editing}){
  const disposalEditError='';
  const vaultDocumentsByAssetId={},vaultDocumentsErrorByAssetId={};
  const [showIntro,setShowIntro]=React.useState(!reason || editing);
- const [disposalWizardStep,setDisposalWizardStep]=React.useState(reason && !editing ? 4 : 1);
+ const [disposalWizardStep,setDisposalWizardStep]=React.useState(reason && !editing ? (reason==='mistake_duplicate' ? 4 : 5) : 1);
  const [disposalInformationView,setDisposalInformationView]=React.useState('summary');
  const [disposalDraft,setDisposalDraft]=React.useState(()=>reason ? {...createDisposalDraft(),reason,disposalAmountExVat:'5000',aim4priceOutcomeInfluence:'yes'} : createDisposalDraft());
+ const disposalSteps=disposalDraft.reason==='mistake_duplicate' ? DISPOSAL_WIZARD_STEPS.filter(s=>s.id!=='documents') : DISPOSAL_WIZARD_STEPS;
+ const disposalStepId=disposalSteps[disposalWizardStep-1].id;
  window.disposalDraft=disposalDraft;
  const disposalBodyRef=React.useRef(null),disposalCandidateAsset={id:'fixture',title:'1-Cube Dam Scoop #2'},busyDeleteId=null;
  const setNotice=()=>{},setDisposalCandidateAsset=()=>{};
@@ -122,8 +124,8 @@ const fixture=ts.transpileModule(source,{compilerOptions:{jsx:ts.JsxEmit.React,m
        }),
      };
    });
-   const labels = ['Outcome', 'Details', 'atASSET impact', 'Information'];
-   assert.deepEqual(bar, { step, label: labels[step - 1] + ', section ' + step + ' of 4', current: step,
+   const labels = ['Outcome', 'Details', 'Documents', 'atASSET impact', 'Information'];
+   assert.deepEqual(bar, { step, label: labels[step - 1] + ', section ' + step + ' of 5', current: step,
      reviewed: labels.map((_, i) => i < step - 1), slimRow: true });
  }
  for(const [width,height,themeName] of [[1440,660,'light'],[390,667,'light'],[1280,720,'dark']]){
@@ -172,17 +174,20 @@ const fixture=ts.transpileModule(source,{compilerOptions:{jsx:ts.JsxEmit.React,m
    await page.keyboard.press('Escape');
    await click('Next');
    await checkProgress(3);
+   assert.ok(await page.$('#asset-disposal-documents-title'));
+   assert.equal(await page.$('#asset-disposal-amount'),null);
    await click('Back');
    await checkProgress(2);
    await click('Next');
+   await click('Next');await checkProgress(4);
    const answers='[aria-label^="Did atASSET help"] button';
    assert.equal(await page.$$eval(answers+'[aria-pressed="true"]',bs=>bs.length),0);
    await click('No');
    await checkChoiceColors(answers);
    await click('Next');
-   await checkProgress(4);
+   await checkProgress(5);
    await click('Next');
-   await checkProgress(4);
+   await checkProgress(5);
    assert.equal(await page.$$eval('[aria-label^="Choose what happens"] button[aria-pressed="true"]',bs=>bs.length),0);
    assert.equal(await page.$eval('[aria-label^="Choose what happens"] button',b=>getComputedStyle(b).backgroundColor),neutral);
  }
@@ -191,7 +196,7 @@ const fixture=ts.transpileModule(source,{compilerOptions:{jsx:ts.JsxEmit.React,m
  await page.setViewport({width,height:900});
  for(const reason of ['sold','traded_in','scrapped','written_off','other']){
  await page.evaluate(reason=>window.renderFixture(reason),reason);await page.waitForSelector('#asset-disposal-information-title');
- await click('Back');await click('Back');await page.waitForSelector('#asset-disposal-amount');
+ await click('Back');await click('Back');await click('Back');await page.waitForSelector('#asset-disposal-amount');
  assert.equal(await page.$eval('#asset-disposal-amount',el=>el.value),'5 000');
  await click('Incl');assert.equal(await page.$eval('#asset-disposal-amount',el=>el.value),'5 750');
  await page.focus('#asset-disposal-amount');await page.keyboard.down('Control');await page.keyboard.press('A');await page.keyboard.up('Control');await page.keyboard.type('115.23');
@@ -201,9 +206,9 @@ const fixture=ts.transpileModule(source,{compilerOptions:{jsx:ts.JsxEmit.React,m
  assert(await page.$eval('#asset-disposal-amount',el=>el.getAttribute('aria-label').includes('including VAT')));
  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'VAT controls must fit mobile');
  await page.screenshot({path:'/tmp/disposal-vat-'+reason+'-'+width+'.png'});
- await click('Next');await click('Next');
+ await click('Next');await click('Next');await click('Next');
  assert.match(await page.$$eval('dl > div',rows=>rows.find(row=>row.querySelector('dt')?.textContent==='Amount (excl. VAT)').querySelector('dd').textContent),/^R 100[.,]20$/,'Review must show a rounded amount and explicit VAT basis');
- await click('Back');await click('Back');
+ await click('Back');await click('Back');await click('Back');
  assert.equal(await page.$eval('#asset-disposal-amount',el=>el.value),'115.23','Back navigation preserves amount and VAT basis');
  await page.focus('#asset-disposal-amount');await page.keyboard.down('Control');await page.keyboard.press('A');await page.keyboard.up('Control');await page.keyboard.press('Backspace');
  await click('Excl');assert.equal(await page.$eval('#asset-disposal-amount',el=>el.value),'');assert.equal(await page.evaluate(()=>window.disposalDraft.disposalAmountExVat),'');
@@ -211,7 +216,7 @@ const fixture=ts.transpileModule(source,{compilerOptions:{jsx:ts.JsxEmit.React,m
  for(const reason of ['sold','traded_in']){
  await page.evaluate(reason=>window.renderFixture(reason),reason);await page.waitForSelector('#asset-disposal-information-title');
  assert.equal(await page.$('#asset-register-transfer-title'),null);await click('Next');await page.waitForSelector('#asset-register-transfer-title');
- assert.equal(await page.$('#asset-disposal-information-title'),null);await checkProgress(4);assert.equal(await page.evaluate(()=>window.saved),null);
+ assert.equal(await page.$('#asset-disposal-information-title'),null);await checkProgress(5);assert.equal(await page.evaluate(()=>window.saved),null);
  const save=reason==='sold'?'Save sale':'Save trade-in';assert(await page.$$eval('button',(bs,text)=>bs.find(b=>b.textContent===text).disabled,save));
  const archive=reason==='sold'?'Archive after sale':'Archive after trade-in';await click(archive);
  await click('Back');await page.waitForSelector('#asset-disposal-information-title');await click('Next');await page.waitForSelector('#asset-register-transfer-title');
@@ -229,7 +234,7 @@ const fixture=ts.transpileModule(source,{compilerOptions:{jsx:ts.JsxEmit.React,m
  await click('Scrapped');await click('Next');
  assert.equal(await page.$('select'),null);
  assert(!await page.evaluate(()=>document.body.textContent.includes('Upload a document')));
- await click('Next');await click('No');await click('Next');
+ await click('Next');await page.waitForSelector('#asset-disposal-documents-title');await click('Next');await click('No');await click('Next');
  assert(!await page.evaluate(()=>document.body.textContent.includes('Supporting invoice')));
  assert(await page.evaluate(()=>document.body.textContent.includes('Archive and retain history')));
  await click('Save changes');
@@ -240,6 +245,6 @@ const fixture=ts.transpileModule(source,{compilerOptions:{jsx:ts.JsxEmit.React,m
  assert.equal(await page.$('#asset-register-transfer-title'),null);await click(reason==='mistake_duplicate'?'Delete duplicate':'Save disposal');assert.equal(await page.evaluate(()=>window.saved.reason),reason);
  }
  }
- assert.deepEqual(errors,[]);console.log('PASS VAT conversion, repeated toggles, blank amounts and back navigation; separate Information screens, four stages, preserved choices, save gating, non-transfer outcomes and desktop/mobile footer spacing');
+ assert.deepEqual(errors,[]);console.log('PASS VAT conversion, repeated toggles, blank amounts and back navigation; separate Information screens, dedicated optional Documents stage, preserved choices, save gating, non-transfer outcomes and desktop/mobile footer spacing');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

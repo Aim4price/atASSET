@@ -977,10 +977,6 @@ export default function DocumentsClient({ businessVault = false, initialAssetId 
         setModalNotice({ tone: 'error', message: 'Choose at least one asset.' });
         return;
       }
-      if (uploadContext?.defaultType && draft.documentType) {
-        setUploadStep('files');
-        return;
-      }
       setDocumentTypeSearch('');
       setTypeGroup(null);
       setShowDocumentTypeOptions(true);
