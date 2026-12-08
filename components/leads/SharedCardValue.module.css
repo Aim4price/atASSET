@@ -2,7 +2,8 @@
 .value strong[role='button'] { cursor:pointer; border-radius:.3rem; }
 .value strong[role='button']:focus-visible { outline:3px solid #74b99c; outline-offset:4px; }
 
-/* Group rows use their full width, so keep the VAT control beside the amount. */
+/* Keep the VAT control beside the amount in shared register cards and groups. */
+:global([data-shared-register-card]) .value button[aria-pressed],
 :global([data-shared-register-group]) .value button[aria-pressed] {
   position:static;
   flex:none;
