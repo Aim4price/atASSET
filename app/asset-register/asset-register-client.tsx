@@ -35,6 +35,7 @@ import PropertyAreaField from '../../components/asset-register/PropertyAreaField
 import { assetFieldRules, registerConditionLabel, stockConditionOptions, propertyConditionOptions } from '../../lib/asset-field-rules';
 import { realisticSellingAssessment, reportSellingAssessment, sellingPriceComparison } from '../../lib/selling-price';
 import { assetSaleabilityInput, saleabilityBasis, type SavedSaleability } from '../../lib/asset-saleability';
+import DisposalGroupControls from '../disposed-assets/disposal-group-controls';
 import disposalStyles from '../../components/MarketplaceOutcomeModal.module.css';
 import DisposalIcon from '../../components/asset-register/DisposalIcon';
 import disposalLayout from '../../components/asset-register/AssetDisposal.module.css';
@@ -5764,6 +5765,7 @@ export default function AssetRegisterClient({
   dealerRegisterBaseHref?: string;
 } = {}) {
 
+  const [selectedDisposalGroup, setSelectedDisposalGroup] = useState('');
   const [receipts,setReceipts]=useState<TransferReceipt[]>([]);
   const [receiptAction,setReceiptAction]=useState<{receipt:TransferReceipt;action:'share'}|null>(null);
   const [disposalAction,setDisposalAction] = useState<{action:Exclude<DisposalAction,'edit'>;asset:RegisterAsset & {disposal:DisposalSummary}}|null>(null);
@@ -8849,9 +8851,15 @@ export default function AssetRegisterClient({
       : assets;
   }, [assetGroups, assets, individualView, searchTerm]);
 
+  const disposalGroupItems = useMemo(() => disposedMode ? [
+    ...assets.flatMap(asset => asset.disposal ? [{ ...asset.disposal, title: asset.title }] : []),
+    ...receipts,
+  ] : [], [disposedMode, assets, receipts]);
+  const disposalGroup = disposalGroupItems.some(item => item.groupName === selectedDisposalGroup) ? selectedDisposalGroup : '';
   const filteredAssets = useMemo(() => {
-    return sortAssetsByRegisterPriority(assetFilters.reduce((matches, filter) => filterAssetsByRegisterFilter(matches, filter), searchMatchedAssets), assetSort);
-  }, [assetFilters, assetSort, searchMatchedAssets]);
+    const scopedAssets = disposalGroup ? searchMatchedAssets.filter(asset => asset.disposal?.groupName === disposalGroup) : searchMatchedAssets;
+    return sortAssetsByRegisterPriority(assetFilters.reduce((matches, filter) => filterAssetsByRegisterFilter(matches, filter), scopedAssets), assetSort);
+  }, [assetFilters, assetSort, searchMatchedAssets, disposalGroup]);
   const filterAccountingDisposals=useCallback((records:RegisterAsset[])=>{
     const normal=normalizeRegisterSearchText(searchTerm);
     const compact=normalizeCompactSearchText(searchTerm);
@@ -16131,6 +16139,11 @@ export default function AssetRegisterClient({
             </label>
 
             <div className={styles.toolbarActions}>
+              {disposedMode && disposalGroupItems.length > 0 && (
+                <DisposalGroupControls items={disposalGroupItems} group={disposalGroup}
+                  onSelect={name => { setSelectedDisposalGroup(name); setCurrentPage(1); }}
+                  onSaved={() => handleRefreshAssetRegister(true)} />
+              )}
               {displayAssetGroups.length > 0 && (
                 <div className={styles.toolbarViewSwitch} role="group" aria-label="Asset list view">
                   {(['individual', 'grouped'] as const).map((layout) => (
@@ -17259,7 +17272,7 @@ export default function AssetRegisterClient({
               </div>
             )
           ) : null}
-          {disposedMode && receipts.map(receipt=><article key={receipt.eventId} className={disposedStyles.record}>
+          {disposedMode && receipts.filter(receipt => !disposalGroup || receipt.groupName === disposalGroup).map(receipt=><article key={receipt.eventId} className={disposedStyles.record}>
             <h2>{receipt.title}</h2><strong>{disposalValue(receipt)} {receipt.amount!==null && 'excl. VAT'}</strong>
             <p>{disposalDate(receipt)} · Transferred to another account</p>
             <details><summary>View details</summary><p>{receipt.serial && 'Serial number · '+receipt.serial}</p><p>{receipt.note}</p></details>

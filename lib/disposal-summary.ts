@@ -1,5 +1,6 @@
 export type DisposalSummary = {
   eventId: string;
+  groupName?: string | null;
   version?: string;
   influence?: 'yes'|'no'|'unsure'|null;
   transferStatus?: string|null;
