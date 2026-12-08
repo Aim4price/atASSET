@@ -9,3 +9,5 @@
 .price {margin-inline-start:auto;text-align:right;font-weight:800;font-size:1.8rem;}
 .price small {display:block;font-size: .85rem;}
 .record {max-width:54rem;margin:3rem auto;border-radius:1rem;}
+
+.manageClose { grid-column: -2; }

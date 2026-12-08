@@ -19,6 +19,6 @@ export function disposalValue(details: DisposalSummary) {
   return label + ' R ' + new Intl.NumberFormat('en-GB',{maximumFractionDigits:2}).format(details.amount).replace(/,/g,' ');
 }
 
-export function disposalDate(details: DisposalSummary) {
-  return outcomeLabel(details.reason) + ' on ' + new Intl.DateTimeFormat('en-GB', {day:'2-digit',month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(details.day + 'T00:00:00Z'));
+export function disposalDate(details: DisposalSummary, label = outcomeLabel(details.reason)) {
+  return label + ' on ' + new Intl.DateTimeFormat('en-GB', {day:'2-digit',month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(details.day + 'T00:00:00Z'));
 }
