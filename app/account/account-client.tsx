@@ -1281,10 +1281,6 @@ export default function AccountClient({
     else openBusinessEditor();
   }
 
-  function openAssetRegistersPage() {
-    window.location.assign("/asset-registers");
-  }
-
   function openAssetTransfersPage() {
     window.location.assign("/account/asset-transfers");
   }
@@ -1717,17 +1713,6 @@ export default function AccountClient({
                     <h3 id="assets-activity-actions-title">Assets &amp; activity</h3>
                   </div>
                   <div className={styles.quickActionList}>
-                    {isAssetRegisterAccount ? (
-                      <button
-                        type="button"
-                        className={styles.quickActionButton}
-                        onClick={openAssetRegistersPage} data-tooltip="Organise your asset registers and choose which one to work with." data-tooltip-style="description"
-                      >
-                        <QuickActionIcon name="registers" />
-                        <strong>Manage asset registers</strong>
-                      </button>
-                    ) : null}
-
                     {isAssetRegisterAccount && <a className={styles.quickActionButton} href="/disposed-assets" target="_blank" rel="noopener noreferrer">
                       <QuickActionIcon name="registers" /><strong>Disposed assets</strong>
                     </a>}

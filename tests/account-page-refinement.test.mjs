@@ -23,7 +23,7 @@ test("quick actions keep their button treatment while gaining clear groups", asy
   assert.match(source, /Access &amp; connections/);
   assert.match(source, /Marketplace &amp; visibility/);
   assert.match(source, /Account &amp; billing/);
-  assert.match(source, /Manage asset registers/);
+  assert.doesNotMatch(source, /Manage asset registers/);
   assert.match(source, /href="\/account\/team-access"/);
   assert.doesNotMatch(source, /openOwnerAppAccessPage/);
   assert.match(source, /Marketplace contact details/);
