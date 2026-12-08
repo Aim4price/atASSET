@@ -5,7 +5,7 @@ import {ensureAccountDocumentTables} from './account-documents';
 import {documentForAudience,type Audience} from './register-paperwork';
 
 export async function embeddedShareDocuments(owner:string,ids:string[],audience:Audience,loadedAssets?:AssetRegisterItem[]) {
-  const assets=loadedAssets ?? await getAssetRegisterItemsByRefs(ids.map(assetId=>({userId:owner,assetId})),true);
+  const assets=loadedAssets ?? await getAssetRegisterItemsByRefs(ids.map(assetId=>({userId:owner,assetId})),'available');
   const candidates=assets.flatMap(asset=>asset.documents.flatMap(doc=>{
     const category=doc.category==='accounting'?'tax-accounting':doc.category==='licensing'?'licence':doc.category;
     const match=/^\/api\/asset-register\/uploads\/([A-Za-z0-9_-]+)$/.exec(doc.url);

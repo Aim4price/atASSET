@@ -1,3 +1,4 @@
+import { listDisposedRegister } from '../../../../lib/disposed-register';
 import { ATASSET_CONTACT_EMAIL } from '../../../../lib/email-brand';
 import { assetFinanceStatus, financeLabels, withoutActiveFinance } from '../../../../lib/asset-finance-status';
 import { licenceStatusCounts, reportedLicenceStatus, licenceLabels, licenceShowsRegistration, licenceCanRenew, licenceShareRenewalDate, type LicenceStatus } from '../../../../lib/licence-share-readiness';
@@ -3314,6 +3315,8 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ ok: false, error: 'Asset Register export is only available to Owner and Business inventory accounts.' }, { status: 403 });
     }
 
+    const exportItems = params.get('disposed') === '1' && !sharedScope && resolved?.ok && !resolved.context.team && !ownerAppAccess
+      ? listDisposedRegister : listAssetRegisterItems;
     const countReport = async () => {
       if (request.method === 'HEAD') return;
       if (profile.accountType !== 'business' && !sharedScope?.business) return;
@@ -3370,7 +3373,7 @@ export async function GET(request: NextRequest) {
       const [rawBundles, allGroups] = await Promise.all([
         Promise.all(selectedRegisters.map(async (register) => ({
           register,
-          items: (await listAssetRegisterItems(ownerUserId, register.id)).map(item => ({ ...item, registerIncludedInCombinedTotals: scope === 'single' || register.includeInCombinedTotals !== false })),
+          items: (await exportItems(ownerUserId, register.id)).map(item => ({ ...item, registerIncludedInCombinedTotals: scope === 'single' || register.includeInCombinedTotals !== false })),
         }))),
         listAssetGroups(ownerUserId),
       ]);
@@ -3536,7 +3539,7 @@ export async function GET(request: NextRequest) {
     };
 
     const [rawItems, groups] = await Promise.all([
-      listAssetRegisterItems(ownerUserId, register.id),
+      exportItems(ownerUserId, register.id),
       listAssetGroups(ownerUserId, register.id),
     ]);
     const requestedGroup = requestedGroupId

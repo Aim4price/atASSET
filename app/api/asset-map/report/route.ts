@@ -9,6 +9,7 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "../../../../lib/auth-session";
 import {
   listAssetRegisterItems,
+  getAssetRegisterItemsByRefs,
   type AssetRegisterItem,
 } from "../../../../lib/asset-register-db";
 import {
@@ -638,6 +639,12 @@ async function loadScopedMappedAssets(
     })),
   );
 
+  if (selection.ids.length) {
+    const disposed = await getAssetRegisterItemsByRefs(selection.ids.filter(id => /^[0-9a-f-]{36}$/i.test(id)).map(assetId => ({userId, assetId})), 'disposed');
+    for (const item of disposed) {
+      registerBundles.find(bundle => bundle.register.id === item.registerId)?.items.push(item);
+    }
+  }
   const sourcedAssets = registerBundles.flatMap(({ register, items }) =>
     items.map((item) => ({
       item,

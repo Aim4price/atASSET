@@ -15,7 +15,7 @@ export async function POST(request:NextRequest) {
     if(audience!=='Licence renewal partner' && audience!=='Accountant' && audience!=='Financier') return businessJson({error:'Choose a valid share audience.'},400);
     const ids=parseShareAssetIds(assetIds);
     const owner=session.user.id;
-    const assets=await getAssetRegisterItemsByRefs(ids.map(assetId=>({assetId,userId:owner})),true);
+    const assets=await getAssetRegisterItemsByRefs(ids.map(assetId=>({assetId,userId:owner})),'available');
     const titles=new Map(assets.map(asset=>[asset.id,asset.title]));
     const documents=await eligibleShareDocuments(owner,[...titles.keys()],audience,undefined,assets);
     return businessJson({documents:documents.map(doc=>({...doc,assetTitle:titles.get(doc.assetId)}))});

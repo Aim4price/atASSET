@@ -25,7 +25,7 @@ WITH links AS (
     s.revoked_at IS NULL AND NOT ($1=ANY(s.removed_recipient_ids)) AND NOT coalesce(v.dismissed,false)
       AND (s.umbrella_id IS NULL OR EXISTS (SELECT 1 FROM asset_group_members m WHERE m.group_id=s.umbrella_id AND m.asset_id=id.asset_id)) AS enabled,
     s.password_hash,s.opened OR v.asset_id IS NOT NULL AS viewed,s.lead_details->>'replyName' AS sender,
-    s.lead_details->>'request' AS message,s.lead_details AS settings,false AS lead,NULL::text AS batch
+    s.lead_details->>'request' AS message,s.lead_details AS settings,false AS lead,NULL::text AS batch,coalesce((to_jsonb(s)->>'disposed')::boolean,false) AS disposed
   FROM links s CROSS JOIN LATERAL (
     SELECT unnest(s.asset_ids) AS asset_id UNION SELECT m.asset_id FROM asset_group_members m WHERE m.group_id=s.umbrella_id
   ) id LEFT JOIN shared_asset_views v ON v.account_id=$1 AND v.token=s.token AND v.asset_id=id.asset_id
@@ -38,7 +38,7 @@ WITH links AS (
     jsonb_build_object('maintenanceTrackingEnabled',l.included_sections_json->'maintenanceTrackingEnabled',
       'audience',CASE l.lead_type WHEN 'license_renewal' THEN 'Licence renewal partner' WHEN 'insurance' THEN 'Insurer'
         WHEN 'finance' THEN 'Financier' ELSE 'Dealer' END),true,
-    l.included_sections_json #>> '{assetGroupShare,batchId}'
+    l.included_sections_json #>> '{assetGroupShare,batchId}',false
   FROM asset_leads l
   CROSS JOIN LATERAL (SELECT coalesce(l.included_sections_json->'registerSnapshot',l.asset_snapshot_json->'registerSnapshot') AS snapshot) r
   CROSS JOIN LATERAL (
@@ -52,7 +52,7 @@ WITH links AS (
 SELECT d.*,coalesce(nullif(p.business_name,''),nullif(d.sender,''),to_jsonb(p)->>'display_name','Asset owner') AS sender,
   coalesce(nullif(to_jsonb(a)->>'title',''),nullif(to_jsonb(a)->>'name',''),to_jsonb(a)->>'model_name','Shared asset') AS title,
   coalesce(to_jsonb(a)->>'serial_number','') AS serial FROM deliveries d JOIN asset_register_items a ON a.id=d.asset_id AND a.user_id=d.owner_id
-  AND coalesce(to_jsonb(a)->>'lifecycle_state','active')='active'
+  AND CASE WHEN d.disposed THEN to_jsonb(a)->>'lifecycle_state' IN ('disposed','transfer_pending') ELSE coalesce(to_jsonb(a)->>'lifecycle_state','active')='active' END
 LEFT JOIN account_profiles p ON p.user_id=d.owner_id
 WHERE EXISTS (SELECT 1 FROM account_profiles recipient WHERE recipient.user_id=$1 AND recipient.account_type <> 'owner')
   AND ($5::uuid[] IS NULL OR d.asset_id=ANY($5))

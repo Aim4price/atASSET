@@ -8,6 +8,12 @@ import { getAssetRegisterItemsByRefs } from './asset-register-db';
 import { assetShareSnapshot, parseShareAssetIds } from './asset-share-snapshot';
 import type { ExternalAssetShareItem } from './asset-external-share';
 
+// A link stays scoped to the register from which the owner granted access.
+export function shareLifecycleSql(disposed: string, asset = 'a') {
+  const state = `coalesce(to_jsonb(${asset})->>'lifecycle_state','active')`;
+  return `(CASE WHEN ${disposed} THEN ${state} IN ('disposed','transfer_pending') ELSE ${state}='active' END)`;
+}
+
 export const ASSET_SHARE_SCHEMA = `CREATE TABLE IF NOT EXISTS public.asset_share_links (
   token text PRIMARY KEY,
   user_id text NOT NULL,
@@ -17,6 +23,7 @@ export const ASSET_SHARE_SCHEMA = `CREATE TABLE IF NOT EXISTS public.asset_share
   created_at timestamptz NOT NULL DEFAULT now(),
   revoked_at timestamptz
 );
+ALTER TABLE public.asset_share_links ADD COLUMN IF NOT EXISTS disposed boolean NOT NULL DEFAULT false;
 ALTER TABLE public.asset_share_links ADD COLUMN IF NOT EXISTS umbrella_name text;
 ALTER TABLE public.asset_share_links ADD COLUMN IF NOT EXISTS history_deleted_at timestamptz;
 ALTER TABLE public.asset_share_links ADD COLUMN IF NOT EXISTS umbrella_id uuid;
@@ -37,25 +44,24 @@ DECLARE
   has_survivor boolean;
 BEGIN
   IF TG_OP = 'UPDATE' THEN
-    IF NEW.user_id = OLD.user_id AND (coalesce(to_jsonb(NEW)->>'lifecycle_state','active') = 'active'
-      OR coalesce(to_jsonb(OLD)->>'lifecycle_state','active') <> 'active') THEN RETURN NEW; END IF;
+    IF NEW.user_id = OLD.user_id AND coalesce(to_jsonb(NEW)->>'lifecycle_state','active') = coalesce(to_jsonb(OLD)->>'lifecycle_state','active') THEN RETURN NEW; END IF;
   END IF;
   IF to_regclass('public.dealer_maintenance_access') IS NOT NULL THEN
     UPDATE public.dealer_maintenance_access SET is_active=false, revoked_at=now(), updated_at=now()
       WHERE owner_user_id=OLD.user_id AND asset_register_item_id=OLD.id AND is_active;
   END IF;
-  FOR link IN SELECT token, asset_ids, umbrella_id FROM public.asset_share_links
+  FOR link IN SELECT token, asset_ids, umbrella_id, disposed FROM public.asset_share_links
     WHERE user_id=OLD.user_id AND revoked_at IS NULL AND (OLD.id=ANY(asset_ids) OR umbrella_id IS NOT NULL)
     ORDER BY token FOR UPDATE LOOP
     IF link.umbrella_id IS NULL THEN
       SELECT EXISTS(SELECT 1 FROM public.asset_register_items a WHERE a.user_id=OLD.user_id
-        AND a.id=ANY(link.asset_ids) AND a.id<>OLD.id AND coalesce(to_jsonb(a)->>'lifecycle_state','active')='active') INTO has_survivor;
+        AND a.id=ANY(link.asset_ids) AND a.id<>OLD.id AND ${shareLifecycleSql('link.disposed')}) INTO has_survivor;
     ELSE
       IF to_regclass('public.asset_group_members') IS NULL THEN CONTINUE; END IF;
       IF NOT EXISTS(SELECT 1 FROM public.asset_group_members WHERE group_id=link.umbrella_id AND asset_id=OLD.id) THEN CONTINUE; END IF;
       SELECT EXISTS(SELECT 1 FROM public.asset_group_members m JOIN public.asset_register_items a ON a.id=m.asset_id
         WHERE m.group_id=link.umbrella_id AND a.user_id=OLD.user_id AND a.id<>OLD.id
-        AND coalesce(to_jsonb(a)->>'lifecycle_state','active')='active') INTO has_survivor;
+        AND ${shareLifecycleSql('link.disposed')}) INTO has_survivor;
     END IF;
     IF NOT has_survivor THEN
       UPDATE public.asset_share_links SET revoked_at=now() WHERE token=link.token;
@@ -105,7 +111,7 @@ export async function assetSharePasswordIsUnlocked(token:string, ownerId?:string
 export async function getAssetSharePasswordState(token:string, visibleIds?:string[]) {
   if(!/^[A-Za-z0-9_-]{43}$/.test(token))return {exists:false,protected:false,unlocked:false};
   await ensureAssetShareSchema();
-  const row=(await getDb().query('SELECT user_id,password_hash,umbrella_id,asset_ids FROM asset_share_links WHERE token=$1 AND revoked_at IS NULL',[token])).rows[0];
+  const row=(await getDb().query('SELECT user_id,password_hash,umbrella_id,asset_ids,disposed FROM asset_share_links WHERE token=$1 AND revoked_at IS NULL',[token])).rows[0];
   if(!row)return {exists:false,protected:false,unlocked:false};
   const protectedLink=Boolean(row.password_hash);
   let assetCount: number | undefined;
@@ -115,8 +121,8 @@ export async function getAssetSharePasswordState(token:string, visibleIds?:strin
       : row.asset_ids;
     const scope = visibleIds ? new Set(visibleIds) : undefined;
     const live = await getDb().query<{count:number}>(`SELECT count(*)::int AS count FROM asset_register_items a
-      WHERE user_id=$1 AND id=ANY($2::uuid[]) AND coalesce(to_jsonb(a)->>'lifecycle_state','active')='active'`,
-      [row.user_id, scope ? ids.filter(id => scope.has(id)) : ids]);
+      WHERE user_id=$1 AND id=ANY($2::uuid[]) AND ${shareLifecycleSql('$3::boolean')}`,
+      [row.user_id, scope ? ids.filter(id => scope.has(id)) : ids, row.disposed]);
     assetCount = live.rows[0].count;
     if (!assetCount) return {exists:false,protected:false,unlocked:false};
   }
@@ -141,25 +147,35 @@ export async function unlockAssetSharePassword(token:string,password:unknown) {
 function selectionKey(ids: string[], includePhotos: boolean, umbrellaId?: string) {
   return createHash('sha256').update(JSON.stringify(umbrellaId ? [ids, includePhotos, umbrellaId] : [ids, includePhotos])).digest('hex');
 }
+export async function shareSelection(userId: string, ids: string[], errorMessage = 'ASSET_SHARE_FORBIDDEN') {
+  const refs = ids.map(assetId => ({ userId, assetId }));
+  const active = await getAssetRegisterItemsByRefs(refs, true);
+  if (active.length === ids.length) return { assets: active, disposed: false };
+  const assets = await getAssetRegisterItemsByRefs(refs, 'disposed');
+  if (assets.length !== ids.length) throw new Error(errorMessage);
+  return { assets, disposed: true };
+}
+
 export async function findAssetShareLink(userId: string, ids: string[], includePhotos: boolean) {
   await ensureAssetShareSchema();
-  const result = await getDb().query('SELECT token, created_at, (password_hash IS NOT NULL) AS protected FROM asset_share_links WHERE user_id = $1 AND selection_key = $2 AND revoked_at IS NULL', [userId, selectionKey(parseShareAssetIds(ids), includePhotos)]);
+  const parsed = parseShareAssetIds(ids);
+  const disposed = (await getAssetRegisterItemsByRefs(parsed.map(assetId => ({ userId, assetId })), 'disposed')).length === parsed.length;
+  const result = await getDb().query('SELECT token, created_at, (password_hash IS NOT NULL) AS protected FROM asset_share_links WHERE user_id = $1 AND selection_key = $2 AND revoked_at IS NULL', [userId, (disposed ? 'disposed:' : '') + selectionKey(parsed, includePhotos)]);
   return result.rows[0] ?? null;
 }
 export async function createAssetShareLink(userId: string, assetIds: unknown, includePhotos: boolean, umbrella?: { id: string; name: string }, password?: unknown) {
   const ids = parseShareAssetIds(assetIds);
   // Ownership comes from the authenticated account, never from the request body.
-  const assets = await getAssetRegisterItemsByRefs(ids.map(assetId => ({ userId, assetId })), true);
-  if (assets.length !== ids.length) throw new Error('ASSET_SHARE_FORBIDDEN');
+  const { assets, disposed } = await shareSelection(userId, ids);
   await ensureAssetShareSchema();
   const passwordHash=password===undefined?undefined:await hashAssetSharePassword(password);
   const snapshot = ids.map(id => assetShareSnapshot(assets.find(asset => asset.id === id)!, includePhotos));
-  const result = await getDb().query(`INSERT INTO asset_share_links (token, user_id, selection_key, asset_ids, snapshot, umbrella_name, umbrella_id, include_photos, password_hash)
-    VALUES ($1, $2, $3, $4::uuid[], $5::jsonb, $6, $7::uuid, $8, $10)
+  const result = await getDb().query(`INSERT INTO asset_share_links (token, user_id, selection_key, asset_ids, snapshot, umbrella_name, umbrella_id, include_photos, password_hash, disposed)
+    VALUES ($1, $2, $3, $4::uuid[], $5::jsonb, $6, $7::uuid, $8, $10, $11)
     ON CONFLICT (user_id, selection_key) WHERE revoked_at IS NULL
     DO UPDATE SET selection_key = EXCLUDED.selection_key, umbrella_name = EXCLUDED.umbrella_name, umbrella_id = EXCLUDED.umbrella_id, include_photos = EXCLUDED.include_photos,
       password_hash = CASE WHEN $9 THEN $10 ELSE asset_share_links.password_hash END
-    RETURNING token, created_at, (password_hash IS NOT NULL) AS protected, (SELECT business_name FROM account_profiles WHERE user_id = $2) AS sender_name`, [randomBytes(32).toString('base64url'), userId, selectionKey(ids, includePhotos, umbrella?.id), ids, JSON.stringify(snapshot), umbrella?.name || null, umbrella?.id || null, includePhotos, passwordHash!==undefined, passwordHash||null]);
+    RETURNING token, created_at, (password_hash IS NOT NULL) AS protected, (SELECT business_name FROM account_profiles WHERE user_id = $2) AS sender_name`, [randomBytes(32).toString('base64url'), userId, (disposed ? 'disposed:' : '') + selectionKey(ids, includePhotos, umbrella?.id), ids, JSON.stringify(snapshot), umbrella?.name || null, umbrella?.id || null, includePhotos, passwordHash!==undefined, passwordHash||null,disposed]);
   if(passwordHash!==undefined)await getDb().query('DELETE FROM asset_share_sessions WHERE share_token=$1',[result.rows[0].token]);
   return result.rows[0];
 }
@@ -184,7 +200,7 @@ export async function readPublicAssetShare(token: string): Promise<PublicAssetSh
     ids = [...new Set(group.members.map(member => member.assetId))].sort();
     umbrellaName = group.name;
   }
-  const assets = ids.length ? await getAssetRegisterItemsByRefs(ids.map(assetId => ({ userId: row.user_id, assetId })), true) : [];
+  const assets = ids.length ? await getAssetRegisterItemsByRefs(ids.map(assetId => ({ userId: row.user_id, assetId })), row.disposed ? 'disposed' : true) : [];
   // A selection can outlive a member. Return only live records, in share order.
   if (!assets.length) return null;
   const byId = new Map(assets.map(asset => [asset.id, asset]));
@@ -219,7 +235,7 @@ export async function readPublicAssetShare(token: string): Promise<PublicAssetSh
 /** A live share has at least one active asset belonging to its sender. */
 export function liveShareOwnershipSql(alias = 's') {
   return `EXISTS (SELECT 1 FROM asset_register_items a WHERE a.user_id=${alias}.user_id
-    AND coalesce(to_jsonb(a)->>'lifecycle_state','active')='active'
+    AND ${shareLifecycleSql(`${alias}.disposed`)}
     AND ((${alias}.umbrella_id IS NULL AND a.id=ANY(${alias}.asset_ids))
       OR (${alias}.umbrella_id IS NOT NULL AND EXISTS (
         SELECT 1 FROM asset_groups g JOIN asset_group_members m ON m.group_id=g.id
@@ -230,7 +246,7 @@ export function liveShareOwnershipSql(alias = 's') {
 export function originalReportAssetsLiveSql(alias = 's') {
   return `NOT EXISTS (SELECT 1 FROM unnest(${alias}.asset_ids) original(id)
     WHERE NOT EXISTS (SELECT 1 FROM asset_register_items a WHERE a.id=original.id
-      AND a.user_id=${alias}.user_id AND coalesce(to_jsonb(a)->>'lifecycle_state','active')='active'
+      AND a.user_id=${alias}.user_id AND ${shareLifecycleSql(`${alias}.disposed`)}
       AND (${alias}.umbrella_id IS NULL OR EXISTS (SELECT 1 FROM asset_group_members m
         WHERE m.group_id=${alias}.umbrella_id AND m.asset_id=a.id))))`;
 }

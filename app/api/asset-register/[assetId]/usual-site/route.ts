@@ -33,7 +33,7 @@ async function handle(request:NextRequest, {params:{assetId}}:Context) {
     try {
       await db.query('BEGIN');
       const asset = team ? await lockTeamScope(db,team,assetId,'updateLocation') : await getAssetRegisterItemById(owner,assetId,db);
-      if (!asset || (!team && !(await db.query("SELECT id FROM asset_register_items WHERE id=$1 AND user_id=$2 AND lifecycle_state='active'",[assetId,owner])).rowCount))
+      if (!asset || (!team && !(await db.query("SELECT id FROM asset_register_items WHERE id=$1 AND user_id=$2 AND lifecycle_state IN ('active','disposed','transfer_pending')",[assetId,owner])).rowCount))
         throw new TeamAccessError('Asset unavailable.',404);
       const context = siteContext(asset,site);
       if (isNoBase(site) && context.siteAllowsNoBase === 'no') throw new TeamAccessError('Choose a site for this asset.',400);

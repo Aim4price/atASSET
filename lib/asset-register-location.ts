@@ -28,3 +28,9 @@ export function buildAssetRegisterApiUrl(registerId?: string | null): string {
   return `/api/asset-register?${params.toString()}`;
 }
 
+
+export function disposedRegisterApiUrl(registerId: string) {
+  return registerId && registerId !== COMBINED_REGISTER_ID
+    ? '/api/disposed-assets?registerId=' + encodeURIComponent(registerId)
+    : '/api/disposed-assets';
+}

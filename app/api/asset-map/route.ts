@@ -8,6 +8,7 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "../../../lib/auth-session";
 import {
   listAssetRegisterItems,
+  requestedDisposedAsset,
   type AssetRegisterItem,
 } from "../../../lib/asset-register-db";
 import {
@@ -335,8 +336,13 @@ export async function GET(request: Request) {
       })),
     );
 
+    const focusedId = new URL(request.url).searchParams.get('assetId');
+    const disposed = !workspace.team && focusedId ? await requestedDisposedAsset(session.user.id, focusedId) : null;
+    const disposedRegister = disposed && registerBundles.find(bundle => bundle.register.id === disposed.registerId);
+    if (disposed && disposedRegister) disposedRegister.items.push(disposed);
+
     const assets = registerBundles.flatMap(({ register, items }) =>
-      items.filter(item => !allowedIds || allowedIds.has(item.id)).map((item) => mapAssetForMap(item, register)),
+      items.filter(item => !allowedIds || allowedIds.has(item.id)).map((item) => ({ ...mapAssetForMap(item, register), disposed: item.id === disposed?.id })),
     );
     const byAsset=await latestTrackingPositions(session.user.id);
     const fixedAssets = assets.filter(asset => asset.fixedLocation);

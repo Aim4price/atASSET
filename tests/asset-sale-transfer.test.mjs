@@ -216,13 +216,13 @@ test('Admin exposes and can correct sold, traded-in and scrapped outcomes', () =
   assert.match(adminClient, /Original account/);
   assert.match(adminClient, /\? 'Restore'/);
   assert.match(adminClient, /openAction\('allocate'/);
-  assert.match(adminClient, /openAction\('delete'/);
+  assert.doesNotMatch(adminClient, /openAction\('delete'/);
   assert.match(transferSource, /reason in \('sold', 'traded_in', 'scrapped'\)/);
   assert.match(transferSource, /asset_admin_outcome_restored/);
-  assert.match(transferSource, /admin_disposed_asset_deleted/);
+  assert.doesNotMatch(transferSource, /admin_disposed_asset_deleted/);
   assert.match(adminActionRoute, /requireAdminApiAccess/);
   assert.match(adminActionRoute, /adminAllocateDisposedAsset/);
-  assert.match(adminActionRoute, /adminDeleteDisposedAsset/);
+  assert.doesNotMatch(adminActionRoute, /adminDeleteDisposedAsset/);
 });
 
 test('migration supports repeatable sold and transfer deployment', () => {

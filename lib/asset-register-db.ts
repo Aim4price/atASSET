@@ -2539,7 +2539,7 @@ export async function requestedDisposedAsset(userId: string, assetId?: string | 
 
 export async function getAssetRegisterItemsByRefs(
   refs: Array<{ userId: string; assetId: string }>,
-  activeOnly = false,
+  activeOnly: boolean | 'disposed' | 'available' = false,
 ): Promise<AssetRegisterItem[]> {
   if (!refs.length) return [];
 
@@ -2558,12 +2558,16 @@ export async function getAssetRegisterItemsByRefs(
 
   const db = getDb();
   const schema = await getAssetRegisterSchema();
+  if (activeOnly === 'disposed' && !schema.columnNames.has('lifecycle_state')) return [];
   const result = await db.query<AssetRegisterRow>(
     `
       select
         ${buildSelectList(schema)}
       from asset_register_items
-      where ${activeOnly && schema.columnNames.has('lifecycle_state') ? "coalesce(lifecycle_state, 'active') = 'active' and" : ''} (user_id::text, id) in (
+      where ${activeOnly && schema.columnNames.has('lifecycle_state') ?
+        activeOnly === 'disposed' ? "lifecycle_state IN ('disposed','transfer_pending') and" :
+        activeOnly === 'available' ? "lifecycle_state IN ('active','disposed','transfer_pending') and" :
+        "coalesce(lifecycle_state, 'active') = 'active' and" : ''} (user_id::text, id) in (
         select requested.user_id, requested.asset_id
         from unnest($1::text[], $2::uuid[]) as requested(user_id, asset_id)
       )
@@ -3915,7 +3919,7 @@ export async function deleteAssetRegisterItem(userId: string, assetId: string): 
   await db.query(
     `
       delete from asset_register_items
-      where user_id = $1 and id = $2
+      where user_id = $1 and id = $2 and lifecycle_state = 'active'
     `,
     [userId, assetId],
   );

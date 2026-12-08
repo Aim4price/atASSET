@@ -73,12 +73,12 @@ test('Asset register outcomes retain correction actions with compact pagination'
   assert.match(assetClient, /compareRecordedAmount/);
   assert.match(assetClient, /if \(leftAmount === null\) return rightAmount === null \? 0 : 1/);
   assert.match(assetClient, /openAction\('allocate'/);
-  assert.match(assetClient, /openAction\('delete'/);
+  assert.doesNotMatch(assetClient, /openAction\('delete'/);
   assert.match(assetClient, />\s*Allocate or restore\s*</);
   assert.match(assetClient, /selectedBuyerUserId === actionDialog\.record\.sourceUserId/);
   assert.match(assetClient, /\? 'Restore'/);
   assert.match(assetClient, /: 'Allocate'/);
-  assert.match(assetClient, /\? 'Delete'/);
+  assert.doesNotMatch(assetClient, /\? 'Delete'/);
   assert.match(assetClient, /fetch\('\/api\/admin\/sold-assets'/);
   assert.match(assetClient, /role="dialog"/);
   assert.match(assetClient, /event\.key === 'Escape'/);

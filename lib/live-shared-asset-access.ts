@@ -1,3 +1,4 @@
+import {shareLifecycleSql} from './asset-share-links';
 import type { PoolClient } from 'pg';
 import { externalLeadAccess, leadAllows, ExternalLeadAccessError } from './external-lead-access';
 import { readLeadPage } from './guest-leads';
@@ -16,7 +17,7 @@ export async function requireLiveSharedAsset(token: string, assetId: string, per
 /** Recheck the token and current umbrella membership inside any write transaction. */
 export async function lockLiveSharedAsset(client: Pick<PoolClient,'query'>, scope: Omit<Awaited<ReturnType<typeof requireLiveSharedAsset>>, 'business'>) {
   const live = await client.query(`SELECT id FROM asset_register_items a WHERE id=$1::uuid AND user_id=$2
-    AND coalesce(to_jsonb(a)->>'lifecycle_state','active')='active' FOR SHARE`, [scope.assetId, scope.lead.ownerId]);
+    AND EXISTS (SELECT 1 FROM asset_share_links s WHERE s.token=$3 AND s.user_id=a.user_id AND s.revoked_at IS NULL AND ${shareLifecycleSql('s.disposed')}) FOR SHARE`, [scope.assetId, scope.lead.ownerId,scope.token]);
   if (!live.rows.length) throw new ExternalLeadAccessError('This asset is no longer available.',403);
   if (scope.user.id!==scope.lead.ownerId && !(await (await import('./received-grants')).currentSourceAssets(scope.user,scope.lead.ownerId,scope.token,[scope.assetId],client)).length) throw new ExternalLeadAccessError('Share permissions changed.',403);
   const result = await client.query(`SELECT token, umbrella_id FROM asset_share_links s WHERE token=$1 AND user_id=$2 AND revoked_at IS NULL

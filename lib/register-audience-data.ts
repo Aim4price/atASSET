@@ -34,7 +34,7 @@ export async function accountingDisposals(owner:string,registerIds:string[],date
 
 export async function buildAudienceReport(owner:string,ids:string[],audience:Audience,date:string,scope?:{includeCardDetails?:boolean;permissions?:ExternalSharePermissions;includeGroupFigures?:boolean;includeFinanceFigures?:boolean;roleActions?:string[];documentIds?:string[];token:string;actorId?:string;sharedValues?:ReadonlyArray<{assetId?:string;valueExVat?:number|null;replacementPriceExVat?:number|null;sharesReplacementPrice?:boolean;photoUrls?:string[]}>}) {
   const db = getDb();
-  const assets = await getAssetRegisterItemsByRefs(ids.map(assetId => ({userId:owner,assetId})),Boolean(scope) || audience!=='Accountant');
+  const assets = await getAssetRegisterItemsByRefs(ids.map(assetId => ({userId:owner,assetId})),'available');
   if (assets.length !== ids.length) throw Error('Asset selection changed.');
   const registerIds=[...new Set(assets.flatMap(a=>a.registerId ? [a.registerId] : []))];
   const registers = new Map<string,{name:string;start:string;end:string}>();
