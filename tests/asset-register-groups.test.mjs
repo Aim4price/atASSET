@@ -691,7 +691,7 @@ test('asset disposal uses a valid withdrawn marketplace state and reuses the umb
     readFile(new URL('../app/api/asset-register/route.ts', import.meta.url), 'utf8'),
   ]);
   const deleteHandler = route.slice(route.indexOf('export async function DELETE'));
-  const disposalModal = client.slice(client.indexOf('{disposalCandidateAsset ? ('), client.indexOf('{isExportModalOpen ? ('));
+  const disposalModal = client.slice(client.indexOf('aria-labelledby="disposal-title"'), client.indexOf('{isExportModalOpen ? ('));
 
   assert.doesNotMatch(lifecycle, /marketplace_status[\s\S]{0,120}'off'/);
   const transfers = await readFile(new URL('../lib/asset-transfers.ts', import.meta.url), 'utf8');

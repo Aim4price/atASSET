@@ -54,11 +54,11 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
 
 
 const client=fs.readFileSync(path.join(root,'app/asset-register/asset-register-client.tsx'),'utf8');
-const modalStart=client.indexOf('{disposalCandidateAsset ? (');
+const modalStart=client.indexOf('aria-labelledby="disposal-title"');
 assert(modalStart>=0,'Asset disposal modal must exist');
-const start=client.indexOf('<section ',modalStart);
+const start=client.lastIndexOf('<section ',modalStart);
 const formEnd=client.indexOf('</form>',start);
-assert(start>=modalStart && formEnd>start,'Asset disposal section and form must exist');
+assert(start>=0 && formEnd>modalStart,'Asset disposal section and form must exist');
 const end=formEnd+7;
 const jsx=client.slice(start,end)+'</section>';
 const introStart=client.indexOf('{deleteCandidateAsset ? (');
@@ -79,6 +79,7 @@ ${freshDraft}
 function Fixture({reason,editing}){
  const savedDisposal=editing ? {reason,day:'2026-10-26',influence:'yes'} : undefined;
  const disposalEditError='';
+ const vaultDocumentsByAssetId={},vaultDocumentsErrorByAssetId={};
  const [showIntro,setShowIntro]=React.useState(!reason || editing);
  const [disposalWizardStep,setDisposalWizardStep]=React.useState(reason && !editing ? 4 : 1);
  const [disposalInformationView,setDisposalInformationView]=React.useState('summary');
