@@ -1417,6 +1417,15 @@ async function click(page, text) {
     await page.click('button[aria-label="Back to paperwork"]');
     await click(page,'Keep editing');
     assert.equal(await (await financeInput('Insurer name')).evaluate(el=>el.value.endsWith('Unsaved insurer')),true);
+    for (const dismiss of ['close','escape']) {
+      await page.click('button[aria-label="Back to paperwork"]');
+      const close='button[aria-label="Close and keep editing"]';
+      await page.waitForSelector(close,{visible:true});
+      if (dismiss==='close') await page.click(close);
+      else await page.keyboard.press('Escape');
+      await page.waitForSelector(close,{hidden:true});
+      assert.ok(await (await financeInput('Insurer name')).evaluate(el=>el.value.endsWith('Unsaved insurer')));
+    }
     await page.keyboard.press('Escape');
     await click(page,'Discard changes');
     await page.waitForSelector('[data-insurance-overview]',{visible:true});
