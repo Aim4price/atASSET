@@ -6,7 +6,7 @@ import dialogStyles from './AccountDialog.module.css';
 import styles from '../app/asset-register/page.module.css';
 
 export default function PaperworkDiscardDialog({onKeep, onDiscard}: {onKeep:()=>void; onDiscard:()=>void}) {
-  return createPortal(<LeadActionDialog title="Discard unsaved changes?" assetTitle="Leaving now will discard your latest edits."
+  return createPortal(<LeadActionDialog title="Discard unsaved changes?" assetTitle="Your latest edits haven’t been saved."
     compactConfirmation closeLabel="Close and keep editing"
     onClose={onKeep} footer={<>
       <button type="button" className={dialogStyles.discard} onClick={onDiscard}>Discard changes</button>
