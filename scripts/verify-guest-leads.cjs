@@ -309,9 +309,9 @@ export default function Validation(){
     const enquiry=shell.querySelector('header').getBoundingClientRect();
     const b=button.getBoundingClientRect(),v=value.getBoundingClientRect(),c=shell.getBoundingClientRect();
     const canvas=document.querySelector('[data-website-canvas]').getBoundingClientRect();
-    return {externalToggle:(toggle.left+toggle.right)/2>edge.right,aligned:Math.abs(edge.right-enquiry.right)<2&&Math.abs(edge.left-enquiry.left)<2,rightGap:Math.abs(b.right-v.right),below:b.top>=v.bottom,leftGutter:c.left-canvas.left,rightGutter:canvas.right-c.right};
+    return {insideToggle:toggle.left>=edge.left-1 && toggle.right<=edge.right+1,aligned:Math.abs(edge.right-enquiry.right)<2&&Math.abs(edge.left-enquiry.left)<2,rightGap:Math.abs(b.right-v.right),below:b.top>=v.bottom,leftGutter:c.left-canvas.left,rightGutter:canvas.right-c.right};
    });
-   assert.ok(layout.externalToggle&&layout.aligned,'Shared cards align with the enquiry and place the VAT chevron outside');
+   assert.ok(layout.insideToggle&&layout.aligned,'Shared cards align with the enquiry and keep the VAT chevron inside: '+JSON.stringify(layout));
    assert.ok(layout.rightGap<3&&layout.below,'Manage sits at the far right below the value');
    assert.ok(layout.leftGutter>0&&Math.abs(layout.leftGutter-layout.rightGutter)<3,'Standard shell has equal side gutters');
    await page.click(manageCard);await page.waitForSelector('[role="dialog"] [aria-label="Close lead management"]');
