@@ -498,11 +498,11 @@ function PaperworkEditor(props: EditorProps) {
               setEnteringBalloon(true);setEntryMode('percent');
               const rate=Number(purchasePrice)>0 && Number(balloon)>0 ? String(Number((Number(balloon)*100/Number(purchasePrice)).toFixed(2))) : '';
               changePercentage(purchasePrice,rate);
-            }}>% of purchase price</button>
+            }}>{percentMode && '✓ '}% of purchase price</button>
             <button type="button" aria-pressed={!percentMode} onClick={()=>{
               if (!percentMode) return;
               setEnteringBalloon(true);setEntryMode('rand');form?.changeOwnerBalloon?.(balloon,null);
-            }}>Rand amount</button>
+            }}>{!percentMode && '✓ '}Rand amount</button>
           </div>
           {percentMode ? <>
             <div className={ui.balloonValues}>

@@ -159,12 +159,13 @@ async function checkRegisterActionDialogs(page, width) {
   }
   const colours = new Map();
   async function checkPaperworkCards(selector) {
+    await page.mouse.move(0, 0);
     const cards = await page.$$eval(selector, buttons => buttons.map(button => {
       const caption = button.querySelector('small');
       const css = getComputedStyle(button);
       const text = getComputedStyle(caption);
       const grid = getComputedStyle(button.parentElement);
-      return { label: button.textContent, state: button.dataset.state, fill: [css.backgroundColor, css.backgroundImage],
+      return { label: button.textContent, choice: button.hasAttribute('aria-pressed'), state: button.dataset.state, fill: [css.backgroundColor, css.backgroundImage],
         columns: grid.gridTemplateColumns.split(' ').length, height: button.offsetHeight,
         minimum: 5.75 * parseFloat(getComputedStyle(document.documentElement).fontSize),
         singleLine: text.whiteSpace === 'nowrap' && caption.offsetHeight <= parseFloat(text.lineHeight) + 1,
@@ -181,8 +182,27 @@ async function checkRegisterActionDialogs(page, width) {
       assert.equal(card.colour, card.foreground, context + ' has full contrast');
       if (card.clipped) assert.ok(card.fullCaption, context + ' offers the full caption');
       if (width === 1920) assert.equal(card.clipped, false, context + ' fits on desktop');
+      if (card.choice) {
+        const selected = card.state === 'complete';
+        assert.deepEqual(card.fill, [selected ? 'rgb(25, 94, 71)' : 'rgb(255, 255, 255)', 'none'], context + ' uses the choice palette');
+        continue;
+      }
       if (colours.has(card.state)) assert.deepEqual(card.fill, colours.get(card.state), context + ' matches its state');
       else colours.set(card.state, card.fill);
+    }
+    if (cards.some(card => card.choice)) {
+      const fills = await page.$$eval(selector, buttons => {
+        const root = document.documentElement;
+        const previous = root.getAttribute('data-app-theme');
+        try {
+          root.setAttribute('data-app-theme','dark');
+          return buttons.map(button => getComputedStyle(button).backgroundColor);
+        } finally {
+          if (previous === null) root.removeAttribute('data-app-theme');
+          else root.setAttribute('data-app-theme', previous);
+        }
+      });
+      assert.deepEqual(fills, cards.map(card => card.state === 'complete' ? 'rgb(25, 94, 71)' : 'rgb(32, 56, 47)'), width + 'px dark paperwork choices');
     }
   }
   const overviews = [];

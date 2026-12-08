@@ -363,3 +363,18 @@
   :global(:where(html:not(:has([data-website-canvas])))) .modal.modal.modal { --picker-padding: 1rem; width: calc(100vw - 1.5rem) !important; max-height: calc(100dvh - 1.5rem) !important; }
   :global(:where(html:not(:has([data-website-canvas])))) .modal.modal.modal .multi { flex-direction: column; align-items: center; font-size: .8rem !important; }
 }
+
+.modal.modal.modal[data-asset-choice-modal] .paperworkRow[data-asset-choice-selected="true"] {
+  --app-text: white;
+  --app-muted: #e4f4ec;
+  background: #195e47 !important;
+  border-color: #195e47 !important;
+}
+.modal.modal.modal .paperworkRow[data-asset-choice-selected="true"] .select i {
+  background: white;
+  color: #195e47;
+}
+.modal.modal.modal .paperworkRow:has(input:focus-visible) {
+  outline: 3px solid var(--app-accent, #267352);
+  outline-offset: 2px;
+}
