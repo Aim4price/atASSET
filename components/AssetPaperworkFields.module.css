@@ -364,7 +364,7 @@
 @container (min-width:40rem) {
   .repaymentSummary { grid-template-columns:minmax(0,1fr) minmax(12rem,22%); }
 }
-.repaymentSummary > label { min-width:0; --paperwork-control-height:3.2rem; }
+.repaymentSummary > label { min-width:0; }
 .repaymentSummary button { justify-self:start; }
 .repaymentFigure { font-size:clamp(1.55rem,3.2cqi,2.15rem); line-height:1.15; font-variant-numeric:tabular-nums; }
 .repaymentFigure small, .repaymentCard strong small { font-size:.7em; font-weight:550; white-space:nowrap; }
