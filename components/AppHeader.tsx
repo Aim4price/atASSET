@@ -33,6 +33,7 @@ type ActivePage =
   | 'workspace'
   | 'valuation'
   | 'invoices'
+  | 'disposed-assets'
   | 'asset-register'
   | 'documents'
   | 'asset-map'
@@ -1031,16 +1032,18 @@ export default function AppHeader({
   const role = desktopContext || isLoadingSession ? null : workspaceRole(session?.accountType, session?.accountSubtype, session?.sharingPlan);
   const freeBusinessMenu = role === 'business' && hasFreeSharingMenu;
   const { hidden: hiddenWorkspacePages } = useWorkspaceVisibility(freeBusinessMenu || role === 'owner' ? session?.id : undefined, role);
+  const disposedRegister = active === 'disposed-assets';
   const navItems = useMemo<NavItem[]>(() => {
+    if (disposedRegister) return [{ key: active, href: '/disposed-assets', label: 'Disposed assets' }];
     if (role) return [...workspaceHeader(role, receivedAssetsHref(session?.accountType, session?.sharingPlan))];
     const items = buildNavItems(navAccountType, session?.accountSubtype);
     return partsAccess ? [...items, {key:'parts', href:'/parts', label:'Parts & Stock'}] : items;
-  }, [role, navAccountType, partsAccess, session?.accountType, session?.accountSubtype, session?.sharingPlan]);
+  }, [active, disposedRegister, role, navAccountType, partsAccess, session?.accountType, session?.accountSubtype, session?.sharingPlan]);
   const mobileNavItems = useMemo(() => {
-    if (role || !session?.accountType) return navItems;
+    if (disposedRegister || role || !session?.accountType) return navItems;
     const items = buildMobileNavItems(session.accountType, session.accountSubtype);
     return partsAccess ? [...items, {key:'parts' as const, href:'/parts', label:'Parts & Stock'}] : items;
-  }, [role, navItems, session?.accountType, session?.accountSubtype, partsAccess]);
+  }, [disposedRegister, role, navItems, session?.accountType, session?.accountSubtype, partsAccess]);
   const activeNavKey = useMemo(
     () => resolveActiveNavKey(pathname, mobileNavItems, active),
     [active, mobileNavItems, pathname],
@@ -2358,6 +2361,7 @@ export default function AppHeader({
     <>
       <header className={styles.header}>
         <div
+          data-disposed-header={disposedRegister || undefined}
           className={`${styles.inner} ${isDealerAccount ? styles.innerDealer : ''} ${!isLoadingSession && !session ? styles.innerPublic : ''} ${usesCompactHeader ? styles.innerCompact : ''} ${brandAlignmentClass ? styles.innerBrandAligned : ''}`}
         >
           <Link href={desktopHref("/")} className={`${styles.brand} ${brandAlignmentClass}`} aria-label="Go to atASSET home">
@@ -2493,7 +2497,11 @@ export default function AppHeader({
                       <div id="header-account-menu" className={styles.accountPopover} role="menu" aria-label="Workspace pages">
                         {(
                           <>
-                            {sortAccountMenuItems<AccountMenuItem>(freeBusinessMenu
+                            {sortAccountMenuItems<AccountMenuItem>(disposedRegister ? [
+                                { href: '/asset-register', label: 'Asset register' },
+                                { href: '/workspace', label: 'Workspace' },
+                                { href: '/account', label: 'Account' },
+                              ] : freeBusinessMenu
                                   ? freeBusinessManageItems(receivedAssetsHref(session?.accountType, session?.sharingPlan), hiddenWorkspacePages, session?.accountSubtype)
                                   : role === 'owner' && hiddenWorkspacePages.length > 0
                                   ? workspaceCards('owner', false, '').filter(card => !hiddenWorkspacePages.includes(card.key))
