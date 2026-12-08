@@ -44,8 +44,8 @@ test('owner removal is a four-step flow with a deliberate sold transfer choice',
   assert.match(ownerClient, /DISPOSAL_WIZARD_STEPS/);
   assert.match(ownerClient, /Did atASSET help with this outcome in any way\?/);
   assert.match(ownerClient, /reason === 'sold'[\s\S]*reason === 'traded_in'[\s\S]*reason === 'scrapped'/);
-  assert.match(ownerClient, /Archive after sale/);
-  assert.match(ownerClient, /Send to buyer/);
+  assert.match(ownerClient, /DisposalConfirmation/);
+  assert.match(ownerClient, /'buyer'/);
   assert.match(ownerClient, /aim4priceOutcomeInfluence/);
   assert.match(ownerClient, /transferAction/);
   assert.match(ownerRoute, /Tell us whether atASSET helped with this outcome/);
@@ -56,9 +56,9 @@ test('desktop Asset Register includes a separate documents step after details', 
   assert.match(desktopClient, /id: 'details'[^\n]*\n\s*\{ id: 'documents'[^\n]*\n\s*\{ id: 'impact'/);
   assert.match(desktopClient, /Did atASSET help with this outcome in any way\?/);
   assert.match(desktopClient, /Trade-in allowance/);
-  assert.match(desktopClient, /Archive after sale/);
-  assert.match(desktopClient, /Send to buyer/);
-  assert.match(desktopClient, /Save sale & create code/);
+  assert.match(desktopClient, /DisposalConfirmation/);
+  assert.match(desktopClient, /'buyer'/);
+  assert.match(desktopClient, /Save sale/);
   assert.match(desktopClient, /assetTransferReceipt/);
   assert.match(desktopRoute, /Tell us whether atASSET helped with this outcome/);
   assert.match(desktopRoute, /aim4priceOutcomeInfluence/);

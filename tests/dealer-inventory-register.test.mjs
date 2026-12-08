@@ -69,10 +69,10 @@ test('only authorised dealer inventory roles can use the shared register APIs', 
 
 test('sold and traded-in assets both offer a deliberate destination step', () => {
   for (const source of [desktopRegisterClient, ownerAssetClient]) {
-    assert.match(source, /disposalTransferAvailable/);
-    assert.match(source, /Send to dealer or supplier inventory/);
-    assert.match(source, /Save trade-in & create code/);
-    assert.match(source, /only an active Business account can claim/);
+    assert.match(source, /DisposalConfirmation/);
+    assert.match(source, /'dealer'/);
+    assert.match(source, /Save trade-in/);
+    assert.match(source, /enabled \? 'claim_code' : 'archive'/);
   }
   assert.match(lifecycle, /\['sold', 'traded_in'\]\.includes\(input\.reason\)/);
   assert.match(lifecycle, /transferReason: input\.reason/);
