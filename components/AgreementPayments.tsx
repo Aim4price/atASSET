@@ -1,6 +1,6 @@
 'use client';
 import {useState} from 'react';
-import {estimateBalance,financeDay,formatFinanceDate,instalmentProposal,isDated,localFinanceDay,rand,repaymentFrequencies,suggestedFirstDue,type RepaymentPlan,type RepaymentData,type DatedPayment} from '../lib/finance-repayments';
+import {estimateBalance,financeDay,formatFinanceDate,resolvePayments,type PaymentEdits,isDated,localFinanceDay,rand,repaymentFrequencies,suggestedFirstDue,type RepaymentData,type DatedPayment} from '../lib/finance-repayments';
 import {purchaseInclVat} from '../lib/accounting-paperwork';
 import AssetNetAmountField from './asset-register/AssetNetAmountField';
 import AssetVatPicker,{type AssetVatBasis} from './asset-register/AssetVatPicker';
@@ -8,15 +8,6 @@ import AssetChoiceCards from './asset-register/AssetChoiceCards';
 import DateInput,{CalendarIcon} from './DateInput';
 import ui from './AssetPaperworkFields.module.css';
 
-export type PaymentEdits=Partial<Pick<RepaymentPlan,'frequency'|'due'|'dated'|'instalment'|'revolving'|'description'|'balloonDate'>>;
-export function resolvePayments(data:RepaymentData,edits:PaymentEdits) {
-  const plan={...data.plan,...edits,frequency:edits.frequency || data.plan.frequency || 'Monthly'};
-  const proposal=instalmentProposal(plan);
-  const automatic=edits.instalment===undefined ? !!data.automaticInstalment || !plan.instalment : !edits.instalment;
-  if (automatic) plan.instalment=proposal?.instalment || '';
-  if (proposal) plan.due=proposal.due;
-  return {plan,automatic,proposal};
-}
 function frequencyLabel(value:string) {
   return ({Annually:'Annual','Twice yearly':'Half-yearly'} as Record<string,string>)[value] || value;
 }
@@ -65,12 +56,14 @@ export function TermsSummary({data,issue,balloon,statement,change}:{data:Repayme
       <output aria-live="polite">{proposal && !issue ? show(proposal.instalment) : '—'}</output>
       <AssetVatPicker explainBasis label="Estimate VAT" value={basis} onChange={setBasis}/>
       {(issue || !proposal) && <small>{issue || 'Check the loan amount, annual rate and agreement dates.'}</small>}
+      {!data.automaticInstalment && data.plan.instalment && proposal && Number(data.plan.instalment)!==Number(proposal.instalment) && <small>Recorded instalment · {show(data.plan.instalment)}</small>}
       {proposal && <p><CalendarIcon/>First {frequencyLabel(plan.frequency).toLowerCase()} payment<b>{formatFinanceDate(proposal.due)}</b></p>}
     </>}
     {balloon && <p><CalendarIcon/>Final balloon<b>{balloon}</b></p>}
     <strong>Estimated outstanding balance</strong>
     <output aria-live="polite">{!issue && 'amount' in balance ? show(balance.amount) : '—'}</output>
     <small>{basis==='Including VAT' ? 'Incl. VAT' : 'Excl. VAT'}</small>
+    {'issue' in balance && !issue && <small>{balance.issue}</small>}
     <label className={ui.field}>Balance as at<DateInput value={asAt} onValueChange={setAsAt}/></label>
     <details><summary>{entry.amount ? 'Update statement balance' : 'Enter statement balance'}</summary>
       <AssetNetAmountField className={ui.field} explainBasis label="Statement balance" value={entry.amount} onChange={amount=>change({...entry,amount,day:entry.day || localFinanceDay()})}/>

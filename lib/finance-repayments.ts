@@ -231,3 +231,13 @@ export function estimateBalance(data:Pick<RepaymentData,'plan'|'statement'|'firs
   if (!Number.isSafeInteger(total) || total>99999999999999) return {issue:'Check the agreement figures or enter a newer statement.'};
   return {amount:(total/100).toFixed(2),source};
 }
+
+export type PaymentEdits=Partial<Pick<RepaymentPlan,'frequency'|'due'|'dated'|'instalment'|'revolving'|'description'|'balloonDate'>>;
+export function resolvePayments(data:RepaymentData,edits:PaymentEdits) {
+  const plan={...data.plan,...edits,frequency:edits.frequency || data.plan.frequency || 'Monthly'};
+  const proposal=instalmentProposal(plan);
+  const automatic=edits.instalment===undefined ? !!data.automaticInstalment || !plan.instalment : !edits.instalment;
+  if (automatic) plan.instalment=proposal?.instalment || '';
+  if (proposal) plan.due=proposal.due;
+  return {plan,automatic,proposal};
+}

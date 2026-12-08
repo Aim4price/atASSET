@@ -4,13 +4,13 @@ import { licenceExpiryNotice } from '../lib/licence-summary';
 import { licenceLabels, licenceCanRenew, licenceShowsRegistration, parseLicenceStatus } from '../lib/licence-share-readiness';
 import { Fragment, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type {AssetVatBasis} from './asset-register/AssetVatPicker';
-import {type BalloonBasis, percentageBalloon, agreementEndFromTerm, type DatedPayment, scheduleIssue, localFinanceDay, financeDay, balloonSummary, financeMoney, formatFinanceDate, rand} from '../lib/finance-repayments';
+import {type BalloonBasis, percentageBalloon, agreementEndFromTerm, resolvePayments,type PaymentEdits,type DatedPayment, scheduleIssue, localFinanceDay, financeDay, balloonSummary, financeMoney, formatFinanceDate, rand} from '../lib/finance-repayments';
 import {financeDateHints} from './finance-paperwork-copy';
 import {depreciationStatus, depreciationStatusChoices} from '../lib/accounting-paperwork';
 import {financeAnswerText} from '../lib/secured-facilities';
 import PaperworkTaskHeader from './PaperworkTaskHeader';
 import PaperworkDiscardDialog from './PaperworkDiscardDialog';
-import {AgreementPayments,TermsSummary,resolvePayments,type PaymentEdits} from './AgreementPayments';
+import {AgreementPayments,TermsSummary} from './AgreementPayments';
 import SettlementConfirmation from './SettlementConfirmation';
 import PaperworkHub from './PaperworkHub';
 import { createPortal } from './WebsitePortal';
@@ -563,7 +563,7 @@ function PaperworkEditor(props: EditorProps) {
           </> : <AssetNetAmountField className={ui.field} label="Final balloon amount" explainBasis
             value={Number(balloon)>0 ? balloon : ''} onChange={amount=>{setEnteringBalloon(true);form?.changeOwnerBalloon?.(amount,null);}}/>}
         </div>;
-        case 'agreementPayments': return record.repayments && !record.repayments.needsFacility && <AgreementPayments data={record.repayments} edits={paymentEdits}
+        case 'agreementPayments': return record.repayments && groupFinance===record.repayments.shared && !record.repayments.needsFacility && <AgreementPayments data={record.repayments} edits={paymentEdits}
           change={patch=>setPaymentEdits(current=>({...current,...patch}))}/>;
         case 'monthlyEstimate': {
           const saved=record.repayments?.plan;
@@ -954,7 +954,7 @@ function PaperworkEditor(props: EditorProps) {
         }
       }
       const prior=record.repayments;
-      if (ownerContext && section==='finance' && prior && !prior.needsFacility && (saveTopic==='Agreement terms' || saveTopic==='Agreement details')) {
+      if (ownerContext && section==='finance' && prior && prior.shared===groupFinance && !prior.needsFacility && (saveTopic==='Agreement terms' || saveTopic==='Agreement details')) {
         let fresh=await record.readRepayments();
         if (fresh.needsFacility || fresh.shared!==prior.shared) throw Error('The agreement coverage changed. Reopen the agreement to review its payments.');
         for (const key of Object.keys(paymentEdits) as (keyof PaymentEdits)[]) {
