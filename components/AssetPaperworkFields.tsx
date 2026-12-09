@@ -25,7 +25,7 @@ import {usesStraightLine} from '../lib/straight-line-estimate';
 import {AccountingTreatmentDialog} from './AccountingPaperworkField';
 import {accountingSections, accountingTile, accountingHelp, hasDepreciationTerms, hasAccountingDetails, type AccountingDocuments, type AccountingSection} from './accounting-paperwork-overview';
 import PaperworkSectionOverview from './PaperworkSectionOverview';
-import {licenceDateHints, licenceTile, type LicenceOverviewContext, type LicenceSection} from './licence-paperwork-overview';
+import {licenceDateHints, licenceStatusOptions, licenceTile, type LicenceOverviewContext, type LicenceSection} from './licence-paperwork-overview';
 import InsuranceGroupedAssets from './InsuranceGroupedAssets';
 import {insuranceTile,type InsuranceOverviewContext,type InsuranceSection} from './insurance-paperwork-overview';
 import FinancePaperworkOverview, {type FinanceOverviewContext, type FinanceSection} from './FinancePaperworkOverview';
@@ -87,16 +87,6 @@ const QUICK_INSURANCE_STATUS_OPTIONS: Array<{ value: AssetStatusChoice; label: s
   { value: 'no', label: 'Not insured', description: 'No active cover' },
   { value: 'unknown', label: 'Unknown', description: 'Confirm later' },
   { value: 'not_applicable', label: 'Not applicable', description: 'Outside scope' },
-];
-
-const QUICK_LICENSE_STATUS_OPTIONS: Array<{ value: AssetStatusChoice; label: string; description: string }> = [
-  { value: 'yes', label: 'Licensed', description: 'Valid licence disc' },
-  { value: 'expired', label: 'Expired', description: 'Disc has expired' },
-  { value: 'deregistration_pending', label: 'Deregistration pending', description: 'Awaiting confirmation' },
-  { value: 'deregistered', label: 'Deregistered', description: 'Deregistration confirmed' },
-  { value: 'no', label: 'Unlicensed', description: 'No licence held' },
-  { value: 'unknown', label: 'Unknown', description: 'Confirm later' },
-  { value: 'not_applicable', label: 'Not applicable', description: 'No licence required' },
 ];
 
 const FINANCE_TYPE_OPTIONS: Array<{ value: string; label: string; description: string }> = [
@@ -736,9 +726,9 @@ function PaperworkEditor(props: EditorProps) {
     groups.push({
       title: 'Licence',
       fields: <>
-        <AssetChoiceCards confirmLabel="Save status" className={ui.field} label="Licence status" value={licenceStatus}
+        <AssetChoiceCards confirmLabel="Save status" className={ui.field} label="Licence status" value={licenceStatus} placeholder={licenceLabels[licenceStatus]}
           labelNote={licenceExpiryNotice(licenceStatus, (ownerPaperwork ? record.answers.licenseRenewalDate : draft?.licenseRenewalDate) || '')}
-          options={QUICK_LICENSE_STATUS_OPTIONS} onChange={value => {
+          options={licenceStatusOptions} onChange={value => {
             if (!ownerPaperwork) { form?.setAssetLicenseStatus(value); return; }
             const label = licenceLabels[value];
             record.change('licenseStatus', label);
@@ -889,7 +879,10 @@ function PaperworkEditor(props: EditorProps) {
       setUseReason(draft?.financeUseReason);
       setStatusSelection(statusChoice==='unknown' || statusChoice==='no' ? '' : statusChoice);
     }
-    else if (topic === 'Licence status') setStatusSelection(licenceRecorded ? licenceStatus : '');
+    else if (topic === 'Licence status') {
+      const selectable = licenceStatusOptions.some(option => option.value === licenceStatus);
+      setStatusSelection(licenceRecorded && selectable ? licenceStatus : '');
+    }
     else if (topic === 'Insurance status') setStatusSelection(insuranceRecorded ?
       QUICK_INSURANCE_STATUS_OPTIONS.find(o=>o.label===insuranceStatus)?.value ?? 'unknown' : '');
     else setOpenTopic(topic);
@@ -1090,10 +1083,10 @@ function PaperworkEditor(props: EditorProps) {
       {(insuranceBoard || licenceBoard) && statusSelection !== undefined && <AssetChoiceDialog groupLabel={licenceBoard ? 'Licence status' : 'Insurance status'} title={licenceBoard ? 'What is the current licence status?' : 'Is this asset insured?'}
         subtitle={licenceBoard ? (clearsLicenceDetails ? 'Saving this status clears details specific to the previous status. Your registration number, notes and documents stay with the asset.' : 'Choose the current status from the asset’s licensing records.') : insuranceStatus === 'Insured' && statusSelection !== 'yes' ?
           'Saving this status clears the current policy and cover details. Your notes and documents stay with the asset.' : ''}
-        singleLine wrapDescriptions options={licenceBoard ? QUICK_LICENSE_STATUS_OPTIONS : QUICK_INSURANCE_STATUS_OPTIONS} value={statusSelection} busy={sectionBlocked}
+        singleLine wrapDescriptions options={licenceBoard ? licenceStatusOptions : QUICK_INSURANCE_STATUS_OPTIONS} value={statusSelection} busy={sectionBlocked}
         onSelect={setStatusSelection} onBack={cancelStatusChoice} onClose={cancelStatusChoice}
         error={record.error} confirmAction={<button type="button" className={styles.primaryButton} disabled={sectionBlocked || !statusSelection} onClick={()=>{
-          const choices=licenceBoard ? QUICK_LICENSE_STATUS_OPTIONS : QUICK_INSURANCE_STATUS_OPTIONS;
+          const choices=licenceBoard ? licenceStatusOptions : QUICK_INSURANCE_STATUS_OPTIONS;
           const selected=choices.find(option=>option.value===statusSelection);
           if (!selected) return;
           const key=licenceBoard ? 'licenseStatus' : 'insuranceStatus';

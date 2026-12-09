@@ -33,7 +33,7 @@ export function sheetConditionOptions(row: AssetRow) {
 export const paperworkChoices = {
   finance: ['Financed', 'Not financed', 'Paid off', 'Bought outright', 'Not sure', 'Not applicable'],
   insurance: ['Insured', 'Not insured', 'Not sure', 'Not applicable'],
-  license: ['Licensed', 'Unlicensed', 'Expired', 'Deregistration pending', 'Deregistered', 'Unknown', 'Not applicable'],
+  license: ['Licensed', 'Unlicensed', 'Expired', 'Deregistered', 'Unknown', 'Not applicable'],
 } as const;
 export const sheetChoices: Partial<Record<BuiltInColumn, readonly string[]>> = {
   category: sheetTypes, condition: Object.values(sheetConditions), unit: ['hours', 'km', '%'], ...paperworkChoices,

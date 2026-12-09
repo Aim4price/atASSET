@@ -1160,7 +1160,20 @@ async function click(page, text) {
     assert.match(await page.$eval('fieldset',el=>el.innerText),/Application reference/i);
     await returnToOverview(page,'licence');
     assert.equal(licenceAnswers.firstApplication,'Yes');
-    await chooseLicence('Deregistration pending');
+    licenceAnswers.licenseStatus='Deregistration pending';
+    await openPaperwork('license');
+    await openSectionTile(page,'Licence status','licence');
+    const licenceChoices='[role=group][aria-label="Licence status"] button';
+    await page.waitForSelector(licenceChoices);
+    assert.deepEqual(await page.$$eval(licenceChoices,buttons=>buttons.map(button=>button.title)),
+      ['Licensed','Expired','Deregistered','Unlicensed','Unknown','Not applicable']);
+    assert.equal(await page.$(licenceChoices+'[aria-pressed="true"]'),null);
+    assert.ok(await page.$eval('[role=group][aria-label="Licence status"]',group=>
+      [...group.closest('[role=dialog]').querySelectorAll('button')].find(button=>button.textContent==='Save status').disabled));
+    const previousVersion=licenceVersion;
+    await click(page,'Back');
+    assert.equal(licenceVersion,previousVersion);
+    assert.equal(licenceAnswers.licenseStatus,'Deregistration pending');
     assert.ok(!(await licenceTileNames()).includes('First application'));
     await openSectionTile(page,'Deregistration','licence');
     assert.match(await page.$eval('fieldset',el=>el.innerText),/Deregistration submitted/i);
