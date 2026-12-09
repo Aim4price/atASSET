@@ -145,7 +145,7 @@ await fill('textarea','Updated replacement quotation');await click('Preview chan
  await fill('#replacement-price-input','1200000');await fill('textarea','Latest supplier price');
  await click('Preview change');
  await page.waitForFunction(()=>document.body.textContent.includes('Estimate unavailable'));
- assert.equal(await page.$eval('button',nodes=>nodes.find(b=>b.textContent==='Recalculate current value')?.disabled),true);
+ assert.equal(await page.$$eval('button',nodes=>nodes.find(b=>b.textContent==='Recalculate current value')?.disabled),true);
  await click('Keep current value');
  await page.waitForFunction(()=>document.querySelector('h2')?.textContent.includes('Replacement price updated'));
  assert.equal(await page.evaluate(()=>window.data.asset.value),750000);
