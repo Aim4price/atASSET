@@ -1200,10 +1200,10 @@ async function click(page, text) {
     }),'Payment fields and schedule options should align with the original boxed fields');
     await page.click(schedule+' summary');
     assert.ok(await page.$eval(schedule,options=>{
-      const choice=options.querySelector('input[type="checkbox"]').closest('label');
+      const summary=options.querySelector('summary');
       const date=Array.from(options.querySelectorAll('label')).find(el=>el.textContent.includes('First scheduled payment'));
-      return date && date.getBoundingClientRect().top>=choice.getBoundingClientRect().bottom+4;
-    }),'Expanded schedule options should separate the checkbox and first payment date');
+      return !options.querySelector('input[type="checkbox"]') && date && date.getBoundingClientRect().top>=summary.getBoundingClientRect().bottom+4;
+    }),'Expanded schedule options should show the first payment date without a revolving facility checkbox');
     await page.click(schedule+' summary');
     async function checkFinanceAmountInset() {
       assert.ok(await page.$eval('[data-finance-slide] [class*="loanAmount"] input',input=>{
