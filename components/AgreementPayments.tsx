@@ -3,7 +3,7 @@ import {useState} from 'react';
 import {estimateBalance,financeDay,formatFinanceDate,resolvePayments,type PaymentEdits,isDated,localFinanceDay,rand,repaymentFrequencies,suggestedFirstDue,type RepaymentData,type DatedPayment} from '../lib/finance-repayments';
 import {purchaseInclVat} from '../lib/accounting-paperwork';
 import AssetNetAmountField from './asset-register/AssetNetAmountField';
-import AssetVatPicker,{type AssetVatBasis} from './asset-register/AssetVatPicker';
+import {VatSwitch,type AssetVatBasis} from './asset-register/AssetVatPicker';
 import AssetChoiceCards from './asset-register/AssetChoiceCards';
 import DateInput,{CalendarIcon} from './DateInput';
 import ui from './AssetPaperworkFields.module.css';
@@ -45,30 +45,31 @@ export function AgreementPayments({data,edits,change}:{data:RepaymentData;edits:
 
 export function TermsSummary({data,issue,balloon,statement,change}:{data:RepaymentData;issue:string;balloon:string;statement?:DatedPayment;change:(entry:DatedPayment)=>void}) {
   const [basis,setBasis]=useState<AssetVatBasis>('Including VAT');
+  const [balanceBasis,setBalanceBasis]=useState<AssetVatBasis>('Including VAT');
   const [asAt,setAsAt]=useState(localFinanceDay);
   const {plan,proposal}=resolvePayments(data,{});
   const balance=estimateBalance({...data,plan,firstDueConfirmed:data.firstDueConfirmed || !!proposal},asAt);
-  const show=(net:string)=>rand(basis==='Including VAT' ? purchaseInclVat(net) : net);
+  const show=(net:string,vat:AssetVatBasis)=>rand(vat==='Including VAT' ? purchaseInclVat(net) : net);
   const entry=statement || data.statement;
   return <aside className={ui.termsEstimate}>
     {!plan.revolving && !isDated(plan.frequency) && <>
       <strong>Estimated {frequencyLabel(plan.frequency).toLowerCase()} instalment</strong>
-      <output aria-live="polite">{proposal && !issue ? show(proposal.instalment) : '—'}</output>
-      <AssetVatPicker explainBasis label="Estimate VAT" value={basis} onChange={setBasis}/>
+      <div className={ui.estimateRow}><output aria-live="polite">{proposal && !issue ? show(proposal.instalment,basis) : '—'}</output>
+      <VatSwitch label="Estimated instalment VAT" value={basis} onChange={setBasis}/></div>
       {(issue || !proposal) && <small>{issue || 'Check the loan amount, annual rate and agreement dates.'}</small>}
-      {!data.automaticInstalment && data.plan.instalment && proposal && Number(data.plan.instalment)!==Number(proposal.instalment) && <small>Recorded instalment · {show(data.plan.instalment)}</small>}
+      {!data.automaticInstalment && data.plan.instalment && proposal && Number(data.plan.instalment)!==Number(proposal.instalment) && <small>Recorded instalment · {show(data.plan.instalment,basis)}</small>}
       {proposal && <p><CalendarIcon/>First {frequencyLabel(plan.frequency).toLowerCase()} payment<b>{formatFinanceDate(proposal.due)}</b></p>}
     </>}
     {balloon && <p><CalendarIcon/>Final balloon<b>{balloon}</b></p>}
     <strong>Estimated outstanding balance</strong>
-    <output aria-live="polite">{!issue && 'amount' in balance ? show(balance.amount) : '—'}</output>
-    <small>{basis==='Including VAT' ? 'Incl. VAT' : 'Excl. VAT'}</small>
+    <div className={ui.estimateRow}><output aria-live="polite">{!issue && 'amount' in balance ? show(balance.amount,balanceBasis) : '—'}</output>
+    <VatSwitch label="Estimated outstanding balance VAT" value={balanceBasis} onChange={setBalanceBasis}/></div>
     {'issue' in balance && !issue && <small>{balance.issue}</small>}
     <label className={ui.field}>Balance as at<DateInput value={asAt} onValueChange={setAsAt}/></label>
     <details><summary>{entry.amount ? 'Update statement balance' : 'Enter statement balance'}</summary>
       <AssetNetAmountField className={ui.field} explainBasis label="Statement balance" value={entry.amount} onChange={amount=>change({...entry,amount,day:entry.day || localFinanceDay()})}/>
       <label className={ui.field}>Statement date<DateInput value={entry.day} onValueChange={day=>change({...entry,day})}/></label>
     </details>
-    {data.statement.amount && financeDay(data.statement.day) && <small>Lender statement · {show(data.statement.amount)} · {formatFinanceDate(data.statement.day)}</small>}
+    {data.statement.amount && financeDay(data.statement.day) && <small>Lender statement · {show(data.statement.amount,balanceBasis)} · {formatFinanceDate(data.statement.day)}</small>}
   </aside>;
 }

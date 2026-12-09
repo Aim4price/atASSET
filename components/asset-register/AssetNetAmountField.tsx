@@ -4,8 +4,10 @@ import {useId, useState} from 'react';
 import {pricingInputExVat, pricingVatAmount} from '../../lib/pricing-vat';
 import {purchaseExVat, purchaseInclVat} from '../../lib/accounting-paperwork';
 import GroupedCurrencyInput from '../GroupedCurrencyInput';
-import AssetVatPicker, {type AssetVatBasis} from './AssetVatPicker';
+import AssetVatPicker, {VatSwitch, type AssetVatBasis} from './AssetVatPicker';
 import layout from '../../app/asset-register/asset-update-refinements.module.css';
+
+import ui from '../AssetPaperworkFields.module.css';
 
 type CurrencyProps = {
   value:string; onChange:(net:string)=>void; basis:AssetVatBasis; wholeRand?:boolean;
@@ -31,8 +33,8 @@ export function NetCurrencyInput({value,onChange,basis,wholeRand=false,recordedG
 }
 
 // Finance amounts are stored excluding VAT. The picker controls the entry basis.
-export default function AssetNetAmountField({label,value,onChange,className,disabled,explainBasis=false,wholeRand=false,basis:controlledBasis,onBasisChange,onGrossEntry}: {
-  label: string; value: string; onChange: (net: string) => void; className: string; disabled?: boolean; wholeRand?: boolean; explainBasis?: boolean;
+export default function AssetNetAmountField({label,value,onChange,className,disabled,explainBasis=false,inlineVat=false,wholeRand=false,basis:controlledBasis,onBasisChange,onGrossEntry}: {
+  label: string; value: string; onChange: (net: string) => void; className: string; disabled?: boolean; wholeRand?: boolean; explainBasis?: boolean; inlineVat?:boolean;
   basis?:AssetVatBasis; onBasisChange?:(basis:AssetVatBasis)=>void; onGrossEntry?:(gross:string)=>void;
 }) {
   const id = useId();
@@ -40,12 +42,13 @@ export default function AssetNetAmountField({label,value,onChange,className,disa
   const basis=controlledBasis ?? localBasis;
   return <div className={`${className} ${layout.vatValueField}`}>
     <label htmlFor={id}>{label}</label>
-    <div className={layout.vatValueRow}>
-      <AssetVatPicker explainBasis={explainBasis} label={label+' VAT'} value={basis} disabled={disabled} onChange={onBasisChange ?? setLocalBasis}/>
+    <div className={inlineVat ? ui.loanRow : layout.vatValueRow}>
+      {!inlineVat && <AssetVatPicker explainBasis={explainBasis} label={label+' VAT'} value={basis} disabled={disabled} onChange={onBasisChange ?? setLocalBasis}/>}
       <div className={layout.currencyControl}><span aria-hidden="true">R</span>
         <NetCurrencyInput key={basis} id={id} value={value} basis={basis} wholeRand={wholeRand} disabled={disabled}
           placeholder="Optional" onChange={onChange} onGrossEntry={onGrossEntry}/>
       </div>
+      {inlineVat && <VatSwitch label={label+' VAT'} value={basis} disabled={disabled} onChange={onBasisChange ?? setLocalBasis}/>}
     </div>
   </div>;
 }

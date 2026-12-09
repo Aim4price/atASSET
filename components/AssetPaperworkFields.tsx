@@ -3,7 +3,7 @@ import { financeUseReasons, type FinanceUseReason, assetFinanceStatus, normalize
 import { licenceExpiryNotice } from '../lib/licence-summary';
 import { licenceLabels, licenceCanRenew, licenceShowsRegistration, parseLicenceStatus } from '../lib/licence-share-readiness';
 import { Fragment, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import type {AssetVatBasis} from './asset-register/AssetVatPicker';
+import {TermsSwitch,type AssetVatBasis} from './asset-register/AssetVatPicker';
 import {type BalloonBasis, percentageBalloon, agreementEndFromTerm, resolvePayments,type PaymentEdits,type DatedPayment, scheduleIssue, localFinanceDay, financeDay, balloonSummary, financeMoney, formatFinanceDate, rand} from '../lib/finance-repayments';
 import {financeDateHints} from './finance-paperwork-copy';
 import {depreciationStatus, depreciationStatusChoices} from '../lib/accounting-paperwork';
@@ -350,7 +350,7 @@ function PaperworkEditor(props: EditorProps) {
   const groupFinance = partner ? record.answers.sharedFacility==='Yes' : draft?.financeType === 'bulk_group';
   const [loanVat,setLoanVat]=useState<AssetVatBasis>('Excluding VAT');
   const [loanGross,setLoanGross]=useState('');
-  const loanVatProps={basis:loanVat,onBasisChange:(next:AssetVatBasis)=>{setLoanVat(next);setLoanGross('');},onGrossEntry:setLoanGross};
+  const loanVatProps={inlineVat:true,basis:loanVat,onBasisChange:(next:AssetVatBasis)=>{setLoanVat(next);setLoanGross('');},onGrossEntry:setLoanGross};
   const priceVatLabel=loanVat==='Including VAT' ? 'incl. VAT' : 'excl. VAT';
   const balloonDetails=useRef<HTMLDivElement>(null);
   const [enteringBalloon,setEnteringBalloon]=useState(false);
@@ -514,11 +514,8 @@ function PaperworkEditor(props: EditorProps) {
         case 'financeBalloonPaymentExVat': return field(key,'Balloon excl. VAT',{kind:'amount'});
         case 'balloonChoice': return <div className={ui.fieldBox}>
           <strong>Balloon payment</strong>
-          <div className={ui.balloonChoice} role="group" aria-label="Balloon payment">
-            {['No balloon','Has a balloon'].map((label,i)=>{
-              const yes=i===1;
-              const selected=yes ? hasBalloon : !hasBalloon && balloon!=='';
-              return <button type="button" key={label} aria-pressed={selected} onClick={()=>{
+          <div className={ui.balloonSwitchRow}><TermsSwitch label="Balloon payment" checked={hasBalloon}
+            caption={hasBalloon ? 'Has a balloon' : 'No balloon'} onChange={yes=>{
                 setEnteringBalloon(yes);
                 if (yes) {
                   requestAnimationFrame(()=>{
@@ -528,9 +525,7 @@ function PaperworkEditor(props: EditorProps) {
                       behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'});
                   });
                 } else {setEntryMode(undefined);form?.changeOwnerBalloon?.('0',null);}
-              }}>{selected && '✓ '}{label}</button>;
-            })}
-          </div>
+            }}/></div>
         </div>;
         case 'balloonAmount': return hasBalloon && <div ref={balloonDetails} className={ui.fieldBox+' '+ui.balloonAmount}>
           <strong>Balloon details</strong>
@@ -611,7 +606,7 @@ function PaperworkEditor(props: EditorProps) {
       ...(!board && active && !groupFinance && !partner ? ['showPaymentTerms'] : []));
     if (partner || (active && (board ? individual : !groupFinance && includeTerms))) {
       const ownerTerms=board && ownerContext && openTopic==='Agreement terms' && !record.repayments?.plan.revolving;
-      financeGroup('Agreement terms','financeOriginalAmountExVat','financeInterestRatePercent','agreementStart','financeTermMonths','agreementEnd',
+      financeGroup('Agreement terms','financeOriginalAmountExVat','financeInterestRatePercent','agreementStart','agreementEnd','financeTermMonths',
         ...(ownerTerms ? ['balloonChoice','balloonAmount'] : []),...(board && ownerContext && openTopic==='Agreement terms' ? ['monthlyEstimate'] : []));
       const instalment = ownerPaperwork && record.answers.paymentFrequency!=='Monthly' && (record.answers.paymentFrequency || !values?.financeMonthlyPaymentExVat)
         ? 'scheduledInstalment' : 'financeMonthlyPaymentExVat';

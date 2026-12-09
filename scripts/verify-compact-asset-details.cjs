@@ -1194,6 +1194,14 @@ async function click(page, text) {
     await openSectionTile(page,'Agreement terms');
     assert.doesNotMatch(await agreementForm(),/What does this agreement cover|Financier|Agreement reference/i);
     await expectTaskTitle('What are the repayment terms?');
+    const termsViewport=page.viewport();
+    await page.setViewport({width:1920,height:870});
+    assert.ok(await page.$eval(financeDialog,dialog=>{
+      const body=dialog.querySelector('[class*="pagedBody"]');
+      const save=dialog.querySelector('[data-paperwork-save]');
+      return body.scrollHeight<=body.clientHeight+2 && save.getBoundingClientRect().bottom<=innerHeight;
+    }),'Opening repayment terms should fit above Save on desktop');
+    await page.setViewport(termsViewport);
     const term=await financeInput('Finance term (months)');
     const agreementStartInput=await financeInput('Agreement start date');
     const agreementEndInput=await financeInput('Agreement end date');
@@ -1204,10 +1212,17 @@ async function click(page, text) {
     await term.type('2');
     await page.waitForFunction(input=>input.value==='31/03/2024',{},agreementEndInput);
     await (await financeInput('Original loan amount')).type('80000');
-    await page.click('[aria-label="Balloon payment"] button:first-child');
+    const balloonSwitch='[role="switch"][aria-label="Balloon payment"]';
+    assert.equal(await page.$eval(balloonSwitch,el=>el.getAttribute('aria-checked')),'false');
+    const estimateSwitch='[role="switch"][aria-label="Estimated instalment VAT"]';
+    const balanceSwitch='[role="switch"][aria-label="Estimated outstanding balance VAT"]';
+    await page.click(balanceSwitch);
+    assert.equal(await page.$eval(balanceSwitch,el=>el.getAttribute('aria-checked')),'false');
+    assert.equal(await page.$eval(estimateSwitch,el=>el.getAttribute('aria-checked')),'true');
+    await page.click(balanceSwitch);
     const estimateText=()=>page.$eval('[data-finance-slide] aside',element=>element.textContent);
     assert.doesNotMatch(await estimateText(),/balloon/i);
-    await click(page,'Has a balloon');
+    await page.click(balloonSwitch);
     assert.doesNotMatch(await estimateText(),/Final balloon/i);
     await page.waitForFunction(()=>{
       const input=document.querySelector('[data-finance-slide] input[min="0.01"][max="100"]');
@@ -1218,8 +1233,9 @@ async function click(page, text) {
     const purchaseInput=await page.$('input[aria-label="Purchase price excl. VAT"]');
     assert.equal(await purchaseInput.evaluate(input=>input.value),'80 000');
     async function selectLoanVat(choice) {
-      await page.click('button[aria-label^="Original loan amount VAT"]');
-      await page.click('[role=group][aria-label="Original loan amount VAT"] button[title="'+choice+'"]');
+      const selector='[role="switch"][aria-label="Original loan amount VAT"]';
+      await page.click(selector);
+      assert.equal(await page.$eval(selector,el=>el.getAttribute('aria-checked')),String(choice==='Including VAT'));
     }
     await selectLoanVat('Including VAT');
     const grossPrice=await page.waitForSelector('input[aria-label="Purchase price incl. VAT"]');
@@ -1293,7 +1309,7 @@ async function click(page, text) {
       }
     }
     for (const label of ['What does this agreement cover?','Pledged as security?',
-      'What is this asset used as security for?','Amount secured by this asset','Original loan amount VAT']) assert.ok(visitedFinance.has(label),label);
+      'What is this asset used as security for?','Amount secured by this asset']) assert.ok(visitedFinance.has(label),label);
     console.log('PASS finance section navigation, mobile layout, separate notes and documents, and option captions');
     await page.setViewport({width:1920,height:1080});
     await openPaperwork('finance');
