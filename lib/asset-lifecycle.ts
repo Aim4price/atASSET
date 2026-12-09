@@ -365,19 +365,17 @@ export async function disposeOrDeleteAsset(input: {
         JSON.stringify(assetSnapshot(asset)), input.reason === 'sold' ? outcomeInfluence : null,
         impactQuestionRequired ? outcomeInfluence : null, documentId || null],
     );
+    if (asset.registerId) {
+      await client.query('update public.asset_registers set updated_at = now() where user_id = $1 and id = $2::uuid', [input.ownerUserId, asset.registerId]);
+    }
+    await writeLifecycleAudit(input.ownerUserId, actorUserId, deleteRecord ? 'asset_record_deleted' : 'asset_disposed', asset, {
+      reason: input.reason,
+      disposalDate: dateOnly(input.disposalDate),
+      disposalAmountExVat: optionalAmount(input.disposalAmountExVat),
+      aim4priceOutcomeInfluence: impactQuestionRequired ? outcomeInfluence : null,
+      retainedForReporting: true,
+    }, client);
     await input.saveDocuments?.(client, event.rows[0].id, asset.id, {ok:true, mode:'disposed'});
-
-  });
-
-  if (asset.registerId) {
-    await getDb().query(`update public.asset_registers set updated_at = now() where user_id = $1 and id = $2::uuid`, [input.ownerUserId, asset.registerId]);
-  }
-  await writeLifecycleAudit(input.ownerUserId, actorUserId, deleteRecord ? 'asset_record_deleted' : 'asset_disposed', asset, {
-    reason: input.reason,
-    disposalDate: dateOnly(input.disposalDate),
-    disposalAmountExVat: optionalAmount(input.disposalAmountExVat),
-    aim4priceOutcomeInfluence: impactQuestionRequired ? outcomeInfluence : null,
-    retainedForReporting: true,
   });
   return { mode: deleteRecord ? 'deleted' : 'disposed', asset };
 }
@@ -423,8 +421,8 @@ export async function listAssetLifecycleReport(ownerUserId: string, registerId: 
   });
 }
 
-async function writeLifecycleAudit(ownerUserId: string, actorUserId: string, eventType: string, asset: AssetRegisterItem, metadata: Record<string, unknown>) {
-  await getDb().query(
+async function writeLifecycleAudit(ownerUserId: string, actorUserId: string, eventType: string, asset: AssetRegisterItem, metadata: Record<string, unknown>, transaction?: import('pg').PoolClient) {
+  await (transaction ?? getDb()).query(
     `insert into public.access_audit_events
        (owner_user_id, actor_user_id, event_type, entity_type, entity_id, metadata_json, created_at)
      values ($1, $2, $3, 'asset_register_item', $4, $5::jsonb, now())`,
