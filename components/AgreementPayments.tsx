@@ -17,8 +17,8 @@ export function AgreementPayments({data,edits,change}:{data:RepaymentData;edits:
   function updateRow(index:number,patch:Partial<DatedPayment>) {
     change({dated:plan.dated.map((row,i)=>i===index ? {...row,...patch} : row)});
   }
+  if (plan.revolving) return null;
   return <div className={ui.agreementPayments}>
-    {!plan.revolving && <>
       <AssetChoiceCards label="How often do you pay?" className={`${ui.field} ${ui.fieldBox}`} singleLine subtitle="Choose the payment frequency in your agreement." confirmLabel="Save choice" value={plan.frequency}
         options={repaymentFrequencies.map((value,i)=>({value,label:value,description:['Every month','Every week','Every three months','Every six months','Once a year','Payments on seasonal dates','Enter your own dates'][i]}))} onChange={frequency=>change({frequency,due:suggestedFirstDue(plan.start,frequency)})}/>
       {isDated(plan.frequency) ? <>
@@ -34,14 +34,13 @@ export function AgreementPayments({data,edits,change}:{data:RepaymentData;edits:
           basis={basis} onBasisChange={setBasis} onChange={instalment=>change({instalment})}/>
         {!automatic && proposal && <button type="button" className={ui.textAction} onClick={()=>change({instalment:''})}>Use estimate</button>}
       </div>}
-    </>}
-    <details className={`${ui.fieldBox} ${ui.scheduleOptions}`}><summary>Schedule options</summary>
+    {(!isDated(plan.frequency) || Number(plan.balloon)>0) && <details className={`${ui.fieldBox} ${ui.scheduleOptions}`}><summary>Schedule options</summary>
       <div className={ui.scheduleFields}>
-        <label className={ui.revolvingChoice}><input type="checkbox" checked={plan.revolving} onChange={e=>change({revolving:e.target.checked})}/> Revolving facility or overdraft</label>
-        {!plan.revolving && !isDated(plan.frequency) && <label className={ui.field}>First scheduled payment<DateInput value={edits.due ?? plan.due} onValueChange={due=>change({due})}/></label>}
+
+        {!isDated(plan.frequency) && <label className={ui.field}>First scheduled payment<DateInput value={edits.due ?? plan.due} onValueChange={due=>change({due})}/></label>}
         {Number(plan.balloon)>0 && <label className={ui.field}>Balloon due date<DateInput value={plan.balloonDate} onValueChange={balloonDate=>change({balloonDate})}/></label>}
       </div>
-    </details>
+    </details>}
   </div>;
 }
 
