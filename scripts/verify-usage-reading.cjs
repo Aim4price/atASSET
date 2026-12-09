@@ -99,7 +99,7 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
 (async()=>{
  const browser=await puppeteer.launch({executablePath:process.env.CANVAS_BROWSER_PATH||await chromium.executablePath(),args:['--no-sandbox','--disable-dev-shm-usage'],headless:true});
  try {
- const page=await browser.newPage(),errors=[];page.on('pageerror',e=>errors.push(String(e)));
+ const page=await browser.newPage(),errors=[];page.on('pageerror',e=>{errors.push(String(e));console.error(e.message);});
  await page.setContent('<style>*{box-sizing:border-box}body{margin:0;font-family:Arial}'+sheets.join('\n')+'</style><div id="app"></div>');
  await page.addScriptTag({content:react});await page.addScriptTag({content:reactDOM});
  await page.addScriptTag({content:runtime+`const root=ReactDOM.createRoot(document.getElementById('app'));window.mount=mode=>root.render(React.createElement(require('fixture').default,{mode,key:mode}));mount('hours');`});
@@ -138,7 +138,7 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
  await page.evaluate(()=>mount('km'));await page.waitForFunction(()=>document.querySelector('h3').textContent==='Correct kilometres');
  assert.equal(await page.$eval('details summary',el=>el.textContent),'Automatic usage updates');
  await fill('3000');await click('Review change');await page.waitForSelector('output');assert.equal(JSON.parse(await page.$eval('output',e=>e.textContent)).mode,'km');
- await page.evaluate(()=>mount('percent'));await page.waitForFunction(()=>document.querySelector('input').type==='number');await fill('101');await click('Review change');await page.waitForSelector('[role=alert]');assert.equal(await page.$('output'),null);
+ await page.evaluate(()=>mount('percent'));await page.waitForSelector('input[type="number"]');await fill('101');await click('Review change');await page.waitForSelector('[role=alert]');assert.equal(await page.$('output'),null);
  await fill('30');await click('Review change');await page.waitForSelector('output');assert.deepEqual(JSON.parse(await page.$eval('output',e=>e.textContent)),{mode:'percent',value:30});
  await click('Cancel');await page.waitForSelector('input');await click('Cancel');assert(await page.evaluate(()=>window.cancelled));assert.deepEqual(errors,[]);
  console.log('PASS: reading form desktop/tablet/mobile, hours/km/percent, unchanged disabled, invalid input, lower reading review, Cancel.');
