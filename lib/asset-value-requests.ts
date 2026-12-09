@@ -1,3 +1,4 @@
+import {resolveAssetUsage} from './asset-usage';
 import {replacementNotificationStatuses} from './asset-replacement-mail';
 import {setAssetHistoryActor} from './asset-history-schema';
 import {ensureDealerAssetCorrectionTables,listPendingOwnerAssetCorrections} from './dealer-asset-corrections';
@@ -50,7 +51,7 @@ export async function suggestAssetValue(target:ContributionTarget,body:Record<st
   await client.query('INSERT INTO asset_value_requests(id,owner_id,asset_id,actor_id,actor_name,amount,reason,submitted_value) VALUES($1::uuid,$2,$3::uuid,$4,$5,$6,$7,$8)',[id,scope.ownerId,scope.assetId,scope.user.id,actorName,amount,reason,asset.value]);
   const direct=asset.selectedMethod==='manual';
   if(direct){
-   const baseline:ApprovedValueBaseline={version:1,amount,modelValue:null,date:new Date().toISOString(),actorId:scope.user.id,actorName,reason,eventId:id,usage:asset.hours??asset.lifeWorkedPercent,condition:asset.condition,replacementPrice:asset.replacementPriceExVat};
+   const baseline:ApprovedValueBaseline={version:1,amount,modelValue:null,date:new Date().toISOString(),actorId:scope.user.id,actorName,reason,eventId:id,...approvalUsage(asset),condition:asset.condition,replacementPrice:asset.replacementPriceExVat};
    await setAssetHistoryActor(client,scope.user.id,actorName,scope.token?'Shared link':'Leads');
    await saveApprovedAssetValue(client,asset,amount,baseline);
    await client.query("UPDATE asset_value_requests SET status='approved',decided_by=$2,decision_reason=$3,decided_at=now() WHERE id=$1::uuid",[id,scope.user.id,'Permitted manual-value update']);
@@ -60,12 +61,31 @@ export async function suggestAssetValue(target:ContributionTarget,body:Record<st
   await client.query('COMMIT');return {id,ownerId:scope.ownerId,created:true,direct};
  }catch(e){await client.query('ROLLBACK');throw e;}finally{client.release();}
 }
+function approvalUsage(asset: AssetRegisterItem) {
+ const {value, metric} = resolveAssetUsage(asset);
+ return {usage: value, usageMetric: metric};
+}
+
+async function previewRawValue(ownerId: string, assetId: string, replacementPrice?: number) {
+ try {
+  const result = await revalueAssetRegisterItem({userId:ownerId, assetId, previewOnly:true, ignoreApprovedBaseline:true, replacementPriceExVat:replacementPrice});
+  return Number.isFinite(result.newValueExVat) && result.newValueExVat > 0 ? result.newValueExVat : null;
+ } catch {
+  // A price can still be recorded if the valuation inputs are incomplete.
+  return null;
+ }
+}
+
+function replacementEstimate(raw: number, asset: AssetRegisterItem) {
+ return readApprovedValueBaseline(asset.specsJson)?.awaitingModel ? raw : applyApprovedValueBaseline(raw,asset.specsJson);
+}
+
 export async function previewReplacementValue(ownerId:string,assetId:string,replacementPrice:number){
  const asset=await getAssetRegisterItemById(ownerId,assetId);if(!asset)throw Error('Asset unavailable.');
  if(replacementPrice<=0)throw Error('Replacement price must be greater than zero.');
  if(asset.selectedMethod==='manual')return {revision:asset.updatedAtIso,currentValue:asset.value,recalculatedValue:null};
- const result=await revalueAssetRegisterItem({userId:ownerId,assetId,previewOnly:true,replacementPriceExVat:replacementPrice});
- return {revision:asset.updatedAtIso,currentValue:asset.value,recalculatedValue:result.newValueExVat};
+ const raw = await previewRawValue(ownerId,assetId,replacementPrice);
+ return {revision:asset.updatedAtIso,currentValue:asset.value,recalculatedValue:raw === null ? null : replacementEstimate(raw,asset)};
 }
 /** One decision writer for owner and admin. An HTTP caller never supplies owner scope implicitly. */
 export async function decideAssetValue(ownerId:string,assetId:string,actor:{id:string;name:string},body:Record<string,unknown>){
@@ -89,24 +109,24 @@ export async function decideAssetValue(ownerId:string,assetId:string,actor:{id:s
  const replacementPrice=kind==='replacement'?valueAmount(body.replacementPrice):undefined;
  if(replacementPrice!==undefined&&replacementPrice<=0)throw Error('Replacement price must be greater than zero.');
  if(kind==='replacement'&&!['keep','recalculate'].includes(String(body.mode)))throw Error('Choose whether to keep or recalculate current value.');
- let rawModel:number|null=null;
- if(!['decline','declineReplacement'].includes(kind)&&initial.selectedMethod!=='manual'){
-  const raw=await revalueAssetRegisterItem({userId:ownerId,assetId,previewOnly:true,ignoreApprovedBaseline:true,replacementPriceExVat:replacementPrice});rawModel=raw.newValueExVat;
-  if(!(rawModel>0))throw Error('This asset needs a supported positive depreciation calculation before a baseline can be set.');
- }
- if(kind==='resetAim4price'){amount=rawModel!;if(body.expectedValue!==amount)throw Error('This atASSET calculation changed. Preview it again before confirming.');}
- if(kind==='replacement'&&body.mode==='recalculate'){
-  if(rawModel===null)throw Error('Manual values use Override current value. Choose Keep current value here.');
-  amount=applyApprovedValueBaseline(rawModel,initial.specsJson);
- }
+ const automatic = initial.selectedMethod !== 'manual';
+ const rawModel = automatic && !['decline','declineReplacement'].includes(kind)
+  ? await previewRawValue(ownerId,assetId,replacementPrice) : null;
  const requestSignature=createHash('sha256').update(JSON.stringify({kind,reason,proposalId,legacyId,restoreId,amount:body.amount??null,replacementPrice:body.replacementPrice??null,mode:body.mode??null,revision:body.revision??null})).digest('hex');
- const after:Record<string,unknown>={amount,reason,kind,restoredFrom:restoreId,proposalId,legacyCorrectionId:legacyId,suggestedBy:proposal?.actor_name??null,replacementPrice:replacementPrice??null,mode:body.mode??null,requestSignature};
+
  const client=await getDb().connect();let saved:AssetRegisterItem|undefined;
+ const after:Record<string,unknown>={amount,reason,kind,restoredFrom:restoreId,proposalId,legacyCorrectionId:legacyId,suggestedBy:proposal?.actor_name??null,replacementPrice:replacementPrice??null,mode:body.mode??null,requestSignature};
  try{await client.query('BEGIN');await setAssetHistoryActor(client,actor.id,actor.name,'Value review');await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',[id]);
   const prior=(await client.query('SELECT owner_id,asset_id,actor_id,after_data FROM shared_asset_activity WHERE id=$1::uuid',[id])).rows[0];
-  if(prior){if(prior.owner_id!==ownerId||prior.asset_id!==assetId||prior.actor_id!==actor.id||prior.after_data?.requestSignature!==requestSignature)throw Error('Invalid save identifier.');await client.query('COMMIT');return {ok:true};}
+  if(prior){if(prior.owner_id!==ownerId||prior.asset_id!==assetId||prior.actor_id!==actor.id||prior.after_data?.requestSignature!==requestSignature)throw Error('Invalid save identifier.');await client.query('COMMIT');return {ok:true,item:initial};}
   const asset=await getAssetRegisterItemById(ownerId,assetId,client);if(!asset)throw Error('Asset unavailable.');
   if(asset.updatedAtIso!==body.revision||asset.updatedAtIso!==initial.updatedAtIso)throw Error('This asset changed. Reload the review and confirm its latest value.');
+  if (kind === 'resetAim4price' || (kind === 'replacement' && body.mode === 'recalculate')) {
+   if (rawModel === null) throw Error(automatic ? 'A current valuation is unavailable. Preview the asset again.' : 'Manual values use Override current value. Choose Keep current value here.');
+   amount = kind === 'resetAim4price' ? rawModel : replacementEstimate(rawModel,asset);
+   if (body.expectedValue !== amount) throw Error('This atASSET calculation changed. Preview it again before confirming.');
+   after.amount = amount;
+  }
   if(proposalId){const pending=(await client.query("SELECT id FROM asset_value_requests WHERE id=$1::uuid AND owner_id=$2 AND asset_id=$3::uuid AND status='pending' FOR UPDATE",[proposalId,ownerId,assetId])).rows[0];if(!pending)throw Error('This suggestion has already been reviewed.');}
   if(legacyId){
    const correction=(await client.query("SELECT id,proposed_replacement_price_ex_vat,reason FROM dealer_asset_correction_requests WHERE id=$1::uuid AND owner_user_id=$2 AND asset_register_item_id=$3::uuid AND status='pending' AND replacement_price_changed=true FOR UPDATE",[legacyId,ownerId,assetId])).rows[0];
@@ -115,7 +135,7 @@ export async function decideAssetValue(ownerId:string,assetId:string,actor:{id:s
    await client.query("UPDATE dealer_asset_correction_requests SET status=$3,resolved_by_user_id=$2,resolved_at=now(),revaluation_status='not_required',updated_at=now() WHERE id=$1::uuid",[legacyId,actor.id,kind==='declineReplacement'?'rejected':'accepted']);
   }
   if(!['decline','declineReplacement'].includes(kind)){
-   const baseline:ApprovedValueBaseline={version:1,amount,modelValue:rawModel,date:new Date().toISOString(),actorId:actor.id,actorName:actor.name,reason,eventId:id,usage:asset.hours??asset.lifeWorkedPercent,condition:asset.condition,replacementPrice:replacementPrice??asset.replacementPriceExVat};
+   const baseline:ApprovedValueBaseline={version:1,amount,modelValue:rawModel,...(automatic && rawModel === null ? {awaitingModel:true} : {}),date:new Date().toISOString(),actorId:actor.id,actorName:actor.name,reason,eventId:id,...approvalUsage(asset),condition:asset.condition,replacementPrice:replacementPrice??asset.replacementPriceExVat};
    after.baseline=kind==='resetAim4price'?null:baseline;
    saved=await saveApprovedAssetValue(client,asset,amount,kind==='resetAim4price'?null:baseline,replacementPrice);
   }

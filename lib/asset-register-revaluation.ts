@@ -1,5 +1,5 @@
 import { valuationKind } from './valued-asset-type';
-import {confirmedAssetUsage} from './asset-usage';
+import {confirmedAssetUsage, resolveAssetUsage} from './asset-usage';
 import type { PoolClient } from 'pg';
 import { saveAssetRevaluation } from './asset-revaluation-save';
 import {applyApprovedValueBaseline} from './approved-value-baseline';
@@ -484,13 +484,21 @@ function recordUsageReading(record: Record<string, unknown>): number | null {
   );
 }
 
+function registerMeterReading(asset: AssetRegisterItem): number | null {
+  const usage = resolveAssetUsage(asset);
+  return usage.metric === 'hours' || usage.metric === 'km' ? usage.value : null;
+}
+
 function assetUsesPercentUsageForRevaluation(asset: AssetRegisterItem, ...extraSources: Record<string, unknown>[]): boolean {
   const specs = asset.specsJson ?? {};
   if (specs.basic_catalogue_release && specs.basic_usage_basis === 'reading') return false;
   if (specs.basic_catalogue_release && specs.basic_usage_basis === 'percent') return true;
   const depreciationMethod = asText(asset.depreciationMethodUsed).toLowerCase();
   const percent = readLifeWorkedPercent(asset, {}, ...extraSources);
-  const usageReading = asNumber(asset.hours) ?? recordUsageReading(specs);
+  const resolved = resolveAssetUsage(asset);
+  if (resolved.metric === 'percentage') return true;
+  if (specs.usageTypeConfirmed) return false;
+  const usageReading = registerMeterReading(asset) ?? recordUsageReading(specs);
   const hasPositiveUsageReading = usageReading !== null && usageReading > 0;
 
   if (recordUsesPercentUsage(specs) || depreciationMethod === 'percentage_depreciation') {
@@ -711,7 +719,7 @@ async function revalueTractorAsset(input: {
   });
   const yearModelUnknown = resolvedYearModel.yearModelUnknown;
   const year = resolvedYearModel.year;
-  const savedHours = asNumber(input.asset.hours) ?? asNumber(payloadInput.hours) ?? asNumber(input.row.hours);
+  const savedHours = registerMeterReading(input.asset) ?? asNumber(payloadInput.hours) ?? asNumber(input.row.hours);
   const usageAmountOverride = input.usageAmountOverride;
   const hasUsageAmountOverride = typeof usageAmountOverride !== 'undefined';
   const nextHoursInput = hasUsageAmountOverride ? usageAmountOverride : savedHours;
@@ -938,7 +946,7 @@ async function revalueGenericAsset(input: {
   }
 
   const lifeWorkedPercent = hasLifeWorkedPercentOverride ? lifeWorkedPercentOverride ?? null : savedLifeWorkedPercent;
-  const savedUsageAmount = asNumber(input.asset.hours) ?? asNumber(payloadInput.usageAmount) ?? asNumber(input.row.hours);
+  const savedUsageAmount = registerMeterReading(input.asset) ?? asNumber(payloadInput.usageAmount) ?? asNumber(input.row.hours);
   const usageAmountOverride = input.usageAmountOverride;
   const hasUsageAmountOverride = typeof usageAmountOverride !== 'undefined';
 
@@ -1090,7 +1098,7 @@ export async function revalueAssetRegisterItem(input: {
   const row = linkedRow && asSupportedYearModel(asset.yearModel) !== null ? linkedRow : await recoverLegacyValuationInput(input.userId, {
     ...asset,
     replacementPriceExVat: input.replacementPriceExVat ?? asset.replacementPriceExVat,
-    hours: input.usageAmountOverride ?? asset.hours,
+    hours: input.usageAmountOverride ?? registerMeterReading(asset),
     lifeWorkedPercent: input.lifeWorkedPercentOverride ?? asset.lifeWorkedPercent,
   });
 
