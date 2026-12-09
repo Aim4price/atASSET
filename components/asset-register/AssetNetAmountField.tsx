@@ -44,7 +44,7 @@ export default function AssetNetAmountField({label,value,onChange,className,disa
     <label htmlFor={id}>{label}</label>
     <div className={inlineVat ? ui.loanRow : layout.vatValueRow}>
       {!inlineVat && <AssetVatPicker explainBasis={explainBasis} label={label+' VAT'} value={basis} disabled={disabled} onChange={onBasisChange ?? setLocalBasis}/>}
-      <div className={layout.currencyControl}><span aria-hidden="true">R</span>
+      <div className={inlineVat ? ui.loanAmount : layout.currencyControl}><span aria-hidden="true">R</span>
         <NetCurrencyInput key={basis} id={id} value={value} basis={basis} wholeRand={wholeRand} disabled={disabled}
           placeholder="Optional" onChange={onChange} onGrossEntry={onGrossEntry}/>
       </div>
