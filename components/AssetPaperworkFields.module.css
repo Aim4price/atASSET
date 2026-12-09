@@ -253,6 +253,26 @@ h3:has(+ .overviewHeader > .taskHeader),
   font-weight: 700;
 }
 .facilityAssets p { margin: 0; font-weight: 600; line-height: 1.4; }
+.facilitySummary {
+  padding: clamp(1rem, 2vw, 1.5rem);
+}
+.facilitySummary > div { display: grid; gap: .65rem; }
+.facilitySummary > div > strong { font-size: 1.25rem; line-height: 1.25; }
+.facilitySummary ul { margin: 0; gap: .5rem; }
+.facilitySummary li { padding: .4rem .75rem; }
+.facilitySummary li:first-child {
+  background: var(--app-success-soft, #e5f1ea);
+  border-color: var(--app-success-line, #7cae95);
+}
+.facilitySummary > button {
+  color: var(--app-accent, #195e47);
+  border-color: currentColor;
+  background: var(--app-surface, #fff);
+  box-shadow: none;
+}
+.facilitySummary > button:enabled:hover {
+  background: var(--app-success-soft, #e5f1ea);
+}
 @container (max-width: 31.99rem) {
   .facilityAssets > button { width: 100%; }
 }
@@ -519,7 +539,6 @@ h3:has(+ .overviewHeader > .taskHeader),
   border-radius:.85rem; padding:.85rem;
 }
 .balanceCorrection { display:grid; gap:.75rem; padding-top:.65rem; }
-.balanceCorrection p { margin:0; line-height:1.4; }
 .balanceCorrection > .field { display:grid; min-width:0; gap:.4rem; }
 .balanceCorrection .loanRow { background:transparent; border:0; padding:0; }
 .balanceCorrection .loanAmount { min-height:var(--paperwork-control-height); }

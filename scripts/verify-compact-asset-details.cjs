@@ -810,8 +810,10 @@ async function click(page, text) {
     assert.equal(await page.$$eval(groupDialog+' [data-asset-choice-selected="true"]', rows => rows.length),2);
     await click(page,'Cancel');
     assert.equal(await page.$$eval('[data-facility-assets] li', nodes => nodes.length),1);
+    assert.equal(await page.$eval('[data-facility-assets] strong',el=>el.textContent),'1 asset selected');
     await click(page,'Choose another asset');
-    await click(page,'Select all shown');
+    assert.doesNotMatch(await page.$eval(groupDialog,el=>el.textContent),/Select all shown/i);
+    for (const row of await page.$$(groupDialog+' [data-asset-choice-row]:has(input:enabled)')) await row.click();
     await click(page,'Done');
     assert.deepEqual(await page.$$eval('[data-facility-assets] li', nodes => nodes.map(n => n.textContent)),[assets[0].title,'+24 more']);
     await click(page,'Edit selection');
@@ -823,7 +825,8 @@ async function click(page, text) {
     await returnToOverview(page);
     await checkPaperworkScroll(page,financeDialog);
     await openSectionTile(page,'Shared facility');
-    assert.match(await page.$eval('[data-finance-slide]',e=>e.textContent),/25 assets selected/);
+    assert.equal(await page.$eval('[data-facility-assets] strong',e=>e.textContent),'25 assets selected');
+    assert.doesNotMatch(await page.$eval(financeDialog,el=>el.textContent),/Applies to all 25 selected assets|Assets on this agreement/i);
     assert.equal(mutations.filter(method => method === 'PUT /api/asset-register').length, 2, 'Only the explicit value save and retry update the asset');
     assert.deepEqual(mutations.filter(method => method !== 'PUT /api/asset-register'),[...Array(4).fill('POST /api/asset-register/1/tracking'),'PATCH /api/asset-register/status'],'Only tracking pairing and the explicit facility save mutate other data');
     assert.equal(facilityFixture.members.length,25);
@@ -1314,6 +1317,7 @@ async function click(page, text) {
     }
     await openStatement();
     assert.equal(await (await financeInput('Balance on statement')).evaluate(input=>input.value),'12 654.32');
+    assert.doesNotMatch(await page.$eval('[data-finance-slide] aside details',el=>el.textContent),/Use the amount and date on your lender/i);
     const correctionVat='[role="switch"][aria-label="Balance on statement VAT"]';
     await page.click(correctionVat);
     assert.equal(await (await financeInput('Balance on statement')).evaluate(input=>input.value),'14 552.47');

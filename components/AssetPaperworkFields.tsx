@@ -905,7 +905,7 @@ function PaperworkEditor(props: EditorProps) {
   const taskTitle = openTopic ? taskQuestions[openTopic] || editorTitle : groups.length===1 ? groups[0].title : editorTitle;
   const facilitySize = board?.facility?.members ?? 0;
   let taskHint: string | undefined;
-  if (board && groupFinance && facilitySize>1 && ['Agreement details','Agreement terms','Shared facility'].includes(openTopic || '')) {
+  if (board && groupFinance && facilitySize>1 && ['Agreement details','Agreement terms'].includes(openTopic || '')) {
     taskHint = facilitySize===2 ? 'Applies to both selected assets.' : `Applies to all ${facilitySize} selected assets.`;
   } else if (insuranceBoard && record.answers.groupAssetIds?.includes(',') && ['Policy details','Policy schedule','Group cover'].includes(openTopic || '')) {
     taskHint = `Applies to ${record.answers.groupAssetIds.split(',').length} selected assets. Each asset keeps its own insured value and excess.`;
