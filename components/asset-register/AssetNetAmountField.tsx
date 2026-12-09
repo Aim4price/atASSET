@@ -33,8 +33,8 @@ export function NetCurrencyInput({value,onChange,basis,wholeRand=false,recordedG
 }
 
 // Finance amounts are stored excluding VAT. The picker controls the entry basis.
-export default function AssetNetAmountField({label,value,onChange,className,disabled,explainBasis=false,inlineVat=false,wholeRand=false,basis:controlledBasis,onBasisChange,onGrossEntry}: {
-  label: string; value: string; onChange: (net: string) => void; className: string; disabled?: boolean; wholeRand?: boolean; explainBasis?: boolean; inlineVat?:boolean;
+export default function AssetNetAmountField({label,value,onChange,className,disabled,explainBasis=false,inlineVat=false,placeholder='Optional',wholeRand=false,basis:controlledBasis,onBasisChange,onGrossEntry}: {
+  label: string; value: string; onChange: (net: string) => void; className: string; disabled?: boolean; wholeRand?: boolean; explainBasis?: boolean; inlineVat?:boolean; placeholder?:string;
   basis?:AssetVatBasis; onBasisChange?:(basis:AssetVatBasis)=>void; onGrossEntry?:(gross:string)=>void;
 }) {
   const id = useId();
@@ -46,7 +46,7 @@ export default function AssetNetAmountField({label,value,onChange,className,disa
       {!inlineVat && <AssetVatPicker explainBasis={explainBasis} label={label+' VAT'} value={basis} disabled={disabled} onChange={onBasisChange ?? setLocalBasis}/>}
       <div className={inlineVat ? ui.loanAmount : layout.currencyControl}><span aria-hidden="true">R</span>
         <NetCurrencyInput key={basis} id={id} value={value} basis={basis} wholeRand={wholeRand} disabled={disabled}
-          placeholder="Optional" onChange={onChange} onGrossEntry={onGrossEntry}/>
+          placeholder={placeholder} onChange={onChange} onGrossEntry={onGrossEntry}/>
       </div>
       {inlineVat && <VatSwitch label={label+' VAT'} value={basis} disabled={disabled} onChange={onBasisChange ?? setLocalBasis}/>}
     </div>
