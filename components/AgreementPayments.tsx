@@ -34,13 +34,6 @@ export function AgreementPayments({data,edits,change}:{data:RepaymentData;edits:
           basis={basis} onBasisChange={setBasis} onChange={instalment=>change({instalment})}/>
         {!automatic && proposal && <button type="button" className={ui.textAction} onClick={()=>change({instalment:''})}>Use estimate</button>}
       </div>}
-    {(!isDated(plan.frequency) || Number(plan.balloon)>0) && <details className={`${ui.fieldBox} ${ui.scheduleOptions}`}><summary>Schedule options</summary>
-      <div className={ui.scheduleFields}>
-
-        {!isDated(plan.frequency) && <label className={ui.field}>First scheduled payment<DateInput value={edits.due ?? plan.due} onValueChange={due=>change({due})}/></label>}
-        {Number(plan.balloon)>0 && <label className={ui.field}>Balloon due date<DateInput value={plan.balloonDate} onValueChange={balloonDate=>change({balloonDate})}/></label>}
-      </div>
-    </details>}
   </div>;
 }
 
