@@ -13,6 +13,8 @@ on:
       - 'app/asset-register/asset-register-client.tsx'
       - 'app/asset-register/recalculate-value.module.css'
       - 'scripts/verify-recalculate-layout.cjs'
+      - 'scripts/verify-usage-reading.cjs'
+      - 'components/asset-register/AdvancedSettings.module.css'
       - 'tests/recalculate-question-flow.test.mjs'
       - 'tests/automatic-valuation*.test.cjs'
       - 'lib/asset-revaluation-save.ts'
@@ -48,6 +50,7 @@ jobs:
 
       - run: node --experimental-strip-types --test tests/asset-register-brand-recovery.test.mjs
       - run: node --experimental-strip-types --test tests/recalculate-question-flow.test.mjs tests/pricing-vat.test.mjs tests/asset-register-vat-controls.test.mjs
+      - run: node scripts/verify-usage-reading.cjs
       - run: node scripts/verify-recalculate-layout.cjs
       - uses: actions/upload-artifact@v4
         if: always()

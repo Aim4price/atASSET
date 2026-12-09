@@ -59,11 +59,17 @@ const footer=client.slice(client.indexOf("            {assetSettingsView === 'us
 const request=client.slice(client.indexOf('  function requestAim4priceUsageOverrideSetting()'),client.indexOf('  function cancelAim4priceUsageOverrideConfirmation()'));
 const helpers=client.slice(client.indexOf('function assetSettingsUsageHeading('),client.indexOf('function getAssetSettingsUsageSuccessMessage('));
 add('app/asset-register/page.module.css');add('components/asset-register/AdvancedSettings.module.css');add('components/asset-register/AssetDetailIcon');
+const confirmStart=client.indexOf('      {pendingUsageOverride && editingAsset ? (');
+const confirmEnd=client.indexOf('      {isManualConversionConfirmOpen',confirmStart);
+assert(confirmStart >= 0 && confirmEnd > confirmStart);
+const confirmation=client.slice(confirmStart,confirmEnd);
+const confirmCopy=client.match(/const USAGE_OVERRIDE_CONFIRMATION_TEXT =\s*('[^']*');/)[1];
 const fixture=`import React,{useState} from 'react';
 import styles from 'app/asset-register/page.module.css';
 import advancedStyles from 'components/asset-register/AdvancedSettings.module.css';
 import AssetDetailIcon from 'components/asset-register/AssetDetailIcon';
-const AssetTrackingUsage=()=>null, ChevronDownIcon=()=>null;
+const AssetTrackingUsage=()=>null, ChevronDownIcon=()=>null, CloseIcon=()=>null;
+const USAGE_OVERRIDE_CONFIRMATION_TEXT=${confirmCopy};
 const formatLifetimePercentPlain=v=>String(v), formatUsageAmountInput=v=>String(v).replace(/[^0-9 ]/g,''), ASSET_SETTINGS_USAGE_COPY='Enter the reading shown on your asset’s meter.';
 const normalizeSettingsUsageAmountInput=v=>String(v).trim()!==''&&Number.isFinite(Number(String(v).replace(/ /g,'')))&&Number(String(v).replace(/ /g,''))>=0?Number(String(v).replace(/ /g,'')):null;
 const normalizeSettingsLifeWorkedInput=v=>{const n=normalizeSettingsUsageAmountInput(v);return n!==null&&n<=100?n:null};
@@ -72,9 +78,13 @@ export default function Fixture({mode='hours'}) {
  const settingsUsageMode=mode,settingsUsageCurrentValue=mode==='percent'?25:2600;
  const [assetSettingsUsageInput,setAssetSettingsUsageInput]=useState(String(settingsUsageCurrentValue));
  const [assetSettingsError,setAssetSettingsError]=useState(''),[pending,setPendingUsageOverride]=useState(null);
- const editingAsset={id:'asset'},assetSettingsView='usage',isAssetSettingsBusy=false,isSavingAssetSettings=false;
+ const editingAsset={id:'asset',title:'2022 John Deere 6135B'},assetSettingsView='usage',isAssetSettingsBusy=false,isSavingAssetSettings=false;
  const isSavedAim4priceAsset=()=>true,getAssetSettingsUsageMode=()=>mode,closeAssetSettingsModal=()=>window.cancelled=true;
+ const pendingUsageOverride=pending;
+ const cancelAim4priceUsageOverrideConfirmation=()=>setPendingUsageOverride(null);
+ const confirmAim4priceUsageOverrideSetting=()=>{window.confirmed=pending;setPendingUsageOverride(null);};
  ${request}
+ if (pending) return <><output>{JSON.stringify(pending)}</output>${confirmation}</>;
  return <div role="dialog" className={styles.modalCard+' '+styles.assetSettingsModal+' '+advancedStyles.dialog} style={{margin:'16px auto'}}>
  <div><h3>{assetSettingsUsageHeading(mode)}</h3><p>2022 John Deere 6135B</p></div>
  <div className={styles.assetSettingsBody+' '+advancedStyles.body}>${section}
@@ -89,7 +99,7 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
 (async()=>{
  const browser=await puppeteer.launch({executablePath:process.env.CANVAS_BROWSER_PATH||await chromium.executablePath(),args:['--no-sandbox','--disable-dev-shm-usage'],headless:true});
  try {
- const page=await browser.newPage(),errors=[];page.on('pageerror',e=>errors.push(String(e)));
+ const page=await browser.newPage(),errors=[];page.on('pageerror',e=>{errors.push(String(e));console.error(e.message);});
  await page.setContent('<style>*{box-sizing:border-box}body{margin:0;font-family:Arial}'+sheets.join('\n')+'</style><div id="app"></div>');
  await page.addScriptTag({content:react});await page.addScriptTag({content:reactDOM});
  await page.addScriptTag({content:runtime+`const root=ReactDOM.createRoot(document.getElementById('app'));window.mount=mode=>root.render(React.createElement(require('fixture').default,{mode,key:mode}));mount('hours');`});
@@ -106,12 +116,31 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
  assert(await page.$$eval('button',els=>els.find(e=>e.textContent==='Review change').disabled));
  await fill('');await click('Review change');await page.waitForSelector('[role=alert]');
  await fill('2400');await click('Review change');await page.waitForSelector('output');assert.deepEqual(JSON.parse(await page.$eval('output',e=>e.textContent)),{mode:'hours',value:2400});
+ const confirmationDialog='[aria-labelledby="asset-usage-override-confirm-title"]';
+ for (const width of [1366,390]) {
+   await page.setViewport({width,height:width===390?740:768});
+   const layout=await page.$eval(confirmationDialog,dialog=>{
+     const readings=[...dialog.querySelectorAll('dd')];
+     const values=readings.map(node=>node.getBoundingClientRect());
+     const bounds=dialog.getBoundingClientRect();
+     return {readings:readings.map(node=>node.textContent),aligned:Math.abs(values[0].right-values[1].right)<1,
+       fits:bounds.left>=-1 && bounds.right<=innerWidth+1 && dialog.scrollWidth<=dialog.clientWidth+1};
+   });
+   assert.deepEqual(layout.readings,['2600 hours','2400 hours']);
+   assert.ok(layout.aligned && layout.fits,'Confirmation fits and readings align at '+width);
+   await page.screenshot({path:'/tmp/usage-reading-confirm-'+width+'.png'});
+ }
+ await click('Cancel');await page.waitForSelector('input');
+ assert.equal(await page.evaluate(()=>window.confirmed),undefined);
+ await click('Review change');await page.waitForSelector(confirmationDialog);
+ await click('Save correction');await page.waitForSelector('input');
+ assert.deepEqual(await page.evaluate(()=>window.confirmed),{mode:'hours',value:2400});
  await page.evaluate(()=>mount('km'));await page.waitForFunction(()=>document.querySelector('h3').textContent==='Correct kilometres');
  assert.equal(await page.$eval('details summary',el=>el.textContent),'Automatic usage updates');
  await fill('3000');await click('Review change');await page.waitForSelector('output');assert.equal(JSON.parse(await page.$eval('output',e=>e.textContent)).mode,'km');
- await page.evaluate(()=>mount('percent'));await page.waitForFunction(()=>document.querySelector('input').type==='number');await fill('101');await click('Review change');await page.waitForSelector('[role=alert]');assert.equal(await page.$('output'),null);
+ await page.evaluate(()=>mount('percent'));await page.waitForSelector('input[type="number"]');await fill('101');await click('Review change');await page.waitForSelector('[role=alert]');assert.equal(await page.$('output'),null);
  await fill('30');await click('Review change');await page.waitForSelector('output');assert.deepEqual(JSON.parse(await page.$eval('output',e=>e.textContent)),{mode:'percent',value:30});
- await click('Cancel');assert(await page.evaluate(()=>window.cancelled));assert.deepEqual(errors,[]);
+ await click('Cancel');await page.waitForSelector('input');await click('Cancel');assert(await page.evaluate(()=>window.cancelled));assert.deepEqual(errors,[]);
  console.log('PASS: reading form desktop/tablet/mobile, hours/km/percent, unchanged disabled, invalid input, lower reading review, Cancel.');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});

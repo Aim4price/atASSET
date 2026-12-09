@@ -224,3 +224,60 @@
 }
 
 .locationChoices[data-movement-menu] > [role='status'] { grid-column: 1 / -1; order: 1; }
+
+/* Keep the confirmation compact, with the original register header and actions. */
+.readingConfirmation {
+  display: flex;
+  flex-direction: column;
+  max-width: calc(100% - 1rem);
+}
+.readingConfirmation .confirmationBody {
+  display: grid;
+  gap: 1.15rem;
+  min-height: 0;
+  overflow-y: auto;
+}
+.readingConfirmation .confirmationCopy {
+  margin: 0;
+  color: var(--app-text, #193c31);
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.45;
+}
+.readingComparison {
+  margin: 0;
+  border: 1px solid var(--app-line, #cddbd4);
+  border-radius: 1rem;
+  overflow: hidden;
+  background: var(--app-surface, #fff);
+}
+.readingComparison > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: .8rem;
+  padding: 1.05rem 1.5rem;
+  font-size: 1.1rem;
+  line-height: 1.35;
+}
+.readingComparison dt { font-weight: 550; }
+.readingComparison dd {
+  margin: 0;
+  text-align: right;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+.correctedReading {
+  border-top: 1px solid var(--app-line, #cddbd4);
+  background: color-mix(in srgb, var(--app-accent, #17654d) 7%, var(--app-surface, #fff));
+}
+.correctedReading dd { color: var(--app-success, #17654d); }
+.confirmationActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: stretch;
+  gap: .75rem;
+  padding-top: .5rem;
+}
+.confirmationActions > button { min-height: 2.85rem; }
