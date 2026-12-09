@@ -4587,10 +4587,11 @@ function buildRegisterAssetSaleabilityInput(asset: RegisterAsset): GeneralSaleab
 const LIFE_WORKED_PERCENT_DECREASE_TOLERANCE = 0.05;
 
 function getAssetSavedUsageReading(asset: RegisterAsset | null | undefined): number | null {
-  if (!asset || asset.hours === null || typeof asset.hours === 'undefined') return null;
-
-  const savedUsage = Number(confirmedAssetUsage(asset));
-  return Number.isFinite(savedUsage) && savedUsage >= 0 ? Math.round(savedUsage) : null;
+  if (!asset) return null;
+  const { metric } = resolveAssetUsage(asset);
+  if (metric !== 'hours' && metric !== 'km') return null;
+  const savedUsage = confirmedAssetUsage(asset);
+  return savedUsage === null ? null : Math.round(savedUsage);
 }
 
 function isLifeWorkedPercentDecrease(nextValue: number, savedValue: number): boolean {
@@ -8728,11 +8729,15 @@ export default function AssetRegisterClient({
     return () => window.cancelAnimationFrame(animationFrame);
   }, [assetDetailFocusTarget, isAssetModalOpen, manualAssetStep]);
 
+  const savedUsageDraft = useMemo(() => editingAsset ? buildDraftFromAsset(editingAsset) : null, [editingAsset]);
+  const sameUsageMetric = assetDraft.usageMetric === savedUsageDraft?.usageMetric;
+  const preserveUsageReading = Boolean(savedUsageDraft && !usageTypeChangeConfirmed && sameUsageMetric
+    && assetDraft.hours === savedUsageDraft.hours && assetDraft.lifeWorkedPercent === savedUsageDraft.lifeWorkedPercent);
   const lowerUsageMode = editingAsset ? getAssetSettingsUsageMode(editingAsset) : 'none';
   const lowerUsageText = lowerUsageMode === 'percent' ? assetDraft.lifeWorkedPercent : assetDraft.hours;
   const lowerUsageValue = parseAssetSettingsUsageInput(lowerUsageMode, lowerUsageText);
   const savedUsageValue = editingAsset ? (lowerUsageMode === 'percent' ? getAssetSettingsUsageCurrentValue(editingAsset, lowerUsageMode) : confirmedAssetUsage(editingAsset)) : null;
-  const hasLowerUsageDraft = (!editingAsset || assetDraft.usageMetric === buildDraftFromAsset(editingAsset).usageMetric) && lowerUsageValue !== null && savedUsageValue !== null && lowerUsageValue < savedUsageValue;
+  const hasLowerUsageDraft = !preserveUsageReading && sameUsageMetric && lowerUsageValue !== null && savedUsageValue !== null && lowerUsageValue < savedUsageValue;
 
   useEffect(() => {
     if (!isAssetModalOpen || !editingAssetId || isAssetSettingsModalOpen || hasLowerUsageDraft || facilityAssetId || financeEditAwaitingSave || valuesAwaitingSave) {
@@ -10549,7 +10554,7 @@ export default function AssetRegisterClient({
     }
 
     const savedUsageReading = getAssetSavedUsageReading(editingAsset);
-    if (editingAsset && assetDraft.usageMetric === buildDraftFromAsset(editingAsset).usageMetric && hasHours && savedUsageReading !== null && Math.round(Number(hours)) < savedUsageReading) {
+    if (editingAsset && !preserveUsageReading && sameUsageMetric && hasHours && savedUsageReading !== null && Math.round(Number(hours)) < savedUsageReading) {
       if (showFeedback) {
         setNotice({
           tone: 'error',
@@ -10562,7 +10567,7 @@ export default function AssetRegisterClient({
     const currentLifeWorkedPercent = editingAsset ? getAssetLifeWorkedPercent(editingAsset) : null;
     if (
       editingAsset &&
-      assetDraft.usageMetric === buildDraftFromAsset(editingAsset).usageMetric &&
+      !preserveUsageReading && sameUsageMetric &&
       hasLifeWorkedPercent &&
       currentLifeWorkedPercent !== null &&
       isLifeWorkedPercentDecrease(Number(lifeWorkedPercent), currentLifeWorkedPercent)
@@ -11957,7 +11962,7 @@ export default function AssetRegisterClient({
     }
 
     const savedUsageReading = getAssetSavedUsageReading(editingAsset);
-    if (editingAsset && assetDraft.usageMetric === buildDraftFromAsset(editingAsset).usageMetric && hasHours && savedUsageReading !== null && Math.round(Number(hours)) < savedUsageReading) {
+    if (editingAsset && !preserveUsageReading && sameUsageMetric && hasHours && savedUsageReading !== null && Math.round(Number(hours)) < savedUsageReading) {
       if (showFeedback) {
         setNotice({
           tone: 'error',
@@ -11970,7 +11975,7 @@ export default function AssetRegisterClient({
     const currentLifeWorkedPercent = editingAsset ? getAssetLifeWorkedPercent(editingAsset) : null;
     if (
       editingAsset &&
-      assetDraft.usageMetric === buildDraftFromAsset(editingAsset).usageMetric &&
+      !preserveUsageReading && sameUsageMetric &&
       hasLifeWorkedPercent &&
       currentLifeWorkedPercent !== null &&
       isLifeWorkedPercentDecrease(Number(lifeWorkedPercent), currentLifeWorkedPercent)
@@ -11987,7 +11992,7 @@ export default function AssetRegisterClient({
     const draftLifeWorkedPercent = (showPercentUsageField || showLifeWorkedPercentField) && hasLifeWorkedPercent
       ? Number(lifeWorkedPercent)
       : null;
-    const roundedLifeWorkedPercent = !isPropertyAsset && assetDraft.usageMetric === 'percentage'
+    const roundedLifeWorkedPercent = !preserveUsageReading && !isPropertyAsset && assetDraft.usageMetric === 'percentage'
       ? resolveLifeWorkedPercentForSave(draftLifeWorkedPercent, editingAsset ? currentLifeWorkedPercent : null)
       : null;
     const hoursForSave = showUsageHoursField
@@ -12194,7 +12199,7 @@ export default function AssetRegisterClient({
         documents,
         yearModel: hasYearModel ? Math.round(Number(yearModel)) : null,
         hours: hoursForSave,
-        preserveUsageReading: Boolean(editingAsset && !usageTypeChangeConfirmed && assetDraft.usageMetric === buildDraftFromAsset(editingAsset).usageMetric && assetDraft.hours === buildDraftFromAsset(editingAsset).hours),
+        preserveUsageReading,
         usageTypeChangeConfirmed,
         usageMetric: isPropertyAsset || !showUsageHoursField ? null : assetDraft.usageMetric === 'km' ? 'km' : 'hours',
         lifeWorkedPercent: roundedLifeWorkedPercent,
