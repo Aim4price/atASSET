@@ -494,11 +494,18 @@ h3:has(+ .overviewHeader > .taskHeader),
   display: grid;
   grid-template-columns: repeat(auto-fit,minmax(min(100%,18rem),1fr));
   align-items: start;
-  gap: 1rem;
+  gap: inherit;
 }
+.scheduleOptions { display:block; }
+.scheduleOptions > summary { padding-block:.2rem; }
+.scheduleFields { display:grid; gap:.75rem; padding-top:.65rem; }
+.scheduleFields > .field { display:grid; gap:.5rem; }
+.revolvingChoice { display:flex; align-items:center; gap:.55rem; font-weight:600; }
+.revolvingChoice input { flex:none; margin:0; }
 .agreementPayments summary, .termsEstimate summary { cursor: pointer; font-weight: 650; }
-.agreementPayments details[open] > *, .termsEstimate details[open] > * { margin-block-end: .75rem; }
+.termsEstimate details[open] > * { margin-block-end: .75rem; }
 @container (min-width: 54rem) {
+  .fields > .agreementPayments { grid-template-columns:subgrid; }
   .fields.financeFields.financeFields:has(> .agreementPayments) { grid-template-columns: repeat(3,minmax(0,1fr)); }
 }
 
