@@ -1104,6 +1104,14 @@
   background: linear-gradient(135deg, var(--app-danger-soft, #fff5f4), var(--app-danger-soft, #fffafa));
 }
 
+.footer .ungroupButton:disabled {
+  background: var(--app-danger-soft, #f9eeee);
+  color: color-mix(in srgb, var(--app-danger, #963b34) 72%, var(--app-muted, #64736c));
+  border-color: var(--app-danger-line, #e1c4c4);
+  opacity: 1;
+  box-shadow: none;
+}
+
 .deleteNoticeIcon {
   width: 30px;
   height: 30px;

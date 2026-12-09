@@ -819,7 +819,7 @@ export default function AssetGroupManagerModal({
       ? groupSummary
       : view === 'members'
         ? `Update the name, structure and assets in ${group.name}.`
-        : `Remove the grouping without deleting its assets.`;
+        : `${group.members.length === 1 ? 'The asset' : `All ${group.members.length} assets`} will stay in your register.`;
   const useManageModalDesign = Boolean(group && view === 'menu');
   const useReportModalDesign = Boolean(group && view === 'reports');
   const useSharedAssetModalDesign = useManageModalDesign || useReportModalDesign;
@@ -1005,22 +1005,21 @@ export default function AssetGroupManagerModal({
               <section className={styles.deleteNotice}>
                 <TrashIcon className={styles.deleteNoticeIcon} />
                 <div>
-                  <strong>Remove {group.name}?</strong>
-                  <p>Shared links to this group will stop working. People using those links will lose access through them.</p>
-                  <p>This cannot be undone. To share the group again, you will need to rebuild the group, create new links and send them to recipients. Reusing the same group name will not restore the old links.</p>
-                  <p>All {group.members.length} asset records, values, maintenance history, documents and photos will remain.</p>
+                  <strong>Ungroup {group.name}?</strong>
+                  <p>Existing group links will stop working permanently. To share these assets as a group again, rebuild the group and send new links.</p>
+                  <p>Asset values, maintenance history, documents and photos will stay with each asset.</p>
                 </div>
               </section>
               <label className={styles.deleteAcknowledgement}>
                 <input type="checkbox" checked={deleteAcknowledged} onChange={(event) => setDeleteAcknowledged(event.target.checked)} disabled={busy} />
-                <span>I understand that group links will stop working and I will need to rebuild and share the group again.</span>
+                <span>I understand that existing group links will stop working.</span>
               </label>
               {error ? <p className={styles.error} role="alert">{error}</p> : null}
             </div>
             <footer className={styles.footer}>
               <button type="button" className={group ? accountStyles.ghostButton : styles.cancelButton} onClick={() => { setDeleteAcknowledged(false); setView('menu'); }} disabled={busy}>Keep group</button>
-              <button type="button" className={accountStyles.dangerButton} onClick={() => { if (deleteAcknowledged && !busy) void onDelete(group); }} disabled={busy || !deleteAcknowledged}>
-                {busy ? 'Removing…' : 'Ungroup assets'}
+              <button type="button" className={`${accountStyles.dangerButton} ${styles.ungroupButton}`} onClick={() => { if (deleteAcknowledged && !busy) void onDelete(group); }} disabled={busy || !deleteAcknowledged}>
+                {busy ? 'Ungrouping…' : 'Ungroup assets'}
               </button>
             </footer>
           </>
