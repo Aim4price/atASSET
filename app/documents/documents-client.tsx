@@ -1605,10 +1605,6 @@ export default function DocumentsClient({ disposedRegisterId, businessVault = fa
                 </div>}
                 {modalMode === 'upload' && uploadStep === 'files' ? (
                   <>
-                  {(uploadContext?.defaultType || uploadContext?.disposalLabels) && <button type="button" className={styles.actionButton}
-                    onClick={()=>{setTypeGroup(null);setDocumentTypeSearch('');setShowDocumentTypeOptions(true);}}>
-                    {editTypeLabel} · Change type
-                  </button>}
                   <DocumentFilePicker count={selectedFiles.length} disabled={busy} onFiles={addSelectedFiles} />
 
                   {selectedFiles.length ? (
@@ -1770,7 +1766,7 @@ export default function DocumentsClient({ disposedRegisterId, businessVault = fa
             </header>
             {uploadContext?.initialFiles?.length ? reviewFile : null}
             <input className={styles.documentTypeSearch} type="search" value={documentTypeSearch} onChange={(event) => setDocumentTypeSearch(event.target.value)} placeholder="Search types" aria-label="Search document types" data-modal-initial-focus="true" />
-            <div className={categoryStyles.cards} data-document-types>
+            <div className={categoryStyles.cards} data-document-types data-disposal-types={uploadContext?.disposalLabels ? true : undefined}>
               {visibleGroups.map(group => (
                 <button key={group} type="button" className={categoryStyles.card} data-category={documentIcons[group]} onClick={() => {
                   setTypeGroup(group);

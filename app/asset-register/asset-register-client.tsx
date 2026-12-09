@@ -19850,7 +19850,7 @@ export default function AssetRegisterClient({
                       <TrashIcon className={styles.buttonIcon} />
                       <span>
                         <strong>{busyDeleteId === activeAsset.id ? 'Removing...' : 'Dispose or remove asset'}</strong>
-                        <small>Record a disposal or delete a mistaken entry.</small>
+                        <small style={{ whiteSpace: 'nowrap' }}>Record disposal or deletion.</small>
                       </span>
                     </RegisterActionButton>
                   ) : null}

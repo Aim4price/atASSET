@@ -15,7 +15,8 @@ async function main() {
   await fs.writeFile(path.join(fixture, 'asset/page.tsx'), `'use client';
 import {useState} from 'react';
 import {AssetDocumentUploadFlow} from '../../documents/documents-client';
-export default function Page(){
+import {disposalDocumentLabels} from '../../../lib/disposal-document-options';
+export default function Page({searchParams}:{searchParams:{reason?:string}}){
  const [open,setOpen]=useState(true),[saved,setSaved]=useState(0),[files,setFiles]=useState<File[]>([]);
  const [staging,setStaging]=useState(false),[staged,setStaged]=useState('');
  return <>
@@ -24,7 +25,7 @@ export default function Page(){
   {!open&&<input type="file" aria-label="Attach to new asset" onChange={e=>{setStaging(true);setFiles(Array.from(e.currentTarget.files||[]));setOpen(true);}}/>}
   <output data-staged>{staged}</output>
   <p data-saved>{saved} saved</p>
-  {open&&<AssetDocumentUploadFlow assetId={staging?'':'asset-fixture'} assetTitle="2022 New Holland TT4.90" initialFiles={files.length?files:undefined}
+  {open&&<AssetDocumentUploadFlow assetId={staging?'':'asset-fixture'} assetTitle="2022 New Holland TT4.90" disposalLabels={searchParams.reason ? disposalDocumentLabels(searchParams.reason) : undefined} initialFiles={files.length?files:undefined}
    onClose={()=>setOpen(false)} onStage={staging ? entries=>{setStaged(JSON.stringify(entries.map(entry=>({name:entry.file.name,title:entry.title,type:entry.documentType}))));setOpen(false);} : undefined}
    onUploaded={(_,outcome)=>{setSaved(outcome.totalUploaded);if(outcome.complete)setOpen(false);}}/>}
  </>;
@@ -363,6 +364,24 @@ export default function Page({searchParams}:{searchParams?:{readOnly?:string}}){
    assert.equal(staged[0].name,'document-picker-fixture.txt');
    assert.equal(staged[0].type,'insurance-policy');
    assert.equal(uploads.length,4, 'New asset retains its classified file until it has an asset ID');
+  }
+  for (const [reason, longestLabel] of [['traded_in', 'Dealer invoice or credit note'], ['scrapped', 'Deregistration confirmation']]) {
+   await page.goto('http://127.0.0.1:3049/document-type-validation/asset?reason='+reason);
+   await page.waitForSelector('[data-disposal-types]');
+   for (const width of [1440, 390]) {
+    await page.setViewport({width, height:900});
+    const overflowing = await page.$$eval('[data-disposal-types] strong', labels => labels.filter(label => {
+     const range = document.createRange(); range.selectNodeContents(label);
+     const box = label.closest('button').getBoundingClientRect();
+     return Array.from(range.getClientRects()).some(rect => rect.right > box.right - 1 || rect.left < box.left);
+    }).map(label => label.textContent));
+    assert.deepEqual(overflowing, []);
+   }
+   await click(longestLabel);
+   await page.waitForSelector('[data-upload-slide="files"] input[type=file]');
+   assert.doesNotMatch(await page.$eval('[data-upload-slide="files"]', el=>el.innerText), /Change type/);
+   await click('Back');
+   await page.waitForSelector('[data-disposal-types]');
   }
   for(const viewport of [{width:1440,height:900},{width:390,height:844}]){
    uploads.length=0;
