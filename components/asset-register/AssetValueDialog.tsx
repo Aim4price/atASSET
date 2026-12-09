@@ -17,7 +17,6 @@ function ValueIcon({kind}: {kind: 'value'|'replacement'|'history'|'refresh'|'edi
  const paths={edit:'m15 5 4 4 M4 20l4-1 12-12a2.8 2.8 0 0 0-4-4L4 15z',value:'M3 17 9 11l4 4 8-8 M14 7h7v7',replacement:'M3 4h9l9 9-8 8-10-10z M7 8h.01',history:'M4 5v5h5 M4 10a8 8 0 1 1 1 8 M12 7v5l3 2',refresh:'M20 7v5h-5 M4 17v-5h5 M6 7a7 7 0 0 1 11-1l3 3 M4 15l3 3a7 7 0 0 0 11-1'};
  return <span className={styles.valueIcon} data-kind={kind} aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={paths[kind]}/></svg></span>;
 }
-function ChoiceArrow(){return <span className={styles.chevron} aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m9 5 7 7-7 7"/></svg></span>;}
 export function ValueRow({label, description, note, amount, onEdit}: {
  label: string; description: string; note?: string; amount: string; onEdit: () => void;
 }) {
@@ -203,7 +202,7 @@ export default function AssetValueDialog({endpoint,assetTitle,onClose,onSaved,su
   </div>
   {!review.asset.manual && review.asset.baseline && (
    <button type="button" className={styles.supportButton} onClick={() => open('reset')}>
-    <ValueIcon kind="refresh"/><span><strong>Return to atASSET value</strong><small>Use today’s calculated value.</small></span><ChoiceArrow/>
+    <ValueIcon kind="refresh"/><span><strong>Return to atASSET value</strong><small>Use today’s calculated value.</small></span>
    </button>
   )}
  {replacementRequests.map(r=><div className={styles.request} key={r.id}><strong>Replacement price: {ownerMoney(r.proposedReplacementPriceExVat)} · {r.actorName||r.dealerName}</strong><p>{r.reason||'No reason supplied.'}</p>{r.email_error&&<><small>Email unavailable; review remains available here.</small><button className={assetStyles.secondaryButton} disabled={busy} onClick={()=>void send('retryNotification',{notificationType:'replacement',notificationId:r.id})}>Retry notification</button></>}<button className={assetStyles.primaryButton} onClick={()=>{setCorrectionId(r.id);setReplacement(String(r.proposedReplacementPriceExVat??''));open('replacement');}}>Review replacement suggestion</button></div>)}{pending.length>0?<><div className={styles.reviewHeading}><strong>Suggestions to review</strong><p>Accept or decline a suggested value. Nothing changes until you approve it.</p></div>{pending.map(r=><div className={styles.request} key={r.id}><strong>{ownerMoney(r.amount)} · {r.actor_name}</strong><p>{r.reason}</p>{r.email_error&&<><small>Email unavailable; this suggestion remains available for review here.</small><button className={assetStyles.secondaryButton} disabled={busy} onClick={()=>void send('retryNotification',{notificationType:'current',notificationId:r.id})}>Retry notification</button></>}<button className={assetStyles.primaryButton} onClick={()=>{open('review');setSelected(r)}}>Review suggestion</button></div>)}</>:null}</>}

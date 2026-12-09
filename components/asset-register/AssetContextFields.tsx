@@ -45,7 +45,7 @@ export default function AssetContextFields({ kind, subtype, answers, onChange, c
 
   return <>{questions.map(control)}
     {details.length > 0 && <button type="button" className={styles.more} aria-haspopup="dialog"
-      aria-expanded={open} onClick={() => setOpen(true)}>{title}<span aria-hidden="true">›</span></button>}
+      aria-expanded={open} onClick={() => setOpen(true)}>{title}</button>}
     {open && details.length > 0 && createPortal(<LeadActionDialog title={title} assetTitle="" closeLabel="Close additional details"
       className={styles.dialog} onClose={() => setOpen(false)}
       footer={<button type="button" className={styles.done} onClick={() => setOpen(false)}>Done</button>}>

@@ -18963,7 +18963,7 @@ export default function AssetRegisterClient({
                 <button type="button" className={styles.secondaryButton} onClick={closeAssetSettingsModal} disabled={isAssetSettingsBusy}>Cancel</button>
                 <button type="button" className={styles.primaryButton} onClick={requestAim4priceUsageOverrideSetting}
                   disabled={isAssetSettingsBusy || parseAssetSettingsUsageInput(settingsUsageMode, assetSettingsUsageInput) === settingsUsageCurrentValue}>
-                  {isSavingAssetSettings ? 'Saving…' : 'Review change'}<span aria-hidden="true" className={advancedStyles.actionArrow} />
+                  {isSavingAssetSettings ? 'Saving…' : 'Review change'}
                 </button>
               </footer>
             )}
@@ -21557,6 +21557,7 @@ export default function AssetRegisterClient({
         <AssetDocumentUploadModal assetId={editorDocumentFlow.assetId} assetTitle={editorDocumentFlow.title}
           endpoint={desktopAccess ? `/api/team-workspaces/${encodeURIComponent(desktopAccess.membership)}/documents` : undefined}
           initialFiles={editorDocumentFlow.files}
+          showNavigationArrows={false}
           allowedTypes={editorDocumentFlow.section ? paperworkDocumentTypes(editorDocumentFlow.section) : undefined}
           onStage={editorDocumentFlow.assetId ? undefined : documents => {setStagedDocuments(current=>[...current,...documents]);setEditorDocumentFlow(null);}}
           onClose={()=>setEditorDocumentFlow(null)}

@@ -220,7 +220,7 @@ export default function TeamWorkspaceClient({ email, managed = false, management
       </div>
     </AssetAccessSettingsDialog>}
     {selected && data?.permissions.uploadDocuments && section === 'documents' && documentBatch?.assetId === selected.id &&
-      <DocumentUpload assetId={selected.id} assetTitle={selected.title} endpoint={base+'/documents'} initialFiles={documentBatch.files}
+      <DocumentUpload showNavigationArrows={false} assetId={selected.id} assetTitle={selected.title} endpoint={base+'/documents'} initialFiles={documentBatch.files}
         onClose={()=>setDocumentBatch(null)} onUploaded={async (_,result)=>{
           if(result.complete)setDocumentBatch(null);
           const response=await api(base+'/documents?assetId='+encodeURIComponent(selected.id));

@@ -90,11 +90,11 @@ export default function AssetMediaPanel({ documents, photos, documentUpload, pho
               </span>
               <button type="button" aria-controls={listId} aria-label={`Back to previous ${kind}`}
                 disabled={current === 0} onClick={() => setPage(current - 1)}>
-                <span className={css.previous} aria-hidden="true" /> Back
+                Back
               </button>
               <button type="button" aria-controls={listId} aria-label={`Next ${kind}`}
                 disabled={current === lastPage} onClick={() => setPage(current + 1)}>
-                Next <span className={css.next} aria-hidden="true" />
+                Next
               </button>
             </nav>
           )}

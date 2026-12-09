@@ -207,7 +207,6 @@
   padding-top: 1rem; border-top: 1px solid var(--app-line, #d6e3dc);
 }
 .editorFooter .infoLine { flex: 1 1 15rem; }
-.actionArrow::after { content: '→'; margin-left: .4rem; }
 @container (max-width: 33rem) {
   .lifetimeRow, .readingPair { grid-template-columns: minmax(0, 1fr); gap: .6rem; }
   .readingArrow { display: none; }

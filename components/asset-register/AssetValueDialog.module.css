@@ -25,8 +25,6 @@
 .valueIcon svg { width: 1.4rem; height: 1.4rem; }
 .valueIcon[data-kind='replacement'] { color: #276994; background: #e5f0fa; border-color: #a8cce8; }
 .valueIcon[data-kind='history'] { color: #7851a3; background: #f0eaf8; border-color: #d6c1ee; }
-.chevron { display: grid; place-items: center; flex: 0 0 auto; width: 1.6rem; height: 1.6rem; margin-left: auto; border: 1px solid var(--choice-line, var(--value-line)); border-radius: 50%; color: var(--choice-colour, #397158); background: var(--app-surface, #fff); }
-.chevron svg { width: .9rem; height: .9rem; }
 .dialog .supportButton { display: flex; align-items: center; gap: .75rem; flex: 1 1 18rem; padding: .75rem 1rem; border: 1px solid var(--value-line); border-radius: .9rem; background: var(--app-surface, #fff); color: var(--value-ink); text-align: left; }
 .supportButton > span:nth-child(2) { display: grid; gap: .2rem; }
 .supportButton strong { font-size: .95rem; font-weight: 750; }
