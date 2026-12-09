@@ -99,10 +99,49 @@
 .dialog .amountControl input { border: 0; background: transparent; border-radius: .75rem 0 0 .75rem; }
 .amountControl:focus-within { border-color: var(--app-accent, #4f8c76); box-shadow: 0 0 0 3px var(--app-shadow-colour, rgba(22, 95, 73, .1)); }
 .dialog .amountControl input:focus { box-shadow: none; }
-.amountVatToggle { display: flex; flex: none; gap: .2rem; padding: .25rem; }
-.amountVatToggle button { min-height: 2.25rem; padding: .4rem .65rem; border: 1px solid transparent; border-radius: .55rem; background: transparent; color: var(--app-muted, #62766d); font: inherit; font-size: .8125rem; font-weight: 650; cursor: pointer; }
-.amountVatToggle button[aria-pressed='true'] { background: #185c45; color: #fff; }
-.amountVatToggle button:focus-visible { outline: 2px solid var(--app-accent, #165340); outline-offset: 1px; }
+.amountVatToggle {
+  --inset: 3px;
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  flex: none;
+  padding: var(--inset);
+  margin-inline-end: .35rem;
+  border-radius: .75rem;
+  background: var(--app-success-soft, #e1efe9);
+}
+.amountVatToggle::before {
+  content: '';
+  position: absolute;
+  inset: var(--inset) auto var(--inset) var(--inset);
+  width: calc(50% - var(--inset));
+  border-radius: .58rem;
+  background: #185c45;
+  transition: transform .16s ease;
+}
+.amountVatToggle:has(button:last-child[aria-pressed='true'])::before { transform: translateX(100%); }
+.amountVatToggle button {
+  position: relative;
+  min-height: 2.15rem;
+  padding: .35rem .65rem;
+  border: 0;
+  border-radius: .58rem;
+  background: transparent;
+  color: var(--app-text, #214c3d);
+  font: inherit;
+  font-size: .8125rem;
+  font-weight: 750;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.amountVatToggle button[aria-pressed='true'] { color: white; }
+.amountVatToggle button:focus-visible { outline: 2px solid var(--app-accent, #185c45); outline-offset: 1px; }
+@media (prefers-reduced-motion: reduce) {
+  .amountVatToggle::before { transition: none; }
+}
+@media (forced-colors: active) {
+  .amountVatToggle button[aria-pressed='true'] { outline: 2px solid Highlight; outline-offset: -3px; }
+}
 
 /* Match Manage's text hierarchy across impact, review and destination screens. */
 .dialog .step strong, .dialog .destination strong { font-family: var(--font-heading, 'Montserrat'), sans-serif; font-weight: 800; color: var(--app-text, #12352d); }
@@ -167,7 +206,6 @@
 .recordCopy { min-width: 0; overflow-wrap: anywhere; }
 .recordCopy > strong { font-size: clamp(1.2rem, calc(var(--website-design-vw, 1vw) * 2), 1.65rem); font-weight: 800; }
 .recordCopy p { margin: .65rem 0; }
-.recordCopy p span { margin: 0 .35em; }
 .recordCopy small, .shareRow small { color: var(--app-muted, #55675f); line-height: 1.5; }
 .shareRow { width: 100%; text-align: left; cursor: pointer; font: inherit; }
 .shareRow strong { font-weight: 800; }

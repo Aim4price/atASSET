@@ -306,7 +306,7 @@ type DisposalDraft = {
   reason: DisposalReason | '';
   disposalDate: string;
   disposalAmountExVat: string;
-  amountVatIncluded: boolean | null;
+  amountVatIncluded: boolean;
   note: string;
   aim4priceOutcomeInfluence: OutcomeInfluence | '';
   transferAction: AssetTransferAction | '';
@@ -338,7 +338,7 @@ function createDisposalDraft(): DisposalDraft {
     documentId: '',
     disposalDate: lifecycleToday(),
     disposalAmountExVat: '',
-    amountVatIncluded: null,
+    amountVatIncluded: false,
     note: '',
     aim4priceOutcomeInfluence: '',
     transferAction: 'archive',
@@ -20801,12 +20801,12 @@ export default function AssetRegisterClient({
                 {disposalDraft.reason === 'mistake_duplicate' ? <p className={disposalLayout.notice}>No price or disposal details are required. The final step will clearly confirm what is removed and what audit information is retained.</p> : <div className={`${disposalStyles.detailsGrid} ${disposalLayout.fields}`}>
                   <label className={disposalStyles.textField}><span>Effective date</span><DateInput required value={disposalDraft.disposalDate} onValueChange={(value) => setDisposalDraft((current) => ({ ...current, disposalDate: value }))} /></label>
                   <div className={`${disposalStyles.textField} ${disposalLayout.amountField}`}>
-                    <label htmlFor="asset-disposal-amount" className={disposalLayout.amountLabel}>{disposalAmountLabel(disposalDraft.reason)} <small>Optional, {disposalDraft.amountVatIncluded ? 'incl.' : 'excl.'} VAT</small></label>
+                    <label htmlFor="asset-disposal-amount" className={disposalLayout.amountLabel}>{disposalAmountLabel(disposalDraft.reason)} <small>Optional</small></label>
                     <div className={disposalLayout.amountControl}>
-                      <VatPriceInput id="asset-disposal-amount" valueExVat={disposalDraft.disposalAmountExVat} included={disposalDraft.amountVatIncluded === true} vatRate={0.15} onValueChange={(value) => setDisposalDraft((current) => ({ ...current, disposalAmountExVat: value }))} placeholder="0" aria-label={`${disposalAmountLabel(disposalDraft.reason)}, ${disposalDraft.amountVatIncluded ? 'including' : 'excluding'} VAT`} />
+                      <VatPriceInput id="asset-disposal-amount" valueExVat={disposalDraft.disposalAmountExVat} included={disposalDraft.amountVatIncluded} vatRate={0.15} onValueChange={(value) => setDisposalDraft((current) => ({ ...current, disposalAmountExVat: value }))} placeholder="0" aria-label={`${disposalAmountLabel(disposalDraft.reason)}, ${disposalDraft.amountVatIncluded ? 'including' : 'excluding'} VAT`} />
                       <div className={disposalLayout.amountVatToggle} role="group" aria-label="Amount VAT basis">
-                        <button type="button" aria-label="Including VAT" aria-pressed={disposalDraft.amountVatIncluded === true} onClick={() => setDisposalDraft((current) => ({ ...current, amountVatIncluded: true }))}>Incl</button>
-                        <button type="button" aria-label="Excluding VAT" aria-pressed={disposalDraft.amountVatIncluded === false} onClick={() => setDisposalDraft((current) => ({ ...current, amountVatIncluded: false }))}>Excl</button>
+                        <button type="button" aria-pressed={!disposalDraft.amountVatIncluded} onClick={() => setDisposalDraft(current => ({ ...current, amountVatIncluded: false }))}>Excl. VAT</button>
+                        <button type="button" aria-pressed={disposalDraft.amountVatIncluded} onClick={() => setDisposalDraft(current => ({ ...current, amountVatIncluded: true }))}>Incl. VAT</button>
                       </div>
                     </div>
                   </div>

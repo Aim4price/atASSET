@@ -380,6 +380,9 @@ export default function Page({searchParams}:{searchParams?:{readOnly?:string}}){
    await click(longestLabel);
    await page.waitForSelector('[data-upload-slide="files"] input[type=file]');
    assert.doesNotMatch(await page.$eval('[data-upload-slide="files"]', el=>el.innerText), /Change type/);
+   const navigation = await page.$$eval('[data-upload-slide="files"] footer button', buttons =>
+    buttons.map(button => [button.textContent.trim(), button.querySelector('svg') !== null]));
+   assert.deepEqual(navigation, [['Back', false], ['Next', false]]);
    await click('Back');
    await page.waitForSelector('[data-disposal-types]');
   }
