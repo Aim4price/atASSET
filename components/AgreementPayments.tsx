@@ -19,26 +19,28 @@ export function AgreementPayments({data,edits,change}:{data:RepaymentData;edits:
   }
   return <div className={ui.agreementPayments}>
     {!plan.revolving && <>
-      <AssetChoiceCards label="How often do you pay?" className={ui.field} singleLine subtitle="Choose the payment frequency in your agreement." confirmLabel="Save choice" value={plan.frequency}
+      <AssetChoiceCards label="How often do you pay?" className={`${ui.field} ${ui.fieldBox}`} singleLine subtitle="Choose the payment frequency in your agreement." confirmLabel="Save choice" value={plan.frequency}
         options={repaymentFrequencies.map((value,i)=>({value,label:value,description:['Every month','Every week','Every three months','Every six months','Once a year','Payments on seasonal dates','Enter your own dates'][i]}))} onChange={frequency=>change({frequency,due:suggestedFirstDue(plan.start,frequency)})}/>
       {isDated(plan.frequency) ? <>
-        {plan.frequency==='Other' && <label className={ui.field}>Payment schedule<input value={plan.description} onChange={e=>change({description:e.target.value})}/></label>}
+        {plan.frequency==='Other' && <label className={`${ui.field} ${ui.fieldBox}`}>Payment schedule<input value={plan.description} onChange={e=>change({description:e.target.value})}/></label>}
         {plan.dated.map((row,i)=><div className={ui.agreementPayments} key={i}>
-          <label className={ui.field}>Payment date<DateInput value={row.day} onValueChange={day=>updateRow(i,{day})}/></label>
-          <AssetNetAmountField label="Payment amount" className={ui.field} value={row.amount} onChange={amount=>updateRow(i,{amount})}/>
+          <label className={`${ui.field} ${ui.fieldBox}`}>Payment date<DateInput value={row.day} onValueChange={day=>updateRow(i,{day})}/></label>
+          <AssetNetAmountField label="Payment amount" className={`${ui.field} ${ui.fieldBox}`} value={row.amount} onChange={amount=>updateRow(i,{amount})}/>
           <button type="button" className={ui.textAction} onClick={()=>change({dated:plan.dated.filter((_,n)=>i!==n)})}>Remove payment</button>
         </div>)}
         <button type="button" className={ui.textAction} onClick={()=>change({dated:[...plan.dated,{day:'',amount:''}]})}>Add dated payment</button>
-      </> : <div>
-        <AssetNetAmountField className={ui.field} explainBasis label={frequencyLabel(plan.frequency)+' instalment'} value={plan.instalment}
+      </> : <div className={ui.fieldBox}>
+        <AssetNetAmountField className={ui.field} inlineVat explainBasis label={frequencyLabel(plan.frequency)+' instalment'} value={plan.instalment}
           basis={basis} onBasisChange={setBasis} onChange={instalment=>change({instalment})}/>
         {!automatic && proposal && <button type="button" className={ui.textAction} onClick={()=>change({instalment:''})}>Use estimate</button>}
       </div>}
     </>}
-    <details className={ui.wide}><summary>Schedule options</summary>
-      <label><input type="checkbox" checked={plan.revolving} onChange={e=>change({revolving:e.target.checked})}/> Revolving facility or overdraft</label>
-      {!plan.revolving && !isDated(plan.frequency) && <label className={ui.field}>First scheduled payment<DateInput value={edits.due ?? plan.due} onValueChange={due=>change({due})}/></label>}
-      {Number(plan.balloon)>0 && <label className={ui.field}>Balloon due date<DateInput value={plan.balloonDate} onValueChange={balloonDate=>change({balloonDate})}/></label>}
+    <details className={`${ui.fieldBox} ${ui.scheduleOptions}`}><summary>Schedule options</summary>
+      <div className={ui.scheduleFields}>
+        <label className={ui.revolvingChoice}><input type="checkbox" checked={plan.revolving} onChange={e=>change({revolving:e.target.checked})}/> Revolving facility or overdraft</label>
+        {!plan.revolving && !isDated(plan.frequency) && <label className={ui.field}>First scheduled payment<DateInput value={edits.due ?? plan.due} onValueChange={due=>change({due})}/></label>}
+        {Number(plan.balloon)>0 && <label className={ui.field}>Balloon due date<DateInput value={plan.balloonDate} onValueChange={balloonDate=>change({balloonDate})}/></label>}
+      </div>
     </details>
   </div>;
 }
