@@ -316,10 +316,12 @@ function DocumentIcon({ className }: IconProps) {
   );
 }
 
-function TrashIcon({ className }: IconProps) {
+function UngroupIcon({ className }: IconProps) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M4 7h16M9 3h6l1 4H8l1-4ZM7 7l1 14h8l1-14M10 11v6M14 11v6" />
+      <rect x="3" y="13" width="8" height="8" rx="1.5" />
+      <rect x="13" y="3" width="8" height="8" rx="1.5" />
+      <path d="M8.5 8.5 4 4m0 4V4h4m7.5 11.5L20 20m0-4v4h-4" />
     </svg>
   );
 }
@@ -898,7 +900,7 @@ export default function AssetGroupManagerModal({
                 </button>
                 <button type="button" className={`${registerStyles.optionActionButton} ${registerStyles.optionDangerButton} ${styles.manageMenuAction} ${styles.manageMenuDanger}`} onClick={() => { setDeleteAcknowledged(false); setView('delete'); }} data-download-option="true">
                   <i className={`${styles.manageMenuIconTile} ${styles.manageMenuRemoveIcon}`} aria-hidden="true">
-                    <TrashIcon className={styles.manageMenuIconGlyph} />
+                    <UngroupIcon className={styles.manageMenuIconGlyph} />
                   </i>
                   <span>
                     <strong>Ungroup assets</strong>
@@ -1003,7 +1005,7 @@ export default function AssetGroupManagerModal({
           <>
             <div className={styles.subviewBody}>
               <section className={styles.deleteNotice}>
-                <TrashIcon className={styles.deleteNoticeIcon} />
+                <UngroupIcon className={styles.deleteNoticeIcon} />
                 <div>
                   <strong>Ungroup {group.name}?</strong>
                   <p>Existing group links will stop working permanently. To share these assets as a group again, rebuild the group and send new links.</p>
@@ -1019,6 +1021,7 @@ export default function AssetGroupManagerModal({
             <footer className={styles.footer}>
               <button type="button" className={group ? accountStyles.ghostButton : styles.cancelButton} onClick={() => { setDeleteAcknowledged(false); setView('menu'); }} disabled={busy}>Keep group</button>
               <button type="button" className={`${accountStyles.dangerButton} ${styles.ungroupButton}`} onClick={() => { if (deleteAcknowledged && !busy) void onDelete(group); }} disabled={busy || !deleteAcknowledged}>
+                <UngroupIcon className={styles.ungroupButtonIcon} />
                 {busy ? 'Ungrouping…' : 'Ungroup assets'}
               </button>
             </footer>
