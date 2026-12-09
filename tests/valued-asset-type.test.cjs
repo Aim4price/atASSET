@@ -187,6 +187,22 @@ test('register category and valuation method changes persist on the owned asset 
     await db.query(`UPDATE asset_register_items SET hours=null, specs_json='{"usageBasis":"percent","life_worked_percent":40}' WHERE id=$1`, [assetId]);
     await assert.rejects(updateReading({hours:null, usageMetric:null, lifeWorkedPercent:35}), /LIFE_WORKED_PERCENT_CANNOT_DECREASE/);
     assert.equal((await updateReading({hours:null, usageMetric:null, lifeWorkedPercent:45})).lifeWorkedPercent, 45);
+    const {resolveAssetUsage} = load(resolve('lib/asset-usage.ts'), mocks);
+    for (const [metric, reading] of [['percentage', 51], ['hours', 2800], ['km', 64000]]) {
+      const percent = metric === 'percentage';
+      const specs = percent ? {usageBasis:'percent', life_worked_percent:51}
+        : {usageBasis:'reading', usageMetric:metric, usage_amount:reading};
+      await db.query('UPDATE asset_register_items SET title=$2, hours=0, life_worked_percent=$3, specs_json=$4 WHERE id=$1',
+        [assetId, percent ? 'Berci EKR/S 220cm Hammer Flail Mulcher' : 'Metered asset', percent ? 51 : null, specs]);
+      const priceOnly = {hours:percent ? null : 0, usageMetric:percent ? null : metric,
+        preserveUsageReading:true, replacementPriceExVat:180000};
+      const saved = await updateReading(priceOnly);
+      assert.equal(saved.replacementPriceExVat, 180000);
+      assert.deepEqual(resolveAssetUsage(saved), {metric, value:reading});
+      const lower = percent ? {lifeWorkedPercent:50} : {hours:reading - 1};
+      await assert.rejects(updateReading({...priceOnly, ...lower, preserveUsageReading:false}),
+        percent ? /LIFE_WORKED_PERCENT_CANNOT_DECREASE/ : /USAGE_READING_CANNOT_DECREASE/);
+    }
     owner = 'someone-else';
     assert.equal((await patch(assetId,'property')).status,404);
     owner = '';
