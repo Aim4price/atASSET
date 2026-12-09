@@ -11,12 +11,13 @@ type Props = {
   hint?: string;
   label?: string;
   status?: string;
+  onBrowse?: () => void;
   onFiles: (files: File[]) => void;
 };
 
 export default function DocumentFilePicker({
   disabled = false, count = 0, hint = '25 MB each · 20 files / 250 MB per batch',
-  label = 'Choose documents to upload', status, onFiles,
+  label = 'Choose documents to upload', status, onBrowse, onFiles,
 }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
@@ -44,7 +45,7 @@ export default function DocumentFilePicker({
         <strong aria-live="polite">{status || (count ? `${count} ${count === 1 ? 'document' : 'documents'} ready` : 'Drop documents here or browse')}</strong>
         <small>PDF, Word, Excel, CSV, TXT or images · {hint}</small>
       </span>
-      <button type="button" disabled={disabled} onClick={() => input.current?.click()}>{count ? 'Add more' : 'Browse files'}</button>
+      <button type="button" disabled={disabled} onClick={onBrowse ?? (() => input.current?.click())}>{count ? 'Add more' : 'Browse files'}</button>
     </div>
   );
 }

@@ -40,6 +40,7 @@ export type AccountDocumentAssetOption = AccountDocumentAssetLink & {
 };
 
 export type AccountDocument = {
+  disposalReason?: string | null;
   id: string;
   title: string;
   category: AccountDocumentCategory;
@@ -75,6 +76,7 @@ export type CreateAccountDocumentInput = AccountDocumentInput & {
   disposedRegisterId?: string;
   requestKey?: string;
   disposalEventId?: string;
+  disposalReason?: string;
   uploadId: string;
   fileName: string;
   contentType: string;
@@ -86,6 +88,7 @@ type Queryable = {
 };
 
 type AccountDocumentRow = {
+  disposal_reason: string | null;
   id: string;
   upload_id: string;
   title: string | null;
@@ -262,6 +265,7 @@ function mapDocumentRow(row: AccountDocumentRow, assetLinks: AccountDocumentAsse
     title: cleanText(row.title, 180) || cleanText(row.file_name, 180) || 'Untitled document',
     category: normalizeCategory(row.category, { fallbackToOther: true }),
     documentType,
+    disposalReason: row.disposal_reason ?? null,
     notes: cleanNotes(row.notes),
     expiryDate: dateOnly(row.expiry_date),
     fileName: cleanText(row.file_name, 240) || 'document',
@@ -307,7 +311,8 @@ async function ensureAccountDocumentTablesOnce(): Promise<void> {
     );
 
     alter table public.account_documents
-      add column if not exists document_type text;
+      add column if not exists document_type text,
+      add column if not exists disposal_reason text;
 
     create table if not exists public.account_document_asset_links (
       document_id uuid not null references public.account_documents(id) on delete cascade,
@@ -590,6 +595,7 @@ export async function listAccountDocuments(
         title,
         category,
         document_type,
+        disposal_reason,
         notes,
         expiry_date,
         file_name,
@@ -717,10 +723,11 @@ export async function createAccountDocument(
           expiry_date,
           file_name,
           content_type,
-          byte_size
-        ) values ($1::uuid, $2, $3, $4, $5, $6, $7, $8::date, $9, $10, $11)
+          byte_size,
+          disposal_reason
+        ) values ($1::uuid, $2, $3, $4, $5, $6, $7, $8::date, $9, $10, $11, $12)
       `,
-      [documentId, userId, uploadId, title, category, documentType, notes, expiryDate, fileName, contentType, byteSize],
+      [documentId, userId, uploadId, title, category, documentType, notes, expiryDate, fileName, contentType, byteSize, input.disposalReason ?? null],
     );
     await replaceAssetLinks(client, userId, documentId, assetIds, input.disposalEventId, input.disposedRegisterId);
     await hooks?.after?.(client, documentId);
@@ -750,6 +757,7 @@ export async function getAccountDocument(userId: string, documentId: string): Pr
         title,
         category,
         document_type,
+        disposal_reason,
         notes,
         expiry_date,
         file_name,

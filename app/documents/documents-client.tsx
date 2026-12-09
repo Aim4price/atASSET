@@ -12,6 +12,7 @@ import PendingDocumentPreviewButton from '../../components/documents/PendingDocu
 import SavedDocumentPreviewButton from '../../components/documents/SavedDocumentPreviewButton';
 import {stagedDocumentFormData, type StagedAssetDocument} from '../../lib/staged-asset-document';
 export type {StagedAssetDocument} from '../../lib/staged-asset-document';
+import {disposalDocumentLabels} from '../../lib/disposal-document-options';
 import DocumentFilePicker from '../../components/documents/DocumentFilePicker';
 import DateInput from '../../components/DateInput';
 
@@ -90,6 +91,7 @@ type AssetLink = {
 
 export type VaultDocument = {
   sharedOutsideRegister?: boolean;
+  disposalReason?: string | null;
   id: string;
   title: string;
   category: DocumentCategory;
@@ -363,6 +365,7 @@ async function readVaultResponse(response: Response, fallback: string): Promise<
 type ClientAsset = { id: string; title: string; client: string; endpoint: string };
 
 type AssetUploadContext = {
+  disposalReason?: string;
   disposalLabels?: Partial<Record<DocumentType, string>>;
   defaultType?: DocumentType;
   disposalEventId?: string;
@@ -376,13 +379,13 @@ type AssetUploadContext = {
 };
 
 /** The vault wizard, opened in place from an asset card with its link fixed. */
-export function AssetDocumentUploadFlow({ assetId, assetTitle, showNavigationArrows, endpoint, allowedTypes, disposalLabels, defaultType, disposalEventId, initialFiles, onClose, onUploaded, onStage }: {
+export function AssetDocumentUploadFlow({ assetId, assetTitle, showNavigationArrows, endpoint, allowedTypes, disposalReason, defaultType, disposalEventId, initialFiles, onClose, onUploaded, onStage }: {
   assetId: string;
   assetTitle: string;
   endpoint?: string;
   showNavigationArrows?: boolean;
   allowedTypes?: AssetUploadContext['allowedTypes'];
-  disposalLabels?: Partial<Record<DocumentType, string>>;
+  disposalReason?: string;
   defaultType?: DocumentType;
   disposalEventId?: string;
   initialFiles?: File[];
@@ -397,7 +400,8 @@ export function AssetDocumentUploadFlow({ assetId, assetTitle, showNavigationArr
     return () => trigger?.focus({ preventScroll: true });
   }, []);
   if (!mounted) return null;
-  return <DocumentsClient initialAssetId={assetId} showNavigationArrows={showNavigationArrows} uploadContext={{ asset: { id: assetId, title: assetTitle, meta: '' }, endpoint, allowedTypes, disposalLabels, defaultType, disposalEventId, initialFiles, onClose, onUploaded, onStage }} />;
+  const disposalLabels = disposalReason ? disposalDocumentLabels(disposalReason) : undefined;
+  return <DocumentsClient initialAssetId={assetId} showNavigationArrows={showNavigationArrows} uploadContext={{ asset: { id: assetId, title: assetTitle, meta: '' }, endpoint, allowedTypes, disposalReason, disposalLabels, defaultType, disposalEventId, initialFiles, onClose, onUploaded, onStage }} />;
 }
 
 type DocumentsClientProps = {
@@ -1085,6 +1089,7 @@ export default function DocumentsClient({ disposedRegisterId, businessVault = fa
 
           try {
             const formData = stagedDocumentFormData(describeFile(file),uploadContext?.asset.id ?? draft.assetIds);
+            if (uploadContext?.disposalReason) formData.set('disposalReason', uploadContext.disposalReason);
             if (uploadContext?.disposalEventId) formData.set('disposalEventId',uploadContext.disposalEventId);
             const request: RequestInit = {method:'POST',body:formData};
             const response = clientEndpoint

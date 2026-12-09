@@ -1,3 +1,4 @@
+import {disposalDocumentLabels} from '../../../lib/disposal-document-options';
 import { listDisposedVaultAssets } from '../../../lib/disposed-documents';
 import { getDesktopScope } from '../../../lib/desktop-workspace';
 import { resolveOwnerWorkspaceContext, getWorkspaceAssetIds } from '../../../lib/owner-workspace-access';
@@ -212,6 +213,11 @@ export async function POST(request: NextRequest) {
     if (hasDocumentType && !isAccountDocumentType(documentTypeEntry)) {
       return NextResponse.json({ ok: false, error: 'Choose a valid document type.' }, { status: 400 });
     }
+    const disposalReason = formData.get('disposalReason');
+    if (disposalReason !== null && (typeof disposalReason !== 'string' || !/^[a-z_]{1,80}$/.test(disposalReason)
+        || assetIds.length !== 1 || !isAccountDocumentType(documentTypeEntry) || !disposalDocumentLabels(disposalReason)[documentTypeEntry])) {
+      return NextResponse.json({ok:false, error:'Choose a document type for this disposal.'}, {status:400});
+    }
     const notesEntry = formData.get('notes');
     if (documentTypeEntry === 'other' && (typeof notesEntry !== 'string' || !notesEntry.trim())) {
       return NextResponse.json(
@@ -242,6 +248,7 @@ export async function POST(request: NextRequest) {
     const document = await createAccountDocument(owner.userId, {
       ...input,
       disposedRegisterId,
+      disposalReason: disposalReason || undefined,
       disposalEventId: owner.team ? undefined : String(formData.get('disposalEventId') || ''),
       requestKey: requestId ? JSON.stringify([owner.team?.actor.id ?? owner.userId, requestId]) : undefined,
       uploadId: upload.id,

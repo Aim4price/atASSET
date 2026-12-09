@@ -37,3 +37,30 @@ test('disposed documents follow owner, register and restoration, including selle
     assert.deepEqual(await listDisposedDocuments('buyer'),[]);
   } finally {await db.close();}
 });
+
+test('disposal uploads retain their purpose on return to the asset and on retry', async () => {
+  const db = new PGlite();
+  const query = (sql, values) => values ? db.query(sql, values) : db.exec(sql).then(results => results.at(-1));
+  const client = {query, release() {}};
+  const vault = load('lib/account-documents.ts', {
+    './db': {getDb: () => ({query, connect: async () => client})},
+    './asset-register-db': {},
+    './asset-history-schema': {installAssetHistoryTriggers: async () => {}},
+  });
+  try {
+    await db.exec(`CREATE TABLE asset_register_items(id text PRIMARY KEY, user_id text, title text, kind text,
+      brand_name text, model_name text, year_model int);
+      INSERT INTO asset_register_items(id, user_id, title) VALUES ('tractor', 'owner', 'Tractor');`);
+    const input = {assetIds: ['tractor'], fileName: 'receipt.pdf', contentType: 'application/pdf',
+      byteSize: 1024, documentType: 'accounting-record', disposalReason: 'scrapped', uploadId: 'u1', requestKey: 'receipt'};
+    const first = await vault.createAccountDocument('owner', input);
+    const retry = await vault.createAccountDocument('owner', {...input, uploadId: 'u2'});
+    assert.equal(retry.id, first.id);
+    await vault.createAccountDocument('owner', {...input, uploadId: 'u3', requestKey: 'ordinary', disposalReason: undefined});
+    const rows = await vault.listAccountDocuments('owner', {assetId: 'tractor'});
+    assert.deepEqual(rows.filter(doc => doc.disposalReason).map(doc => [doc.id, doc.fileName, doc.disposalReason]),
+      [[first.id, 'receipt.pdf', 'scrapped']]);
+    assert.equal(rows.length, 2);
+    assert.equal((await vault.listAccountDocuments('owner', {assetId: 'another-asset'})).length, 0);
+  } finally { await db.close(); }
+});

@@ -1129,6 +1129,7 @@
 }
 
 .filePicker {
+  position: relative;
   min-height: 6.5rem;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
@@ -1208,6 +1209,10 @@
   white-space: nowrap;
   cursor: pointer;
 }
+
+/* Extend the keyboard-accessible Browse button across the drop area. */
+.filePicker > button { position: static; }
+.filePicker > button::after { content: ''; position: absolute; inset: 0; border-radius: 1rem; }
 
 .filePickerSelected {
   border-style: solid;

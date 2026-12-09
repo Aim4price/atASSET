@@ -13,6 +13,7 @@ export type PaperworkPreviewDocument = {id:string; name:string; fileName?:string
 
 type Props = {
   documents?: PaperworkPreviewDocument[];
+  onBrowse?: () => void;
   onFiles?: (files: File[]) => void;
   label: string;
   disabled?: boolean;
@@ -21,7 +22,7 @@ type Props = {
   registerSlots?: number;
 };
 
-export default function PaperworkDocumentPicker({onFiles, label, disabled, saved = 0, queued = 0, registerSlots, documents = []}: Props) {
+export default function PaperworkDocumentPicker({onBrowse, onFiles, label, disabled, saved = 0, queued = 0, registerSlots, documents = []}: Props) {
   const [error, setError] = useState('');
   const [page, setPage] = useState(0);
   const index = Math.max(0, Math.min(page,documents.length-1));
@@ -41,7 +42,7 @@ export default function PaperworkDocumentPicker({onFiles, label, disabled, saved
   }
   return (
     <div className={wizard.filePickerPanel}>
-      {onFiles && <DocumentFilePicker label={label} count={saved + queued} disabled={disabled || registerSlots === 0} onFiles={accept}
+      {onFiles && <DocumentFilePicker label={label} count={saved + queued} disabled={disabled || registerSlots === 0} onBrowse={onBrowse} onFiles={accept}
         status={queued ? 'Ready to link when you save the asset' : saved ? `${saved} ${saved === 1 ? 'document' : 'documents'} saved` : undefined}
         hint={register ? `25 MB each · ${registerSlots} of 20 slots available` : undefined} />}
       {doc && <div className={media.panel}>
