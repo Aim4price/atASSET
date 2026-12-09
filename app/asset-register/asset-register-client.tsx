@@ -1466,7 +1466,7 @@ const USAGE_READING_SETTINGS_ERROR =
 const ASSET_SETTINGS_USAGE_COPY =
   'Enter the reading shown on the asset’s meter.';
 const USAGE_OVERRIDE_CONFIRMATION_TEXT =
-  'Confirm the corrected reading below. Saving recalculates value and records the change in history.';
+  'Saving recalculates the asset value and records this correction in history.';
 
 type AssetSettingsUsageMode = 'percent' | 'hours' | 'km' | 'none';
 type AssetSettingsLocationState = 'idle' | 'capturing' | 'savingManual' | 'savingDevice' | 'savingMap';
@@ -18997,10 +18997,11 @@ export default function AssetRegisterClient({
           <div className={styles.modalBackdrop} data-website-overlay onClick={cancelAim4priceUsageOverrideConfirmation} />
 
           <div
-            className={`${styles.modalCard} ${styles.assetSettingsConfirmModal} ${advancedStyles.dialog}`}
+            className={`${styles.modalCard} ${styles.assetSettingsConfirmModal} ${advancedStyles.dialog} ${advancedStyles.readingConfirmation}`}
             role="dialog"
             aria-modal="true"
             aria-labelledby="asset-usage-override-confirm-title"
+            aria-describedby="asset-usage-override-description"
           >
             <div className={`${styles.modalHeader} ${styles.assetSettingsHeader}`}>
               <div className={styles.modalHeaderText}>
@@ -19020,23 +19021,29 @@ export default function AssetRegisterClient({
               </button>
             </div>
 
-            <div className={`${styles.modalScrollBody} ${styles.assetSettingsBody} ${advancedStyles.body}`}>
-              <p className={styles.assetSettingsConfirmCopy}>{USAGE_OVERRIDE_CONFIRMATION_TEXT}</p>
-              <div className={styles.assetSettingsSection}>
-                <p>Saved reading: <strong>{formatAssetSettingsUsageDisplay(settingsUsageMode, settingsUsageCurrentValue)}</strong></p>
-                <p>Corrected reading: <strong>{formatAssetSettingsUsageDisplay(pendingUsageOverride.mode, pendingUsageOverride.value)}</strong></p>
-              </div>
+            <div className={advancedStyles.confirmationBody}>
+              <p id="asset-usage-override-description" className={advancedStyles.confirmationCopy}>{USAGE_OVERRIDE_CONFIRMATION_TEXT}</p>
+              <dl className={advancedStyles.readingComparison}>
+                <div>
+                  <dt>Saved reading</dt>
+                  <dd>{formatAssetSettingsUsageDisplay(settingsUsageMode, settingsUsageCurrentValue)}</dd>
+                </div>
+                <div className={advancedStyles.correctedReading}>
+                  <dt>Corrected reading</dt>
+                  <dd>{formatAssetSettingsUsageDisplay(pendingUsageOverride.mode, pendingUsageOverride.value)}</dd>
+                </div>
+              </dl>
               {assetSettingsError ? <p role="alert" className={styles.assetSettingsError}>{assetSettingsError}</p> : null}
-
-              <div className={styles.assetSettingsActions}>
-                <button type="button" className={styles.secondaryButton} onClick={cancelAim4priceUsageOverrideConfirmation} disabled={isSavingAssetSettings}>
-                  Cancel
-                </button>
-                <button type="button" className={styles.primaryButton} onClick={() => void confirmAim4priceUsageOverrideSetting()} disabled={isSavingAssetSettings}>
-                  {isSavingAssetSettings ? 'Saving...' : 'Save correction'}
-                </button>
-              </div>
             </div>
+
+            <footer className={advancedStyles.confirmationActions}>
+              <button type="button" className={styles.secondaryButton} onClick={cancelAim4priceUsageOverrideConfirmation} disabled={isSavingAssetSettings}>
+                Cancel
+              </button>
+              <button type="button" className={styles.primaryButton} onClick={() => void confirmAim4priceUsageOverrideSetting()} disabled={isSavingAssetSettings}>
+                {isSavingAssetSettings ? 'Saving...' : 'Save correction'}
+              </button>
+            </footer>
           </div>
         </div>
       ) : null}
