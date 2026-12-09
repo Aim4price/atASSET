@@ -10,6 +10,15 @@ const icons = {
 export type LicenceSection = keyof typeof icons;
 export type LicenceOverviewContext = {documents:number; queuedDocuments:number; draft:boolean};
 
+export const licenceStatusOptions = [
+  {value:'yes', label:licenceLabels.yes, description:'Valid licence disc'},
+  {value:'expired', label:licenceLabels.expired, description:'Disc has expired'},
+  {value:'deregistered', label:licenceLabels.deregistered, description:'Deregistration confirmed'},
+  {value:'no', label:licenceLabels.no, description:'No licence held'},
+  {value:'unknown', label:licenceLabels.unknown, description:'Confirm later'},
+  {value:'not_applicable', label:licenceLabels.not_applicable, description:'No licence required'},
+] satisfies Array<{value:LicenceStatus; label:string; description:string}>;
+
 export const firstApplicationCopy = {
   subtitle:'Has the first licence application for this asset been submitted?',
   captions:{Yes:'Record the application date and reference', No:'An application has not been submitted', Unknown:'Check with the person handling the application'} as Record<string,string>,

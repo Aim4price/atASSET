@@ -15,7 +15,7 @@ import InsuranceCoverTermsField, {type CoverTermSaveControls} from './InsuranceC
 import InsuranceCoverField from './InsuranceCoverField';
 import InsuranceLocationField from './InsuranceLocationField';
 import DateInput from './DateInput';
-import {firstApplicationCopy, licenceDateHints} from './licence-paperwork-overview';
+import {firstApplicationCopy, licenceDateHints, licenceStatusOptions} from './licence-paperwork-overview';
 import {agriculturalMotorLevelCopy,listingCopy} from './insurance-paperwork-copy';
 import {pledgeLabels} from '../lib/secured-facilities';
 import { financeChoiceCopy, financeDateHints } from './finance-paperwork-copy';
@@ -224,6 +224,9 @@ export function RegisterPaperworkField({ field, value, onChange, coverProfile, a
   if (field.key === 'cover') return <InsuranceCoverField label={coverProfile==='tractor' ? 'Policy sections and covers' : field.label} value={value} profile={coverProfile} onChange={onChange} />;
   if (field.basisFor || field.key==='vatBasis') return <div className={ui.field}><span>{field.label}</span>
     <AssetVatPicker label={field.label} value={value} disabled={disabled} onChange={onChange}/></div>;
+  if (field.key === 'licenseStatus') return <AssetChoiceCards className={ui.field} label={field.label} value={value}
+    placeholder={value || undefined} disabled={disabled} options={licenceStatusOptions.map(({label}) => ({value:label, label}))}
+    confirmLabel="Save choice" onChange={onChange}/>;
   if (field.key==='method') return <AssetChoiceCards subtitle={accountingHints.method} singleLine wrapDescriptions className={ui.field} label={field.label} value={value}
     options={[...depreciationMethods,...(value && !depreciationMethods.includes(value) ? [value] : [])].map(name=>({value:name,label:name,description:accountingChoiceCaption('method',name)}))}
     confirmLabel="Save method" onChange={onChange}/>;
