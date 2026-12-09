@@ -3383,10 +3383,7 @@ export async function updateAssetRegisterItem(
     delete mergedReplacementSpecs.replacement_price_basis;
   }
   const baseSpecsJson = buildManualSpecsJson({ ...input, replacementPriceExVat: nextReplacementPriceExVat, specsJson: mergedReplacementSpecs }, pricingKind);
-  if (input.preserveUsageReading && !usageChange) {
-    for (const key of ['hours','usageAmount','usage_amount','engine_hours','km','kilometres','kilometers']) baseSpecsJson[key] = nextHours;
-  }
-  if (hidesValuationInputs) {
+  if (hidesValuationInputs || (input.preserveUsageReading && !usageChange)) {
     // Keep the original meter, including legacy percentage and Basic usage keys.
     for (const key of Object.keys(baseSpecsJson)) {
       if (!/usage|hours|kilomet|^km$|worked|lifetimeUsed|lifetime_used/i.test(key)) continue;
@@ -3438,7 +3435,10 @@ export async function updateAssetRegisterItem(
       };
   const fields: SqlField[] = [];
 
-  if (!input.allowUsageDecrease && !usageChange && incomingHours !== null && existing.hours !== null && incomingHours < (confirmedAssetUsage(existing) ?? existing.hours)) {
+  const savedMetric = resolveSharedAssetUsage(existing).metric;
+  const savedMeterReading = savedMetric === 'hours' || savedMetric === 'km' ? confirmedAssetUsage(existing) : null;
+  if (!input.allowUsageDecrease && !input.preserveUsageReading && !usageChange &&
+      incomingHours !== null && savedMeterReading !== null && incomingHours < savedMeterReading) {
     throw new Error('USAGE_READING_CANNOT_DECREASE');
   }
 
@@ -3602,7 +3602,7 @@ export async function updateAssetRegisterItemFromValuation(input: {
 
   if (
     input.allowUsageDecrease !== true &&
-    (!input.changeAssetType || resolveSharedAssetUsage(existing).metric === 'hours') &&
+    !input.preserveUsageReading && resolveSharedAssetUsage(existing).metric === 'hours' &&
     existing.hours !== null &&
     savedUsage !== null && savedUsage < (confirmedAssetUsage(existing) ?? existing.hours)
   ) {
@@ -3785,7 +3785,7 @@ export async function updateAssetRegisterItemFromGenericValuation(input: {
 
   if (
     input.allowUsageDecrease !== true &&
-    !meterUnitChanged && (!input.changeAssetType || previousMetric === nextMetric) &&
+    !input.preserveUsageReading && (previousMetric === 'hours' || previousMetric === 'km') && previousMetric === nextMetric &&
     nextUsageAmount !== null &&
     existingUsageAmount !== null &&
     nextUsageAmount < (confirmedAssetUsage(existing) ?? existingUsageAmount)
