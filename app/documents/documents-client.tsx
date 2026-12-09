@@ -376,10 +376,11 @@ type AssetUploadContext = {
 };
 
 /** The vault wizard, opened in place from an asset card with its link fixed. */
-export function AssetDocumentUploadFlow({ assetId, assetTitle, endpoint, allowedTypes, disposalLabels, defaultType, disposalEventId, initialFiles, onClose, onUploaded, onStage }: {
+export function AssetDocumentUploadFlow({ assetId, assetTitle, showNavigationArrows, endpoint, allowedTypes, disposalLabels, defaultType, disposalEventId, initialFiles, onClose, onUploaded, onStage }: {
   assetId: string;
   assetTitle: string;
   endpoint?: string;
+  showNavigationArrows?: boolean;
   allowedTypes?: AssetUploadContext['allowedTypes'];
   disposalLabels?: Partial<Record<DocumentType, string>>;
   defaultType?: DocumentType;
@@ -396,7 +397,7 @@ export function AssetDocumentUploadFlow({ assetId, assetTitle, endpoint, allowed
     return () => trigger?.focus({ preventScroll: true });
   }, []);
   if (!mounted) return null;
-  return <DocumentsClient initialAssetId={assetId} uploadContext={{ asset: { id: assetId, title: assetTitle, meta: '' }, endpoint, allowedTypes, disposalLabels, defaultType, disposalEventId, initialFiles, onClose, onUploaded, onStage }} />;
+  return <DocumentsClient initialAssetId={assetId} showNavigationArrows={showNavigationArrows} uploadContext={{ asset: { id: assetId, title: assetTitle, meta: '' }, endpoint, allowedTypes, disposalLabels, defaultType, disposalEventId, initialFiles, onClose, onUploaded, onStage }} />;
 }
 
 type DocumentsClientProps = {
@@ -405,9 +406,10 @@ type DocumentsClientProps = {
   initialAssetId?: string;
   initialReturnTo?: string;
   uploadContext?: AssetUploadContext;
+  showNavigationArrows?: boolean;
 };
 
-export default function DocumentsClient({ disposedRegisterId, businessVault = false, initialAssetId = '', initialReturnTo = '', uploadContext }: DocumentsClientProps) {
+export default function DocumentsClient({ disposedRegisterId, businessVault = false, initialAssetId = '', initialReturnTo = '', uploadContext, showNavigationArrows = true }: DocumentsClientProps) {
   const disposed = disposedRegisterId !== undefined;
   const vaultUrl = useCallback((path: string) => {
     if (disposedRegisterId === undefined) return path;
@@ -716,6 +718,7 @@ export default function DocumentsClient({ disposedRegisterId, businessVault = fa
   const accountLevelDocuments = Math.max(0, summary.totalDocuments - summary.linkedDocuments);
   const hasDocumentsInView = documents.length > 0;
   const finalSlide = uploadStep === 'details';
+  const advanceIcon = finalSlide ? (modalMode === 'upload' ? 'upload' : 'edit') : (showNavigationArrows ? 'chevron-right' : null);
   const currentFilePage = Math.min(filePage, Math.max(0, selectedFiles.length - 1));
 
   const reviewFile = modalMode === 'upload' && selectedFiles[currentFilePage] && <div className={styles.reviewFile}>
@@ -724,9 +727,9 @@ export default function DocumentsClient({ disposedRegisterId, businessVault = fa
       {selectedFiles.length > 1 && ` · Applies to all ${selectedFiles.length} files`}
     </small></span>
     {selectedFiles.length > 1 && <nav aria-label="Review files" className={styles.reviewPager}>
-      <button type="button" aria-label="Previous file" disabled={currentFilePage===0} onClick={()=>setFilePage(currentFilePage-1)}>‹</button>
+      <button type="button" aria-label="Previous file" disabled={currentFilePage===0} onClick={()=>setFilePage(currentFilePage-1)}>{showNavigationArrows ? '‹' : 'Previous'}</button>
       <span>{currentFilePage+1} / {selectedFiles.length}</span>
-      <button type="button" aria-label="Next file" disabled={currentFilePage+1===selectedFiles.length} onClick={()=>setFilePage(currentFilePage+1)}>›</button>
+      <button type="button" aria-label="Next file" disabled={currentFilePage+1===selectedFiles.length} onClick={()=>setFilePage(currentFilePage+1)}>{showNavigationArrows ? '›' : 'Next'}</button>
     </nav>}
     <PendingDocumentPreviewButton file={selectedFiles[currentFilePage]}/>
   </div>;
@@ -1740,12 +1743,12 @@ export default function DocumentsClient({ disposedRegisterId, businessVault = fa
                   disabled={busy}
                   onClick={uploadStep !== 'assets' && uploadStep !== 'scope' ? returnToPreviousUploadStep : closeModal}
                 >
-                  {uploadStep !== 'assets' && uploadStep !== 'scope' ? <><Icon name="chevron-left" /> Back</> : 'Cancel'}
+                  {uploadStep !== 'assets' && uploadStep !== 'scope' ? <>{showNavigationArrows && <Icon name="chevron-left" />}Back</> : 'Cancel'}
                 </button>
                 <button type="submit" className={`${styles.uploadButton} ${wizardStyles.primaryAction}`} disabled={busy}>
                   {busy
                     ? <span className={styles.buttonSpinner} />
-                    : <Icon name={!finalSlide ? 'chevron-right' : modalMode === 'upload' ? 'upload' : 'edit'} />}
+                    : advanceIcon && <Icon name={advanceIcon} />}
                   {documentActionLabel()}
                 </button>
               </footer>}
@@ -1902,7 +1905,7 @@ export default function DocumentsClient({ disposedRegisterId, businessVault = fa
                   : 'Select one or more assets'}
               </span>
               <button type="button" data-document-back className={styles.cancelButton} disabled={busy} onClick={returnToPreviousUploadStep}>
-                {modalMode === 'upload' && desktop.workspace ? 'Cancel' : <><Icon name="chevron-left" /> Back</>}
+                {modalMode === 'upload' && desktop.workspace ? 'Cancel' : <>{showNavigationArrows && <Icon name="chevron-left" />}Back</>}
               </button>
               {!choosingClient && <button type="submit" className={styles.uploadButton} data-asset-choice-action="primary" disabled={busy || !draft.assetIds.length}>
                 {documentActionLabel()}

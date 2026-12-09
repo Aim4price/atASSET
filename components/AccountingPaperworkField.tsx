@@ -119,7 +119,7 @@ export function AccountingTreatmentField({answers, change}: Omit<Props,'field'>)
     <span>Accounting treatment</span>
     <button type="button" className={fieldStyle.trigger + ' ' + choice.questionTrigger} data-answered={Boolean(current)} aria-haspopup="dialog" aria-expanded={open}
       aria-label={'Accounting treatment — '+(shown || 'Choose an option')} onClick={()=>setOpen(true)}>
-      <span>{shown || 'Choose an option'}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+      <span>{shown || 'Choose an option'}</span>
     </button>
     {open && <AccountingTreatmentDialog answers={answers} onClose={()=>setOpen(false)} onSave={(value,custom)=>{
       change('treatment',value);

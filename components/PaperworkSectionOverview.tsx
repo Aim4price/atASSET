@@ -48,8 +48,7 @@ export default function PaperworkSectionOverview<T extends string>({kind, tiles,
           </span>
           <span className={cards.copy}><strong>{topic}</strong><small title={state==='optional' ? 'Optional · '+caption : caption} className={actionStyles.caption}>{state==='optional' ? 'Optional · ' : ''}{caption}</small></span>
           {topic===next?.title ? <b className={ui.nextLabel}>Next</b> : state === 'complete' ? <AssetOptionIcon value="yes" className={ui.completeIcon}/> :
-            state === 'deferred' ? <AssetOptionIcon value="unknown"/> : state === 'partial' ? <AssetOptionIcon value="clock"/> :
-            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75"><path d="m9 5 7 7-7 7"/></svg>}
+            state === 'deferred' ? <AssetOptionIcon value="unknown"/> : state === 'partial' ? <AssetOptionIcon value="clock"/> : null}
         </button>;
       })}
     </div>

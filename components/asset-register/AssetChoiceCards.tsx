@@ -44,7 +44,6 @@ export default function AssetChoiceCards<T extends string>({ label, fieldLabel, 
     {!hideLabel && <span>{fieldLabel ?? label}{labelNote && <small> · {labelNote}</small>}</span>}
     <button type="button" disabled={disabled} className={compactLabel ? field.trigger : `${field.trigger} ${styles.questionTrigger}`} data-answered={answered} aria-label={`${question} — ${display}`} aria-haspopup="dialog" aria-expanded={open} onClick={() => { setPending(value); setOpen(true); }}>
       <span>{compactLabel ?? display}</span>
-      {!compactLabel && <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg>}
     </button>
     {open && <AssetChoiceDialog singleLine={singleLine} wrapDescriptions={wrapDescriptions} title={question} subtitle={subtitle} value={confirmLabel ? pending : value} options={options}
       onClose={() => setOpen(false)} onBack={() => setOpen(false)}
