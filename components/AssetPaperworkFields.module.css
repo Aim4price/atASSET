@@ -254,7 +254,7 @@ h3:has(+ .overviewHeader > .taskHeader),
 }
 .facilityAssets p { margin: 0; font-weight: 600; line-height: 1.4; }
 .facilitySummary {
-  padding: clamp(1rem, 2vw, 1.5rem);
+  padding: 1.25rem;
 }
 .facilitySummary > div { display: grid; gap: .65rem; }
 .facilitySummary > div > strong { font-size: 1.25rem; line-height: 1.25; }
