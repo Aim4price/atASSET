@@ -25,7 +25,7 @@ export default function Page({searchParams}:{searchParams:{reason?:string}}){
   <output data-staged>{staged}</output>
   <p data-saved>{saved} saved</p>
   {open&&<AssetDocumentUploadFlow assetId={staging?'':'asset-fixture'} assetTitle="2022 New Holland TT4.90" disposalReason={searchParams.reason} initialFiles={files.length?files:undefined}
-   onClose={()=>setOpen(false)} onStage={staging ? entries=>{setStaged(JSON.stringify(entries.map(entry=>({name:entry.file.name,title:entry.title,type:entry.documentType}))));setOpen(false);} : undefined}
+   onClose={()=>setOpen(false)} onStage={staging || searchParams.reason ? entries=>{setStaged(JSON.stringify(entries.map(entry=>({name:entry.file.name,title:entry.title,type:entry.documentType}))));setOpen(false);} : undefined}
    onUploaded={(_,outcome)=>{setSaved(outcome.totalUploaded);if(outcome.complete)setOpen(false);}}/>}
  </>;
 }`);
@@ -410,10 +410,16 @@ export default function Page({searchParams}:{searchParams?:{readOnly?:string}}){
    await page.waitForSelector('[data-disposal-types]');
    await click(longestLabel);
    await page.waitForSelector('[data-upload-slide="details"]');
-   await click('Upload document');
+   const before = uploads.length;
+   const confirm = await page.$('[data-upload-slide="details"] button[type="submit"]');
+   assert.equal(await confirm.evaluate(button=>button.textContent.trim()), 'Add document');
+   await confirm.click();
    await page.waitForFunction(()=>!document.querySelector('[role=dialog]'));
-   assert(uploads.at(-1).includes('name="disposalReason"\r\n\r\n'+reason));
-   assert(uploads.at(-1).includes('filename="document-picker-fixture.txt"'));
+   const staged = await page.$eval('[data-staged]', el=>JSON.parse(el.textContent));
+   assert.equal(staged[0].name, 'document-picker-fixture.txt');
+   assert.equal(staged[0].type, {sold: 'sales-invoice', traded_in: 'accounting-record', scrapped: 'deregistration-certificate'}[reason]);
+   assert.equal(uploads.length, before, 'Classification must not publish a disposal file');
+
   }
   for(const viewport of [{width:1440,height:900},{width:390,height:844}]){
    uploads.length=0;

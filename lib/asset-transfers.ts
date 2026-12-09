@@ -1,3 +1,4 @@
+import type {SaveDisposalDocuments} from './disposal-attachment-save';
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { getAccountProfile } from './account-profile';
@@ -390,6 +391,7 @@ export async function ensureAssetTransferSchema(): Promise<void> {
 }
 
 export async function createAssetTransferOffer(input: {
+  saveDocuments?: SaveDisposalDocuments;
   documentId?: string;
   sellerUserId: string;
   asset: AssetRegisterItem;
@@ -483,9 +485,7 @@ export async function createAssetTransferOffer(input: {
     if (input.asset.registerId) {
       await client.query(`update public.asset_registers set updated_at = now() where id = $1::uuid and user_id = $2`, [input.asset.registerId, input.sellerUserId]);
     }
-    await client.query('commit');
-
-    return {
+    const transfer: AssetTransferReceipt = {
       id: offerId,
       assetId: input.asset.id,
       assetTitle: input.asset.title,
@@ -496,6 +496,9 @@ export async function createAssetTransferOffer(input: {
       transferReason: input.transferReason,
       recipientAccountType,
     };
+    await input.saveDocuments?.(client, lifecycle.rows[0].id, input.asset.id, {ok:true, mode:'transfer_pending', transfer});
+    await client.query('commit');
+    return transfer;
   } catch (error) {
     await client.query('rollback').catch(() => undefined);
     throw error;

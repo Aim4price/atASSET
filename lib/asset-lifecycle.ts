@@ -1,3 +1,4 @@
+import type {SaveDisposalDocuments} from './disposal-attachment-save';
 import { getAccountProfile } from './account-profile';
 import { getAssetRegisterItemById, withAssetInputTransaction, type AssetRegisterItem } from './asset-register-db';
 import { ensureAssetRegisterTables } from './asset-registers';
@@ -270,6 +271,7 @@ export async function disposeOrDeleteAsset(input: {
   /** @deprecated Accepted while older clients are being rolled forward. */
   aim4priceSaleInfluence?: Aim4priceOutcomeInfluence | null;
   transferRequested?: boolean;
+  saveDocuments?: SaveDisposalDocuments;
 }): Promise<{
   mode: 'disposed' | 'deleted' | 'transfer_pending';
   asset: AssetRegisterItem;
@@ -307,6 +309,7 @@ export async function disposeOrDeleteAsset(input: {
   if ((input.reason === 'sold' || input.reason === 'traded_in') && input.transferRequested) {
     const transfer = await createAssetTransferOffer({
       sellerUserId: input.ownerUserId,
+      saveDocuments: input.saveDocuments,
       documentId,
       asset,
       disposalDate: dateOnly(input.disposalDate),
@@ -351,17 +354,18 @@ export async function disposeOrDeleteAsset(input: {
       [input.ownerUserId, asset.id, deleteRecord ? 'archived' : 'disposed'],
     );
     if (!changed.rowCount) throw new Error('ASSET_ALREADY_DISPOSED');
-    await client.query(
+    const event = await client.query<{id:string}>(
       `insert into public.asset_lifecycle_events
          (owner_user_id, register_id, asset_register_item_id, event_type, reason, effective_date,
           amount_ex_vat, note, actor_user_id, actor_name, actor_organisation, asset_snapshot_json,
           aim4price_sale_influence, aim4price_outcome_influence, original_owner_user_id, source_document_reference, created_at)
-       values ($1, $2::uuid, $3::uuid, $4, $5, $6::date, $7, $8, $9, $10, $11, $12::jsonb, $13, $14, $1, $15, now())`,
+       values ($1, $2::uuid, $3::uuid, $4, $5, $6::date, $7, $8, $9, $10, $11, $12::jsonb, $13, $14, $1, $15, now()) returning id`,
       [input.ownerUserId, asset.registerId, asset.id, eventType, input.reason, dateOnly(input.disposalDate),
         optionalAmount(input.disposalAmountExVat), text(input.note) || null, actorUserId, actor.name, actor.organisation,
         JSON.stringify(assetSnapshot(asset)), input.reason === 'sold' ? outcomeInfluence : null,
         impactQuestionRequired ? outcomeInfluence : null, documentId || null],
     );
+    await input.saveDocuments?.(client, event.rows[0].id, asset.id, {ok:true, mode:'disposed'});
 
   });
 

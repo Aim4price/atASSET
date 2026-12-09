@@ -90,6 +90,7 @@ type AssetLink = {
 };
 
 export type VaultDocument = {
+  disposalEventId?: string | null;
   sharedOutsideRegister?: boolean;
   disposalReason?: string | null;
   id: string;
@@ -368,7 +369,6 @@ type AssetUploadContext = {
   disposalReason?: string;
   disposalLabels?: Partial<Record<DocumentType, string>>;
   defaultType?: DocumentType;
-  disposalEventId?: string;
   initialFiles?: File[];
   allowedTypes?: readonly string[];
   endpoint?: string;
@@ -379,7 +379,7 @@ type AssetUploadContext = {
 };
 
 /** The vault wizard, opened in place from an asset card with its link fixed. */
-export function AssetDocumentUploadFlow({ assetId, assetTitle, showNavigationArrows, endpoint, allowedTypes, disposalReason, defaultType, disposalEventId, initialFiles, onClose, onUploaded, onStage }: {
+export function AssetDocumentUploadFlow({ assetId, assetTitle, showNavigationArrows, endpoint, allowedTypes, disposalReason, defaultType, initialFiles, onClose, onUploaded, onStage }: {
   assetId: string;
   assetTitle: string;
   endpoint?: string;
@@ -387,7 +387,6 @@ export function AssetDocumentUploadFlow({ assetId, assetTitle, showNavigationArr
   allowedTypes?: AssetUploadContext['allowedTypes'];
   disposalReason?: string;
   defaultType?: DocumentType;
-  disposalEventId?: string;
   initialFiles?: File[];
   onClose: AssetUploadContext['onClose'];
   onUploaded?: AssetUploadContext['onUploaded'];
@@ -401,7 +400,7 @@ export function AssetDocumentUploadFlow({ assetId, assetTitle, showNavigationArr
   }, []);
   if (!mounted) return null;
   const disposalLabels = disposalReason ? disposalDocumentLabels(disposalReason) : undefined;
-  return <DocumentsClient initialAssetId={assetId} showNavigationArrows={showNavigationArrows} uploadContext={{ asset: { id: assetId, title: assetTitle, meta: '' }, endpoint, allowedTypes, disposalReason, disposalLabels, defaultType, disposalEventId, initialFiles, onClose, onUploaded, onStage }} />;
+  return <DocumentsClient initialAssetId={assetId} showNavigationArrows={showNavigationArrows} uploadContext={{ asset: { id: assetId, title: assetTitle, meta: '' }, endpoint, allowedTypes, disposalReason, disposalLabels, defaultType, initialFiles, onClose, onUploaded, onStage }} />;
 }
 
 type DocumentsClientProps = {
@@ -1078,6 +1077,7 @@ export default function DocumentsClient({ disposedRegisterId, businessVault = fa
           setModalMode(null);
           return;
         }
+        if (uploadContext?.disposalReason) throw Error('Reopen the disposal to attach these documents.');
         if (uploadContext && !uploadContext.asset.id) throw Error('Save the asset before uploading documents.');
         const failures: Array<{ file: File; message: string }> = [];
         let uploadedCount = 0;
@@ -1089,8 +1089,6 @@ export default function DocumentsClient({ disposedRegisterId, businessVault = fa
 
           try {
             const formData = stagedDocumentFormData(describeFile(file),uploadContext?.asset.id ?? draft.assetIds);
-            if (uploadContext?.disposalReason) formData.set('disposalReason', uploadContext.disposalReason);
-            if (uploadContext?.disposalEventId) formData.set('disposalEventId',uploadContext.disposalEventId);
             const request: RequestInit = {method:'POST',body:formData};
             const response = clientEndpoint
               ? await fetch(clientEndpoint, request)

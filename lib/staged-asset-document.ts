@@ -22,3 +22,15 @@ export function stagedDocumentFormData(document: StagedAssetDocument, assetId: s
   if (ids.length === 1) form.set('assetId', ids[0]);
   return form;
 }
+
+/** Files stay in the local draft until the final disposal request. */
+export function disposalSaveBody(details: object, documents: StagedAssetDocument[]): Pick<RequestInit, 'headers' | 'body'> {
+  if (!documents.length) return {headers: {'Content-Type':'application/json'}, body: JSON.stringify(details)};
+  const form = new FormData();
+  form.set('details', JSON.stringify(details));
+  form.set('requestId', documents[0].requestId);
+  form.set('documents', JSON.stringify(documents.map(({title, documentType, notes, expiryDate}) =>
+    ({title, documentType, notes, expiryDate}))));
+  for (const {file} of documents) form.append('file', file);
+  return {body: form};
+}

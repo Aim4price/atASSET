@@ -219,3 +219,25 @@
   :global(:where(html:not(:has([data-website-canvas])))) .shareRow { gap: .65rem; }
   :global(:where(html:not(:has([data-website-canvas])))) .shareRow .choiceIcon { display: none; }
 }
+
+.pendingFile {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  align-items: center;
+  padding: .75rem 1rem;
+  border: 1px solid var(--app-line, #d0e0d8);
+  border-radius: .9rem;
+}
+.pendingFile > span { display: grid; gap: .25rem; flex: 1 1 14rem; overflow-wrap: anywhere; }
+.pendingFile small { color: var(--app-muted, #52685b); }
+.pendingFile button {
+  padding: .5rem .75rem;
+  min-height: 2.75rem;
+  color: var(--app-text, #173b30);
+  background: var(--app-surface, #fff);
+  border: 1px solid var(--app-line, #d0e0d8);
+  border-radius: .7rem;
+  font: inherit;
+  cursor: pointer;
+}

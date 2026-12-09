@@ -40,6 +40,7 @@ export type AccountDocumentAssetOption = AccountDocumentAssetLink & {
 };
 
 export type AccountDocument = {
+  disposalEventId?: string | null;
   disposalReason?: string | null;
   id: string;
   title: string;
@@ -89,6 +90,7 @@ type Queryable = {
 
 type AccountDocumentRow = {
   disposal_reason: string | null;
+  disposal_event_id: string | null;
   id: string;
   upload_id: string;
   title: string | null;
@@ -266,6 +268,7 @@ function mapDocumentRow(row: AccountDocumentRow, assetLinks: AccountDocumentAsse
     category: normalizeCategory(row.category, { fallbackToOther: true }),
     documentType,
     disposalReason: row.disposal_reason ?? null,
+    disposalEventId: row.disposal_event_id ?? null,
     notes: cleanNotes(row.notes),
     expiryDate: dateOnly(row.expiry_date),
     fileName: cleanText(row.file_name, 240) || 'document',
@@ -312,7 +315,8 @@ async function ensureAccountDocumentTablesOnce(): Promise<void> {
 
     alter table public.account_documents
       add column if not exists document_type text,
-      add column if not exists disposal_reason text;
+      add column if not exists disposal_reason text,
+      add column if not exists disposal_event_id uuid;
 
     create table if not exists public.account_document_asset_links (
       document_id uuid not null references public.account_documents(id) on delete cascade,
@@ -576,7 +580,7 @@ export async function removeUnusedAccountDocumentUpload(userId: string, uploadId
     );
   }
 
-  cacheAccountDocumentUploadOwner(normalizedUploadId, null);
+  accountDocumentUploadOwnerCache.delete(normalizedUploadId);
 }
 
 export async function listAccountDocuments(
@@ -596,6 +600,7 @@ export async function listAccountDocuments(
         category,
         document_type,
         disposal_reason,
+        disposal_event_id,
         notes,
         expiry_date,
         file_name,
@@ -672,20 +677,12 @@ function requestedDocumentId(userId: string, assetIds: string[], key: string): s
   return [hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join('-');
 }
 
-export async function createAccountDocument(
-  userId: string,
-  input: CreateAccountDocumentInput,
-  hooks?: { before?: (client: PoolClient) => Promise<string | void>; after?: (client: PoolClient, documentId: string) => Promise<void> },
-): Promise<AccountDocument> {
-  await ensureAccountDocumentTables();
-
+export async function insertAccountDocument(client: PoolClient, userId: string, documentId: string, input: CreateAccountDocumentInput, eventId?: string) {
   const fileName = cleanText(input.fileName, 240) || 'document';
   const title = cleanText(input.title, 180) || fileName.replace(/\.[^.]+$/, '') || 'Untitled document';
   const notes = cleanNotes(input.notes);
   const expiryDate = normalizeExpiryDate(input.expiryDate);
   const assetIds = normalizeAssetIds(input.assetIds);
-  let documentId = input.requestKey ? requestedDocumentId(userId, assetIds, input.requestKey) : randomUUID();
-  let duplicateUpload = false;
   const documentType = normalizeDocumentType(input.documentType, { required: assetIds.length > 0 });
   const category = getAccountDocumentTypeCategory(documentType) ?? normalizeCategory(input.category);
   if (documentType === 'other' && !notes) throw new Error('DOCUMENT_DESCRIPTION_REQUIRED');
@@ -694,6 +691,40 @@ export async function createAccountDocument(
   const byteSize = Math.round(numberValue(input.byteSize));
 
   if (!uploadId || !title || !fileName || byteSize <= 0) throw new Error('DOCUMENT_INPUT_INVALID');
+
+  await client.query(
+    `
+      insert into public.account_documents (
+        id,
+        user_id,
+        upload_id,
+        title,
+        category,
+        document_type,
+        notes,
+        expiry_date,
+        file_name,
+        content_type,
+        byte_size,
+        disposal_reason, disposal_event_id
+      ) values ($1::uuid, $2, $3, $4, $5, $6, $7, $8::date, $9, $10, $11, $12, $13::uuid)
+    `,
+    [documentId, userId, uploadId, title, category, documentType, notes, expiryDate, fileName, contentType, byteSize, input.disposalReason ?? null, eventId ?? null],
+  );
+  await replaceAssetLinks(client, userId, documentId, assetIds, input.disposalEventId, input.disposedRegisterId);
+}
+
+export async function createAccountDocument(
+  userId: string,
+  input: CreateAccountDocumentInput,
+  hooks?: { before?: (client: PoolClient) => Promise<string | void>; after?: (client: PoolClient, documentId: string) => Promise<void> },
+): Promise<AccountDocument> {
+  await ensureAccountDocumentTables();
+
+  const assetIds = normalizeAssetIds(input.assetIds);
+  const uploadId = cleanText(input.uploadId, 160);
+  let documentId = input.requestKey ? requestedDocumentId(userId, assetIds, input.requestKey) : randomUUID();
+  let duplicateUpload = false;
 
   const client = await getDb().connect();
   try {
@@ -710,27 +741,8 @@ export async function createAccountDocument(
     }
     if(existingId) documentId=existingId;
     else {
-    await client.query(
-      `
-        insert into public.account_documents (
-          id,
-          user_id,
-          upload_id,
-          title,
-          category,
-          document_type,
-          notes,
-          expiry_date,
-          file_name,
-          content_type,
-          byte_size,
-          disposal_reason
-        ) values ($1::uuid, $2, $3, $4, $5, $6, $7, $8::date, $9, $10, $11, $12)
-      `,
-      [documentId, userId, uploadId, title, category, documentType, notes, expiryDate, fileName, contentType, byteSize, input.disposalReason ?? null],
-    );
-    await replaceAssetLinks(client, userId, documentId, assetIds, input.disposalEventId, input.disposedRegisterId);
-    await hooks?.after?.(client, documentId);
+      await insertAccountDocument(client, userId, documentId, input);
+      await hooks?.after?.(client, documentId);
     }
     await client.query('commit');
     if(!existingId)cacheAccountDocumentUploadOwner(uploadId, userId);
@@ -758,6 +770,7 @@ export async function getAccountDocument(userId: string, documentId: string): Pr
         category,
         document_type,
         disposal_reason,
+        disposal_event_id,
         notes,
         expiry_date,
         file_name,
