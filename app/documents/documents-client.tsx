@@ -27,6 +27,7 @@ import {
   type FormEvent,
   type SVGProps,
 } from 'react';
+import DocumentUploadButton from '../../components/documents/DocumentUploadButton';
 import AppHeader from '../../components/AppHeader';
 import { isAssetInvoiceType,
   ACCOUNT_DOCUMENT_CATEGORY_LABELS,
@@ -1398,9 +1399,8 @@ export default function DocumentsClient({ disposedRegisterId, businessVault = fa
             <Icon name="filter" /> Filter
             {filter ? <span className={styles.activeFilterText}>1 active</span> : null}
           </button>
-          <button type="button" className={`${styles.headerButton} ${styles.primaryHeaderButton}`} onClick={openUploadModal} disabled={loading || loadFailed || view === 'recycle-bin' || busy} data-tooltip="Upload documents to your account and link them to assets." data-tooltip-style="description">
-            <Icon name="upload" /> Upload documents
-          </button>
+          <DocumentUploadButton label="Upload documents" hint="Upload documents to your account and link them to assets."
+            onClick={openUploadModal} disabled={loading || loadFailed || view === 'recycle-bin' || busy} />
         </section>
 
         {showSummary && view === 'documents' && !loading && !loadFailed && summary.totalDocuments > 0 ? (

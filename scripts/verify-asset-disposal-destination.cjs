@@ -41,6 +41,7 @@ add('app/asset-register/page.module.css');
 add('app/account/page.module.css');
 add('components/MarketplaceOutcomeModal.module.css');
 add('components/asset-register/AssetDisposal.module.css');
+add('components/documents/DocumentUploadButton');
 add('components/DateInput');
 add('components/VatPriceInput');
 add('components/asset-register/DisposalIcon');
@@ -69,6 +70,7 @@ const helpers=client.slice(client.indexOf('const DISPOSAL_WIZARD_STEPS'),client.
 const next=client.slice(client.indexOf('  function handleDisposalWizardNext()'),client.indexOf('  async function copyAssetTransferDetails()'));
 const source=`
 const disposalStyles=require('components/MarketplaceOutcomeModal.module.css'),disposalLayout=require('components/asset-register/AssetDisposal.module.css');
+const DocumentUploadButton=require('components/documents/DocumentUploadButton').default;
 const DisposalConfirmation=require('components/asset-register/DisposalConfirmation').default;
 const DateInput=require('components/DateInput').default;
 const VatPriceInput=require('components/VatPriceInput').default;
@@ -81,7 +83,7 @@ ${freshDraft}
 function Fixture({reason,editing}){
  const savedDisposal=editing ? {reason,day:'2026-10-26',influence:'yes'} : undefined;
  const disposalEditError='';
- const vaultDocumentsByAssetId={},vaultDocumentsErrorByAssetId={};
+ const setUploadingDisposalDocument=()=>{window.uploadOpened=true;};
  const [showIntro,setShowIntro]=React.useState(!reason || editing);
  const [disposalWizardStep,setDisposalWizardStep]=React.useState(reason && !editing ? (reason==='mistake_duplicate' ? 2 : 5) : 1);
  const [disposalInformationView,setDisposalInformationView]=React.useState('summary');
@@ -231,9 +233,16 @@ const fixture=ts.transpileModule(source,{compilerOptions:{jsx:ts.JsxEmit.React,m
  await click(save);assert.equal(await page.evaluate(()=>window.saved.transferAction),'claim_code');
 
  }
- await page.evaluate(()=>window.renderFixture(''));await click('Choose outcome');await click('Added by mistake');
+ await page.evaluate(()=>window.renderFixture(''));
+ const buttonAppearance = button => {
+   const css = getComputedStyle(button);
+   return [css.backgroundColor, css.backgroundImage, css.border, css.borderRadius, css.boxShadow, css.fontSize, css.fontWeight, css.minHeight, css.paddingInline];
+ };
+ const chooseAppearance = await page.$eval('[role="alertdialog"] > :last-child button:last-child',buttonAppearance);
+ await click('Choose outcome');await click('Added by mistake');
  await page.waitForSelector('#asset-disposal-information-title');
  assert.equal(await page.$eval('#disposal-title',el=>el.textContent),'Delete asset?');
+ assert.deepEqual(await page.$eval('footer button[type=submit]',buttonAppearance),chooseAppearance);
  assert.match(await page.$eval('#asset-disposal-information-title',el=>el.textContent),/never appear in Disposed Assets/);
  assert.equal(await page.$('[role="switch"]'),null);
  await click('Back');await page.waitForSelector('#asset-disposal-outcome-title');
@@ -244,7 +253,7 @@ const fixture=ts.transpileModule(source,{compilerOptions:{jsx:ts.JsxEmit.React,m
  await click('Scrapped');await click('Next');
  assert.equal(await page.$('select'),null);
  assert(!await page.evaluate(()=>document.body.textContent.includes('Upload a document')));
- await click('Next');await page.waitForSelector('#asset-disposal-documents-title');await click('Next');await click('No');await click('Next');
+ await click('Next');await page.waitForSelector('#asset-disposal-documents-title');assert.equal(await page.$('details,select'),null);await click('Upload document');assert.equal(await page.evaluate(()=>window.uploadOpened),true);await click('Next');await click('No');await click('Next');
  assert(!await page.evaluate(()=>document.body.textContent.includes('Supporting invoice')));
  assert(await page.evaluate(()=>document.body.textContent.includes('This record is in Disposed Assets.')));
  await click('Save changes');

@@ -136,14 +136,27 @@
 .dialog .footer { background: transparent; }
 .dialog .fields input:not([type='hidden']) { font-family: var(--font-body, 'Montserrat'), sans-serif; font-weight: 650; }
 
-.linkedDocuments {
-  border: 1px solid var(--app-border, #cedbd5);
+[data-asset-outcome-dialog] button.outcomeButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 3rem;
+  padding: 0 1.3rem;
   border-radius: 1rem;
-  padding: 1rem;
+  border: 1px solid #942931;
+  background: #aa3038;
+  color: #fff;
+  box-shadow: 0 3px 8px rgb(126 34 45 / 14%);
+  font: inherit;
+  font-size: .95rem;
+  font-weight: 700;
+  line-height: 1.35;
+  cursor: pointer;
 }
-.linkedDocuments summary { cursor: pointer; font-weight: 700; }
-.linkedDocuments ul { padding-inline-start: 1.25rem; overflow-wrap: anywhere; }
-.linkedDocuments select { width: 100%; padding: .65rem; font: inherit; color: inherit; background: var(--app-surface, white); border: 1px solid var(--app-border, #cedbd5); border-radius: .65rem; }
+[data-asset-outcome-dialog] button.outcomeButton:hover:not(:disabled) { background: #922731; }
+[data-asset-outcome-dialog] button.outcomeButton:active:not(:disabled) { background: #80222b; }
+[data-asset-outcome-dialog] button.outcomeButton:focus-visible { outline: 3px solid #aa3038; outline-offset: 3px; }
+[data-asset-outcome-dialog] button.outcomeButton:disabled { opacity: .52; cursor: not-allowed; }
 
 .recordCard, .shareRow {
   display: flex; align-items: center; gap: 1.25rem; padding: 1rem;

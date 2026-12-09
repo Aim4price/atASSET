@@ -66,6 +66,7 @@ import AssetFlowProgress from '../../components/asset-register/AssetFlowProgress
 import { paperworkDocumentTypes, paperworkDocumentMatches } from '../../lib/paperwork-document-types';
 import { stagedDocumentFormData, type StagedAssetDocument } from '../../lib/staged-asset-document';
 import SavedDocumentPreviewButton from '../../components/documents/SavedDocumentPreviewButton';
+import DocumentUploadButton from '../../components/documents/DocumentUploadButton';
 import { documentFileAccept } from '../../components/documents/DocumentFilePicker';
 import PaperworkDocumentPicker from '../../components/documents/PaperworkDocumentPicker';
 import {CompletionPercent, PaperworkMenuSummary} from '../../components/PaperworkHub';
@@ -12440,7 +12441,6 @@ export default function AssetRegisterClient({
     setDisposalWizardStep(1);
     setDisposalInformationView('summary');
     setDisposalCandidateAsset({id,title,saved});
-    void loadVaultDocuments(id);
   }
 
   function handleDeleteFromDialog(asset: RegisterAsset) {
@@ -12458,7 +12458,6 @@ export default function AssetRegisterClient({
     setDisposalWizardStep(1);
     setDisposalInformationView('summary');
     setDisposalCandidateAsset(deleteCandidateAsset);
-    void loadVaultDocuments(deleteCandidateAsset.id);
     setDeleteCandidateAsset(null);
   }
 
@@ -20670,7 +20669,7 @@ export default function AssetRegisterClient({
 
               <button
                 type="button"
-                className={`${styles.primaryButton} ${styles.deleteConfirmButton}`}
+                className={disposalLayout.outcomeButton}
                 onClick={() => void handleConfirmDeleteAsset()}
                 disabled={busyDeleteId === deleteCandidateAsset.id}
               >
@@ -20806,20 +20805,7 @@ export default function AssetRegisterClient({
                   <strong id="asset-disposal-documents-title">Disposal documents</strong>
                   <small>Attach an invoice or supporting document, or select Next to continue.</small>
                 </div>
-                <button type="button" className={disposalStyles.primaryButton} onClick={()=>setUploadingDisposalDocument(true)}>Upload document</button>
-                {Boolean(vaultDocumentsByAssetId[disposalCandidateAsset.id]?.length) && <details className={disposalLayout.linkedDocuments}>
-                  <summary>Linked documents ({vaultDocumentsByAssetId[disposalCandidateAsset.id].length})</summary>
-                  <ul>{vaultDocumentsByAssetId[disposalCandidateAsset.id].map(doc=>
-                    <li key={doc.id}><a href={assetVaultDocumentDownloadUrl(disposalCandidateAsset.id,doc.id)} target="_blank" rel="noreferrer">{doc.title || doc.fileName}</a></li>)}</ul>
-                  <label className={disposalStyles.textField}>
-                    <span>Supporting document <small>Optional</small></span>
-                    <select value={disposalDraft.documentId} onChange={e=>setDisposalDraft(current=>({...current,documentId:e.target.value}))}>
-                      <option value="">Choose a linked document</option>
-                      {vaultDocumentsByAssetId[disposalCandidateAsset.id].map(doc=><option key={doc.id} value={doc.id}>{doc.title || doc.fileName}</option>)}
-                    </select>
-                  </label>
-                </details>}
-                {vaultDocumentsErrorByAssetId[disposalCandidateAsset.id] && <button type="button" className={styles.secondaryButton} onClick={()=>void loadVaultDocuments(disposalCandidateAsset.id)}>Retry loading documents</button>}
+                <DocumentUploadButton onClick={() => setUploadingDisposalDocument(true)} />
               </section>}
 
               {disposalStepId === 'impact' ? <section className={`${disposalStyles.step} ${disposalLayout.step}`} aria-labelledby="asset-disposal-impact-title">
@@ -20859,7 +20845,7 @@ export default function AssetRegisterClient({
               {savedDisposal && disposalEditError && <p role="alert" className={disposalLayout.notice}>{disposalEditError}</p>}
               <footer className={`${disposalStyles.actions} ${disposalStyles.wizardActions} ${disposalLayout.footer}`}>
                 <button type="button" className={disposalStyles.cancelButton} onClick={() => { if (disposalInformationView === 'destination') setDisposalInformationView('summary'); else if (disposalStepId === 'outcome') setDisposalCandidateAsset(null); else setDisposalWizardStep((current) => Math.max(1, current - 1)); }} disabled={busyDeleteId === disposalCandidateAsset.id}>{disposalStepId === 'outcome' ? 'Cancel' : 'Back'}</button>
-                {disposalStepId !== 'information' || (!savedDisposal && disposalDraft.reason !== 'mistake_duplicate' && disposalInformationView === 'summary') ? <button type="submit" className={disposalStyles.primaryButton} disabled={busyDeleteId === disposalCandidateAsset.id || (disposalStepId === 'outcome' && !disposalDraft.reason) || (disposalStepId === 'impact' && disposalImpactRequired(disposalDraft.reason) && !disposalDraft.aim4priceOutcomeInfluence && !(savedDisposal?.reason===disposalDraft.reason && !savedDisposal.influence))}>Next</button> : <button type="submit" className={disposalDraft.reason === 'mistake_duplicate' ? disposalStyles.removeButton : disposalStyles.primaryButton} disabled={busyDeleteId === disposalCandidateAsset.id}>{busyDeleteId === disposalCandidateAsset.id ? 'Saving…' : savedDisposal ? 'Save changes' : disposalDraft.reason === 'mistake_duplicate' ? 'Delete asset' : disposalDraft.reason === 'traded_in' ? 'Save trade-in' : disposalDraft.reason === 'sold' ? 'Save sale' : 'Save disposal'}</button>}
+                {disposalStepId !== 'information' || (!savedDisposal && disposalDraft.reason !== 'mistake_duplicate' && disposalInformationView === 'summary') ? <button type="submit" className={disposalStyles.primaryButton} disabled={busyDeleteId === disposalCandidateAsset.id || (disposalStepId === 'outcome' && !disposalDraft.reason) || (disposalStepId === 'impact' && disposalImpactRequired(disposalDraft.reason) && !disposalDraft.aim4priceOutcomeInfluence && !(savedDisposal?.reason===disposalDraft.reason && !savedDisposal.influence))}>Next</button> : <button type="submit" className={disposalDraft.reason === 'mistake_duplicate' ? disposalLayout.outcomeButton : disposalStyles.primaryButton} disabled={busyDeleteId === disposalCandidateAsset.id}>{busyDeleteId === disposalCandidateAsset.id ? 'Saving…' : savedDisposal ? 'Save changes' : disposalDraft.reason === 'mistake_duplicate' ? 'Delete asset' : disposalDraft.reason === 'traded_in' ? 'Save trade-in' : disposalDraft.reason === 'sold' ? 'Save sale' : 'Save disposal'}</button>}
               </footer>
             </form>
           </section>
