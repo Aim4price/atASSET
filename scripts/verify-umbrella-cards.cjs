@@ -374,6 +374,12 @@ async function check(browser, url) {
       dialog.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));
       return true;
     });
+    const manageScrollBody = '[aria-labelledby="asset-manage-title"] [class*="ownerCommandScrollBody"]';
+    const manageScroll = await page.$eval(manageScrollBody, body => {
+      const style = getComputedStyle(body);
+      return { width: style.scrollbarWidth, overflow: style.overflowY };
+    });
+    assert.deepEqual(manageScroll, { width: 'none', overflow: 'auto' }, 'Manage hides the scrollbar and keeps vertical scrolling');
     assert.equal(await isOpen('normal'),true,'modal interaction preserves expanded asset');
     await page.keyboard.press('Escape');
     await outside();

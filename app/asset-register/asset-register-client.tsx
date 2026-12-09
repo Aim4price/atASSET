@@ -17784,6 +17784,7 @@ export default function AssetRegisterClient({
             className={`${styles.modalCard} ${styles.assetFormModal} ${editingAsset ? '' : updateStyles.addEntry} ${useCompactAssetDialog ? updateStyles.pagedDialog : ''} ${styles.managementAccountModal} ${accountStyles.modalTheme} ${manualAssetStep > 1 ? styles.assetUpdateModal : ''} ${manualAssetStep === 1 ? styles.assetFormModalStepOne : ''} ${showAssetUpdateMenu ? styles.assetUpdateMenuModal : ''} ${manualAssetStep === 3 && assetStatusEditView === 'hub' && !showAssetUpdateMenu ? styles.paperworkOverviewModal : ''}`}
             role="dialog"
             aria-modal="true"
+            data-hide-scrollbars={showAssetUpdateMenu || undefined}
             data-add-entry={editingAsset ? undefined : true}
             aria-label={editingAsset ? 'Update asset' : 'Add asset'}
           >
@@ -19699,7 +19700,7 @@ export default function AssetRegisterClient({
         <div className={`${styles.modalOverlay} ${styles.ownerCommandOverlay}`} data-website-overlay data-account-asset-modal>
           <div className={styles.modalBackdrop} data-website-overlay onClick={closeActionDialog} />
 
-          <div className={`${styles.optionsModal} ${styles.ownerCommandModal} ${styles.managementAccountModal} ${accountStyles.modalTheme}`} role="dialog" aria-modal="true" aria-labelledby="asset-manage-title">
+          <div className={`${styles.optionsModal} ${styles.ownerCommandModal} ${styles.managementAccountModal} ${accountStyles.modalTheme}`} role="dialog" aria-modal="true" data-hide-scrollbars aria-labelledby="asset-manage-title">
             <div className={`${styles.modalHeader} ${styles.optionsModalHeader}`}>
               <div className={styles.modalHeaderText}>
                 <h3 id="asset-manage-title">{activeAsset.title}</h3>
@@ -19885,6 +19886,7 @@ export default function AssetRegisterClient({
             className={`${styles.modalCard} ${styles.optionsModal} ${styles.ownerCommandModal} ${styles.maintenanceMenuModal} ${styles.managementAccountModal} ${accountStyles.modalTheme}`}
             role="dialog"
             aria-modal="true"
+            data-hide-scrollbars
             aria-labelledby="owner-command-choice-title"
           >
             <div className={`${styles.modalHeader} ${styles.ownerCommandChoiceHeader}`}>
@@ -20020,7 +20022,7 @@ export default function AssetRegisterClient({
         <div className={`${styles.modalOverlay} ${styles.subModalOverlay}`} data-website-overlay data-account-asset-modal>
           <div className={styles.modalBackdrop} data-website-overlay onClick={closePricingDialog} />
 
-          <div className={`${styles.modalCard} ${styles.optionsModal} ${styles.pricingModal} ${styles.ownerCommandModal} ${styles.managementAccountModal} ${accountStyles.modalTheme}`} role="dialog" aria-modal="true" aria-labelledby="asset-pricing-title">
+          <div className={`${styles.modalCard} ${styles.optionsModal} ${styles.pricingModal} ${styles.ownerCommandModal} ${styles.managementAccountModal} ${accountStyles.modalTheme}`} role="dialog" aria-modal="true" data-hide-scrollbars aria-labelledby="asset-pricing-title">
             <div className={`${styles.modalHeader} ${styles.pricingModalHeader}`}>
               <div className={styles.modalHeaderText}>
                 <h3 id="asset-pricing-title">{activeAsset.title}</h3>
