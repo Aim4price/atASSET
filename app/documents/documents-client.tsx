@@ -689,6 +689,7 @@ export default function DocumentsClient({ disposedRegisterId, businessVault = fa
   const retainedEditType = modalMode === 'edit' && Boolean(editingDocument?.assetLinks.length) === Boolean(draft.assetIds.length)
     ? editingDocument?.documentType : null;
   const filteredDocumentTypes = ACCOUNT_DOCUMENT_TYPES.filter(option => {
+    if (option.value === 'sales-invoice' && !uploadContext?.disposalLabels) return false;
     if (uploadContext?.disposalLabels && !uploadContext.disposalLabels[option.value]) return false;
     if (uploadContext?.allowedTypes && !uploadContext.allowedTypes.includes(option.value)) return false;
     if (!uploadContext?.allowedTypes && !uploadContext?.disposalLabels && clientEndpoint && isAssetInvoiceType(option.value)) return false;
@@ -1745,7 +1746,7 @@ export default function DocumentsClient({ disposedRegisterId, businessVault = fa
                 >
                   {uploadStep !== 'assets' && uploadStep !== 'scope' ? <>{showNavigationArrows && <Icon name="chevron-left" />}Back</> : 'Cancel'}
                 </button>
-                <button type="submit" className={`${styles.uploadButton} ${wizardStyles.primaryAction}`} disabled={busy}>
+                <button type="submit" data-document-next={!finalSlide || undefined} className={`${styles.uploadButton} ${wizardStyles.primaryAction}`} disabled={busy}>
                   {busy
                     ? <span className={styles.buttonSpinner} />
                     : advanceIcon && <Icon name={advanceIcon} />}
@@ -1907,7 +1908,7 @@ export default function DocumentsClient({ disposedRegisterId, businessVault = fa
               <button type="button" data-document-back className={styles.cancelButton} disabled={busy} onClick={returnToPreviousUploadStep}>
                 {modalMode === 'upload' && desktop.workspace ? 'Cancel' : <>{showNavigationArrows && <Icon name="chevron-left" />}Back</>}
               </button>
-              {!choosingClient && <button type="submit" className={styles.uploadButton} data-asset-choice-action="primary" disabled={busy || !draft.assetIds.length}>
+              {!choosingClient && <button type="submit" data-document-next className={styles.uploadButton} data-asset-choice-action="primary" disabled={busy || !draft.assetIds.length}>
                 {documentActionLabel()}
               </button>}
             </footer>
@@ -1975,6 +1976,12 @@ export default function DocumentsClient({ disposedRegisterId, businessVault = fa
       ) : null}
     </>
   );
-  return uploadContext ? createPortal(<div className={styles.uploadHost}>{content}</div>, document.body) : <div className={styles.page}>{content}</div>;
+  const isDocumentUpload = modalMode === 'upload' && !uploadContext?.disposalLabels;
+  const vault = (
+    <div className={uploadContext ? styles.uploadHost : styles.page} data-document-upload={isDocumentUpload || undefined}>
+      {content}
+    </div>
+  );
+  return uploadContext ? createPortal(vault, document.body) : vault;
 }
 

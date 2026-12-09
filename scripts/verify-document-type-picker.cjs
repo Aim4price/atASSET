@@ -225,6 +225,15 @@ export default function Page({searchParams}:{searchParams?:{readOnly?:string}}){
     'Back has the standard action width: '+JSON.stringify(dimensions));
    assert(dimensions.height >= 36 && dimensions.height <= 80, 'Back fits one row: '+JSON.stringify(dimensions));
   }
+  async function checkUploadNavigation(selector) {
+   const dimensions = await page.$$eval(selector + ' footer button', buttons =>
+    buttons.map(button => [button.offsetWidth, button.offsetHeight]));
+   assert.equal(dimensions.length, 2);
+   assert.deepEqual(dimensions[0], dimensions[1], 'Back and Next should match');
+   const [width, height] = dimensions[0];
+   assert(width >= 64 && width <= 112 && height >= 44 && height <= 48,
+    'Upload navigation should be compact and touch-friendly: '+JSON.stringify(dimensions));
+  }
   async function chooseInsurance() {
    await page.waitForSelector('#document-type-title');
    await page.type('[aria-label="Search document types"]','insurance');
@@ -242,8 +251,19 @@ export default function Page({searchParams}:{searchParams?:{readOnly?:string}}){
   await page.waitForFunction(()=>Number(document.querySelector('[data-website-canvas]').dataset.websiteScale)===1.06);
   await page.click('[aria-label="Close page size"]');
   await click('Upload documents');await click('Related to an asset');await page.waitForSelector(search);
+  for (const width of [390, 1920]) {
+   await page.setViewport({width, height:870});
+   await checkUploadNavigation('[data-asset-choice-modal]');
+  }
   await page.type(search,'SN-23');await page.click(row);
   await page.click('[data-asset-choice-action="primary"]');await page.waitForSelector('#document-type-title');
+  const salesInvoiceTile = '[data-document-types] button[title="Sales invoice"]';
+  assert.equal(await page.$(salesInvoiceTile), null);
+  const typeSearch = '[aria-label="Search document types"]';
+  await page.type(typeSearch, 'invoice');
+  assert.equal(await page.$(salesInvoiceTile), null);
+  assert.ok(await page.$('[data-document-types] button[title="Invoice / proof of purchase"]'));
+  await page.click(typeSearch, {clickCount:3});await page.keyboard.press('Backspace');
   const headerAsset = () => page.$eval('[role=dialog] header p', el => el.textContent);
   assert.equal(await headerAsset(),'Tractor 23');
   await fits('[data-download-dialog]');await checkTypeLabelFit();await click('Insurance');await click('Policy');await page.waitForSelector('input[type=file]');
@@ -289,6 +309,7 @@ export default function Page({searchParams}:{searchParams?:{readOnly?:string}}){
    await page.waitForSelector('#linked-asset-heading');
    assert.match(await page.$eval('#linked-asset-heading',e=>e.textContent),/2022 New Holland/);
    await click('Next');await chooseInsurance();
+   await checkUploadNavigation('[data-upload-slide="files"]');
    await click('Next');await page.waitForFunction(()=>document.body.textContent.includes('Select at least one document'));
    await fs.writeFile('/tmp/document-picker-second.txt','Second local document');
    await (await page.$('input[type=file]')).uploadFile('/tmp/document-picker-fixture.txt','/tmp/document-picker-second.txt');
@@ -365,7 +386,7 @@ export default function Page({searchParams}:{searchParams?:{readOnly?:string}}){
    assert.equal(staged[0].type,'insurance-policy');
    assert.equal(uploads.length,4, 'New asset retains its classified file until it has an asset ID');
   }
-  for (const [reason, longestLabel] of [['traded_in', 'Dealer invoice or credit note'], ['scrapped', 'Deregistration confirmation']]) {
+  for (const [reason, longestLabel] of [['sold', 'Sales invoice'], ['traded_in', 'Dealer invoice or credit note'], ['scrapped', 'Deregistration confirmation']]) {
    await page.goto('http://127.0.0.1:3049/document-type-validation/asset?reason='+reason);
    await page.waitForSelector('[data-disposal-types]');
    for (const width of [1440, 390]) {

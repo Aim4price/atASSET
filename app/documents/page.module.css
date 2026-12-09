@@ -4471,3 +4471,23 @@
   flex:0 1 8.75rem !important;
   max-width:100% !important;
 }
+
+/* Use the same cascade layer as the site's Back button. */
+@layer aim4price-step-actions {
+  [data-document-upload] .modalBackdrop footer button:is([data-document-back], [data-document-next]) {
+    box-sizing: border-box;
+    width: 5.5rem !important;
+    min-width: 0 !important;
+    min-height: 2.75rem !important;
+    flex: 0 0 auto !important;
+    padding: 0 .5rem !important;
+    gap: .3rem !important;
+    white-space: nowrap;
+  }
+}
+
+[data-document-upload] .modalBackdrop footer button:is([data-document-back], [data-document-next]) svg {
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+}
