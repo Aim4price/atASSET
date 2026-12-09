@@ -496,11 +496,7 @@ h3:has(+ .overviewHeader > .taskHeader),
   align-items: start;
   gap: inherit;
 }
-.scheduleOptions { display:block; }
-.scheduleOptions > summary { padding-block:.2rem; }
-.scheduleFields { display:grid; gap:.75rem; padding-top:.65rem; }
-.scheduleFields > .field { display:grid; gap:.5rem; }
-.agreementPayments summary, .termsEstimate summary { cursor: pointer; font-weight: 650; }
+.termsEstimate summary { cursor: pointer; font-weight: 650; }
 .termsEstimate details[open] > * { margin-block-end: .75rem; }
 @container (min-width: 54rem) {
   .fields > .agreementPayments { grid-template-columns:subgrid; }
