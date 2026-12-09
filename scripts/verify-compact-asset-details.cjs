@@ -1184,27 +1184,18 @@ async function click(page, text) {
       },{},title);
     }
     await expectTaskTitle('What are the agreement details?');
-    const schedule='[data-finance-slide] details[class*="scheduleOptions"]';
-    await page.waitForSelector(schedule,{visible:true});
-    assert.ok(await page.$eval(schedule,options=>{
-      const fields=options.parentElement;
+    assert.doesNotMatch(await agreementForm(),/Schedule options|First scheduled payment|Revolving facility or overdraft|Balloon due date/i);
+    assert.ok(await page.$eval('[data-finance-slide] [class*="agreementPayments"]',fields=>{
       const cards=Array.from(fields.children);
       const original=fields.parentElement.querySelector(':scope > [class*="field"]:not(legend)');
       const box=original.getBoundingClientRect();
-      return cards.length===3 && cards.every(card=>{
+      return cards.length===2 && cards.every(card=>{
         const style=getComputedStyle(card);
         return parseFloat(style.borderTopWidth)>0 && parseFloat(style.borderRadius)>0 &&
           Math.abs(card.getBoundingClientRect().width-box.width)<2;
       }) && Math.abs(cards[0].getBoundingClientRect().left-box.left)<2 &&
         cards[1].getBoundingClientRect().left>cards[0].getBoundingClientRect().right+4;
-    }),'Payment fields and schedule options should align with the original boxed fields');
-    await page.click(schedule+' summary');
-    assert.ok(await page.$eval(schedule,options=>{
-      const summary=options.querySelector('summary');
-      const date=Array.from(options.querySelectorAll('label')).find(el=>el.textContent.includes('First scheduled payment'));
-      return !options.querySelector('input[type="checkbox"]') && date && date.getBoundingClientRect().top>=summary.getBoundingClientRect().bottom+4;
-    }),'Expanded schedule options should show the first payment date without a revolving facility checkbox');
-    await page.click(schedule+' summary');
+    }),'Payment fields should align with the original boxed fields');
     async function checkFinanceAmountInset() {
       assert.ok(await page.$eval('[data-finance-slide] [class*="loanAmount"] input',input=>{
         const prefix=input.previousElementSibling.getBoundingClientRect();
@@ -1214,7 +1205,7 @@ async function click(page, text) {
       }),'The amount should start inside its input with room after the rand prefix');
     }
     await checkFinanceAmountInset();
-    console.log('PASS boxed agreement payments and expanded schedule layout');
+    console.log('PASS boxed agreement payments without schedule options');
     assert.doesNotMatch(await agreementForm(),/Original loan amount|Interest rate|Agreement start date/i);
     assert.doesNotMatch(await agreementForm(),/Outstanding balance|Balance as at|Settlement quote/);
     // Editing the agreement cannot overwrite a statement posted after the form opened.
