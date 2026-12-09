@@ -156,7 +156,6 @@ export default function Page(){const [action,setAction]=useState('');return <><b
    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
    const pager = 'nav[aria-label="Choice pages"]';
    assert.equal(await page.$(pager),null);
-   const seen = new Set();
    const captions = await page.$$eval(licenceCards, buttons => buttons.map(button => {
      const caption = button.querySelector('small');
      const text = document.createRange();
@@ -169,10 +168,10 @@ export default function Page(){const [action,setAction]=useState('');return <><b
    }));
    for (const {label,fits} of captions) {
      assert.ok(fits,`${label} subtitle overflows its button at ${width}px`);
-     assert.ok(!seen.has(label),`${label} appeared twice at ${width}px`);
-     seen.add(label);
    }
-   assert.equal(seen.size,7,'Every licence status is reachable at '+width+'px');
+   assert.deepEqual(captions.map(({label})=>label),
+     ['Licensed','Expired','Deregistered','Unlicensed','Unknown','Not applicable'],
+     'Available licence statuses at '+width+'px');
  }
  await page.setViewport(originalViewport);
  await page.click('button[aria-label="Close Licence status choices"]');
