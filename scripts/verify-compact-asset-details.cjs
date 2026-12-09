@@ -1218,9 +1218,12 @@ async function click(page, text) {
     assert.doesNotMatch(await agreementForm(),/What does this agreement cover|Financier|Agreement reference/i);
     await expectTaskTitle('What are the repayment terms?');
     const estimates=await page.waitForSelector('[data-finance-slide] aside[aria-label="Estimates"]',{visible:true});
-    assert.deepEqual(await estimates.$$eval('section h5',heads=>heads.map(el=>el.textContent)),
+    assert.deepEqual(await estimates.$$eval('section h4',heads=>heads.map(el=>el.textContent)),
       ['Annual instalment','Outstanding balance']);
     assert.doesNotMatch(await estimates.evaluate(el=>el.textContent),/First (?:monthly |annual )?payment/i);
+    assert.equal(await estimates.$eval('details',el=>el.open),false);
+    assert.equal(await estimates.$eval('summary',el=>el.textContent),'Enter correct balance');
+    assert.doesNotMatch(await estimates.evaluate(el=>el.textContent),/Estimates/);
     const termsViewport=page.viewport();
     await page.setViewport({width:1920,height:870});
     assert.ok(await page.$eval(financeDialog,dialog=>{
@@ -1295,7 +1298,7 @@ async function click(page, text) {
       await page.click('[data-finance-slide] aside details summary');
     }
     async function enterStatement(amount,date) {
-      const field=await financeInput('Statement balance');
+      const field=await financeInput('Balance on statement');
       await field.click({clickCount:3});
       await field.type(amount);
       const day=await page.$('[data-finance-slide] aside details input[placeholder="DD/MM/YYYY"]');
@@ -1304,7 +1307,11 @@ async function click(page, text) {
       await returnToOverview(page);
     }
     await openStatement();
-    assert.equal(await (await financeInput('Statement balance')).evaluate(input=>input.value),'12 654.32');
+    assert.equal(await (await financeInput('Balance on statement')).evaluate(input=>input.value),'12 654.32');
+    const correctionVat='[role="switch"][aria-label="Balance on statement VAT"]';
+    await page.click(correctionVat);
+    assert.equal(await (await financeInput('Balance on statement')).evaluate(input=>input.value),'14 552.47');
+    await page.click(correctionVat);
     await enterStatement('12345,67','01/01/2026');
     assert.equal(assets[0].specsJson.financeCurrentOutstandingExVat,12345.67);
     assert.equal(financeAnswers.balanceDate,'2026-01-01');
@@ -1402,6 +1409,9 @@ async function click(page, text) {
     await returnToOverview(page);
     await openSectionTile(page,'Agreement details');
     await page.click('button[aria-label^="How often do you pay?"]');
+    const frequencyChoices=await page.waitForSelector('[role="group"][aria-label="How often do you pay?"]');
+    assert.equal(await frequencyChoices.$('button[title="Seasonal"]'),null);
+    assert.ok(await frequencyChoices.$('button[title="Other"]'));
     await click(page,'Monthly');
     await click(page,'Save choice');
     const monthlyAmount=await financeInput('Monthly instalment');
@@ -1434,7 +1444,7 @@ async function click(page, text) {
     await returnToOverview(page);
     assert.equal(facilityFixture.terms.original,'150000');
     await openStatement();
-    const balanceToDiscard=await financeInput('Statement balance');
+    const balanceToDiscard=await financeInput('Balance on statement');
     assert.equal(await balanceToDiscard.evaluate(input=>input.value),'9 500');
     const beforeDiscard = mutations.length;
     await balanceToDiscard.click({clickCount:3});
@@ -1442,7 +1452,7 @@ async function click(page, text) {
     await page.click('button[aria-label="Back to paperwork"]');
     await click(page,'Discard changes');
     await openStatement();
-    assert.equal(await (await financeInput('Statement balance')).evaluate(input=>input.value),'9 500');
+    assert.equal(await (await financeInput('Balance on statement')).evaluate(input=>input.value),'9 500');
     await page.click('button[aria-label="Back to paperwork"]');
     await page.waitForSelector('[data-finance-overview]');
     await page.click('button[aria-label="Back to paperwork"]');
