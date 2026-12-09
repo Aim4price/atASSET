@@ -496,6 +496,15 @@ h3:has(+ .overviewHeader > .taskHeader),
   align-items: start;
   gap: inherit;
 }
+.agreementPayments > .fieldBox { align-self:stretch; }
+.agreementPayments > .fieldBox > .field:has(> .loanRow) {
+  display:grid; grid-template-columns:minmax(0,1fr); align-content:start;
+  gap:.5rem !important;
+}
+.agreementPayments .loanRow {
+  box-sizing:border-box; min-height:var(--paperwork-control-height,3.75rem);
+  column-gap:.65rem; padding-inline:.4rem .65rem;
+}
 .termsEstimate summary { cursor: pointer; font-weight: 650; }
 .termsEstimate details[open] > * { margin-block-end: .75rem; }
 @container (min-width: 54rem) {
