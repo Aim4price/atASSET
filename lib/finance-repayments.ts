@@ -232,7 +232,7 @@ export function estimateBalance(data:Pick<RepaymentData,'plan'|'statement'|'firs
   return {amount:(total/100).toFixed(2),source};
 }
 
-export type PaymentEdits=Partial<Pick<RepaymentPlan,'frequency'|'due'|'dated'|'instalment'|'revolving'|'description'|'balloonDate'>>;
+export type PaymentEdits=Partial<Pick<RepaymentPlan,'frequency'|'due'|'dated'|'instalment'|'revolving'|'description'|'balloonDate'|'term'>>;
 export function resolvePayments(data:RepaymentData,edits:PaymentEdits) {
   const plan={...data.plan,...edits,frequency:edits.frequency || data.plan.frequency || 'Monthly'};
   const proposal=instalmentProposal(plan);

@@ -43,7 +43,6 @@ export function financeSectionSummary(section: FinanceSection, draft: AssetStatu
       if (pending(['financierName','financeReferenceNumber','financeType'])) return partial('Agreement details awaiting save');
       return complete([lender, draft.financeReferenceNumber].filter(Boolean).join(' · '));
     case 'Agreement terms': {
-      if (context.repayments?.needsFacility) return deferred('Choose the assets on the shared facility');
       const plan = context.repayments?.plan;
       if (plan && !plan.revolving && !isDated(plan.frequency) && !instalmentProposal(plan)) {
         return partial('Enter agreement terms');
@@ -59,7 +58,6 @@ export function financeSectionSummary(section: FinanceSection, draft: AssetStatu
     }
     case 'Shared facility': {
       const facility = context.facility;
-      if (!facility && context.repayments?.shared && !context.repayments.needsFacility) return complete('Shared facility recorded');
       if (!facility) return ready('Open shared facility details');
       if (facility.members < 2) return partial('Choose at least two assets');
       if (facility.changed || pending(['financeType','financeStatus'])) return partial('Save the shared facility');

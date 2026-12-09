@@ -1,3 +1,4 @@
+import { sharedFacilityRepayments } from '../../../../lib/finance-repayments-db';
 import {lockLinkedPaperwork,syncLinkedStatus} from '../../../../lib/register-paperwork-db';
 import { buildFinanceSpecsUpdate } from '../../../../lib/shared-asset-status-input';
 import { normalizeFinanceStatusChoice } from '../../../../lib/asset-finance-status';
@@ -249,7 +250,9 @@ export async function GET(request: NextRequest) {
   if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id) || !await getAssetRegisterItemById(session.user.id,id))
     return NextResponse.json({error:'Asset unavailable.'},{status:404});
   try {
-    return NextResponse.json(await readFinanceFacility(session.user.id,id),{headers:{'Cache-Control':'private, no-store'}});
+    const facility = await readFinanceFacility(session.user.id,id);
+    const repayments = request.nextUrl.searchParams.has('repayments') ? await sharedFacilityRepayments(session.user.id,id,facility) : undefined;
+    return NextResponse.json({...facility,repayments},{headers:{'Cache-Control':'private, no-store'}});
   } catch (error) {
     if (error instanceof FinanceFacilityError) return NextResponse.json({error:error.message},{status:409});
     throw error;

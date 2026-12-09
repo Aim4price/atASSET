@@ -138,12 +138,15 @@ test('owners agree to a dated estimate independently of lender statements; a fac
     await pg.exec(sql('181-finance-repayments'));
     for (const [i,id] of ids.entries()) await client.query('INSERT INTO asset_register_items(id,user_id,title,specs_json) VALUES($1,$2,$3,$4)',[id,'owner','Tractor '+i,
       {financeStatus:'yes',financeType:i===0?'asset_specific':'bulk_group',financeMonthlyPaymentExVat:1000,financeOriginalAmountExVat:12000,financeInterestRatePercent:0}]);
-    const facility=(await client.query("INSERT INTO asset_finance_agreements(owner_user_id,agreement_name,agreement_status,created_by_user_id,updated_by_user_id) VALUES('owner','Fleet','active','owner','owner') RETURNING id")).rows[0].id;
-    for(const id of ids.slice(1)) await client.query("INSERT INTO asset_finance_agreement_assets(owner_user_id,finance_agreement_id,asset_register_item_id,link_role) VALUES('owner',$1,$2,'directly_financed')",[facility,id]);
+    const facilities=load('lib/register-finance-facility.ts',overrides);
+    const input={assetId:ids[1],specsJson:{financierName:'Fleet lender'}};
+    const initial={members:[ids[1]],version:''};
+    await assert.rejects(facilities.saveFinanceFacility('owner',input,initial),/two assets/);
+    await facilities.saveFinanceFacility('owner',input,{...initial,agreementOnly:true});
     assert.equal((await read(ids[0])).plan.frequency,'Monthly');
     for(const id of ids.slice(0,2)){
       const before=await read(id);
-      await store.saveRepayment('owner',id,before.version,{kind:'schedule',plan:{...plan,frequency:'Annually'}});
+      await store.saveRepayment('owner',id,before.version,{kind:'schedule',plan:{...plan,frequency:'Annually',term:'36'}});
       const saved=await read(id);
       assert.equal(saved.plan.frequency,'Annually');
       const figure=estimateBalance(saved,'2024-05-01');
@@ -159,8 +162,17 @@ test('owners agree to a dated estimate independently of lender statements; a fac
       assert.equal(Number(latest.statement.amount),8500);
       assert.equal(estimateBalance(latest,'2025-01-31').amount,'7500.00');
       if (id===ids[1]) {
+        const facility=await facilities.readFinanceFacility('owner',id);
+        assert.deepEqual(facility.members,[id]);
+        await facilities.saveFinanceFacility('owner',input,{members:ids.slice(1),version:facility.version});
+        const linked=await facilities.readFinanceFacility('owner',ids[2]);
+        assert.equal(linked.id,facility.id);
+        await assert.rejects(facilities.saveFinanceFacility('owner',input,{members:[id],version:linked.version,agreementOnly:true}),/Shared facility/);
         const peer=await read(ids[2]);
-        assert.deepEqual(peer,latest);
+        assert.equal(peer.plan.term,'36');
+        assert.deepEqual(peer,await read(id));
+        assert.deepEqual(peer.plan,latest.plan);
+        assert.deepEqual(peer.statement,latest.statement);
         assert.equal((await client.query('SELECT count(*)::int AS n FROM asset_finance_agreement_snapshots')).rows[0].n,1);
       }
     }
