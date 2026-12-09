@@ -1217,6 +1217,10 @@ async function click(page, text) {
     await openSectionTile(page,'Agreement terms');
     assert.doesNotMatch(await agreementForm(),/What does this agreement cover|Financier|Agreement reference/i);
     await expectTaskTitle('What are the repayment terms?');
+    const estimates=await page.waitForSelector('[data-finance-slide] aside[aria-label="Estimates"]',{visible:true});
+    assert.deepEqual(await estimates.$$eval('section h5',heads=>heads.map(el=>el.textContent)),
+      ['Annual instalment','Outstanding balance']);
+    assert.doesNotMatch(await estimates.evaluate(el=>el.textContent),/First (?:monthly |annual )?payment/i);
     const termsViewport=page.viewport();
     await page.setViewport({width:1920,height:870});
     assert.ok(await page.$eval(financeDialog,dialog=>{

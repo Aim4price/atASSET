@@ -428,20 +428,28 @@ h3:has(+ .overviewHeader > .taskHeader),
 }
 .balloonChoice button[aria-pressed=true] { background: #195e47; border-color: #195e47; color: white; }
 .termsEstimate {
-  min-width:0; padding:1.25rem; border:1px solid var(--app-info-line); border-radius:1rem;
-  background:var(--app-surface-soft,#edf5f0); color:var(--app-text); display:grid; align-content:start; gap:.5rem;
+  display:flex; flex-direction:column; gap:.7rem; min-width:0; color:var(--app-text);
 }
-.termsEstimate > strong { font-size:.85rem; text-transform:uppercase; }
-.termsEstimate output { font-size:2rem; font-weight:800; line-height:1.15; }
-.termsEstimate p { margin:.5rem 0 0; padding-top:.75rem; border-top:1px solid var(--app-info-line); }
-.termsEstimate b { display:block; }
+.termsEstimate h4, .termsEstimate h5 { margin:0; color:inherit; font:inherit; font-weight:750; line-height:1.25; }
+.termsEstimate h4 { font-size:1.15rem; }
+.estimateCard {
+  min-width:0; display:grid; gap:.4rem; padding:.8rem 1rem;
+  border:1px solid var(--app-info-line,#cbded6); border-radius:1rem;
+  background:var(--app-surface-soft,#edf5f0);
+}
+.estimateRow { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.35rem .75rem; }
+.estimateRow output { font-size:2rem; font-weight:800; line-height:1.15; font-variant-numeric:tabular-nums; }
+.balanceCard { flex:1; align-content:space-between; gap:.9rem; padding:1rem; }
+.balanceCard h5 { margin-bottom:.4rem; }
+.balanceCard .balanceDate {
+  display:grid; grid-template-columns:auto minmax(0, 1fr); align-items:center; gap:.75rem;
+}
+.balanceDate > span:last-child { justify-self:end; max-width:16rem; }
+.balanceCard details { border-top:1px solid var(--app-info-line,#cbded6); padding-top:.8rem; }
 .fields > :is(.balloonAmount, .termsEstimate) { grid-column:1 / -1; }
 @container (min-width:54rem) {
-  .fields.financeFields.financeFields:has(> .termsEstimate) { grid-template-columns:repeat(2,minmax(0,1fr)) minmax(0,1.1fr); }
   .fields > .termsEstimate { grid-column:3; grid-row:1 / span 3; }
 }
-.termsEstimate p { position:relative; padding-inline-start:2rem; }
-.termsEstimate p svg { position:absolute; inset-inline-start:0; width:1.3rem; height:1.3rem; }
 .fields > .balloonAmount { gap:.875rem; padding:1rem; }
 .balloonAmount > .balloonChoice {
   display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.25rem;
@@ -542,11 +550,8 @@ h3:has(+ .overviewHeader > .taskHeader),
   box-shadow:none !important; outline:none; font:inherit; color:inherit; line-height:inherit;
   font-variant-numeric:tabular-nums;
 }
-.estimateRow, .termsEstimate p { display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; gap:.4rem; }
 .fields:has(> .termsEstimate) .field { --paperwork-control-height:2.8rem; }
 .fields:has(> .termsEstimate) { gap:.65rem; }
-.termsEstimate { gap:.35rem; padding:1rem; }
-.termsEstimate p { margin:0 0 .35rem; padding-block:.65rem; border-bottom:1px solid var(--app-info-line); }
 @container (min-width:54rem) {
   .fields.financeFields.financeFields:has(> .termsEstimate) { grid-template-columns:repeat(2,minmax(0,1fr)) minmax(0,1.36fr); }
 }
