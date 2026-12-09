@@ -15,7 +15,6 @@ async function main() {
   await fs.writeFile(path.join(fixture, 'asset/page.tsx'), `'use client';
 import {useState} from 'react';
 import {AssetDocumentUploadFlow} from '../../documents/documents-client';
-import {disposalDocumentLabels} from '../../../lib/disposal-document-options';
 export default function Page({searchParams}:{searchParams:{reason?:string}}){
  const [open,setOpen]=useState(true),[saved,setSaved]=useState(0),[files,setFiles]=useState<File[]>([]);
  const [staging,setStaging]=useState(false),[staged,setStaged]=useState('');
@@ -25,7 +24,7 @@ export default function Page({searchParams}:{searchParams:{reason?:string}}){
   {!open&&<input type="file" aria-label="Attach to new asset" onChange={e=>{setStaging(true);setFiles(Array.from(e.currentTarget.files||[]));setOpen(true);}}/>}
   <output data-staged>{staged}</output>
   <p data-saved>{saved} saved</p>
-  {open&&<AssetDocumentUploadFlow assetId={staging?'':'asset-fixture'} assetTitle="2022 New Holland TT4.90" disposalLabels={searchParams.reason ? disposalDocumentLabels(searchParams.reason) : undefined} initialFiles={files.length?files:undefined}
+  {open&&<AssetDocumentUploadFlow assetId={staging?'':'asset-fixture'} assetTitle="2022 New Holland TT4.90" disposalReason={searchParams.reason} initialFiles={files.length?files:undefined}
    onClose={()=>setOpen(false)} onStage={staging ? entries=>{setStaged(JSON.stringify(entries.map(entry=>({name:entry.file.name,title:entry.title,type:entry.documentType}))));setOpen(false);} : undefined}
    onUploaded={(_,outcome)=>{setSaved(outcome.totalUploaded);if(outcome.complete)setOpen(false);}}/>}
  </>;
@@ -385,6 +384,15 @@ export default function Page({searchParams}:{searchParams?:{readOnly?:string}}){
    assert.deepEqual(navigation, [['Back', false], ['Next', false]]);
    await click('Back');
    await page.waitForSelector('[data-disposal-types]');
+   await click('Back');
+   await (await page.waitForSelector('input[aria-label="Attach policy"]')).uploadFile('/tmp/document-picker-fixture.txt');
+   await page.waitForSelector('[data-disposal-types]');
+   await click(longestLabel);
+   await page.waitForSelector('[data-upload-slide="details"]');
+   await click('Upload document');
+   await page.waitForFunction(()=>!document.querySelector('[role=dialog]'));
+   assert(uploads.at(-1).includes('name="disposalReason"\r\n\r\n'+reason));
+   assert(uploads.at(-1).includes('filename="document-picker-fixture.txt"'));
   }
   for(const viewport of [{width:1440,height:900},{width:390,height:844}]){
    uploads.length=0;

@@ -41,7 +41,11 @@ add('app/asset-register/page.module.css');
 add('app/account/page.module.css');
 add('components/MarketplaceOutcomeModal.module.css');
 add('components/asset-register/AssetDisposal.module.css');
-add('components/documents/DocumentUploadButton');
+add('components/documents/PaperworkDocumentPicker');
+add('components/asset-register/AssetCardDetails.module.css');
+add('components/asset-register/ShareRecipientIcons');
+add('lib/disposal-document-options');
+add('lib/account-document-taxonomy');
 add('components/DateInput');
 add('components/VatPriceInput');
 add('components/asset-register/DisposalIcon');
@@ -70,7 +74,12 @@ const helpers=client.slice(client.indexOf('const DISPOSAL_WIZARD_STEPS'),client.
 const next=client.slice(client.indexOf('  function handleDisposalWizardNext()'),client.indexOf('  async function copyAssetTransferDetails()'));
 const source=`
 const disposalStyles=require('components/MarketplaceOutcomeModal.module.css'),disposalLayout=require('components/asset-register/AssetDisposal.module.css');
-const DocumentUploadButton=require('components/documents/DocumentUploadButton').default;
+const PaperworkDocumentPicker=require('components/documents/PaperworkDocumentPicker').default;
+const SavedDocumentPreviewButton=require('components/documents/SavedDocumentPreviewButton').default;
+const {DocumentIcon}=require('components/asset-register/ShareRecipientIcons');
+const {disposalDocumentLabels}=require('lib/disposal-document-options');
+const {getAccountDocumentTypeLabel}=require('lib/account-document-taxonomy');
+const cardLayout=require('components/asset-register/AssetCardDetails.module.css');
 const DisposalConfirmation=require('components/asset-register/DisposalConfirmation').default;
 const DateInput=require('components/DateInput').default;
 const VatPriceInput=require('components/VatPriceInput').default;
@@ -83,7 +92,14 @@ ${freshDraft}
 function Fixture({reason,editing}){
  const savedDisposal=editing ? {reason,day:'2026-10-26',influence:'yes'} : undefined;
  const disposalEditError='';
- const setUploadingDisposalDocument=()=>{window.uploadOpened=true;};
+ const setDisposalUploadFiles=files=>{window.uploadFiles=files.map(file=>file.name);};
+ const vaultDocumentsLoadingByAssetId={},vaultDocumentsErrorByAssetId={};
+ const vaultDocumentsByAssetId={fixture:[
+   {id:'receipt',fileName:'scrap-receipt.pdf',documentType:'accounting-record',disposalReason:'scrapped'},
+   {id:'old-sale',fileName:'sale.pdf',documentType:'sales-invoice'},
+   {id:'maintenance',fileName:'service.pdf',documentType:'service-record'},
+ ]};
+ const assetVaultDocumentDownloadUrl=()=>'/api/documents/receipt/download';
  const [showIntro,setShowIntro]=React.useState(!reason || editing);
  const [disposalWizardStep,setDisposalWizardStep]=React.useState(reason && !editing ? (reason==='mistake_duplicate' ? 2 : 5) : 1);
  const [disposalInformationView,setDisposalInformationView]=React.useState('summary');
@@ -92,6 +108,7 @@ function Fixture({reason,editing}){
  const disposalStepId=disposalSteps[disposalWizardStep-1].id;
  window.disposalDraft=disposalDraft;
  const disposalBodyRef=React.useRef(null),disposalCandidateAsset={id:'fixture',title:'2022 John Deere 6135B',photo:'data:image/png;base64,${fs.readFileSync(path.join(root,'public/brand/Tractor.png')).toString('base64')}'},busyDeleteId=null;
+ ${client.slice(client.indexOf('  const disposalDocuments = disposalCandidateAsset'), client.indexOf('  const editorVaultDocuments ='))}
  const setNotice=()=>{},setDisposalCandidateAsset=()=>{};
  function handleConfirmDisposal(event){event.preventDefault();window.saved={...disposalDraft};}
  ${next}
@@ -260,7 +277,15 @@ const fixture=ts.transpileModule(source,{compilerOptions:{jsx:ts.JsxEmit.React,m
  await click('Scrapped');await click('Next');
  assert.equal(await page.$('select'),null);
  assert(!await page.evaluate(()=>document.body.textContent.includes('Upload a document')));
- await click('Next');await page.waitForSelector('#asset-disposal-documents-title');assert.equal(await page.$('details,select'),null);await click('Upload document');assert.equal(await page.evaluate(()=>window.uploadOpened),true);await click('Next');await click('No');await click('Next');
+ await click('Next');await page.waitForSelector('#asset-disposal-documents-title');assert.equal(await page.$('details,select'),null);await page.click('[aria-label="Choose disposal documents"] + span + span');
+ assert.deepEqual(await page.evaluate(()=>window.uploadFiles),[]);
+ await page.$eval('[aria-label="Choose disposal documents"]', input=>{
+   const data=new DataTransfer();data.items.add(new File(['invoice'],'invoice.pdf',{type:'application/pdf'}));
+   input.parentElement.dispatchEvent(new DragEvent('drop',{bubbles:true,dataTransfer:data}));
+ });
+ assert.deepEqual(await page.evaluate(()=>window.uploadFiles),['invoice.pdf']);
+ assert.deepEqual(await page.$$eval('[aria-label="Uploaded disposal documents"] strong', nodes=>nodes.map(n=>n.textContent)),['scrap-receipt.pdf','sale.pdf']);
+ await click('Next');await click('No');await click('Next');
  assert(!await page.evaluate(()=>document.body.textContent.includes('Supporting invoice')));
  assert(await page.evaluate(()=>document.body.textContent.includes('This record is in Disposed Assets.')));
  await click('Save changes');
