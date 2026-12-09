@@ -1189,7 +1189,8 @@ async function click(page, text) {
       const cards=Array.from(fields.children);
       const original=fields.parentElement.querySelector(':scope > [class*="field"]:not(legend)');
       const box=original.getBoundingClientRect();
-      return cards.length===2 && cards.every(card=>{
+      const [frequency,instalment]=cards.map(card=>card.getBoundingClientRect());
+      return cards.length===2 && Math.abs(frequency.height-instalment.height)<2 && cards.every(card=>{
         const style=getComputedStyle(card);
         return parseFloat(style.borderTopWidth)>0 && parseFloat(style.borderRadius)>0 &&
           Math.abs(card.getBoundingClientRect().width-box.width)<2;
