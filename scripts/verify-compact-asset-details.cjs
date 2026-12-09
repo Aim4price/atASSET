@@ -1184,6 +1184,28 @@ async function click(page, text) {
       },{},title);
     }
     await expectTaskTitle('What are the agreement details?');
+    const schedule='[data-finance-slide] details[class*="scheduleOptions"]';
+    await page.waitForSelector(schedule,{visible:true});
+    assert.ok(await page.$eval(schedule,options=>{
+      const fields=options.parentElement;
+      const cards=Array.from(fields.children);
+      const original=fields.parentElement.querySelector(':scope > [class*="field"]:not(legend)');
+      const box=original.getBoundingClientRect();
+      return cards.length===3 && cards.every(card=>{
+        const style=getComputedStyle(card);
+        return parseFloat(style.borderTopWidth)>0 && parseFloat(style.borderRadius)>0 &&
+          Math.abs(card.getBoundingClientRect().width-box.width)<2;
+      }) && Math.abs(cards[0].getBoundingClientRect().left-box.left)<2 &&
+        cards[1].getBoundingClientRect().left>cards[0].getBoundingClientRect().right+4;
+    }),'Payment fields and schedule options should align with the original boxed fields');
+    await page.click(schedule+' summary');
+    assert.ok(await page.$eval(schedule,options=>{
+      const choice=options.querySelector('input[type="checkbox"]').closest('label');
+      const date=Array.from(options.querySelectorAll('label')).find(el=>el.textContent.includes('First scheduled payment'));
+      return date && date.getBoundingClientRect().top>=choice.getBoundingClientRect().bottom+4;
+    }),'Expanded schedule options should separate the checkbox and first payment date');
+    await page.click(schedule+' summary');
+    console.log('PASS boxed agreement payments and expanded schedule layout');
     assert.doesNotMatch(await agreementForm(),/Original loan amount|Interest rate|Agreement start date/i);
     assert.doesNotMatch(await agreementForm(),/Outstanding balance|Balance as at|Settlement quote/);
     // Editing the agreement cannot overwrite a statement posted after the form opened.
