@@ -1244,7 +1244,7 @@ async function click(page, text) {
     await page.waitForFunction(input=>input.value==='31/03/2024',{},agreementEndInput);
     await (await financeInput('Original loan amount')).type('80000');
     await checkFinanceAmountInset();
-    const calendarInsets=await page.$eval('[data-finance-slide] button[aria-label="Open calendar"]',buttons=>
+    const calendarInsets=await page.$$eval('[data-finance-slide] button[aria-label="Open calendar"]',buttons=>
       buttons.filter(button=>button.getBoundingClientRect().height).map(button=>{
         const field=button.previousElementSibling.getBoundingClientRect();
         const icon=button.getBoundingClientRect();
