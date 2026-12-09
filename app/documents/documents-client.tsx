@@ -409,7 +409,7 @@ type DocumentsClientProps = {
   showNavigationArrows?: boolean;
 };
 
-export default function DocumentsClient({ disposedRegisterId, businessVault = false, initialAssetId = '', initialReturnTo = '', uploadContext, showNavigationArrows = true }: DocumentsClientProps) {
+export default function DocumentsClient({ disposedRegisterId, businessVault = false, initialAssetId = '', initialReturnTo = '', uploadContext, showNavigationArrows = !uploadContext?.disposalLabels }: DocumentsClientProps) {
   const disposed = disposedRegisterId !== undefined;
   const vaultUrl = useCallback((path: string) => {
     if (disposedRegisterId === undefined) return path;
