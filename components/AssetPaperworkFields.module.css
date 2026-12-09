@@ -526,15 +526,16 @@ h3:has(+ .overviewHeader > .taskHeader),
 }
 .loanRow { padding:.25rem .55rem .25rem .25rem; gap:.55rem; }
 .loanAmount {
-  display:flex; align-items:baseline; flex:1 1 0; min-width:0; box-sizing:border-box;
-  gap:.3em; padding:.42rem .65rem; border:1px solid var(--app-info-line,#cbded6);
+  display:grid; grid-template-columns:max-content minmax(0,1fr); align-items:center;
+  flex:1 1 0; min-width:0; box-sizing:border-box;
+  gap:.35em; padding:.42rem .65rem; border:1px solid var(--app-info-line,#cbded6);
   border-radius:.5rem; background:var(--app-surface,#fff); color:var(--app-text,#173d32);
   font-weight:700; line-height:1.35;
 }
 .loanAmount:focus-within { outline:2px solid var(--app-accent,#24614a); outline-offset:1px; }
-.fields .field .loanRow .loanAmount > input:not([type="hidden"]) {
-  flex:1 1 0; min-width:0; width:100%; height:auto !important; min-height:0 !important;
-  margin:0; padding:0 !important; background:transparent !important; border:0 !important;
+.fields.financeFields .field .loanRow .loanAmount > input[inputmode="decimal"] {
+  box-sizing:border-box; min-width:0; width:100%; height:auto !important; min-height:0 !important;
+  margin:0; padding:.1em .25em !important; text-indent:0 !important; border-radius:0 !important; background:transparent !important; border:0 !important;
   box-shadow:none !important; outline:none; font:inherit; color:inherit; line-height:inherit;
   font-variant-numeric:tabular-nums;
 }
@@ -545,4 +546,14 @@ h3:has(+ .overviewHeader > .taskHeader),
 .termsEstimate p { margin:0 0 .35rem; padding-block:.65rem; border-bottom:1px solid var(--app-info-line); }
 @container (min-width:54rem) {
   .fields.financeFields.financeFields:has(> .termsEstimate) { grid-template-columns:repeat(2,minmax(0,1fr)) minmax(0,1.36fr); }
+}
+
+/* Inset calendar triggers within the shorter finance date controls. */
+.financeFields :global(button[aria-label="Open calendar"]) {
+  box-sizing:border-box; width:2rem !important; height:2rem !important;
+  min-width:0 !important; min-height:0 !important; max-height:calc(100% - .45rem);
+  inset-inline-end:.5rem; padding:0 !important; align-self:center;
+}
+.financeFields :global(button[aria-label="Open calendar"]) svg {
+  width:1.1rem; height:1.1rem;
 }
