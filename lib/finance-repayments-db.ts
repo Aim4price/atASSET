@@ -10,9 +10,9 @@ type Db=Pick<PoolClient,'query'>;
 const frequencyCodes:Record<string,string>={Monthly:'monthly',Weekly:'weekly',Quarterly:'quarterly','Twice yearly':'six_monthly',Annually:'annual',Seasonal:'seasonal',Other:'other'};
 function fail(message:string):never { throw new PaperworkValidationError(message); }
 
-async function repaymentState(db:Db,owner:string,assetId:string,answers:Answers) {
+async function repaymentState(db:Db,owner:string,assetId:string,answers:Answers,knownFacility?:Awaited<ReturnType<typeof readFinanceFacility>>) {
   const shared=answers.sharedFacility==='Yes';
-  const facility=shared ? await readFinanceFacility(owner,assetId,db) : null;
+  const facility=shared ? knownFacility ?? await readFinanceFacility(owner,assetId,db) : null;
   const facilityId=facility?.id || null;
   const result=await db.query(`SELECT id::text,details,agreed FROM asset_finance_repayment_history
     WHERE owner_id=$1 AND (asset_id=$2 OR facility_id=$3) ORDER BY id DESC LIMIT 1`,[owner,shared ? null : assetId,facilityId]);
@@ -40,6 +40,10 @@ async function repaymentState(db:Db,owner:string,assetId:string,answers:Answers)
     answers.financierName,answers.financeReferenceNumber,plan,statement,result.rows[0]?.id])).digest('hex');
   const data:RepaymentData={shared,needsFacility:shared && !facilityId,version,agreed,plan,statement,automaticInstalment:!!extra.automaticAmount && Number(extra.automaticAmount)===Number(plan.instalment),firstDueConfirmed:!!due && extra.confirmedDue===due};
   return {data,facilityId,extra};
+}
+export async function sharedFacilityRepayments(owner:string,assetId:string,facility:Awaited<ReturnType<typeof readFinanceFacility>>) {
+  const answers={...facility.details,financeStatus:'Financed',sharedFacility:'Yes'};
+  return (await repaymentState(getDb(),owner,assetId,answers,facility)).data;
 }
 export async function ownerRepayments(owner:string,assetId:string,answers:Answers) {
   if (answers.financeStatus!=='Financed') return undefined;

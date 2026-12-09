@@ -1,7 +1,7 @@
 'use client';
 import DisposalConfirmation from '../../components/asset-register/DisposalConfirmation';
 import { disposalDocumentLabels } from '../../lib/disposal-document-options';
-import {matchingBalloonBasis, type BalloonBasis} from '../../lib/finance-repayments';
+import {matchingBalloonBasis, type BalloonBasis, type RepaymentData} from '../../lib/finance-repayments';
 import { ATASSET_CONTACT_EMAIL } from '../../lib/email-brand';
 import { publicSiteUrl } from '../../lib/public-site-url';
 import { partnerDirectoryCopy } from '../../lib/partner-directory-copy';
@@ -5863,7 +5863,7 @@ export default function AssetRegisterClient({
   const [assetStatusError, setAssetStatusError] = useState('');
   const [isSavingAssetStatus, setIsSavingAssetStatus] = useState(false);
   const [bulkFinanceAssetIds, setBulkFinanceAssetIds] = useState<string[]>([]);
-  const [facility, setFacility] = useState<{assetId:string; version:string; terms:{original:string;rate:string;balloon:string;basis?:BalloonBasis|null}; savedTerms:{original:string;rate:string;balloon:string;basis?:BalloonBasis|null}; savedMembers:string[]; agreement?:Pick<AssetStatusDraft,'financierName'|'financeReferenceNumber'>} | null>(null);
+  const [facility, setFacility] = useState<{assetId:string; id:string; repayments:RepaymentData; version:string; terms:{original:string;rate:string;balloon:string;basis?:BalloonBasis|null}; savedTerms:{original:string;rate:string;balloon:string;basis?:BalloonBasis|null}; savedMembers:string[]; agreement?:Pick<AssetStatusDraft,'financierName'|'financeReferenceNumber'>} | null>(null);
   const [facilityAttempt, setFacilityAttempt] = useState(0);
   const [facilityLoadError, setFacilityLoadError] = useState('');
   const [facilityPickerIds, setFacilityPickerIds] = useState<string[] | null>(null);
@@ -8592,7 +8592,7 @@ export default function AssetRegisterClient({
     setFacilityLoadError('');
     if (!facilityAssetId) return;
     const controller = new AbortController();
-    ownerFetch('/api/asset-register/status?assetId=' + encodeURIComponent(facilityAssetId), {cache:'no-store',signal:controller.signal})
+    ownerFetch('/api/asset-register/status?assetId=' + encodeURIComponent(facilityAssetId)+'&repayments=1', {cache:'no-store',signal:controller.signal})
       .then(async response => {
         const data = await response.json();
         if (!response.ok) throw Error(data.error || 'Could not load the facility.');
@@ -8607,7 +8607,7 @@ export default function AssetRegisterClient({
             }));
           }
           const terms={original:'',rate:'',balloon:'',...data.terms};
-          setFacility({assetId:facilityAssetId,version:data.version,terms,savedTerms:terms,savedMembers:data.members,
+          setFacility({assetId:facilityAssetId,id:data.id,repayments:data.repayments,version:data.version,terms,savedTerms:terms,savedMembers:data.members,
             agreement:data.details && {financierName:data.details.financierName,financeReferenceNumber:data.details.financeReferenceNumber}});
         }
       }).catch(error => { if (!controller.signal.aborted) setFacilityLoadError(error.message); });
@@ -10426,9 +10426,9 @@ export default function AssetRegisterClient({
     return {item:data.item, items:data.items};
   }
 
-  async function saveAssetStatusSection(section: AssetStatusSection, keepOpen = false, includeFacility = true, source = assetStatusDraft) {
+  async function saveAssetStatusSection(section: AssetStatusSection, keepOpen = false, includeFacility: boolean | 'agreement' = true, source = assetStatusDraft) {
     const grouped = includeFacility && section === 'finance' && Boolean(facilityAssetId);
-    if (grouped && (facility?.assetId !== facilityAssetId || bulkFinanceAssetIds.length < 2)) {
+    if (grouped && (facility?.assetId !== facilityAssetId || (includeFacility !== 'agreement' && bulkFinanceAssetIds.length < 2))) {
       setAssetStatusError('Load the facility and choose at least two assets.');
       return false;
     }
@@ -10454,7 +10454,8 @@ export default function AssetRegisterClient({
 
     try {
       const data = await patchAssetStatus({...buildAssetStatusPayload(section, normalizedStatusDraft, editingAsset),
-        ...(grouped && facility ? {facility:{members:bulkFinanceAssetIds,version:facility.version,
+        ...(grouped && facility ? {facility:{members:includeFacility==='agreement' ? facility.savedMembers : bulkFinanceAssetIds,version:facility.version,
+          ...(includeFacility==='agreement' ? {agreementOnly:true} : {}),
           ...(facilityTermsChanged ? {terms:facility.terms} : {})}} : {})});
       setPaperworkSavedAt(Date.now());
       const linkedBulkAssets = data.items ?? [];
@@ -18464,14 +18465,15 @@ export default function AssetRegisterClient({
                       },
                       refreshFacility:()=>setFacilityAttempt(attempt=>attempt+1),
                       saveFinanceSection: async topic => {
-                        if (!groupFinanceDirty && !financeEditAwaitingSave) {
+                        const agreement = topic === 'Agreement details' || topic === 'Agreement terms';
+                        const needsAgreement = agreement && facilityAssetId && !facility?.id;
+                        if (!needsAgreement && !groupFinanceDirty && !financeEditAwaitingSave) {
                           setAssetStatusError('');
                           return true;
                         }
                         if (!facilityAssetId) return saveAssetStatusSection('finance', true);
                         if (!facility) { setAssetStatusError('Wait for the shared facility to load.'); return false; }
-                        // An agreement can be recorded before selecting the other assets it covers.
-                        const includeFacility = topic === 'Shared facility' || facility.savedMembers.length >= 2 || bulkFinanceAssetIds.length >= 2;
+                        const includeFacility = agreement ? 'agreement' : topic === 'Shared facility' || facility.savedMembers.length >= 2;
                         return saveAssetStatusSection('finance', true, includeFacility);
                       },
                       setSaving: setIsSavingAssetStatus,
@@ -18549,6 +18551,7 @@ export default function AssetRegisterClient({
                           saved={legacy.length + linked.length} queued={queued.length} documents={[...linked,...legacy,...queued]}
                           onFiles={files => startEditorDocumentFlow(files, section)} />];
                       }))}
+                    facilityLoadError={facilityLoadError}
                     facilityReady={Boolean(facility && bulkFinanceAssetIds.length >= 2)}
                     bulkFinanceControl={facilityAssetId && editingAsset ? (
                       <div className={financeLayout.facilityAssets} data-facility-assets
@@ -18578,8 +18581,8 @@ export default function AssetRegisterClient({
                       else setAssetStatusDraftWithSync(current=>({...current,financeBalloonPaymentExVat:amount,
                         financeBalloonPrice:basis?.purchasePrice ?? '',financeBalloonPercent:basis?.percent ?? ''}));
                     }}
-                    facilityTerms={facility && facility.savedMembers.length>=2 ? {
-                      ...facility.terms, change:(key,value)=>setFacility({...facility,terms:{...facility.terms,[key]:value}}),
+                    facilityTerms={facility && facility.assetId===facilityAssetId ? {
+                      ...facility.terms, repayments:facility.repayments, change:(key,value)=>setFacility({...facility,terms:{...facility.terms,[key]:value}}),
                     } : undefined}
                   />
                   </PaperworkHeaderContext.Provider>

@@ -69,7 +69,7 @@ export async function readFinanceFacility(owner: string, assetId: string, db: Qu
     version: row ? createHash('sha256').update(JSON.stringify({...row,members})).digest('hex') : ''};
 }
 
-export type FacilitySelection = {members: string[]; balance?: string; day?: string; version: string; terms?: {original:string;rate:string;balloon?:string;basis?:BalloonBasis|null}};
+export type FacilitySelection = {members: string[]; agreementOnly?: boolean; balance?: string; day?: string; version: string; terms?: {original:string;rate:string;balloon?:string;basis?:BalloonBasis|null}};
 
 export async function saveFinanceFacility(owner: string, input: UpdateAssetRegisterItemStatusDetailsInput, selection: FacilitySelection) {
   if (!selection || !Array.isArray(selection.members) || selection.members.some(id => typeof id !== 'string' || !uuid.test(id))
@@ -85,7 +85,7 @@ export async function saveFinanceFacility(owner: string, input: UpdateAssetRegis
   if (terms?.basis && !matchingBalloonBasis(terms.basis,terms.balloon))
     throw new FinanceFacilityError('Check the balloon percentage and purchase price.');
   const ids = [...new Set(selection.members)].sort();
-  if (!ids.includes(input.assetId) || ids.length < 2) throw new FinanceFacilityError('Choose at least two assets.');
+  if (!ids.includes(input.assetId) || (ids.length < 2 && selection.agreementOnly !== true)) throw new FinanceFacilityError('Choose at least two assets.');
   if (selection.balance && !/^\d{1,12}(\.\d{1,2})?$/.test(selection.balance)) throw new FinanceFacilityError('Enter a valid facility balance.');
   if (selection.day && (!/^\d{4}-\d{2}-\d{2}$/.test(selection.day) || !Number.isFinite(Date.parse(selection.day)) ||
     new Date(selection.day).toISOString().slice(0,10)!==selection.day)) throw new FinanceFacilityError('Enter a valid statement date.');
@@ -95,6 +95,8 @@ export async function saveFinanceFacility(owner: string, input: UpdateAssetRegis
     await db.query('SELECT pg_advisory_xact_lock(hashtext($1))', ['asset-finance:'+owner]);
     const current = await readFinanceFacility(owner,input.assetId,db);
     if (current.version !== selection.version) throw new FinanceFacilityError('The facility changed. Reopen Finance to review it.');
+    if (selection.agreementOnly && (ids.length !== current.members.length || current.members.some(id=>!ids.includes(id))))
+      throw new FinanceFacilityError('Change the selected assets in Shared facility.');
     const lockIds = [...new Set([...ids,...current.members])].sort();
     const assets = await db.query('SELECT id,title FROM asset_register_items WHERE user_id=$1 AND lifecycle_state=\'active\' AND id=ANY($2::uuid[]) ORDER BY id FOR UPDATE',[owner,lockIds]);
     if (assets.rowCount!==lockIds.length) throw new FinanceFacilityError('An asset is unavailable. Review your selection.');

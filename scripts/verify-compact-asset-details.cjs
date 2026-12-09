@@ -423,7 +423,8 @@ async function click(page, text) {
     let licenceVersion = '';
     let rejectAccountingSave=false;
     let rejectCoverSave=false;
-    let facilityFixture={members:['1'],version:'test',balance:'0',day:''};
+    const sharedPlan={...repayments.plan,original:'',rate:'',due:'',frequency:'',instalment:'',term:''};
+    let facilityFixture={id:'',members:['1'],version:'test',balance:'0',day:''};
     const bookHistory = new Map();
     let accountingAnswers = {available:'2026-12-01',treatment:'Fixed asset',depreciates:'Yes',method:'Straight-line',disposition:'Held'};
     const {buildFinanceSpecsUpdate} = require('../tests/helpers/load-ts.cjs')('lib/shared-asset-status-input.ts');
@@ -449,13 +450,17 @@ async function click(page, text) {
           }
           if (patch.facility) {
             if (patch.facility.version!==facilityFixture.version) return request.respond({status:409,body:'{"error":"Facility version changed"}'});
-            facilityFixture={...facilityFixture,...patch.facility,version:facilityFixture.version+'-next'};
+            if (patch.facility.agreementOnly) assert.deepEqual(patch.facility.members,facilityFixture.members);
+            if (!repayments.shared) Object.assign(repayments,{shared:true,plan:{...sharedPlan}});
+            facilityFixture={...facilityFixture,...patch.facility,id:'facility-1',version:facilityFixture.version+'-next'};
           }
           Object.assign(assets[0].specsJson, buildFinanceSpecsUpdate(patch, patch.financeStatus));
           return request.respond({contentType:'application/json',body:JSON.stringify({ok:true,item:assets[0]})});
         }
         if (request.method() === 'GET' && url.pathname === '/api/asset-register/status') {
-          return request.respond({contentType:'application/json',body:JSON.stringify(facilityFixture)});
+          return request.respond({contentType:'application/json',body:JSON.stringify({...facilityFixture,repayments:{...repayments,
+            shared:true,needsFacility:!facilityFixture.id,plan:repayments.shared ? repayments.plan : sharedPlan,
+            statement:{amount:facilityFixture.balance,day:facilityFixture.day}}})});
         }
         if (request.method() === 'PUT' && url.pathname === '/api/asset-register/1/paperwork' && url.searchParams.get('section') === 'accounting') {
           const patch = JSON.parse(request.postData()).answers;
@@ -512,6 +517,7 @@ async function click(page, text) {
           if (url.searchParams.has('bookDate')) return request.respond({contentType:'application/json',
             body:JSON.stringify({figures:bookHistory.get(url.searchParams.get('bookDate')) || null})});
           repayments.shared=assets[0].specsJson.financeType==='bulk_group';
+          repayments.needsFacility=repayments.shared && !facilityFixture.id;
           repayments.statement=repayments.shared ? {amount:facilityFixture.balance,day:facilityFixture.day} :
             {amount:String(assets[0].specsJson.financeCurrentOutstandingExVat ?? ''),day:financeAnswers.balanceDate || ''};
           const answers = {license:licenceAnswers, insurance: insuranceAnswers,
@@ -1426,15 +1432,40 @@ async function click(page, text) {
     await openPaperwork('finance');
     await openSectionTile(page,'Agreement details');
     await page.click('button[aria-label^="What does this agreement cover?"]');
+    facilityFixture={id:'',members:['1'],version:'',balance:'',day:''};
     await click(page,'Several assets');
     await click(page,'Save type');
+    await page.waitForSelector('button[aria-label^="How often do you pay?"]');
+    assert.equal(await page.$(groupDialog),null);
+    assert.ok(await financeInput('Monthly instalment'));
+    await page.click('button[aria-label^="How often do you pay?"]');
+    await click(page,'Weekly');
+    await click(page,'Save choice');
+    const weeklyAmount=await financeInput('Weekly instalment');
+    await weeklyAmount.type('1150');
     await returnToOverview(page);
+    assert.deepEqual(facilityFixture.members,['1']);
+    assert.equal(repayments.plan.frequency,'Weekly');
+    assert.equal(Number(repayments.plan.instalment),1000);
+    await openSectionTile(page,'Agreement terms');
+    const sharedTerm=await financeInput('Finance term (months)');
+    await sharedTerm.type('36');
+    assert.match(await agreementForm(),/Weekly instalment/);
+    await returnToOverview(page);
+    assert.equal(repayments.plan.term,'36');
     await openSectionTile(page,'Shared facility');
+    await click(page,'Choose another asset');
+    await page.waitForSelector(groupDialog+' [data-asset-choice-row]');
+    await page.click(groupDialog+' [data-asset-choice-row]:has(input:not(:disabled))');
+    await click(page,'Done');
     assert.doesNotMatch(await agreementForm(),/Facility balance|Statement date/);
     await returnToOverview(page);
     await openStatement();
     await enterStatement('9500','02/01/2026');
     assert.equal(facilityFixture.balance,'9500');
+    assert.equal(facilityFixture.members.length,2);
+    assert.equal(repayments.plan.frequency,'Weekly');
+    assert.equal(repayments.plan.term,'36');
     // Facility details can be newer than the asset's cached copy. Discarding an edit is read-only.
     facilityFixture.details={financierName:'Group lender',financeReferenceNumber:'Group reference'};
     await openPaperwork('finance');
