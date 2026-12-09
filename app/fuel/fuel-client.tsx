@@ -1769,6 +1769,7 @@ export default function FuelClient({
     [selectedExclusionAssetIds],
   );
   const exclusionSelectionAction = exclusionGroup === 'excluded' ? 'include' : 'exclude';
+  const pastFuel = Boolean(quickLaunchAssetId && quickLaunchAssetId === initialAssetId && initialReturnTo?.startsWith('/disposed-assets'));
   const quickLaunchAsset = useMemo(
     () => quickLaunchAssetId ? assets.find((asset) => asset.id === quickLaunchAssetId) ?? null : null,
     [assets, quickLaunchAssetId],
@@ -4455,7 +4456,7 @@ export default function FuelClient({
         <div className={`${styles.fuelSlipFlowBackdrop} ${styles.accountFuelBackdrop}`} data-website-overlay role="dialog" aria-modal="true" aria-labelledby="asset-add-fuel-title">
           <div className={`${styles.downloadModal} ${styles.sourceChoiceModal} ${styles.fuelSlipChoiceModal} ${styles.accountFuelModal} ${accountStyles.modalTheme}`}>
             <div className={styles.modalHeader}>
-              <div><h2 id="asset-add-fuel-title">{modalMode === 'add-fuel-choice' ? 'Add fuel' : 'Choose fuel storage'}</h2><p>{quickLaunchAsset.title}</p>{quickLaunchAsset.detailLine && <p>{quickLaunchAsset.detailLine}</p>}</div>
+              <div><h2 id="asset-add-fuel-title">{modalMode === 'asset-storage-choice' ? 'Choose fuel storage' : pastFuel ? 'Add old fuel record' : 'Add fuel'}</h2><p>{quickLaunchAsset.title}</p>{quickLaunchAsset.detailLine && <p>{quickLaunchAsset.detailLine}</p>}</div>
               <button type="button" className={`${styles.closeButton} ${styles.accountFuelClose} ${accountStyles.modalCloseButton}`} onClick={dismissModal} aria-label="Close add fuel" data-modal-close="true">×</button>
 
             </div>
@@ -4491,7 +4492,7 @@ export default function FuelClient({
           >
             <div className={styles.modalHeader}>
               <div>
-                <h2>Add fuel slip</h2>
+                <h2>{pastFuel ? 'Add old fuel slip' : 'Add fuel slip'}</h2>
                 <p>{quickLaunchAsset
                   ? `Save this fuel slip against ${quickLaunchAsset.title}. Choose how you want to capture it.`
                   : 'Choose how to capture a fuel slip for an included asset or storage tank.'}</p>

@@ -124,6 +124,8 @@ test('Fuel entry choices keep storage, slips and asset quick-add links distinct'
     '../../lib/internal-return-path': loadInternalReturnPathHelpers(),
     './fuel-client': {default:FuelClient},
     './fuel-entry-choices': {default:FuelEntryChoices},
+    '../../components/DesktopWorkspace': {},
+    '../../lib/desktop-workspace': {getDesktopScope: async () => null},
   };
   const output = ts.transpileModule(fuelPage, { compilerOptions: {
     module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX,
@@ -140,6 +142,8 @@ test('Fuel entry choices keep storage, slips and asset quick-add links distinct'
   assert.equal(quickAdd.type,FuelClient);
   assert.equal(quickAdd.props.initialOpenAdd,true);
   assert.equal(quickAdd.props.initialReturnTo,'/asset-register');
+  const disposed = await page({searchParams:{assetId:'asset-1',add:'1',returnTo:'/disposed-assets'}});
+  assert.equal(disposed.props.initialReturnTo,'/disposed-assets');
   accountType = 'dealer';
   await assert.rejects(page({}),/redirect:\/account/);
 });
