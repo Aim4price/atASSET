@@ -1205,6 +1205,15 @@ async function click(page, text) {
       return date && date.getBoundingClientRect().top>=choice.getBoundingClientRect().bottom+4;
     }),'Expanded schedule options should separate the checkbox and first payment date');
     await page.click(schedule+' summary');
+    async function checkFinanceAmountInset() {
+      assert.ok(await page.$eval('[data-finance-slide] [class*="loanAmount"] input',input=>{
+        const prefix=input.previousElementSibling.getBoundingClientRect();
+        const box=input.getBoundingClientRect();
+        return box.left>prefix.right && parseFloat(getComputedStyle(input).paddingLeft)>=2 &&
+          input.scrollLeft===0;
+      }),'The amount should start inside its input with room after the rand prefix');
+    }
+    await checkFinanceAmountInset();
     console.log('PASS boxed agreement payments and expanded schedule layout');
     assert.doesNotMatch(await agreementForm(),/Original loan amount|Interest rate|Agreement start date/i);
     assert.doesNotMatch(await agreementForm(),/Outstanding balance|Balance as at|Settlement quote/);
@@ -1234,6 +1243,15 @@ async function click(page, text) {
     await term.type('2');
     await page.waitForFunction(input=>input.value==='31/03/2024',{},agreementEndInput);
     await (await financeInput('Original loan amount')).type('80000');
+    await checkFinanceAmountInset();
+    const calendarInsets=await page.$$eval('[data-finance-slide] button[aria-label="Open calendar"]',buttons=>
+      buttons.filter(button=>button.getBoundingClientRect().height).map(button=>{
+        const field=button.previousElementSibling.getBoundingClientRect();
+        const icon=button.getBoundingClientRect();
+        return icon.top>=field.top+2 && icon.bottom<=field.bottom-2 &&
+          button.querySelector('svg').getBoundingClientRect().height<field.height/2;
+      }));
+    assert.ok(calendarInsets.length>=3 && calendarInsets.every(Boolean),'Finance calendar buttons should fit inside the date fields');
     const balloonSwitch='[role="switch"][aria-label="Balloon payment"]';
     assert.equal(await page.$eval(balloonSwitch,el=>el.getAttribute('aria-checked')),'false');
     const estimateSwitch='[role="switch"][aria-label="Estimated instalment VAT"]';
