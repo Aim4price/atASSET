@@ -32,6 +32,14 @@ test('historical methods remain valued; explicit manual values stay manual', () 
   const manual = row({selected_method:'manual'});
   assert.equal(hydrate(manual),manual);
 });
+test('a missing ideal value can come from the linked valuation for the same owner', () => {
+  const source = row({});
+  source.legacy_valuation_run.valuation_payload.output = {aim4priceValueExVat:32000};
+  assert.equal(hydrate(source).aim4price_value_ex_vat,32000);
+  assert.equal(hydrate({...source, aim4price_value_ex_vat:0}).aim4price_value_ex_vat,0);
+  assert.equal(hydrate({...source, user_id:'buyer'}).aim4price_value_ex_vat,undefined);
+  assert.equal(hydrate({...source, selected_method:'manual'}).aim4price_value_ex_vat,undefined);
+});
 test('empty asset specifications recover original inputs without replacing updates or notes', () => {
   const source = row({hours:0,condition:'fair',value:123456,notes:['one','two'],documents:[1],specs_json:{powerKw:90, userReplacementPriceExVat:700000}});
   const restored=hydrate(source);

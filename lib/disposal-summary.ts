@@ -11,6 +11,7 @@ export type DisposalSummary = {
   reason: string;
   day: string;
   amount: number | null;
+  idealValueExVat?: number | null;
   note: string;
   documentId: string;
   pendingTransfer: boolean;
