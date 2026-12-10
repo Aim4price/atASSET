@@ -10113,16 +10113,16 @@ export default function ValuationClient({ dealerAppMode = false, ownerAppMode = 
                   </label>
                 ) : null}
                 <div className={advertStyles.price}>
-                  <div className={advertStyles.toolbar}>
-                    <label htmlFor="advert-asking-price">Asking price ({marketplaceDraft.vatMode === 'incl' ? 'incl. VAT' : 'excl. VAT'})</label>
-                    <PricingVatToggle label="Asking price VAT basis" included={marketplaceDraft.vatMode === 'incl'} onChange={included=>setMarketplaceDraft(current=>current && {...current,vatMode:included ? 'incl' : 'excl'})}/>
-                  </div>
+                  <label htmlFor="advert-asking-price">Asking price ({marketplaceDraft.vatMode === 'incl' ? 'incl. VAT' : 'excl. VAT'})</label>
                   <VatPriceInput id="advert-asking-price" name="askingPriceExVat" included={marketplaceDraft.vatMode === 'incl'} vatRate={VAT_RATE}
                     valueExVat={marketplaceDraft.askingPriceExVat} placeholder="0"
                     onValueChange={askingPriceExVat => {
                       setMarketplaceDraft(current => current && { ...current, askingPriceExVat });
                       if (Math.round(parseMoneyInput(askingPriceExVat) ?? 0) > 0) setMarketplacePublishError('');
-                    }} />
+                    }}>
+                    <PricingVatToggle label="Asking price VAT basis" included={marketplaceDraft.vatMode === 'incl'}
+                      onChange={included => setMarketplaceDraft(current => current && { ...current, vatMode: included ? 'incl' : 'excl' })} />
+                  </VatPriceInput>
                 </div>
                 <label className={advertStyles.rating}>
                   <span><strong>Show atASSET price rating</strong><small>Visible on Marketplace, your showroom and the advert image.</small></span>

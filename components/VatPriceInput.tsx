@@ -21,7 +21,7 @@ function display(value: string, included: boolean, rate: number) {
 }
 
 // Keep an editable display draft while the parent always holds the VAT-exclusive basis.
-export default function VatPriceInput({ valueExVat, included, vatRate, onValueChange, ...props }: Props) {
+export default function VatPriceInput({ valueExVat, included, vatRate, onValueChange, children, ...props }: Props) {
   const [draft, setDraft] = useState(() => display(valueExVat, included, vatRate));
   const last = useRef({ value: valueExVat, included, vatRate });
   useLayoutEffect(() => {
@@ -30,7 +30,7 @@ export default function VatPriceInput({ valueExVat, included, vatRate, onValueCh
     }
     last.current = { value: valueExVat, included, vatRate };
   }, [valueExVat, included, vatRate]);
-  return <span className={styles.moneyField}>
+  return <span className={styles.moneyField} data-value-input-surface={children ? true : undefined}>
     <span className={styles.prefix} aria-hidden="true">R</span>
     <input {...props} type="text" inputMode="decimal" value={draft} onChange={event => {
       const input = event.currentTarget;
@@ -45,5 +45,6 @@ export default function VatPriceInput({ valueExVat, included, vatRate, onValueCh
       while (cursor < next.length && seen < count) { if (/[\d.]/.test(next[cursor])) seen++; cursor++; }
       requestAnimationFrame(() => { if (document.activeElement === input) input.setSelectionRange(cursor, cursor); });
     }} />
+    {children}
   </span>;
 }

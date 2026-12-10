@@ -46,22 +46,38 @@
 .photoStatus svg, .tileControls svg { width: 18px; height: 18px; flex: none; }
 .details, .photos { display: grid; gap: 14px; min-width: 0; }
 .price { display: grid; gap: 8px; }
-.toolbar, .dropZone, .photoInfo, .rating { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.vatToggle {
-  display: inline-flex; padding: 3px; border: 1px solid var(--advert-line); border-radius: 24px;
-  background: var(--app-surface, #fff);
-}
-.vatToggle button, .outline, .tileControls button, .pager button {
+.dropZone, .photoInfo, .rating { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.outline, .tileControls button, .pager button {
   color: var(--advert-ink); font: inherit; font-weight: 700; cursor: pointer;
 }
-.vatToggle button { min-height: 36px; padding: 4px 14px; border: 0; border-radius: 20px; background: transparent; font-size: .87rem; }
-.vatToggle button[aria-pressed='true'] { color: white; background: #195c45; }
-.panel .price :global(#advert-asking-price) {
-  width: 100%; min-height: 58px; box-sizing: border-box;
-  border: 1px solid var(--app-accent, #28694f); background: var(--app-surface, #fff); color: var(--advert-ink);
-  font-size: clamp(1.45rem, 3.6cqi, 2rem); font-weight: 750; padding-block: 5px;
+.price > [data-value-input-surface] {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 10px;
+  box-sizing: border-box;
+  min-height: 58px;
+  padding: 4px 16px;
+  border: 1px solid var(--app-accent, #28694f);
+  border-radius: 12px;
+  background: var(--typing-field-surface, var(--advert-tint));
+  background-clip: padding-box;
 }
-.price > span > span { font-size: 1.2rem; }
+.price > [data-value-input-surface]:focus-within {
+  outline: 2px solid var(--app-accent, #28694f);
+  outline-offset: 2px;
+}
+.price > [data-value-input-surface] > [aria-hidden='true'] {
+  position: static;
+  transform: none;
+  font-size: 1.2rem;
+}
+.panel .price :global(#advert-asking-price) {
+  width: 100%; min-width: 0; min-height: 44px; box-sizing: border-box;
+  padding: 0 !important; border: 0; border-radius: 0; box-shadow: none; outline: none;
+  background: transparent; color: var(--advert-ink);
+  font-size: clamp(1.45rem, 3.6cqi, 2rem); font-weight: 750;
+}
 .rating, .seller { padding: 12px 16px; }
 .rating { cursor: pointer; }
 .rating strong, .rating small { display: block; }
@@ -110,8 +126,6 @@
   .asset strong { font-size: 1.06rem; }
   .value strong { font-size: 1.24rem; }
   .summary span, .photoInfo span { font-size: .84rem; }
-  .toolbar { flex-wrap: wrap; gap: 6px; }
-  .vatToggle button { padding: 3px 10px; min-height: 36px; }
   .gallery { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 6px; }
   .tile > img { height: clamp(60px, 21cqi, 94px); }
   .dropZone, .rating, .seller { padding: 10px; gap: 8px; }
@@ -136,4 +150,8 @@
   .tileControls { gap: 2px; }
   .tileControls button { min-width: 25px; padding: 3px; }
   .outline { padding-inline: 8px; }
+}
+@container (max-width: 280px) {
+  .price > [data-value-input-surface] { grid-template-columns: auto minmax(0, 1fr); }
+  .price [role='switch'] { grid-column: 1 / -1; justify-self: end; }
 }

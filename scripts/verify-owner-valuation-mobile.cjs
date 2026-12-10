@@ -253,7 +253,29 @@ if(appMode==='owner') {
  const price='#advert-asking-price';
  const basis=mode=>setVat(page,'Asking price VAT basis',mode==='incl',form);
  const readPrice=()=>page.$eval(price,e=>Number(e.value.replace(/\s/g,'')));
- await basis('incl');
+ await page.addStyleTag({content:fs.readFileSync(path.join(root,'public/app-theme.css'),'utf8')});
+ const viewport = page.viewport();
+ for (const width of new Set([viewport.width, 393, 320])) {
+   await page.setViewport({...viewport, width});
+   assert(await page.$eval(price, input => {
+     const bar = input.closest('[data-value-input-surface]');
+     const toggle = bar?.querySelector('[role="switch"][aria-label="Asking price VAT basis"]');
+     if (!toggle) return false;
+     const box = bar.getBoundingClientRect(), amount = input.getBoundingClientRect(), control = toggle.getBoundingClientRect();
+     const surface = getComputedStyle(bar), entry = getComputedStyle(input);
+     return parseFloat(surface.borderTopLeftRadius) > 0 && parseFloat(surface.borderTopWidth) > 0 &&
+       surface.backgroundColor !== 'rgba(0, 0, 0, 0)' && entry.backgroundColor === 'rgba(0, 0, 0, 0)' &&
+       amount.width >= 80 && amount.left > box.left && control.right < box.right && control.bottom < box.bottom &&
+       (amount.right <= control.left || (box.width <= 281 && amount.bottom <= control.top)) && box.right <= innerWidth + 1;
+   }), 'The rounded asking-price surface contains the amount and VAT switch at ' + width + 'px');
+ }
+ await page.setViewport(viewport);
+ await basis('excl');
+ await page.focus(price);
+ await page.keyboard.press('Tab');
+ assert.equal(await page.evaluate(()=>document.activeElement.getAttribute('aria-label')), 'Asking price VAT basis');
+ await page.keyboard.press('Space');
+ await page.waitForSelector(form+' [aria-label="Asking price VAT basis"][aria-checked="true"]');
  await page.click(price,{clickCount:3}); await page.keyboard.press('Backspace');
  await next();assert.match(await page.$eval(form+' [role=alert]',e=>e.textContent),/greater than zero/);
  await page.type(price,'115000');
