@@ -2517,35 +2517,34 @@ export function AssetVatValueField({ label, value, onChange, initialVatMode, cla
     <div className={`${styles.field} ${className} ${updateStyles.vatValueField} ${financeLayout.inlineMoneyField}`} data-asset-detail-edit-target={target}>
       <span>{label}</span>
       <div className={financeLayout.loanRow}>
-
-        {onOpen ? (
-          <button type="button" className={financeLayout.loanAmount} disabled={disabled}
-            onClick={()=>onOpen(vatMode==='included'?'Including VAT':'Excluding VAT')} aria-haspopup="dialog" aria-label={`Change ${label.replace(' *', '').toLowerCase()}`}>
-            <span aria-hidden="true">R</span><span>{displayedValue || placeholder}</span>
-          </button>
-        ) : (
         <div className={financeLayout.loanAmount}>
           <span aria-hidden="true">R</span>
-          <input
-            disabled={disabled}
-            aria-label={label.replace(' *', '')}
-            type="text"
-            inputMode="numeric"
-            value={displayedValue}
-            onChange={(event) => {
-              const text = formatRegisterValueInput(event.target.value);
-              const canonical = text === '' ? '' : formatRegisterValueInput(
-                vatMode === 'included'
-                  ? Math.round(parseRegisterValueInput(text) / ASSET_REGISTER_SUMMARY_VAT_MULTIPLIER)
-                  : parseRegisterValueInput(text),
-              );
-              setEntry({ canonical, mode: vatMode, text });
-              onChange(canonical);
-            }}
-            placeholder={placeholder}
-          />
+          {onOpen ? (
+            <button type="button" className={financeLayout.amountAction} disabled={disabled}
+              onClick={()=>onOpen(vatMode==='included'?'Including VAT':'Excluding VAT')} aria-haspopup="dialog" aria-label={`Change ${label.replace(' *', '').toLowerCase()}`}>
+              {displayedValue || placeholder}
+            </button>
+          ) : (
+            <input
+              disabled={disabled}
+              aria-label={label.replace(' *', '')}
+              type="text"
+              inputMode="numeric"
+              value={displayedValue}
+              onChange={(event) => {
+                const text = formatRegisterValueInput(event.target.value);
+                const canonical = text === '' ? '' : formatRegisterValueInput(
+                  vatMode === 'included'
+                    ? Math.round(parseRegisterValueInput(text) / ASSET_REGISTER_SUMMARY_VAT_MULTIPLIER)
+                    : parseRegisterValueInput(text),
+                );
+                setEntry({ canonical, mode: vatMode, text });
+                onChange(canonical);
+              }}
+              placeholder={placeholder}
+            />
+          )}
         </div>
-        )}
         <AssetVatPicker label={label.replace(' *', '')+' VAT'}
           value={vatMode === 'included' ? 'Including VAT' : 'Excluding VAT'}
           onChange={basis => {setVatMode(basis === 'Including VAT' ? 'included' : 'excluded');setEntry(null);}} />

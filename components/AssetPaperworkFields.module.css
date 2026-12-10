@@ -616,6 +616,7 @@ h3:has(+ .overviewHeader > .taskHeader),
   font-weight:700; line-height:1.35;
 }
 .loanAmount:focus-within { outline:2px solid var(--app-accent,#24614a); outline-offset:1px; }
+.inlineMoneyField.inlineMoneyField .loanRow .loanAmount > .amountAction,
 .inlineMoneyField.inlineMoneyField .loanRow .loanAmount > input[inputmode],
 .fields.financeFields .field .loanRow .loanAmount > input[inputmode="decimal"],
 .balanceCorrection .field .loanRow .loanAmount > input[inputmode="decimal"] {
@@ -648,6 +649,10 @@ h3:has(+ .overviewHeader > .taskHeader),
 }
 
 .inlineMoneyField .loanRow { width:100%; }
-.inlineMoneyField button.loanAmount { text-align:start; font-family:inherit; font-size:inherit; cursor:pointer; }
-.inlineMoneyField button.loanAmount:focus-visible { outline:2px solid var(--app-accent,#24614a); outline-offset:1px; }
+.inlineMoneyField .loanAmount:has(.amountAction) { position:relative; }
+.inlineMoneyField .amountAction { appearance:none; text-align:start; cursor:pointer; }
+.inlineMoneyField.inlineMoneyField .loanRow .loanAmount > button.amountAction {
+  background-color:var(--app-surface-soft,#edf5f0) !important;
+}
+.inlineMoneyField .amountAction::after { content:''; position:absolute; inset:0; }
 .documentVatControl { display:flex; max-width:100%; }
