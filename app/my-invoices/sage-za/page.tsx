@@ -1,3 +1,4 @@
+import DateInput from '../../../components/DateInput';
 import { categoryForLine } from '../../../lib/accounting-serial';
 import Link from 'next/link';
 import AppHeader from '../../../components/AppHeader';
@@ -48,7 +49,7 @@ export default async function SagePage({searchParams}: {searchParams?: {preview?
               <input type="hidden" name="connection" value={current.connection_id}/>
               <label>Asset register<select name="register" required defaultValue=""><option value="" disabled>Choose register</option>
                 {registers.map(r=><option key={r.id} value={r.id}>{r.businessName}</option>)}</select></label>
-              <label>Include bills dated from<input type="date" name="from" required/></label>
+              <label>Include bills dated from<DateInput name="from" required /></label>
               <button>Enable paid bill imports</button></form>}
           <Link href={sagePage + '?preview=1'} prefetch={false}>Preview latest 10 supplier bills</Link></>
           : <><h2>Choose your Sage company</h2>{companies.length ? companies.map(company =>

@@ -67,7 +67,11 @@ const chromium = require('@sparticuz/chromium');
       const layout=await page.$eval('dialog',el=>{const r=el.getBoundingClientRect();return {width:r.width,height:r.height,x:r.x,y:r.y,overflow:el.scrollWidth>el.clientWidth+1};});
       assert.ok(layout.x>=0&&layout.y>=0&&layout.width<=width&&layout.height<=height,JSON.stringify(layout));
       assert.equal(layout.overflow,false,'No horizontal scroll');
-      if(width>=1000) {assert.ok(layout.width>=500 && layout.width<=550,'Compact desktop calendar');assert.equal(await page.$eval('dialog',el=>el.scrollHeight>el.clientHeight+1),false,'Desktop needs no scrollbar');}
+      if (width >= 1000) {
+        assert.equal(layout.width, 52 * 16, 'Every desktop calendar uses the policy date dialog width');
+        assert.equal(await page.$eval('[data-date]', el => el.getBoundingClientRect().height), 60, 'Spacious desktop day targets');
+        assert.equal(await page.$eval('dialog', el => el.scrollHeight > el.clientHeight + 1), false, 'Desktop needs no scrollbar');
+      }
       await page.click('.summary > button');
     }
     // Six-week months must fit without clipping, including the user's enlarged desktop view.
@@ -79,7 +83,12 @@ const chromium = require('@sparticuz/chromium');
         document.documentElement.style.setProperty('--website-visible-width',`${width/zoom}px`);
         document.querySelector('dialog').style.zoom=String(zoom);
       },{width,height,zoom});
-      await open();await page.click('[aria-label="Month"]');
+      await open();
+      if (zoom === 1.25) {
+        assert.equal(await page.$eval('dialog[open]', el => el.getBoundingClientRect().width), 1040,
+          'At the reference desktop zoom the shared calendar is 1040 px wide');
+      }
+      await page.click('[aria-label="Month"]');
       await page.evaluate(()=>[...document.querySelectorAll('[role="option"]')].find(el=>el.textContent==='August').click());
       await page.waitForSelector('[data-date="2026-08-31"]');
       assert.equal(await page.$$eval('.days > *', els=>els.length),49);
@@ -106,6 +115,24 @@ const chromium = require('@sparticuz/chromium');
       await page.click('.summary > button');
       assert.equal(await value(),'2026-08-14');
     }
+    // Invoice editing opens the calendar from inside a native dialog.
+    await page.evaluate(() => {
+      root.render(React.createElement('dialog', {
+        id: 'invoice-editor',
+        ref: node => { if (node && !node.open) node.showModal(); },
+        onClose: event => event.currentTarget.close(),
+      }, React.createElement('label', null, 'Invoice date', React.createElement(exports.default, {
+        name: 'date', defaultValue: '2026-10-01', required: true,
+      }))));
+    });
+    await open();
+    assert.equal(await page.$eval('dialog.dateDialog[open] h3', el => el.textContent), 'Invoice date');
+    await page.click('[data-date="2026-10-15"]');
+    await page.click('.summary > button');
+    await page.waitForFunction(() => !document.querySelector('.dateDialog[open]'));
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    assert.ok(await page.$('#invoice-editor[open]'), 'Confirm returns to the invoice editor');
+    assert.equal(await page.$eval('form', form => new FormData(form).get('date')), '2026-10-15');
     // Blank dates require a selection; close does not submit a surrounding form.
     await page.evaluate(()=>renderCalendar({defaultValue:''}));await open();
     assert.equal(await page.$eval('.summary > button',el=>el.disabled),true);

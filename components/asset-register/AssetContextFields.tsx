@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { contextFields, type ContextField } from '../../lib/asset-context';
 import { createPortal } from '../WebsitePortal';
 import LeadActionDialog from '../leads/LeadActionDialog';
+import DateInput from '../DateInput';
 import AssetChoiceCards from './AssetChoiceCards';
 import styles from './AssetContextFields.module.css';
 export { readContextAnswers } from '../../lib/asset-context';
@@ -35,11 +36,15 @@ export default function AssetContextFields({ kind, subtype, answers, onChange, c
         description: key === 'machineryUse' ? machineryUseCaptions[option] : undefined,
       })), ...(value ? [{ value: '', label: 'Clear answer' }] : [])]} />;
 
-    const date = key === 'valueDate' || key === 'purchaseDate';
+    const dateField = key === 'valueDate' || key === 'purchaseDate';
     const decimal = ['quantity', 'unitValue', 'solarCapacityKwp'].includes(key);
     return <label key={key} className={styles.field}><span>{label}</span>
-      <input value={value} maxLength={250} type={date && (!value || /^\d{4}-\d{2}-\d{2}$/.test(value)) ? 'date' : 'text'}
-        inputMode={decimal ? 'decimal' : undefined} onChange={event => change(event.target.value)} />
+      {dateField && (!value || /^\d{4}-\d{2}-\d{2}$/.test(value)) ? (
+        <DateInput value={value} onValueChange={change} aria-label={label} />
+      ) : (
+        <input value={value} maxLength={250} type="text" inputMode={decimal ? 'decimal' : undefined}
+          onChange={event => change(event.target.value)} />
+      )}
     </label>;
   }
 
