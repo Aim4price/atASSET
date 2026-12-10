@@ -79,7 +79,6 @@ export function TermsSummary({data,issue,balloon,statement,change}:{data:Repayme
       <details>
         <summary>Enter correct balance</summary>
         <div className={ui.balanceCorrection}>
-          <p>Use the amount and date on your lender’s statement.</p>
           <AssetNetAmountField className={ui.field} inlineVat label="Balance on statement" placeholder="Enter amount"
             value={entry.amount} onChange={amount=>change({...entry,amount,day:entry.day || localFinanceDay()})}/>
           <label className={ui.field}>Statement date<DateInput value={entry.day} onValueChange={day=>change({...entry,day})}/></label>

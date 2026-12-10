@@ -18559,23 +18559,23 @@ export default function AssetRegisterClient({
                     facilityLoadError={facilityLoadError}
                     facilityReady={Boolean(facility && bulkFinanceAssetIds.length >= 2)}
                     bulkFinanceControl={facilityAssetId && editingAsset ? (
-                      <div className={financeLayout.facilityAssets} data-facility-assets
+                      <div className={`${financeLayout.facilityAssets} ${financeLayout.facilitySummary}`} data-facility-assets
                         data-state={!facility ? 'loading' : bulkFinanceAssetIds.length >= 2 ? 'complete' : 'partial'}>
                         <div>
-                          <strong>Assets on this agreement</strong>
+                          <strong>{facility
+                            ? `${bulkFinanceAssetIds.length} ${bulkFinanceAssetIds.length === 1 ? 'asset' : 'assets'} selected`
+                            : 'Assets on this agreement'}</strong>
                           {facility ? <>
                             <ul aria-label="Included assets">
                               <li>{editingAsset.title}</li>
                               {bulkFinanceAssetIds.length > 1 && <li>+{bulkFinanceAssetIds.length - 1} more</li>}
                             </ul>
-                            <p>{bulkFinanceAssetIds.length < 2
-                              ? 'This asset is included. Choose at least one more asset.'
-                              : `${bulkFinanceAssetIds.length} assets selected`}</p>
+                            {bulkFinanceAssetIds.length < 2 && <p>Choose at least one more asset.</p>}
                           </> : facilityLoadError
                             ? <p role="alert">{facilityLoadError} <button type="button" onClick={() => setFacilityAttempt(n => n + 1)}>Retry</button></p>
                             : <p role="status">Loading facility…</p>}
                         </div>
-                        <button type="button" className={styles.primaryButton} disabled={!facility}
+                        <button type="button" className={styles.secondaryButton} disabled={!facility}
                           onClick={() => { setBulkFinanceAssetSearch(''); setFacilityPickerIds(bulkFinanceAssetIds); }}>
                           {bulkFinanceAssetIds.length >= 2 ? 'Edit selection' : 'Choose another asset'}
                         </button>
@@ -20712,10 +20712,6 @@ export default function AssetRegisterClient({
             onCancel={() => setFacilityPickerIds(null)}
             selectionActions={<>
               <span aria-live="polite">{facilityPickerIds.length} selected</span>
-              <button type="button" disabled={!visibleBulkFinanceAssets.length}
-                onClick={() => setFacilityPickerIds([...new Set([...facilityPickerIds, ...visibleBulkFinanceAssets.map(asset => asset.id)])])}>
-                Select all shown
-              </button>
               {facilityPickerIds.length > 1 && <button type="button" onClick={() => setFacilityPickerIds([editingAsset.id])}>Clear selection</button>}
             </>}
             confirmAction={<button type="button" data-asset-choice-action="primary" onClick={() => {

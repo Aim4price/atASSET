@@ -33777,6 +33777,10 @@ button.documentOpenLink {
   background: var(--app-surface-soft, #6d9e8a);
 }
 
+.assetUpdateModal:has([data-facility-assets]) .assetUpdateSaveText:empty::before {
+  content: none;
+}
+
 .assetUpdateSaveTextError {
   color: var(--app-danger, #9c3f37);
 }
