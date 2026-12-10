@@ -103,6 +103,11 @@ export default function Page({searchParams}:{searchParams?:{readOnly?:string}}){
   }
   const single = await page.waitForSelector('[aria-label="Open Standalone"]');
   assert.equal(await single.evaluate(el=>el.closest('details')===null),true);
+  assert.equal(await single.evaluate(button=>{
+    const icon=button.firstElementChild;
+    return icon?.tagName==='svg' && getComputedStyle(icon).borderTopStyle==='solid'
+      && getComputedStyle(icon).borderRadius!=='0px' && button.lastChild.textContent.trim()==='Open';
+  }), true, 'Vault cards use the standard leading circled chevron');
   const attentionCard='article[data-expiry-attention]';
   const attentionColor=await single.evaluate(button=>getComputedStyle(button.closest('article')).backgroundColor);
   assert.equal(attentionColor,'rgb(255, 240, 238)');
@@ -124,6 +129,7 @@ export default function Page({searchParams}:{searchParams?:{readOnly?:string}}){
   assert.ok(await page.$('[aria-label="Open Saved title"]'));
   assert.ok(await page.$('[aria-label="Open Standalone"]'));
   await click('Filter');await click('Related to an asset');await page.waitForSelector(row);
+  await checkDocumentNavigation('[data-asset-choice-modal]');
   assert.equal(await page.$eval('[data-asset-choice-action="primary"]', button => button.disabled), true);
   assert.deepEqual(await page.$$eval(row+' [data-asset-choice-secondary] > span', lines =>
     [...new Set(lines.map(line => getComputedStyle(line).fontWeight))]
@@ -174,6 +180,7 @@ export default function Page({searchParams}:{searchParams?:{readOnly?:string}}){
   assert.equal(await page.$eval(row+' input',el=>el.checked),true);
   for(const [width,height] of [[1440,900],[1920,870],[1366,650],[390,844]]) {
     await page.setViewport({width,height});
+    await checkDocumentNavigation('[data-asset-choice-modal]');
     assert.equal(await page.$$eval(row,els=>els.length),assets.length);
     assert.equal(await page.$('[aria-label="Asset pages"]'),null);
     assert(await page.$eval('[data-asset-choice-list]',el=>{el.scrollTop=el.scrollHeight;return el.scrollTop>0;}));
@@ -248,14 +255,21 @@ export default function Page({searchParams}:{searchParams?:{readOnly?:string}}){
     'Back has the standard action width: '+JSON.stringify(dimensions));
    assert(dimensions.height >= 36 && dimensions.height <= 80, 'Back fits one row: '+JSON.stringify(dimensions));
   }
-  async function checkUploadNavigation(selector) {
-   const dimensions = await page.$$eval(selector + ' footer button', buttons =>
-    buttons.map(button => [button.offsetWidth, button.offsetHeight]));
-   assert.equal(dimensions.length, 2);
-   assert.deepEqual(dimensions[0], dimensions[1], 'Back and Next should match');
-   const [width, height] = dimensions[0];
-   assert(width >= 64 && width <= 112 && height >= 44 && height <= 48,
-    'Upload navigation should be compact and touch-friendly: '+JSON.stringify(dimensions));
+  async function checkDocumentNavigation(selector) {
+   const controls = await page.$$eval(selector + ' footer button', buttons => buttons.map(button => {
+     const css = getComputedStyle(button);
+     return { label:button.textContent.trim(), hasIcon:!!button.querySelector('svg'),
+       width:button.offsetWidth, height:button.offsetHeight,
+       padding:[css.paddingTop,css.paddingRight,css.paddingBottom,css.paddingLeft] };
+   }));
+   assert.equal(controls.length, 2);
+   const [back,next] = controls;
+   assert.match(back.label, /^(Back|Cancel)$/);
+   assert.equal(next.label, 'Next');
+   assert(!back.hasIcon && !next.hasIcon, 'Navigation uses text only');
+   assert.deepEqual([back.width,back.height,back.padding], [next.width,next.height,next.padding]);
+   assert(back.width >= 64 && back.width <= 112 && back.height >= 44 && back.height <= 48,
+     'Compact navigation: '+JSON.stringify(controls));
   }
   async function chooseInsurance() {
    await page.waitForSelector('#document-type-title');
@@ -276,7 +290,7 @@ export default function Page({searchParams}:{searchParams?:{readOnly?:string}}){
   await click('Upload documents');await click('Related to an asset');await page.waitForSelector(search);
   for (const width of [390, 1920]) {
    await page.setViewport({width, height:870});
-   await checkUploadNavigation('[data-asset-choice-modal]');
+   await checkDocumentNavigation('[data-asset-choice-modal]');
   }
   await page.type(search,'SN-23');await page.click(row);
   await page.click('[data-asset-choice-action="primary"]');await page.waitForSelector('#document-type-title');
@@ -332,12 +346,18 @@ export default function Page({searchParams}:{searchParams?:{readOnly?:string}}){
    await page.waitForSelector('#linked-asset-heading');
    assert.match(await page.$eval('#linked-asset-heading',e=>e.textContent),/2022 New Holland/);
    await click('Next');await chooseInsurance();
-   await checkUploadNavigation('[data-upload-slide="files"]');
+   await checkDocumentNavigation('[data-upload-slide="files"]');
    await click('Next');await page.waitForFunction(()=>document.body.textContent.includes('Select at least one document'));
    await fs.writeFile('/tmp/document-picker-second.txt','Second local document');
    await (await page.$('input[type=file]')).uploadFile('/tmp/document-picker-fixture.txt','/tmp/document-picker-second.txt');
    await click('Next file');await click('Previous file');
    await click('Next');await page.waitForSelector('[data-upload-slide="details"]');
+   const review = await page.waitForSelector('nav[aria-label="Review files"]');
+   assert.deepEqual(await review.$$eval('button', buttons=>buttons.map(b=>[b.textContent.trim(),!!b.querySelector('svg')])),
+     [['Previous file',false],['Next file',false]]);
+   await click('Next file');
+   assert.match(await page.$eval('[data-upload-slide="details"]', el=>el.innerText), /document-picker-second.txt/);
+   await click('Previous file');
    await click('Back');await page.waitForSelector('input[type=file]');
    await click('Next');await click('Upload 2 documents');
    await page.waitForFunction(()=>document.body.textContent.includes('1 file remains'));
