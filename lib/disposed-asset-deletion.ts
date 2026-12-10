@@ -88,7 +88,6 @@ export async function disposedAssetDeletion(client: PoolClient, target: DeleteTa
   if (!deleted.rows.length) throw new Error('Asset ownership changed during deletion.');
   // Cascades remove the asset's cost, maintenance, group and paperwork rows first.
   await client.query('DELETE FROM asset_leads WHERE owner_user_id=$1 AND asset_register_item_id=$2',[owner,asset]);
-  await client.query('DELETE FROM asset_history_events WHERE owner_id=$1 AND asset_id=$2',[owner,asset]);
   for (const catalog of catalogs) {
     const ids = files.filter(file=>file.catalog===catalog).map(file=>file.id);
     if (ids.length) await client.query(`DELETE FROM public.${catalog} WHERE user_id=$1 AND id::text=ANY($2::text[])`,[owner,ids]);

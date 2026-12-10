@@ -103,7 +103,6 @@ test('disposal is owner scoped, sharing is recipient scoped, and restore cancels
       CREATE TABLE asset_accountant_documents(owner_user_id text,asset_register_item_id uuid,upload_id text,upload_url text);
       CREATE TABLE asset_scan_events(asset_id uuid,photo_urls jsonb);
       CREATE TABLE asset_leads(owner_user_id text,asset_register_item_id uuid);
-      CREATE TABLE asset_history_events(owner_id text,asset_id uuid);
       CREATE TABLE asset_accounting_review_items(owner_user_id text,asset_register_item_id uuid);
       CREATE TABLE asset_finance_agreement_assets(owner_user_id text,asset_register_item_id uuid REFERENCES asset_register_items ON DELETE RESTRICT);
       CREATE TABLE asset_recurring_commitment_assets(LIKE asset_finance_agreement_assets);
@@ -117,6 +116,7 @@ test('disposal is owner scoped, sharing is recipient scoped, and restore cancels
       CREATE TABLE asset_register_uploads(id text PRIMARY KEY,user_id text,file_name text);
       ALTER TABLE asset_lifecycle_events ADD disposal_group_name text;
       ALTER TABLE disposal_record_shares ADD FOREIGN KEY(event_id) REFERENCES asset_lifecycle_events ON DELETE CASCADE;`);
+    await pg.exec(readFileSync('database/migrations/131-unified-asset-history.sql','utf8'));
     const other=randomUUID(), sharedDoc=randomUUID();
     const prefix='/api/asset-register/uploads/';
     await query("INSERT INTO asset_register_items(id,user_id,lifecycle_state,photos) VALUES($1,'owner','disposed',$2)",[other,JSON.stringify([prefix+'photo-shared'])]);
@@ -155,8 +155,18 @@ test('disposal is owner scoped, sharing is recipient scoped, and restore cancels
     assert.equal((await mutate(confirmation)).status,409);
     assert.deepEqual((await query('SELECT user_id FROM asset_register_items WHERE id=$1',[id])).rows,[{user_id:'buyer'}]);
     await query("UPDATE asset_register_items SET user_id='owner' WHERE id=$1",[id]);
+    const historyBefore = (await query('SELECT id FROM asset_history_events WHERE asset_id=$1',[id])).rows;
+    assert.ok(historyBefore.length > 0);
+    await assert.rejects(query('DELETE FROM asset_history_events WHERE asset_id=$1',[id]), /append-only/);
     assert.equal((await mutate(confirmation)).status,200);
     assert.equal((await mutate(confirmation)).status,409);
+    const retained = await query('SELECT id FROM asset_history_events WHERE id=ANY($1::uuid[])',
+      [historyBefore.map(row => row.id)]);
+    assert.equal(retained.rows.length, historyBefore.length);
+    const deletions = await query("SELECT owner_id,asset_id FROM asset_history_events WHERE record_table='asset_register_items' AND operation='DELETE'");
+    assert.deepEqual(deletions.rows,[{owner_id:'owner',asset_id:id}]);
+    const audit = await query("SELECT actor_user_id,entity_id FROM access_audit_events WHERE event_type='asset_disposal_delete'");
+    assert.deepEqual(audit.rows,[{actor_user_id:'owner',entity_id:id}]);
     assert.equal(await sharedDisposal(share.token),null);
     assert.deepEqual((await query('SELECT id FROM asset_register_items')).rows,[{id:other}]);
     assert.deepEqual((await query("SELECT count(*)::int AS n,sum(amount_ex_vat)::int AS total FROM asset_lifecycle_events WHERE disposal_group_name='Equipment'")).rows,[{n:1,total:125}]);

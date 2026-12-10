@@ -152,11 +152,11 @@ function PermanentDeleteDialog({title,disposal,onClose,onSaved}:{
         <summary tabIndex={0}>View records and files to be deleted</summary>
         <div className={styles.deleteDetailsBody}>
           <p><strong>Records to delete</strong></p>
-          <p>Disposal record, asset history, paperwork, parts, budgets and scans. This also removes {preview.expenses} expense {preview.expenses === 1 ? 'record' : 'records'} and {preview.maintenance} maintenance {preview.maintenance === 1 ? 'record' : 'records'}, group membership, shared access and any pending transfer code.</p>
+          <p>Disposal record, paperwork, parts, budgets and scans. This also removes {preview.expenses} expense {preview.expenses === 1 ? 'record' : 'records'} and {preview.maintenance} maintenance {preview.maintenance === 1 ? 'record' : 'records'}, group membership, shared access and any pending transfer code.</p>
           <p><strong>Files to delete</strong></p>
           {preview.files.length ? <ul>{preview.files.map((name,i)=><li key={i}>{name}</li>)}</ul> : <p>None.</p>}
           <p><strong>What you keep</strong></p>
-          <p>{preview.vault > 0 && <>Your {preview.vault} linked {preview.vault === 1 ? 'vault file stays' : 'vault files stay'} in Documents. </>}Files used by other assets, account-level finance agreements, fuel transactions and audit records are retained.</p>
+          <p>{preview.vault > 0 && <>Your {preview.vault} linked {preview.vault === 1 ? 'vault file stays' : 'vault files stay'} in Documents. </>}Files used by other assets, account-level finance agreements and fuel transactions are retained. The audit trail keeps the asset’s history and records this deletion.</p>
         </div>
       </details> : message ? <div className={styles.previewStatus}>
         <span role="alert">{message}</span>
