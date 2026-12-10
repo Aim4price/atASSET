@@ -28,3 +28,14 @@ test('licence details prompt for a new record and advance once recorded', () => 
   assert.equal(progress({}).percent,50);
   assert.equal(progress({licenseRegistrationNumber:'CAW 001',licenseRenewalDate:'2099-01-01'}).percent,100);
 });
+
+test('empty licence notes and documents use the optional card style', () => {
+  const context = {documents:0,queuedDocuments:0,draft:false};
+  const note = licenseNote => licenceTile('Notes','yes',true,{licenseNote},context);
+  const documents = (count,queued) => licenceTile('Documents','yes',true,{},{...context,documents:count,queuedDocuments:queued});
+  assert.equal(note('  ').state,'optional');
+  assert.equal(note('Disc checked').state,'complete');
+  assert.equal(documents(0,0).state,'optional');
+  assert.equal(documents(0,1).state,'partial');
+  assert.equal(documents(1,0).state,'complete');
+});
