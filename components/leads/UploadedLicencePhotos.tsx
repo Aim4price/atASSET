@@ -55,7 +55,7 @@ export default function UploadedLicencePhotos({endpoint,revision,busy,onDelete}:
           {confirm===photo.id && <div className={styles.confirm}>
             <span>Delete this photo from the asset?</span>
             <button type="button" disabled={busy} onClick={()=>setConfirm(undefined)}>Keep photo</button>
-            <button type="button" className={styles.remove} disabled={busy} onClick={()=>void remove(photo.id)}>Delete photo</button>
+            <button type="button" className={styles.remove + ' appRedActionStrong'} disabled={busy} onClick={()=>void remove(photo.id)}>Delete photo</button>
           </div>}
         </div>)}
   </section>;

@@ -891,7 +891,7 @@ export default function PartsClient({
                           return <article key={i.id} className={styles.accessCard}>
                             <div className={styles.accessIdentity}><strong>{i.email || "Private invitation link"}</strong><span>{i.role === "admin" ? "Administrator" : i.role === "contributor" ? "Contributor" : "Viewer"} · Expires {date(i.expires_at)}</span></div>
                             <span className={styles.accessStatus} data-status={status === "Accepted" ? "active" : status === "Pending" ? "pending" : "suspended"}>{status}</span>
-                            {status === "Pending" && <div className={styles.accessAction}><button type="button" data-danger disabled={busy} onClick={()=>void run(async()=>{await mutate({action:"revoke",id:i.id});})}>Revoke invitation</button></div>}
+                            {status === "Pending" && <div className={styles.accessAction}><button type="button" className="appRedActionStrong" data-danger disabled={busy} onClick={()=>void run(async()=>{await mutate({action:"revoke",id:i.id});})}>Revoke invitation</button></div>}
                           </article>;
                         })}
                       </section>
@@ -1354,7 +1354,7 @@ export default function PartsClient({
             <p>Role: {confirm.role}</p>
             {feedback}
             <button
-              className={styles.primary}
+              className={confirm.status === "suspended" ? styles.deleteConfirm : styles.primary}
               disabled={busy}
               onClick={() =>
                 void run(async () => {

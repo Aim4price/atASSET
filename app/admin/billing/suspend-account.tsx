@@ -20,6 +20,6 @@ export default function SuspendAccount({invoice,onClose,onSaved}:{invoice:Billin
   <p className={styles.shareNote}>Access stays suspended until an admin restores it in Accounts, even after payment is recorded.</p>
   <label className={styles.check}><input type="checkbox" checked={confirmed} disabled={busy} onChange={event=>setConfirmed(event.target.checked)}/> {invoice.accountStatus==='suspended'?'Keep this account suspended with this reason':'Suspend access for this account'}</label>
   {error?<p role="alert" className={styles.error}>{error}</p>:null}
-  <footer className={styles.suspensionActions}><button className={styles.button} disabled={busy} onClick={onClose}>Cancel</button><button className={styles.danger} disabled={busy||!confirmed||reason.trim().length<5} onClick={()=>void save()}>{busy?'Suspending…':'Confirm suspension'}</button></footer>
+  <footer className={styles.suspensionActions}><button className={styles.button} disabled={busy} onClick={onClose}>Cancel</button><button className={styles.danger + ' appRedActionStrong'} disabled={busy||!confirmed||reason.trim().length<5} onClick={()=>void save()}>{busy?'Suspending…':'Confirm suspension'}</button></footer>
  </dialog>;
 }

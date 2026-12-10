@@ -589,5 +589,5 @@
 }
 
 .deleteButton {
-  composes: appRedAction from global;
+  composes: appRedActionStrong from global;
 }

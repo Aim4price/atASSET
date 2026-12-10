@@ -22,6 +22,6 @@ export default function DeleteInvoice({invoice,onClose,onSaved}:{invoice:Billing
   <label className={styles.field}>Type {expected} to confirm<input value={confirmation} autoComplete="off" spellCheck={false} onChange={event=>setConfirmation(event.target.value)} disabled={busy}/></label>
   <label className={styles.check}><input type="checkbox" checked={confirmed} disabled={busy} onChange={event=>setConfirmed(event.target.checked)}/> I understand this permanently deletes the invoice</label>
   {error?<p role="alert" className={styles.error}>{error}</p>:null}
-  <footer className={styles.suspensionActions}><button className={styles.button} disabled={busy} onClick={onClose}>Cancel</button><button className={styles.danger} disabled={busy||!confirmed||confirmation!==expected||reason.trim().length<5} onClick={()=>void save()}>{busy?'Deleting…':'Permanently delete'}</button></footer>
+  <footer className={styles.suspensionActions}><button className={styles.button} disabled={busy} onClick={onClose}>Cancel</button><button className={styles.danger + ' appRedActionStrong'} disabled={busy||!confirmed||confirmation!==expected||reason.trim().length<5} onClick={()=>void save()}>{busy?'Deleting…':'Permanently delete'}</button></footer>
  </dialog>;
 }

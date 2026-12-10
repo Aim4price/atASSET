@@ -344,7 +344,10 @@
 .replyField textarea { box-sizing: border-box; width: 100%; padding: 12px; border: 1px solid var(--app-line, #c9ddd2); border-radius: 12px; font: inherit; resize: vertical; }
 .modal { box-sizing: border-box; max-height: calc(var(--website-visible-height, 100dvh) * 0.9); overflow-y: auto; }
 
-.retractButton,
-.confirmRetractButton {
+.retractButton {
   composes: appRedAction from global;
+}
+
+.confirmRetractButton {
+  composes: appRedActionStrong from global;
 }

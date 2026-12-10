@@ -1546,7 +1546,7 @@ export default function CaptureQueueClient({ initialStatus = "open", initialOwne
                         placeholder="Explain why this request should be removed."
                       />
                     </label>
-                    <button className="appRedAction"
+                    <button className="appRedActionStrong"
                       type="button"
                       disabled={Boolean(busyAction)}
                       onClick={() => void runAction("delete")}

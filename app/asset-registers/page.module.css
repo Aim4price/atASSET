@@ -4396,8 +4396,11 @@
 }
 
 .deleteUnitButton,
-.deleteConfirmButton,
 .logoRemoveButton,
 .logoClearButton {
   composes: appRedAction from global;
+}
+
+.deleteConfirmButton {
+  composes: appRedActionStrong from global;
 }

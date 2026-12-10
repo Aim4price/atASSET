@@ -1407,5 +1407,5 @@ fieldset.formGrid {
 .queueCard .emptyCell { padding: 2rem 1rem; text-align: center; }
 
 .rejectButton {
-  composes: appRedAction from global;
+  composes: appRedActionStrong from global;
 }

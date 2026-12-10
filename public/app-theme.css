@@ -1,34 +1,67 @@
-/* The solid red action palette comes from the asset register's Choose outcome button. */
+/* Soft red marks secondary actions. Solid red is the Choose outcome / confirmation palette. */
 :root {
   --app-red-action-fill: #aa3038;
   --app-red-action-hover: #922731;
   --app-red-action-active: #80222b;
   --app-red-action-border: #942931;
+  --app-red-soft-fill: #fbf1f1;
+  --app-red-soft-hover: #f5e3e4;
+  --app-red-soft-active: #efd6d8;
+  --app-red-soft-ink: #8d2931;
+  --app-red-soft-border: #d8a3a7;
+  --app-red-focus: #aa3038;
+}
+html[data-app-theme='dark'] {
+  --app-red-soft-fill: #412c30;
+  --app-red-soft-hover: #503337;
+  --app-red-soft-active: #5c393e;
+  --app-red-soft-ink: #ffc2c5;
+  --app-red-soft-border: #98686e;
+  --app-red-focus: #ffaeb5;
 }
 
 @layer aim4price-red-actions {
   @media screen and (forced-colors: none) {
-    :is(button, a, summary, [role='button'], input).appRedAction {
-      background: var(--app-red-action-fill) !important;
-      border-color: var(--app-red-action-border) !important;
-      color: #fff !important;
-      box-shadow: 0 3px 8px rgb(126 34 45 / 14%) !important;
+    .appRedAction {
+      --red-fill: var(--app-red-soft-fill);
+      --red-hover: var(--app-red-soft-hover);
+      --red-active: var(--app-red-soft-active);
+      --red-border: var(--app-red-soft-border);
+      --red-ink: var(--app-red-soft-ink);
+      --red-shadow: none;
     }
-    .appRedAction:is(button, a, summary, [role='button']) :where(svg, span, strong, small, b, p) {
+    .appRedActionStrong {
+      --red-fill: var(--app-red-action-fill);
+      --red-hover: var(--app-red-action-hover);
+      --red-active: var(--app-red-action-active);
+      --red-border: var(--app-red-action-border);
+      --red-ink: #fff;
+      --red-shadow: 0 3px 8px rgb(126 34 45 / 14%);
+    }
+    :is(button, a, summary, [role='button'], input):is(.appRedAction, .appRedActionStrong) {
+      background: var(--red-fill) !important;
+      border-color: var(--red-border) !important;
+      color: var(--red-ink) !important;
+      box-shadow: var(--red-shadow) !important;
+    }
+    .appRedAction :where(svg, span, strong, b) {
+      color: inherit !important;
+    }
+    .appRedActionStrong :where(svg, span, strong, small, b, p) {
       color: inherit !important;
       background: transparent !important;
     }
-    :is(button, a, summary, [role='button'], input).appRedAction:hover:not(:disabled, [aria-disabled='true']) {
-      background: var(--app-red-action-hover) !important;
+    :is(button, a, summary, [role='button'], input):is(.appRedAction, .appRedActionStrong):hover:not(:disabled, [aria-disabled='true']) {
+      background: var(--red-hover) !important;
     }
-    :is(button, a, summary, [role='button'], input).appRedAction:active:not(:disabled, [aria-disabled='true']) {
-      background: var(--app-red-action-active) !important;
+    :is(button, a, summary, [role='button'], input):is(.appRedAction, .appRedActionStrong):active:not(:disabled, [aria-disabled='true']) {
+      background: var(--red-active) !important;
     }
-    .appRedAction:focus-visible {
-      outline: 3px solid var(--app-red-action-fill) !important;
+    :is(.appRedAction, .appRedActionStrong):focus-visible {
+      outline: 3px solid var(--app-red-focus) !important;
       outline-offset: 3px !important;
     }
-    .appRedAction:is(:disabled, [aria-disabled='true']) {
+    :is(.appRedAction, .appRedActionStrong):is(:disabled, [aria-disabled='true']) {
       opacity: .52 !important;
       cursor: not-allowed;
     }

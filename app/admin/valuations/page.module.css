@@ -1190,7 +1190,10 @@
 .tableScroller td small { font-size: 0.95rem; color: #52665d; }
 
 .bulkDeleteButton,
-.deleteButton,
-.confirmDeleteButton {
+.deleteButton {
   composes: appRedAction from global;
+}
+
+.confirmDeleteButton {
+  composes: appRedActionStrong from global;
 }

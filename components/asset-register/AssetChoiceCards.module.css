@@ -117,7 +117,10 @@
 [aria-pressed="true"] .check { background: #195e47; border-color: #195e47; color: white; }
 [aria-pressed="true"] .check::after { content: '✓'; }
 
-.trash,
-.deleteConfirm {
+.trash {
   composes: appRedAction from global;
+}
+
+.deleteConfirm {
+  composes: appRedActionStrong from global;
 }

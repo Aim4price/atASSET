@@ -5999,7 +5999,10 @@
 }
 
 .deleteLeadButton,
-.accountantDeleteAction,
-.leadDeleteConfirmButton {
+.accountantDeleteAction {
   composes: appRedAction from global;
+}
+
+.leadDeleteConfirmButton {
+  composes: appRedActionStrong from global;
 }

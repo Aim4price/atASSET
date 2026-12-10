@@ -973,7 +973,10 @@
 .publicWhatsappContact:focus-visible { outline: 2px solid var(--app-accent, #31996b); outline-offset: 3px; }
 
 .dangerButton,
-.listingManagerRemove,
-.deleteConfirmButton {
+.listingManagerRemove {
   composes: appRedAction from global;
+}
+
+.deleteConfirmButton {
+  composes: appRedActionStrong from global;
 }

@@ -58,7 +58,10 @@
 .editor input,.editor textarea { background:#eaf7ef; color:#143e32; }
 .toolbar { display:flex; flex-wrap:wrap; gap:.5rem; }
 
-.remove,
-.danger {
+.remove {
   composes: appRedAction from global;
+}
+
+.danger {
+  composes: appRedActionStrong from global;
 }
