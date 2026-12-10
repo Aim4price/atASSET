@@ -2514,38 +2514,37 @@ export function AssetVatValueField({ label, value, onChange, initialVatMode, cla
     );
 
   return (
-    <div className={`${styles.field} ${className} ${updateStyles.vatValueField}`} data-asset-detail-edit-target={target}>
+    <div className={`${styles.field} ${className} ${updateStyles.vatValueField} ${financeLayout.inlineMoneyField}`} data-asset-detail-edit-target={target}>
       <span>{label}</span>
-      <div className={updateStyles.vatValueRow}>
-
-        {onOpen ? (
-          <button type="button" className={updateStyles.priceButton} disabled={disabled}
-            onClick={()=>onOpen(vatMode==='included'?'Including VAT':'Excluding VAT')} aria-haspopup="dialog" aria-label={`Change ${label.replace(' *', '').toLowerCase()}`}>
-            <span aria-hidden="true">R</span><span>{displayedValue || placeholder}</span>
-          </button>
-        ) : (
-        <div className={updateStyles.currencyControl}>
+      <div className={financeLayout.loanRow}>
+        <div className={financeLayout.loanAmount}>
           <span aria-hidden="true">R</span>
-          <input
-            disabled={disabled}
-            aria-label={label.replace(' *', '')}
-            type="text"
-            inputMode="numeric"
-            value={displayedValue}
-            onChange={(event) => {
-              const text = formatRegisterValueInput(event.target.value);
-              const canonical = text === '' ? '' : formatRegisterValueInput(
-                vatMode === 'included'
-                  ? Math.round(parseRegisterValueInput(text) / ASSET_REGISTER_SUMMARY_VAT_MULTIPLIER)
-                  : parseRegisterValueInput(text),
-              );
-              setEntry({ canonical, mode: vatMode, text });
-              onChange(canonical);
-            }}
-            placeholder={placeholder}
-          />
+          {onOpen ? (
+            <button type="button" className={financeLayout.amountAction} disabled={disabled}
+              onClick={()=>onOpen(vatMode==='included'?'Including VAT':'Excluding VAT')} aria-haspopup="dialog" aria-label={`Change ${label.replace(' *', '').toLowerCase()}`}>
+              {displayedValue || placeholder}
+            </button>
+          ) : (
+            <input
+              disabled={disabled}
+              aria-label={label.replace(' *', '')}
+              type="text"
+              inputMode="numeric"
+              value={displayedValue}
+              onChange={(event) => {
+                const text = formatRegisterValueInput(event.target.value);
+                const canonical = text === '' ? '' : formatRegisterValueInput(
+                  vatMode === 'included'
+                    ? Math.round(parseRegisterValueInput(text) / ASSET_REGISTER_SUMMARY_VAT_MULTIPLIER)
+                    : parseRegisterValueInput(text),
+                );
+                setEntry({ canonical, mode: vatMode, text });
+                onChange(canonical);
+              }}
+              placeholder={placeholder}
+            />
+          )}
         </div>
-        )}
         <AssetVatPicker label={label.replace(' *', '')+' VAT'}
           value={vatMode === 'included' ? 'Including VAT' : 'Excluding VAT'}
           onChange={basis => {setVatMode(basis === 'Including VAT' ? 'included' : 'excluded');setEntry(null);}} />
@@ -16007,8 +16006,8 @@ export default function AssetRegisterClient({
                   </div>
 
                   <div className={`${styles.heroSummaryFooter} ${styles.heroVatFooter}`}>
-                    <CardVatToggle label="VAT display for all asset values" showBasis included={registerValueVatMode === 'included'}
-                      onToggle={() => handleRegisterValueVatModeChange(registerValueVatMode === 'included' ? 'excluded' : 'included')}/>
+                    <PricingVatToggle label="VAT display for all asset values" included={registerValueVatMode === 'included'}
+                      onChange={included => handleRegisterValueVatModeChange(included ? 'included' : 'excluded')}/>
                   </div>
                 </div>
 
@@ -16159,8 +16158,8 @@ export default function AssetRegisterClient({
                   </div>
 
                   <div className={`${styles.heroSummaryFooter} ${styles.heroVatFooter}`}>
-                    <CardVatToggle label="Replacement value VAT display" showBasis included={replacementValueVatMode === 'included'}
-                      onToggle={() => handleRegisterValueVatModeChange(replacementValueVatMode === 'included' ? 'excluded' : 'included')}/>
+                    <PricingVatToggle label="Replacement value VAT display" included={replacementValueVatMode === 'included'}
+                      onChange={included => handleRegisterValueVatModeChange(included ? 'included' : 'excluded')}/>
                   </div>
                 </div>
               </div>
