@@ -1009,12 +1009,9 @@ export default function AssetGroupManagerModal({
           <>
             <div className={styles.subviewBody}>
               <section className={styles.deleteNotice}>
-                <UngroupIcon className={styles.deleteNoticeIcon} />
-                <div>
-                  <strong>Ungroup {group.name}?</strong>
-                  {!disposed && <p>Existing group links will stop working permanently. To share these assets as a group again, rebuild the group and send new links.</p>}
-                  <p>Asset values, maintenance history, documents and photos will stay with each asset.</p>
-                </div>
+                <strong>Ungroup {group.name}?</strong>
+                {!disposed && <p>Existing group links will stop working permanently. To share these assets as a group again, rebuild the group and send new links.</p>}
+                <p>Asset values, maintenance history, documents and photos will stay with each asset.</p>
               </section>
               <label className={styles.deleteAcknowledgement}>
                 <input type="checkbox" checked={deleteAcknowledged} onChange={(event) => setDeleteAcknowledged(event.target.checked)} disabled={busy} />
@@ -1025,7 +1022,6 @@ export default function AssetGroupManagerModal({
             <footer className={styles.footer}>
               <button type="button" className={group ? accountStyles.ghostButton : styles.cancelButton} onClick={() => { setDeleteAcknowledged(false); setView('menu'); }} disabled={busy}>Keep group</button>
               <button type="button" className={`${accountStyles.dangerButton} ${styles.ungroupButton}`} onClick={() => { if (deleteAcknowledged && !busy) void onDelete(group); }} disabled={busy || !deleteAcknowledged}>
-                <UngroupIcon className={styles.ungroupButtonIcon} />
                 {busy ? 'Ungrouping…' : 'Ungroup assets'}
               </button>
             </footer>
