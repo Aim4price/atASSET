@@ -1,3 +1,4 @@
+import { VAT_RATE } from './pricing-vat';
 import type { DisposalGroupDetails } from './disposal-groups';
 
 export type DisposalSummary = {
@@ -31,11 +32,19 @@ export function disposalShowsAmount({ reason, amount }: DisposalSummary) {
   return amount !== null && !(reason === 'written_off' && amount === 0);
 }
 
-export function disposalValue({ reason, amount }: DisposalSummary) {
+export function disposalMoney(amount: number, included: boolean) {
+  // Start each conversion from the saved cents. Round the tax once, to the nearest cent.
+  const cents = Math.round(amount * 100);
+  const taxCents = included ? Math.round(cents * Math.round(VAT_RATE * 100) / 100) : 0;
+  const displayed = (cents + taxCents) / 100;
+  return 'R ' + new Intl.NumberFormat('en-GB', { minimumFractionDigits: displayed % 1 ? 2 : 0, maximumFractionDigits: 2 }).format(displayed).replace(/,/g, ' ');
+}
+
+export function disposalValue({ reason, amount }: DisposalSummary, included = false) {
   if (amount === null) return reason === 'sold' ? 'Sale price not recorded' : outcomeLabel(reason);
   if (reason === 'written_off' && amount === 0) return 'No recovery';
   const label = disposalAmountPrefixes[reason] ?? 'Proceeds';
-  return label + ' R ' + new Intl.NumberFormat('en-GB', { maximumFractionDigits: 2 }).format(amount).replace(/,/g, ' ');
+  return label + ' ' + disposalMoney(amount, included);
 }
 
 export function disposalDate(details: DisposalSummary, label = outcomeLabel(details.reason)) {

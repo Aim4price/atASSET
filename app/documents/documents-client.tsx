@@ -1559,12 +1559,12 @@ export default function DocumentsClient({ disposedRegisterId, businessVault = fa
             <h2>{view === 'recycle-bin' ? 'Your Recycle Bin is empty' : documents.length ? 'No documents match' : initialAssetId ? 'No documents linked yet' : 'Keep every important document in one place'}</h2>
             <p>
               {view === 'recycle-bin'
-                ? 'Documents moved here will remain recoverable for 90 days.'
+                ? (disposed ? 'Recover files within 90 days.' : 'Documents moved here will remain recoverable for 90 days.')
                 : documents.length
                   ? 'Clear the filter or try another search.'
                   : initialAssetId
                     ? 'Upload a document here and it will be saved in the Document Vault already linked to this asset.'
-                  : disposed ? 'Upload documents and link them to assets in this disposed register.'
+                  : disposed ? 'Link files to disposed assets.'
                   : 'Upload finance, accounting, insurance and licensing records in bulk. Files stay at account level unless you choose to link them to assets.'}
             </p>
             {view === 'documents' && !documents.length ? (

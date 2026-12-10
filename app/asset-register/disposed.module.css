@@ -6,8 +6,6 @@
 .form label {font-weight:650;gap:.35rem;}
 .form .primary {color:white;background:#165b43;}
 .highlight.highlight {background:var(--app-success-soft,#e2f5e9);border:2px solid #399769;}
-.price {margin-inline-start:auto;text-align:right;font-weight:800;font-size:1.8rem;}
-.price small {display:block;font-size: .85rem;}
 .record {max-width:54rem;margin:3rem auto;border-radius:1rem;}
 
 .manageClose { grid-column: -2; }
@@ -63,3 +61,5 @@
   border: 1px solid var(--app-info-line, #85b0dc);
   color: var(--app-text, #17362c);
 }
+
+.finalActions { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; gap: inherit; }
