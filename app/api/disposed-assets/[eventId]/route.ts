@@ -42,6 +42,7 @@ export async function POST(request:NextRequest,{params}:{params:{eventId:string}
           if (event.transfer_status==='claimed') throw new ValidationError('This asset belongs to another account.');
           if (body.version !== event.version) throw new ValidationError('This disposal changed. Reopen Manage to review it.');
           const deleting = body.action==='delete';
+          if (deleting && body.typedConfirmation !== 'DELETE') throw new ValidationError('Type DELETE to confirm deletion.');
           if (deleting && typeof body.confirmation !== 'string') throw new ValidationError('Review the deletion details first.');
           const result = await disposedAssetDeletion(client,{owner,asset:event.asset_id,version:event.version},deleting && typeof body.confirmation === 'string' ? body.confirmation : undefined);
           if (!deleting) {
