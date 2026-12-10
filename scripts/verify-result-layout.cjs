@@ -46,6 +46,7 @@ const jsx=client.slice(start,end);
 add('app/valuation/page.module.css');add('components/estimate-modal.module.css');
 const breakdown=client.slice(client.indexOf('  function renderResultReplacementBreakdown()'),client.indexOf('  function getCurrentResultReplacementPriceExVat()'));
 const resultIcons = client.slice(client.indexOf('  function renderResultActionIcon('), client.indexOf('  function renderResultStep()'));
+add('components/PricingVatToggle');
 const code=ts.transpileModule(resultIcons+'\n'+breakdown+'\nfunction Fixture(){return ('+jsx+');}',{compilerOptions:{target:ts.ScriptTarget.ES2020,jsx:ts.JsxEmit.React}}).outputText;
 const react=fs.readFileSync(path.join(path.dirname(require.resolve('react/package.json')),'umd/react.production.min.js'),'utf8');
 const reactDOM=fs.readFileSync(path.join(path.dirname(require.resolve('react-dom/package.json')),'umd/react-dom.production.min.js'),'utf8');
@@ -56,15 +57,23 @@ const modalMap=JSON.parse(modules['components/estimate-modal.module.css'].slice(
  await page.setViewport({width:1366,height:1000});
  await page.setContent('<style>*{box-sizing:border-box}body{margin:24px;font-family:Arial;background:#f4f8f6}#app{max-width:1100px;margin:auto}'+sheets.join('\n')+'</style><div id="app"></div>');
  await page.addScriptTag({content:react});await page.addScriptTag({content:reactDOM});
- await page.evaluate(({code,styleMap,modalMap})=>{
+ await page.evaluate(({code,styleMap,modalMap,modules})=>{
+ const cache={};
+ function load(name) {
+   if(name==='react/jsx-runtime') return {jsx:React.createElement,jsxs:React.createElement};
+   if(cache[name]) return cache[name].exports;
+   const module={exports:{}}; cache[name]=module;
+   new Function('require','module','exports',modules[name])(load,module,module.exports);
+   return module.exports;
+ }
  const h=React.createElement;
- const env={Number,styles:styleMap,modalStyles:modalMap,basicEstimateActive:true,isGeneric:true,genericResult:{sector:{key:'agricultural'},family:{key:'tractor'},usageAmount:4000},resultState:{kind:'generic',result:{specsJson:{basic_extra_replacement_price_ex_vat:15000}}},resultHeroTone:'',headlineDisplayValue:431903,headlineValue:431903,headlineVatLabel:'VAT excluded',vatDisplayMode:'excl',machineTitle:'Tractor • Example model',yearSummary:'2021',usageSummary:'4 000 hours',resultCondition:'fair',appliedAdvancedAssumptions:{popularityStars:4},canUseAdvancedAssumptions:true,isSignedIn:true,canSaveToAssetRegister:true,canUseMarketplacePublishFlow:true,currentMarketPrice:null,
+ const env={Number,PricingVatToggle:load('components/PricingVatToggle').default,styles:styleMap,modalStyles:modalMap,basicEstimateActive:true,isGeneric:true,genericResult:{sector:{key:'agricultural'},family:{key:'tractor'},usageAmount:4000},resultState:{kind:'generic',result:{specsJson:{basic_extra_replacement_price_ex_vat:15000}}},resultHeroTone:'',headlineDisplayValue:431903,headlineValue:431903,headlineVatLabel:'VAT excluded',vatDisplayMode:'excl',machineTitle:'Tractor • Example model',yearSummary:'2021',usageSummary:'4 000 hours',resultCondition:'fair',appliedAdvancedAssumptions:{popularityStars:4},canUseAdvancedAssumptions:true,isSignedIn:true,canSaveToAssetRegister:true,canUseMarketplacePublishFlow:true,currentMarketPrice:null,
  money:v=>'R '+Math.round(v).toLocaleString('en-ZA'),getVatDisplayValue:v=>v,getCurrentResultReplacementPriceExVat:()=>985000,conditionLabel:()=> 'Fair',getSaleabilityInputFromResult:()=>({}),
  renderDetailIcon:()=>h('span',{className:styleMap.detailIcon},h('svg',{viewBox:'0 0 24 24',fill:'none',stroke:'currentColor'},h('circle',{cx:12,cy:12,r:8}))),ValuationResultTour:()=>h('button',null,'Explain my value'),SaleabilityModal:()=>null,AdvancedAssumptionsModal:()=>null,
  renderResultReplacementBreakdown:()=>h('div',{className:styleMap.replacementCostSummary},h('dl',{className:styleMap.replacementCostParts},h('div',null,h('dt',null,'Asset price'),h('dd',null,'R 970 000')),h('div',null,h('dt',null,'Selected extras'),h('dd',null,'R 15 000'))),h('div',{className:styleMap.replacementCostTotal},h('span',null,'Total replacement price'),h('strong',null,'R 985 000'),h('small',null,'VAT excluded')))};
  const proxy=new Proxy(env,{has:(_,key)=>!['React','Fixture','renderResultReplacementBreakdown','renderResultActionIcon'].includes(key),get:(target,key)=>key===Symbol.unscopables?undefined:key in target?target[key]:key==='Array'?Array:key==='undefined'?undefined:/^(render|get|set|open|save|download|create|parse|apply|update)/.test(String(key))?()=>null:null});
  window.env=env;window.root=ReactDOM.createRoot(document.getElementById('app'));window.Fixture=new Function('env','React','with(env){'+code+';return Fixture;}')(proxy,React);window.root.render(h(window.Fixture));
- },{code,styleMap,modalMap});
+ },{code,styleMap,modalMap,modules});
  await page.waitForSelector('[data-value-tour="saleability"]');assert.deepEqual(errors,[]);
  const rect=selector=>page.$eval(selector,e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,bottom:r.bottom};});
  const hero=await rect('[data-value-tour="value"]'),actions=await rect('[aria-label="Estimate actions"]');

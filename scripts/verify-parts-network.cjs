@@ -1,3 +1,4 @@
+const setVat = require('../tests/helpers/vat-switch.cjs');
 /* Real Parts client, synthetic read-only APIs; no deployment credentials needed. */
 const fs = require("node:fs"),
   path = require("node:path"),
@@ -410,10 +411,10 @@ const appCode =
     await page.evaluate(()=>document.fonts.ready);
     const priceText = () => page.$eval('tbody tr:first-child td:nth-child(5)', e => e.textContent.replace(/\s/g, ''));
     assert.match(await priceText(), /850[.,]00/);
-    await page.click('[aria-label="Display prices with or without VAT"] button:nth-child(2)');
+    await page.click('[aria-label="Display prices with or without VAT"][role=switch]');
     assert.match(await priceText(), /977[.,]50/);
-    assert.equal(await page.$eval('[aria-label="Display prices with or without VAT"] button:nth-child(2)',e=>e.getAttribute('aria-pressed')),'true');
-    await page.click('[aria-label="Display prices with or without VAT"] button:first-child');
+    assert.equal(await page.$eval('[aria-label="Display prices with or without VAT"][role=switch]',e=>e.getAttribute('aria-checked')),'true');
+    await page.click('[aria-label="Display prices with or without VAT"][role=switch]');
     assert.match(await priceText(), /850[.,]00/);
     paginationFixture = true;
     await page.reload({waitUntil:"domcontentloaded"});
@@ -470,7 +471,7 @@ const appCode =
     assert.equal(exported.worksheets[0].getCell('F2').value,'Excl. VAT');
     assert.equal(exported.worksheets[0].getCell('E2').value,850);
     assert.equal(exported.worksheets[0].getCell('A2').numFmt,'@');
-    await page.click('[aria-label="Display prices with or without VAT"] button:nth-child(2)');
+    await page.click('[aria-label="Display prices with or without VAT"][role=switch]');
     await click('Download');await click('Download PDF');
     await page.waitForFunction(()=>!document.querySelector('[role=dialog]'));
     assert.equal(pdfRequest.vat,'incl');
@@ -478,7 +479,7 @@ const appCode =
     assert.equal(pdfRequest.view,'mine');
     assert.equal(pdfRequest.title,'Landini parts');
     assert.equal(await page.evaluate(()=>window.exportBlob.type),'application/pdf');
-    await page.click('[aria-label="Display prices with or without VAT"] button:first-child');
+    await page.click('[aria-label="Display prices with or without VAT"][role=switch]');
 
     assert.deepEqual(await page.$$eval("thead th", cells => cells.map(c => c.textContent.trim())), ["Part number", "Description", "Brand", "Quantity", "Unit price", "Edit"]);
     assert.deepEqual(await page.$$eval("tbody tr:first-child td", cells => cells.slice(0, 3).map(c => c.textContent.trim())), ["001-ABC", "Diff washer domed", "Landini"]);
@@ -497,13 +498,13 @@ const appCode =
     await page.waitForSelector('[role=dialog] form');
     assert.equal(await page.$eval('[role=dialog] input',e=>e.value),'001-ABC');
     assert.equal(await page.$eval('[aria-label^="Unit price,"]',e=>e.value),'850');
-    await click("Incl");
+    await setVat(page,'Unit price VAT basis',true);
     assert.equal(await page.$eval('[aria-label^="Unit price,"]',e=>e.value),'977.5');
     await page.$eval('[aria-label^="Unit price,"]',e=>e.select());
     await page.type('[aria-label^="Unit price,"]','115');
-    await click("Excl");
+    await setVat(page,'Unit price VAT basis',false);
     assert.equal(await page.$eval('[aria-label^="Unit price,"]',e=>e.value),'100');
-    await click("Incl");
+    await setVat(page,'Unit price VAT basis',true);
     assert.equal(await page.$eval('[aria-label^="Unit price,"]',e=>e.value),'115');
     assert.ok(await page.$eval('[aria-label^="Unit price,"]',e=>e.parentElement.textContent.includes('R')));
     assert.ok(await page.$eval('[role=dialog] form',e=>{
@@ -660,9 +661,9 @@ const appCode =
     assert.ok(await page.$eval('[aria-label="Part number is required"]',e=>e.disabled));
     assert.ok(await page.$eval('[aria-label="Quantity is required"]',e=>e.disabled));
     await page.type('[aria-label="Unit price 1"]','100');
-    await click('Incl');
+    await setVat(page,'Unit price VAT basis',true);
     assert.equal(await page.$eval('[aria-label="Unit price 1"]',e=>e.value),'115');
-    await click('Excl');
+    await setVat(page,'Unit price VAT basis',false);
     assert.equal(await page.$eval('[aria-label="Unit price 1"]',e=>e.value),'100');
     await page.click('[aria-label="Remove Brand from this part"]');
     assert.equal(await page.$('[aria-label="Brand 1"]'),null);

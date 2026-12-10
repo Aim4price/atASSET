@@ -2,7 +2,6 @@
 import {useEffect,useState,useCallback,useRef} from 'react';
 import {useRouter} from 'next/navigation';
 import {formatResolvedAssetUsage, type AssetUsageMetric} from '../../lib/asset-usage';
-import AdminSelect from '../AdminSelect';
 import AssetVatPicker, {shortVatBasis, type AssetVatBasis} from './AssetVatPicker';
 import GroupedCurrencyInput from '../GroupedCurrencyInput';
 import layout from '../../app/asset-register/asset-update-refinements.module.css';
@@ -33,17 +32,7 @@ export function ValueRow({label, description, note, amount, onEdit}: {
  </div>;
 }
 
-export function ValueVatSwitch({label, value, disabled, onChange}: {
- label: string; value: AssetVatBasis; disabled?: boolean; onChange: (basis: AssetVatBasis) => void;
-}) {
- return <div className={styles.vatSwitch} role="group" aria-label={label}>
-  {(['Excluding VAT', 'Including VAT'] as const).map(basis => (
-   <button type="button" key={basis} aria-pressed={value === basis} disabled={disabled} onClick={() => onChange(basis)}>
-    {shortVatBasis(basis)}
-   </button>
-  ))}
- </div>;
-}
+export const ValueVatSwitch = AssetVatPicker;
 
 export type RecalculationPriceDraft = {
  priceExVat: number | null;
@@ -211,11 +200,12 @@ export default function AssetValueDialog({endpoint,assetTitle,onClose,onSaved,su
    <div className={styles.currentValue}><span>{replacementSuggestion?'Replacement price':'Current value'} · excl. VAT</span><strong>{money(current).replace(/[,\s]/g,' ')}</strong></div>
    <div className={styles.proposedValue}><label htmlFor="suggested-value-input">{manual?'New':'Suggested'} {replacementSuggestion?'replacement price':'value'}</label><div className={layout.vatValueField} data-value-input-surface>
      <div className={layout.vatValueRow}>
-      <AssetVatPicker label="Suggested value VAT" value={valueBasis} disabled={busy} onChange={changeValueVat}/>
+
       <div className={layout.currencyControl}><span aria-hidden="true">R</span>
        <GroupedCurrencyInput id="suggested-value-input" aria-label={"Suggested value"} placeholder="Enter amount" value={displayedAmount} disabled={busy}
         onValueChange={text=>{setAmountDraft(text);setAmount(text===''?'':String(pricingInputExVat(Number(text),valueVat)));changed();}}/>
       </div>
+      <AssetVatPicker label="Suggested value VAT" value={valueBasis} disabled={busy} onChange={changeValueVat}/>
      </div>
     </div></div>
   </div>
@@ -246,11 +236,8 @@ export default function AssetValueDialog({endpoint,assetTitle,onClose,onSaved,su
       }
       changed();
      }}/>
-    <AdminSelect compact className={styles.inputVat} aria-label={editingCurrentValue ? 'Current value VAT' : 'Replacement price VAT'} value={valueBasis} disabled={busy}
-      onChange={event => changeValueVat(event.target.value as AssetVatBasis)}>
-      <option value="Excluding VAT">Excl. VAT</option>
-      <option value="Including VAT">Incl. VAT</option>
-    </AdminSelect>
+    <AssetVatPicker label={editingCurrentValue ? 'Current value VAT' : 'Replacement price VAT'} value={valueBasis}
+      disabled={busy} onChange={changeValueVat}/>
    </div>
   </div>
   <label className={styles.field}>

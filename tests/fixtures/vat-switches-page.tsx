@@ -1,0 +1,37 @@
+'use client';
+
+import {useState} from 'react';
+import {useSearchParams} from 'next/navigation';
+import Register, {AssetVatValueField} from '../../app/asset-register/asset-register-client';
+import {PaperworkMoneyField} from '../../components/AccountingPaperworkField';
+import AssetNetAmountField from '../../components/asset-register/AssetNetAmountField';
+import AssetSheetVat from '../../components/asset-register/AssetSheetVat';
+import type {SheetBasis} from '../../lib/asset-sheet';
+import ui from '../../components/AssetPaperworkFields.module.css';
+import layout from '../../app/asset-register/asset-update-refinements.module.css';
+
+const initial = {
+  current:'831600', replacement:'1400000', acquisitionCost:'1200000', vatBasis:'Excluding VAT',
+  residual:'100000', residualVat:'Excluding VAT',
+};
+const registerAmounts = {current:'Current value', replacement:'Replacement price', insured:'Insured value'};
+const bookAmounts = {acquisitionCost:'Acquisition cost', residual:'Residual value', carrying:'Carrying amount', accumulated:'Accumulated depreciation'};
+
+export default function VatFixture() {
+  const register = useSearchParams().get('page') === 'register';
+  const [values,setValues] = useState<Record<string,string>>(initial);
+  const [sheet,setSheet] = useState<SheetBasis>('');
+  const change = (key:string,value:string)=>setValues(current=>({...current,[key]:value}));
+  if (register) return <Register/>;
+  return <main style={{maxWidth:1150,margin:'1rem auto',padding:12}}>
+    <div className={layout.valueGrid}>{Object.entries(registerAmounts).map(([key,label])=>
+      <AssetVatValueField key={key} label={label} value={values[key] ?? ''} placeholder="Optional"
+        className="" initialVatMode="excluded" onChange={value=>change(key,value)}/>)}</div>
+    <div className={ui.fields}>{Object.entries(bookAmounts).map(([key,label])=>
+      <PaperworkMoneyField key={key} field={{key,label,type:'money'}} answers={values} change={change}/>)}</div>
+    <AssetNetAmountField label="Payment amount" className="" value={values.payment ?? ''} onChange={value=>change('payment',value)}/>
+    <output data-record>{JSON.stringify(values)}</output>
+    <AssetSheetVat fields={['value','replacement','insuredValue']} basis={sheet} onChange={setSheet}/>
+    <output data-sheet>{JSON.stringify(sheet)}</output>
+  </main>;
+}

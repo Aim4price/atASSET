@@ -319,25 +319,20 @@ test('Basic replacement slider keeps zero stable and preserves manual values abo
 
 test('Basic replacement VAT selector preserves an ex-VAT valuation basis and shows the asset/extras total', () => {
   assert.match(client, /const \[basicReplacementVatMode, setBasicReplacementVatMode\] = useState<VatDisplayMode>\('excl'\);/);
-  assert.match(client, /const basicBaseReplacementPriceExVat = basicReplacementEnteredPrice === null[\s\S]*?basicReplacementVatMode === 'incl'[\s\S]*?basicReplacementEnteredPrice \/ \(1 \+ VAT_RATE\)/);
+  assert.match(client, /const basicBaseReplacementPriceExVat = parseMoneyInput\(basicReplacementPrice\)/);
 
   const replacementStart = client.indexOf('function renderBasicReplacementStep(editingResult = false)');
   const replacementEnd = client.indexOf('function renderMotorSubtypeSelection', replacementStart);
   const replacementBlock = client.slice(replacementStart, replacementEnd);
   assert.ok(replacementStart >= 0 && replacementEnd > replacementStart);
-  assert.match(replacementBlock, /role="group" aria-label="Replacement price VAT basis"/);
-  assert.match(replacementBlock, />\s*Excl\. VAT\s*<\/button>/);
-  assert.match(replacementBlock, />\s*Incl\. VAT\s*<\/button>/);
-  assert.match(replacementBlock, /setEditorVatModePreservingPrice\('excl'\)/);
-  assert.match(replacementBlock, /setEditorVatModePreservingPrice\('incl'\)/);
-  assert.match(replacementBlock, /currentDisplayPrice \* \(1 \+ VAT_RATE\)/);
-  assert.match(replacementBlock, /currentDisplayPrice \/ \(1 \+ VAT_RATE\)/);
+  assert.match(replacementBlock, /<PricingVatToggle label="Replacement price VAT basis"/);
+  assert.match(replacementBlock, /onChange=\{included=>setEditorVatMode\(included \? 'incl' : 'excl'\)\}/);
+  assert.match(replacementBlock, /Number\(digits\) \/ multiplier/);
   assert.match(replacementBlock, /aria-label="Asset price"/);
   assert.doesNotMatch(replacementBlock, /Configured asset replacement/);
   assert.match(replacementBlock, /renderReplacementBreakdown/);
 
-  assert.match(valuationStyles, /\.replacementVatToggle/);
-  assert.match(valuationStyles, /\.replacementVatToggle button\.replacementVatToggleActive/);
+
 });
 
 test('the final result renderer and save destinations remain shared with the existing valuation flow', () => {
@@ -404,7 +399,7 @@ test('specification shortcut updates all three ranges and preserves the VAT basi
       const index = ['entry', 'standard', 'premium'].indexOf(level);
       assert.equal(guide.minExVat, 100000 + index * 300000);
       assert.equal(guide.maxExVat, 400000 + index * 300000);
-      assert.equal(price, String(Math.round(guide.suggestedExVat * (mode === 'incl' ? 1.15 : 1))));
+      assert.equal(price, String(Math.round(guide.suggestedExVat)));
       assert.equal(selected, level);
       assert.equal(resets, 1);
       assert.equal(closes, 1);

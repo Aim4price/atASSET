@@ -113,36 +113,12 @@
   box-shadow: none !important; outline: none !important; font: inherit; line-height: 1.5;
 }
 
-/* Let the amount use the space beside the compact VAT button. */
+/* Let the amount grow and move the switch below it when the field is narrow. */
 .vatValueField.vatValueField .vatValueRow {
-  display: grid !important;
-  width: 100% !important;
-  min-width: 0;
-  grid-template-columns: max-content minmax(0, 1fr) !important;
-  align-items: stretch !important;
-  gap: .75rem !important;
+  display:flex !important; flex-wrap:wrap; align-items:center !important;
+  width:100% !important; min-width:0; gap:.5rem .75rem !important;
 }
-.vatValueField.vatValueField .vatValueRow[data-residual] {
-  grid-template-columns: minmax(0, 1fr) max-content !important;
-}
-.vatValueField .vatValueSelect.vatValueSelect {
-  min-width: 0 !important;
-  width: auto !important;
-  padding: 0 !important;
-  margin: 0 !important;
-}
-.vatValueField .vatValueSelect.vatValueSelect > button {
-  display: flex !important;
-  justify-content: center !important;
-  align-items: center !important;
-  width: 100% !important;
-  box-sizing: border-box;
-  padding-inline: .75rem !important;
-  gap: .6rem !important;
-}
-.vatValueField .vatValueSelect.vatValueSelect > button > span {
-  min-width: max-content !important;
-}
+.vatValueField.vatValueField .vatValueRow > :first-child { flex:1 1 9rem; min-width:0; }
 .vatValueField .vatValueRow > .priceButton,
 .vatValueField .vatValueRow > .currencyControl { width: 100% !important; }
 
@@ -200,6 +176,10 @@
   display: grid !important;
   grid-template-rows: 1rem 3.75rem !important;
   gap: .6rem !important;
+}
+/* A recorded VAT basis can wrap below the amount or show an additional choice. */
+.detailsStack .valueGrid.valueGrid > .vatValueField {
+  grid-template-rows: auto minmax(3.75rem, auto) !important;
 }
 .detailsStack .usageEditor.usageEditor > .usageTypeField,
 .detailsStack .usageEditor.usageEditor > .usageReading {

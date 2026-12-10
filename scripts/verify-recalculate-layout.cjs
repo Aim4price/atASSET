@@ -1,3 +1,4 @@
+const setVat = require('../tests/helpers/vat-switch.cjs');
 /* Real register wizard, synthetic requests: viewport fit, VAT, Back and explicit-save behavior. */
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
@@ -125,8 +126,8 @@ async function click(page, text) {
         const close = modal.querySelector('[data-modal-close]').getBoundingClientRect();
         return {top: vat.top - close.top, bottom: vat.bottom - close.bottom, gap: close.left - vat.right};
       });
-      assert(Math.abs(edges.top) <= 1 && Math.abs(edges.bottom) <= 1 && edges.gap > 0,
-        'VAT toggle and close button share a row and both edges: ' + JSON.stringify(edges));
+      assert(Math.abs(edges.top + edges.bottom) <= 3 && edges.gap > 0,
+        'VAT toggle and close button are centred on the same row: ' + JSON.stringify(edges));
     }
     async function advancePreview() {
       if (mode==='km') {await fill('350000');await click(page,'Preview valuation');}
@@ -193,8 +194,8 @@ async function click(page, text) {
         assert.deepEqual(facts, metric === 'percentage' ? ['50%', 'Fair'] : ['115739km', 'Good']);
         const requestsBeforeVat = writes.length;
         for (const [basis, amount] of [['Incl. VAT','R 575 000'], ['Excl. VAT','R 500 000']]) {
-          await click(page,basis);
-          assert.equal(await page.$eval(vatGroup+' [aria-pressed="true"]',button=>button.textContent),basis);
+          await setVat(page,'Value display VAT',basis==='Incl. VAT',dialog);
+          assert.equal(await page.$eval(vatGroup,button=>button.textContent),basis);
           assert.equal(await page.$eval(savedRow,button=>button.previousElementSibling.textContent.replace(/\s/g,' ')),amount);
         }
         assert.equal(writes.length,requestsBeforeVat,'Switching display VAT is read-only');
@@ -219,9 +220,7 @@ async function click(page, text) {
         await fill('');assert(await page.$eval(editor+' footer',footer=>[...footer.querySelectorAll('button')].find(b=>b.textContent==='Preview change').disabled));
         await fill('500000');await click(page,'Preview change');await page.waitForSelector(editor+' textarea[aria-invalid="true"]');await fit('validation-error',width);
         await page.type(editor+' textarea','Updated dealer quote');
-        await page.click(editor+' button[aria-label="Replacement price VAT"]');
-        const vatOption = await page.waitForSelector('[role="listbox"][aria-label="Replacement price VAT"] [role="option"]:nth-child(2)', {visible:true});
-        await vatOption.click();
+        await setVat(page,'Replacement price VAT',true,editor);
         await fill('690000');await click(page,'Preview change');await fit('replacement-choice',width);
         await click(page,'Use for this calculation only');await advancePreview();await fit('custom-preview',width);
         assert.equal(writes.at(-1).replacementPriceExVat,600000,'Incl. VAT input is converted once');
@@ -229,7 +228,7 @@ async function click(page, text) {
         const requestsBeforeSwitch = writes.length;
         assert.equal(await page.$eval(dialog+' section p',n=>n.textContent.replace(/\s/g,' ')), 'R 69 000 higher than the current value.');
         assert.equal(await page.$eval(dialog+' section dt',n=>n.textContent),'Replacement price for this calculation only');
-        await click(page,'Excl. VAT');
+        await setVat(page,'Value display VAT',false,dialog);
         assert.equal(await page.$eval(dialog+' section p',n=>n.textContent.replace(/\s/g,' ')), 'R 60 000 higher than the current value.');
         assert.equal(writes.length,requestsBeforeSwitch);
         assert(await page.$eval(dialog,e=>e.textContent.replace(/[ ,\u00a0]/g,'').includes('360000')),'Preview display converts VAT without another request');

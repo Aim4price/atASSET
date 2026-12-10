@@ -307,19 +307,20 @@ async function check(browser, url) {
     const amount=()=>page.$eval(value,e=>Number(e.textContent.replace(/[^0-9]/g,'')));
     assert.equal(await amount(),327133,'stock asset value is displayed');
     assert.equal(await page.$('#asset-card-normal [aria-label="Value basis"]'),null,'stock card has no value selector');
-    const assertVatArrowInside = async () => {
+    const assertVatSwitchInside = async () => {
       const inside = await page.$eval(value, price => {
         const card = price.closest('article').getBoundingClientRect();
         const arrow = price.parentElement.querySelector('button').getBoundingClientRect();
-        return arrow.left >= price.getBoundingClientRect().right && arrow.right <= card.right;
+        const amount=price.getBoundingClientRect();
+        return (arrow.left>=amount.right-1 || arrow.top>=amount.bottom-1) && arrow.left>=card.left-1 && arrow.right<=card.right+1;
       });
-      assert.ok(inside, 'VAT arrow fits between the price and the ungrouped card edge');
+      assert.ok(inside, 'VAT switch fits beside or below the price inside the card');
     };
-    await assertVatArrowInside();
-    await click('#asset-card-normal button[aria-label="Show incl. VAT"]');
-    await assertVatArrowInside();
+    await assertVatSwitchInside();
+    await click('#asset-card-normal button[role=switch][aria-checked="false"]');
+    await assertVatSwitchInside();
     assert.equal(await amount(),Math.round(327133*1.15),'VAT changes displayed value');
-    await click('#asset-card-normal button[aria-label="Show excl. VAT"]');
+    await click('#asset-card-normal button[role=switch][aria-checked="true"]');
     assert.equal(await amount(),327133,'VAT restores excluded value');
     assert.equal(await page.$eval(value,e=>e.hasAttribute('role')||e.hasAttribute('tabindex')),false,'displayed value is not an edit shortcut');
     await click(value);

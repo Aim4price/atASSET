@@ -1,3 +1,4 @@
+const setVat = require('../tests/helpers/vat-switch.cjs');
 /* Local component fixtures and intercepted APIs only. Never sends email or writes production data. */
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
@@ -305,13 +306,13 @@ export default function Validation(){
     const value=card.querySelector('[class*="leadValueBlock"]');
     const shell=card.closest('[class*="shell"]');
     const edge=card.getBoundingClientRect();
-    const toggle=value.querySelector('button[aria-pressed]').getBoundingClientRect();
+    const toggle=value.querySelector('button[role=switch]').getBoundingClientRect();
     const enquiry=shell.querySelector('header').getBoundingClientRect();
     const b=button.getBoundingClientRect(),v=value.getBoundingClientRect(),c=shell.getBoundingClientRect();
     const canvas=document.querySelector('[data-website-canvas]').getBoundingClientRect();
     return {insideToggle:toggle.left>=edge.left-1 && toggle.right<=edge.right+1,aligned:Math.abs(edge.right-enquiry.right)<2&&Math.abs(edge.left-enquiry.left)<2,rightGap:Math.abs(b.right-v.right),below:b.top>=v.bottom,leftGutter:c.left-canvas.left,rightGutter:canvas.right-c.right};
    });
-   assert.ok(layout.insideToggle&&layout.aligned,'Shared cards align with the enquiry and keep the VAT chevron inside: '+JSON.stringify(layout));
+   assert.ok(layout.insideToggle&&layout.aligned,'Shared cards align with the enquiry and keep the VAT switch inside: '+JSON.stringify(layout));
    assert.ok(layout.rightGap<3&&layout.below,'Manage sits at the far right below the value');
    assert.ok(layout.leftGutter>0&&Math.abs(layout.leftGutter-layout.rightGutter)<3,'Standard shell has equal side gutters');
    await page.click(manageCard);await page.waitForSelector('[role="dialog"] [aria-label="Close lead management"]');
@@ -481,8 +482,7 @@ export default function Validation(){
    const priceField='input[aria-label="Suggested value"]';
    await page.waitForSelector(priceField);
    assert.equal(await page.$eval(priceField,input=>input.closest('[role="dialog"]').querySelector('h2').textContent),'Suggest replacement price','Price action opens the dedicated value suggestion dialog');
-   await page.click('button[aria-label^="Suggested value VAT —"]');
-   await page.click('[role="group"][aria-label="Suggested value VAT"] button[title="Including VAT"]');
+   await setVat(page,'Suggested value VAT',true);
    await fill(priceField,'115000');await fill('textarea','Updated replacement quotation');await click('Send suggestion');
    await page.waitForFunction(()=>document.body.textContent.includes('Sent to the owner for approval.'));
    // The notice renders before the final refresh; Escape remains blocked until saving finishes.

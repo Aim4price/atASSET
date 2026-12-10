@@ -65,7 +65,6 @@ export default function RegisterGroupCard({name, subtitle, preview, additionalAs
           <div className={styles.assetValueVatAmountRow}><strong className={styles.assetGroupCombinedValue}>{value}</strong>
             <CardVatToggle included={vatIncluded} onToggle={onToggleVat}/>
           </div>
-          <span>{vatIncluded ? 'Incl. VAT' : 'Excl. VAT'}</span>
         </div></div></div>}
         <div className={`${styles.assetHeaderActions} ${styles.assetGroupHeaderActions}`}>{actions}</div>
       </div>

@@ -35,12 +35,12 @@ test('controlled VAT toggles notify the parent without changing the canonical pr
   const render = componentHarness(); let included = false, value = '400000', updates = 0;
   const props = () => ({ value, vatIncluded: included, onVatIncludedChange: next => { included = next; }, onChange: next => { value = next; updates++; } });
   let tree = nodes(render(props()));
-  tree.find(n => n.type === 'button' && n.props.children === 'Incl. VAT').props.onClick();
+  tree.find(n => n.props?.label === 'Asking price VAT basis').props.onChange(true);
   assert.equal(included, true);
   tree = nodes(render(props()));
   assert.equal(tree.find(n => n.props?.['aria-label'] === 'Asking price including VAT').props.value, '460000');
   assert.equal(updates, 0);
-  tree.find(n => n.type === 'button' && n.props.children === 'Excl. VAT').props.onClick();
+  tree.find(n => n.props?.label === 'Asking price VAT basis').props.onChange(false);
   assert.equal(included, false);
   assert.equal(value, '400000');
 });
@@ -55,8 +55,18 @@ test('VAT-inclusive entry converts once to the stored excluding-VAT amount', () 
 });
 test('uncontrolled price inputs retain their existing VAT toggle behaviour', () => {
   const render = componentHarness(), props = { value: '100', onChange() {} };
-  nodes(render(props)).find(n => n.type === 'button' && n.props.children === 'Incl. VAT').props.onClick();
+  nodes(render(props)).find(n => n.props?.label === 'Asking price VAT basis').props.onChange(true);
   assert.equal(nodes(render(props)).find(n => n.props?.['aria-label'] === 'Asking price including VAT').props.value, '115');
+});
+test('No VAT advert wording keeps the entered price and hides the binary control', () => {
+  const render = componentHarness();
+  let value = '400000';
+  const tree = nodes(render({ value, noVat: true, vatIncluded: true, onChange: next => { value = next; } }));
+  const input = tree.find(n => n.props?.['aria-label'] === 'Asking price, no VAT');
+  assert.equal(input.props.value, value);
+  input.props.onValueChange('416300.75');
+  assert.equal(value, '416300.75');
+  assert.equal(tree.some(n => n.props?.label === 'Asking price VAT basis'), false);
 });
 const client = read('app/marketplace/marketplace-client.tsx');
 const editCode = compile(client.slice(client.indexOf('  function editMarketplaceListing('), client.indexOf('  function closeListingEditModal(')));

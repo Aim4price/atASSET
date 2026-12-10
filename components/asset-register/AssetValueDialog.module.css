@@ -154,27 +154,6 @@
 }
 .manageMenu .body:has(> .valueList:only-child) { padding-block-end: 0; }
 .manageMenu .body > :first-child:not(.valueList) { margin-top: 1rem; }
-.vatSwitch {
-  display: inline-flex;
-  border: 1px solid var(--value-line);
-  border-radius: .75rem;
-  background: var(--app-surface, #fff);
-}
-.vatSwitch button {
-  min-height: 2.75rem;
-  padding: .5rem .9rem;
-  border: 0;
-  background: transparent;
-  color: var(--value-ink);
-  white-space: nowrap;
-  font: inherit;
-  font-size: .94rem;
-  font-weight: 700;
-}
-.vatSwitch button:first-child { border-radius: .7rem 0 0 .7rem; }
-.vatSwitch button:last-child { border-radius: 0 .7rem .7rem 0; }
-.vatSwitch button[aria-pressed='true'] { background: #18553f; color: #fff; }
-.vatSwitch button[aria-pressed='false']:hover { background: var(--app-surface-soft, #eef7f2); }
 .valueRow {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
@@ -225,8 +204,8 @@
 .footerLink:last-child { margin-inline-start: auto; }
 @container value-menu (max-width: 36rem) {
   .dialog.dialog.dialog.dialog.dialog.manageMenu > header { grid-template-columns: minmax(0, 1fr) auto !important; gap: .75rem !important; }
-  .vatSwitch { grid-row: 2; grid-column: 1 / -1; justify-self: start; }
-  .manageMenu > header > button { grid-column: 2; grid-row: 1; }
+  .manageMenu > header > [role=switch] { grid-row: 2; grid-column: 1 / -1; justify-self: start; }
+  .manageMenu > header > [data-modal-close] { grid-column: 2; grid-row: 1; }
   .valueRow { grid-template-columns: minmax(0, 1fr) auto; gap: .65rem 1rem; padding-block: 1rem; }
   .rowCopy { grid-column: 1 / -1; }
   .rowAmount { text-align: left; overflow-wrap: anywhere; }

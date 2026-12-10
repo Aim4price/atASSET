@@ -1,4 +1,6 @@
 'use client';
+import AssetNetAmountField from '../../components/asset-register/AssetNetAmountField';
+import PricingVatToggle from '../../components/PricingVatToggle';
 import DisposalConfirmation from '../../components/asset-register/DisposalConfirmation';
 import { disposalDocumentLabels } from '../../lib/disposal-document-options';
 import {matchingBalloonBasis, type BalloonBasis, type RepaymentData} from '../../lib/finance-repayments';
@@ -2491,7 +2493,7 @@ function parseRegisterValueInput(value: unknown): number {
 
 type AssetPriceVatMode = 'excluded' | 'included';
 
-function AssetVatValueField({ label, value, onChange, initialVatMode, className, placeholder, target, onOpen, disabled }: {
+export function AssetVatValueField({ label, value, onChange, initialVatMode, className, placeholder, target, onOpen, disabled }: {
   label: string;
   value: string;
   onChange: (valueExVat: string) => void;
@@ -2515,9 +2517,7 @@ function AssetVatValueField({ label, value, onChange, initialVatMode, className,
     <div className={`${styles.field} ${className} ${updateStyles.vatValueField}`} data-asset-detail-edit-target={target}>
       <span>{label}</span>
       <div className={updateStyles.vatValueRow}>
-        <AssetVatPicker label={label.replace(' *', '')+' VAT'}
-          value={vatMode === 'included' ? 'Including VAT' : 'Excluding VAT'}
-          onChange={basis => {setVatMode(basis === 'Including VAT' ? 'included' : 'excluded');setEntry(null);}} />
+
         {onOpen ? (
           <button type="button" className={updateStyles.priceButton} disabled={disabled}
             onClick={()=>onOpen(vatMode==='included'?'Including VAT':'Excluding VAT')} aria-haspopup="dialog" aria-label={`Change ${label.replace(' *', '').toLowerCase()}`}>
@@ -2546,6 +2546,9 @@ function AssetVatValueField({ label, value, onChange, initialVatMode, className,
           />
         </div>
         )}
+        <AssetVatPicker label={label.replace(' *', '')+' VAT'}
+          value={vatMode === 'included' ? 'Including VAT' : 'Excluding VAT'}
+          onChange={basis => {setVatMode(basis === 'Including VAT' ? 'included' : 'excluded');setEntry(null);}} />
       </div>
     </div>
   );
@@ -16004,24 +16007,7 @@ export default function AssetRegisterClient({
                   </div>
 
                   <div className={`${styles.heroSummaryFooter} ${styles.heroVatFooter}`}>
-<div className={styles.vatToggleGroup} aria-label="VAT display for all asset values">
-                        <button
-                          type="button"
-                          className={`${styles.vatToggleButton} ${registerValueVatMode === 'excluded' ? styles.vatToggleButtonActive : ''}`}
-                          onClick={() => handleRegisterValueVatModeChange('excluded')}
-                          aria-pressed={registerValueVatMode === 'excluded'}
-                        >
-                          Excl. VAT
-                        </button>
-                        <button
-                          type="button"
-                          className={`${styles.vatToggleButton} ${registerValueVatMode === 'included' ? styles.vatToggleButtonActive : ''}`}
-                          onClick={() => handleRegisterValueVatModeChange('included')}
-                          aria-pressed={registerValueVatMode === 'included'}
-                        >
-                          Incl. VAT
-                        </button>
-                      </div>
+<PricingVatToggle label="VAT display for all asset values" included={registerValueVatMode === 'included'} onChange={included=>handleRegisterValueVatModeChange(included ? 'included' : 'excluded')}/>
                   </div>
                 </div>
 
@@ -16172,24 +16158,7 @@ export default function AssetRegisterClient({
                   </div>
 
                   <div className={`${styles.heroSummaryFooter} ${styles.heroVatFooter}`}>
-                    <div className={styles.vatToggleGroup} aria-label="Replacement value VAT display">
-                      <button
-                        type="button"
-                        className={`${styles.vatToggleButton} ${replacementValueVatMode === 'excluded' ? styles.vatToggleButtonActive : ''}`}
-                        onClick={() => handleRegisterValueVatModeChange('excluded')}
-                        aria-pressed={replacementValueVatMode === 'excluded'}
-                      >
-                        Excl. VAT
-                      </button>
-                      <button
-                        type="button"
-                        className={`${styles.vatToggleButton} ${replacementValueVatMode === 'included' ? styles.vatToggleButtonActive : ''}`}
-                        onClick={() => handleRegisterValueVatModeChange('included')}
-                        aria-pressed={replacementValueVatMode === 'included'}
-                      >
-                        Incl. VAT
-                      </button>
-                    </div>
+                    <PricingVatToggle label="Replacement value VAT display" included={replacementValueVatMode === 'included'} onChange={included=>handleRegisterValueVatModeChange(included ? 'included' : 'excluded')}/>
                   </div>
                 </div>
               </div>
@@ -16494,7 +16463,7 @@ export default function AssetRegisterClient({
                       ? Math.round(Number(asset.value || 0) * ASSET_REGISTER_SUMMARY_VAT_MULTIPLIER)
                       : asset.value;
                     const assetValueVatLabel = assetValueVatMode === 'included' ? 'Incl. VAT' : 'Excl. VAT';
-                    const assetValueVatToggleLabel = assetValueVatMode === 'included' ? 'Show excl. VAT' : 'Show incl. VAT';
+                    const assetValueVatToggleLabel = 'Include VAT in asset value';
                     const maintenanceDoneLabel =
                       latestMaintenanceStatus?.kind === 'checked'
                         ? 'Maintenance checked'
@@ -16620,7 +16589,7 @@ export default function AssetRegisterClient({
                                     <strong>{asset.disposal ? disposalValue(asset.disposal, assetValueVatMode === 'included') : valuesRestricted ? hiddenValue : importPending(asset) ? 'Awaiting valuation' : money(displayedAssetValue)}</strong>
                                     {(asset.disposal ? disposalShowsAmount(asset.disposal) : !disposedMode && !importPending(asset)) && <CardVatToggle included={assetValueVatMode === 'included'} onToggle={() => handleAssetValueVatToggle(asset.id)} label={assetValueVatToggleLabel} />}
                                   </div>
-                                  <span>{asset.disposal ? (disposalShowsAmount(asset.disposal) ? assetValueVatLabel : '') : !importPending(asset) && assetValueVatLabel}{!disposedMode && estimateNeedsUpdate ? ' · Previous value' : ''}</span>
+                                  {!disposedMode && estimateNeedsUpdate && <span>Previous value</span>}
                                 </div>
                               </div>
                             </div>
@@ -17796,10 +17765,8 @@ export default function AssetRegisterClient({
                     <span>Acquisition date</span>
                     <DateInput value={newAssetAcquisitionDraft.acquisitionDate} onValueChange={(value) => setNewAssetAcquisitionDraft((current) => ({ ...current, acquisitionDate: value }))} required />
                   </label>
-                  <label className={accountStyles.modalField}>
-                    <span>Purchase or acquisition amount <small>Optional, excluding VAT</small></span>
-                    <input inputMode="decimal" value={newAssetAcquisitionDraft.acquisitionAmountExVat} onChange={(event) => setNewAssetAcquisitionDraft((current) => ({ ...current, acquisitionAmountExVat: event.target.value }))} placeholder="R 0" />
-                  </label>
+                  <AssetNetAmountField className={accountStyles.modalField} label="Purchase or acquisition amount"
+                    value={newAssetAcquisitionDraft.acquisitionAmountExVat} onChange={acquisitionAmountExVat=>setNewAssetAcquisitionDraft(current=>({...current,acquisitionAmountExVat}))}/>
                   <label className={accountStyles.modalField}>
                     <span>Note or source <small>Optional</small></span>
                     <textarea value={newAssetAcquisitionDraft.note} onChange={(event) => setNewAssetAcquisitionDraft((current) => ({ ...current, note: event.target.value }))} placeholder="Purchase reference or source note" />
@@ -20922,10 +20889,7 @@ export default function AssetRegisterClient({
                     <label htmlFor="asset-disposal-amount" className={disposalLayout.amountLabel}>{disposalAmountLabel(disposalDraft.reason)} <small>Optional</small></label>
                     <div className={disposalLayout.amountControl}>
                       <VatPriceInput id="asset-disposal-amount" valueExVat={disposalDraft.disposalAmountExVat} included={disposalDraft.amountVatIncluded} vatRate={0.15} onValueChange={(value) => setDisposalDraft((current) => ({ ...current, disposalAmountExVat: value }))} placeholder={disposalDraft.reason === 'written_off' ? 'Enter amount' : '0'} aria-label={`${disposalAmountLabel(disposalDraft.reason)}, ${disposalDraft.amountVatIncluded ? 'including' : 'excluding'} VAT`} />
-                      <div className={disposalLayout.amountVatToggle} role="group" aria-label="Amount VAT basis">
-                        <button type="button" aria-pressed={!disposalDraft.amountVatIncluded} onClick={() => setDisposalDraft(current => ({ ...current, amountVatIncluded: false }))}>Excl. VAT</button>
-                        <button type="button" aria-pressed={disposalDraft.amountVatIncluded} onClick={() => setDisposalDraft(current => ({ ...current, amountVatIncluded: true }))}>Incl. VAT</button>
-                      </div>
+                      <PricingVatToggle label="Amount VAT basis" included={disposalDraft.amountVatIncluded} onChange={amountVatIncluded=>setDisposalDraft(current=>({...current,amountVatIncluded}))}/>
                     </div>
                   </div>
                   <label className={`${disposalStyles.textField} ${disposalStyles.noteField}`}><span>{disposalDraft.reason === 'other' ? 'What happened?' : 'Reference or note'} <small>Optional</small></span><textarea value={disposalDraft.note} onChange={(event) => setDisposalDraft((current) => ({ ...current, note: event.target.value }))} placeholder={disposalDraft.reason === 'other' ? 'Describe why this asset is leaving the register' : 'Buyer, dealer, supplier, insurer or other reference'} /></label>

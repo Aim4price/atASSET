@@ -41951,3 +41951,5 @@ button.documentOpenLink {
 .deleteConfirmButton {
   composes: appRedActionStrong from global;
 }
+
+.assetValueVatAmountRow:has(> [role=switch]) { flex-wrap:wrap; gap:.25rem .6rem; }

@@ -1,4 +1,6 @@
 'use client';
+import AssetNetAmountField from '../../../../components/asset-register/AssetNetAmountField';
+import PricingVatToggle from '../../../../components/PricingVatToggle';
 import DisposalConfirmation from '../../../../components/asset-register/DisposalConfirmation';
 import { ATASSET_CONTACT_EMAIL } from '../../../../lib/email-brand';
 import { financeCardLabel, financeLabels, normalizeFinanceStatusChoice } from '../../../../lib/asset-finance-status';
@@ -18,7 +20,7 @@ import { canCalculateMarketPrice, canProjectFuturePrice, canRefreshAssetEstimate
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState, type ReactNode, type ChangeEvent, type Dispatch, type FormEvent, type SetStateAction } from 'react';
 import DealerMaintenanceAccessSettings from '../../../../components/DealerMaintenanceAccessSettings';
-import GroupedCurrencyInput, { parseCurrencyInput } from '../../../../components/GroupedCurrencyInput';
+import { parseCurrencyInput } from '../../../../components/GroupedCurrencyInput';
 import { assetFieldRules, stockConditionOptions, propertyConditionOptions, registerConditionLabel } from '../../../../lib/asset-field-rules';
 import AssetContextFields, { readContextAnswers } from '../../../../components/asset-register/AssetContextFields';
 import MobileClassificationFields, {subtypeKey,readClassification} from '../../../../components/asset-register/MobileClassificationFields';
@@ -363,6 +365,7 @@ export default function OwnerAssetDetailClient({ assetId, view = 'summary', sect
   section?: OwnerAssetManageSection;
   pricingMode?: OwnerAssetPricingMode;
 }) {
+  const [cardVatIncluded,setCardVatIncluded]=useState(false);
   const managePhotoInputRef = useRef<HTMLInputElement | null>(null);
   const manageDocumentInputRef = useRef<HTMLInputElement | null>(null);
   const baseline = useRef<Asset | null>(null);
@@ -939,11 +942,11 @@ export default function OwnerAssetDetailClient({ assetId, view = 'summary', sect
   ) : null;
   const extraInput = (key: string, label: string, options: { type?: string; inputMode?: 'text' | 'decimal' | 'numeric'; fallbackKeys?: string[]; currency?: boolean } = {}) => {
     const value = extra(key, ...(options.fallbackKeys ?? []));
-    const input = options.currency
-      ? <GroupedCurrencyInput value={value} onValueChange={(nextValue) => updateSpec(key, nextValue)} />
-      : options.type === 'date' ? <DateInput value={value} onValueChange={(nextValue) => updateSpec(key, nextValue)} />
-      : <input type={options.type} inputMode={options.inputMode} value={value} onChange={(event) => updateSpec(key, event.target.value)} />;
-    return <label className={styles.field}><span>{label}</span>{options.currency ? <span className={styles.currencyInput}><span aria-hidden="true">R</span>{input}</span> : input}</label>;
+    if (options.currency) return <AssetNetAmountField key={key} className={styles.field} label={label.replace(/ excl\. VAT$/,'')}
+      value={value} onChange={next=>updateSpec(key,next)}/>;
+    const input = options.type === 'date' ? <DateInput value={value} onValueChange={next=>updateSpec(key,next)}/>
+      : <input type={options.type} inputMode={options.inputMode} value={value} onChange={event=>updateSpec(key,event.target.value)}/>;
+    return <label className={styles.field}><span>{label}</span>{input}</label>;
   };
   const editorHeader = (title: string, description: string) => (
     <p className={styles.editorIntro} aria-label={title}>{description}</p>
@@ -1033,8 +1036,9 @@ export default function OwnerAssetDetailClient({ assetId, view = 'summary', sect
 
             <div className={styles.detailValueSummary}>
               <span>atASSET value</span>
-              <strong>{draft.valuesRestricted ? <span aria-label="Value restricted"><span aria-hidden="true" style={{ filter: 'blur(6px)', userSelect: 'none' }}>R ••• •••</span><small style={{ display: 'block', fontSize: 14, filter: 'none' }}>Value restricted</small></span> : money(draft.value)}</strong>
-              <small>Excl. VAT · Updated {dateOnly(draft.updatedAtIso)}</small>
+              <strong>{draft.valuesRestricted ? <span aria-label="Value restricted"><span aria-hidden="true" style={{ filter: 'blur(6px)', userSelect: 'none' }}>R ••• •••</span><small style={{ display: 'block', fontSize: 14, filter: 'none' }}>Value restricted</small></span> : money(draft.value * (cardVatIncluded ? 1.15 : 1))}</strong>
+              {!draft.valuesRestricted && <PricingVatToggle label="Asset values VAT" included={cardVatIncluded} onChange={setCardVatIncluded}/>}
+              <small>Updated {dateOnly(draft.updatedAtIso)}</small>
               {renderEstimateUpdateAction()}
             </div>
 
@@ -1142,8 +1146,9 @@ export default function OwnerAssetDetailClient({ assetId, view = 'summary', sect
 
             <div className={styles.detailValueSummary}>
               <span>atASSET value</span>
-              <strong>{draft.valuesRestricted ? <span aria-label="Value restricted"><span aria-hidden="true" style={{ filter: 'blur(6px)', userSelect: 'none' }}>R ••• •••</span><small style={{ display: 'block', fontSize: 14, filter: 'none' }}>Value restricted</small></span> : money(draft.value)}</strong>
-              <small>Excl. VAT · Updated {dateOnly(draft.updatedAtIso)}</small>
+              <strong>{draft.valuesRestricted ? <span aria-label="Value restricted"><span aria-hidden="true" style={{ filter: 'blur(6px)', userSelect: 'none' }}>R ••• •••</span><small style={{ display: 'block', fontSize: 14, filter: 'none' }}>Value restricted</small></span> : money(draft.value * (cardVatIncluded ? 1.15 : 1))}</strong>
+              {!draft.valuesRestricted && <PricingVatToggle label="Asset values VAT" included={cardVatIncluded} onChange={setCardVatIncluded}/>}
+              <small>Updated {dateOnly(draft.updatedAtIso)}</small>
               {renderEstimateUpdateAction()}
             </div>
 
@@ -1190,14 +1195,14 @@ export default function OwnerAssetDetailClient({ assetId, view = 'summary', sect
                 <div className={styles.assetMirrorValueSummaries}>
                   {(rules.replacement) && <AccessLink allowed={can('editDetails')} className={styles.detailValueSummary} href={`${manageBase}/details`}>
                     <span>{rules.replacementLabel}</span>
-                    <strong>{draft.valuesRestricted ? <RestrictedValue /> : money(draft.replacementPriceExVat)}</strong>
-                    <small>{isOwner ? 'Excl. VAT · Open ›' : 'Excl. VAT'}</small>
+                    <strong>{draft.valuesRestricted ? <RestrictedValue /> : money(draft.replacementPriceExVat == null ? null : draft.replacementPriceExVat * (cardVatIncluded ? 1.15 : 1))}</strong>
+                    <small>{cardVatIncluded ? 'Incl. VAT' : 'Excl. VAT'}{isOwner && ' · Open ›'}</small>
                   </AccessLink>}
                   {insuranceStatus === 'yes' || draft.insuredValueExVat !== null ? (
                     <AccessLink allowed={isOwner} className={styles.detailValueSummary} href={`${manageBase}/insurance`}>
                       <span>Insured value</span>
-                      <strong>{draft.valuesRestricted ? <RestrictedValue /> : money(draft.insuredValueExVat)}</strong>
-                      <small>{isOwner ? 'Excl. VAT · Open ›' : 'Excl. VAT'}</small>
+                      <strong>{draft.valuesRestricted ? <RestrictedValue /> : money(draft.insuredValueExVat == null ? null : draft.insuredValueExVat * (cardVatIncluded ? 1.15 : 1))}</strong>
+                      <small>{cardVatIncluded ? 'Incl. VAT' : 'Excl. VAT'}{isOwner && ' · Open ›'}</small>
                     </AccessLink>
                   ) : null}
                   {licenceShowsRegistration(licenseStatus) && draft.licenseRegistrationNumber ? (
@@ -1481,8 +1486,8 @@ export default function OwnerAssetDetailClient({ assetId, view = 'summary', sect
           </select></label>)}
           {rules.usage && (isOwner ? <label className={styles.field}><span>Usage type</span><select value={usageMetric} onChange={(event) => updateUsageMetric(event.target.value as AssetUsageMetric)}><option value="hours">Hours</option><option value="km">Kilometres</option><option value="percentage">% worked</option><option value="not_applicable">Not applicable</option></select></label> : null)}
           {rules.usage && (!isOwner ? <label className={styles.field}><span>Current usage</span><input value={usageText} disabled readOnly /></label> : usageMetric === 'percentage' ? <label className={styles.field}><span>Percentage worked</span><input inputMode="decimal" value={draft.lifeWorkedPercent ?? ''} onChange={(event) => update('lifeWorkedPercent', event.target.value ? Number(event.target.value) : null)} /></label> : usageMetric === 'not_applicable' ? <label className={styles.field}><span>Current usage</span><input value="Not applicable" disabled readOnly /></label> : <label className={styles.field}><span>Current usage</span><input inputMode="decimal" disabled={!isOwner} value={draft.hours ?? ''} onChange={(event) => update('hours', event.target.value ? Number(event.target.value) : null)} /></label>)}
-          {isOwner ? <label className={styles.field}><span>Current atASSET value excl. VAT</span><span className={styles.currencyInput}><span aria-hidden="true">R</span><GroupedCurrencyInput value={draft.value || ''} onValueChange={(value) => update('value', parseCurrencyInput(value) ?? 0)} /></span></label> : null}
-          {rules.replacement && (isOwner ? <label className={styles.field}><span>{rules.replacementLabel} excl. VAT</span><span className={styles.currencyInput}><span aria-hidden="true">R</span><GroupedCurrencyInput value={draft.replacementPriceExVat ?? ''} onValueChange={(value) => update('replacementPriceExVat', parseCurrencyInput(value))} /></span></label> : null)}
+          {isOwner ? <AssetNetAmountField className={styles.field} label="Current atASSET value" value={String(draft.value || '')} onChange={value=>update('value',parseCurrencyInput(value) ?? 0)}/> : null}
+          {rules.replacement && (isOwner ? <AssetNetAmountField className={styles.field} label={rules.replacementLabel} value={String(draft.replacementPriceExVat ?? '')} onChange={value=>update('replacementPriceExVat',parseCurrencyInput(value))}/> : null)}
           {isOwner ? <label className={`${styles.field} ${styles.fieldFull}`}><span>Notes</span><textarea value={draft.note} onChange={(event) => update('note', event.target.value)} /></label> : null}
         </div>
         <div className={styles.actions}><button type="button" className={styles.primaryButton} data-keyboard-action onClick={() => void saveAsset()} disabled={saving || Boolean(actionBusy)}>{saving ? 'Saving…' : 'Save changes'}</button></div>
@@ -1517,7 +1522,7 @@ export default function OwnerAssetDetailClient({ assetId, view = 'summary', sect
         {editorHeader('Insurance', 'Manage insurance status and cover.')}
         <div className={styles.formGrid}>
           <label className={styles.field}><span>Insurance status</span><select value={insuranceStatus} onChange={(event) => updateStatus('insurance', event.target.value)}>{STATUS_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
-          {insuranceStatus === 'yes' ? <><label className={styles.field}><span>Insured value excl. VAT</span><span className={styles.currencyInput}><span aria-hidden="true">R</span><GroupedCurrencyInput value={draft.insuredValueExVat ?? ''} onValueChange={(value) => update('insuredValueExVat', parseCurrencyInput(value))} /></span></label>{extraInput('insuranceInsurerName', 'Insurer / broker', { fallbackKeys: ['insurance_insurer_name'] })}{extraInput('insurancePolicyNumber', 'Policy number', { fallbackKeys: ['insurance_policy_number'] })}{extraInput('insuranceRenewalDate', 'Renewal date', { type: 'date', fallbackKeys: ['insurance_renewal_date'] })}<label className={`${styles.field} ${styles.fieldFull}`}><span>Insurance notes</span><textarea value={extra('insuranceNote', 'insurance_note')} onChange={(event) => updateSpec('insuranceNote', event.target.value)} /></label></> : null}
+          {insuranceStatus === 'yes' ? <><AssetNetAmountField className={styles.field} label="Insured value" value={String(draft.insuredValueExVat ?? '')} onChange={value=>update('insuredValueExVat',parseCurrencyInput(value))}/>{extraInput('insuranceInsurerName', 'Insurer / broker', { fallbackKeys: ['insurance_insurer_name'] })}{extraInput('insurancePolicyNumber', 'Policy number', { fallbackKeys: ['insurance_policy_number'] })}{extraInput('insuranceRenewalDate', 'Renewal date', { type: 'date', fallbackKeys: ['insurance_renewal_date'] })}<label className={`${styles.field} ${styles.fieldFull}`}><span>Insurance notes</span><textarea value={extra('insuranceNote', 'insurance_note')} onChange={(event) => updateSpec('insuranceNote', event.target.value)} /></label></> : null}
         </div>
         <div className={styles.actions}><button type="button" className={styles.primaryButton} data-keyboard-action onClick={() => void saveAsset()} disabled={saving || Boolean(actionBusy)}>{saving ? 'Saving…' : 'Save changes'}</button></div>
       </section> : null}
@@ -1577,7 +1582,7 @@ export default function OwnerAssetDetailClient({ assetId, view = 'summary', sect
           <div className={styles.disposalStepHeader}><strong>Add the {disposalReasonLabel(disposalDraft.reason).toLowerCase()} details</strong><span>Save what happened and when. The amount and reference are optional.</span></div>
           {disposalDraft.reason === 'mistake_duplicate' ? <div className={styles.disposalInformation}><strong>No disposal details are needed</strong><p>The final step will confirm the duplicate removal and retained audit.</p></div> : <div className={styles.formGrid}>
             <label className={styles.field}><span>Effective date</span><DateInput value={disposalDraft.disposalDate} onValueChange={(value) => setDisposalDraft((current) => ({ ...current, disposalDate: value }))} disabled={Boolean(actionBusy)} /></label>
-            <label className={styles.field}><span>{disposalAmountLabel(disposalDraft.reason)} excl. VAT (optional)</span><span className={styles.currencyInput}><span aria-hidden="true">R</span><GroupedCurrencyInput value={disposalDraft.disposalAmountExVat} onValueChange={(value) => setDisposalDraft((current) => ({ ...current, disposalAmountExVat: value }))} /></span></label>
+            <AssetNetAmountField className={styles.field} label={disposalAmountLabel(disposalDraft.reason)} value={disposalDraft.disposalAmountExVat} onChange={value=>setDisposalDraft(current=>({...current,disposalAmountExVat:value}))}/>
             <label className={`${styles.field} ${styles.fieldFull}`}><span>Reference or note (optional)</span><textarea value={disposalDraft.note} onChange={(event) => setDisposalDraft((current) => ({ ...current, note: event.target.value }))} placeholder="Buyer, dealer, supplier, insurer or other reference" disabled={Boolean(actionBusy)} /></label>
           </div>}
         </div> : null}
@@ -1687,6 +1692,9 @@ function PricingSection({ assetId, mode, draft, reload, setNotice }: {
   reload: () => Promise<void>;
   setNotice: Dispatch<SetStateAction<{ tone: 'success' | 'error'; message: string } | null>>;
 }) {
+  const [vatIncluded,setVatIncluded]=useState(false);
+  const displayMoney=(net:number|null|undefined)=>money(net == null ? null : net * (vatIncluded ? 1.15 : 1));
+  const vatSwitch=<PricingVatToggle label="Pricing display VAT" included={vatIncluded} onChange={setVatIncluded}/>;
   const usage = resolveAssetUsage({ kind: draft.kind, hours: draft.hours, lifeWorkedPercent: draft.lifeWorkedPercent, specsJson: draft.specsJson });
   const canRecalculate = canRefreshAssetEstimate(draft);
   const canProject = canProjectFuturePrice(draft);
@@ -1811,9 +1819,10 @@ function PricingSection({ assetId, mode, draft, reload, setNotice }: {
   if (mode === 'recalculate') return (
     <section className={`${styles.section} ${styles.editorSection}`}>
       <p className={styles.editorIntro}>Refresh the saved atASSET estimate using the latest asset information.</p>
+      {vatSwitch}
       <div className={styles.pricingSummaryGrid}>
-        <div><span>atASSET value</span><strong>{money(draft.value)}</strong><small>Excl. VAT</small></div>
-        <div><span>Replacement price</span><strong>{money(draft.replacementPriceExVat)}</strong><small>Excl. VAT</small></div>
+        <div><span>atASSET value</span><strong>{displayMoney(draft.value)}</strong><small>{vatIncluded ? 'Incl. VAT' : 'Excl. VAT'}</small></div>
+        <div><span>Replacement price</span><strong>{displayMoney(draft.replacementPriceExVat)}</strong><small>{vatIncluded ? 'Incl. VAT' : 'Excl. VAT'}</small></div>
       </div>
       <div className={styles.pricingPanel}>
         <div className={styles.pricingPanelHeader}><strong>Recalculate value</strong><small>Refresh the saved atASSET estimate using current asset information.</small></div>
@@ -1823,20 +1832,20 @@ function PricingSection({ assetId, mode, draft, reload, setNotice }: {
             <button type="button" className={replacementMode === 'custom' ? styles.choiceActive : ''} onClick={() => { setReplacementMode('custom'); setPreview(null); setPricingError(''); }}>Enter updated price</button>
           </div>
           {replacementMode === 'custom' ? <div className={styles.revalueInputCard}>
-            <label className={styles.field}><span>Replacement price excl. VAT</span><span className={styles.currencyInput}><span aria-hidden="true">R</span><GroupedCurrencyInput value={replacementPrice} onValueChange={(value) => { setReplacementPrice(value); setPreview(null); setPricingError(''); }} /></span></label>
+            <AssetNetAmountField className={styles.field} label="Replacement price" value={replacementPrice} onChange={value=>{setReplacementPrice(value);setPreview(null);setPricingError('');}}/>
             <label className={styles.revalueSaveToggle}><input type="checkbox" checked={saveReplacementPrice} onChange={(event) => setSaveReplacementPrice(event.target.checked)} /><span>Save this as the replacement price on this asset</span></label>
             <p>Leave unticked to use this price for this calculation only.</p>
           </div> : null}
           {!usesPercentUsage ? <label className={styles.field}><span>Expected lifetime ({lifetimeUnit})</span><input inputMode="numeric" value={expectedLifetime} placeholder={usage.metric === 'km' ? 'Example: 350 000' : 'Example: 12 000'} onChange={(event) => { setExpectedLifetime(formatWholeNumberInput(event.target.value)); setPreview(null); setPricingError(''); }} /></label> : null}
           {preview?.item ? <div className={styles.pricingResult}>
             <span>New atASSET value</span>
-            <strong>{money(preview.newValueExVat ?? preview.item.value)}</strong>
+            <strong>{displayMoney(preview.newValueExVat ?? preview.item.value)}</strong>
             <div className={styles.pricingCompareGrid}>
-              <div><small>Current value</small><b>{money(preview.oldValueExVat ?? draft.value)}</b></div>
-              <div><small>Difference</small><b>{moneyDifference((preview.newValueExVat ?? preview.item.value) - (preview.oldValueExVat ?? draft.value))}</b></div>
+              <div><small>Current value</small><b>{displayMoney(preview.oldValueExVat ?? draft.value)}</b></div>
+              <div><small>Difference</small><b>{moneyDifference(((preview.newValueExVat ?? preview.item.value) - (preview.oldValueExVat ?? draft.value)) * (vatIncluded ? 1.15 : 1))}</b></div>
             </div>
             <div className={styles.pricingResultDetails}>
-              <div><small>Replacement price used</small><b>{money(preview.replacementPriceUsedExVat ?? (replacementMode === 'custom' ? Number(replacementPrice.replace(/[^0-9.]/g, '')) : draft.replacementPriceExVat))}</b></div>
+              <div><small>Replacement price used</small><b>{displayMoney(preview.replacementPriceUsedExVat ?? (replacementMode === 'custom' ? Number(replacementPrice.replace(/[^0-9.]/g, '')) : draft.replacementPriceExVat))}</b></div>
               {!usesPercentUsage ? <div><small>Expected lifetime used</small><b>{expectedLifetime} {lifetimeUnit}</b></div> : null}
               {replacementMode === 'custom' ? <div><small>Replacement price action</small><b>{saveReplacementPrice ? 'New price will also be saved' : 'Used for this calculation only'}</b></div> : null}
             </div>
@@ -1855,8 +1864,9 @@ function PricingSection({ assetId, mode, draft, reload, setNotice }: {
   if (mode === 'saleability') return (
     <section className={`${styles.section} ${styles.editorSection}`}>
       <p className={styles.editorIntro}>See how easily this asset may sell, then build a separate selling-price plan.</p>
+      {vatSwitch}
       <div className={styles.pricingSummaryGrid}>
-        <div><span>atASSET value</span><strong>{money(draft.value)}</strong><small>Excl. VAT · remains unchanged</small></div>
+        <div><span>atASSET value</span><strong>{displayMoney(draft.value)}</strong><small>{vatIncluded ? 'Incl. VAT' : 'Excl. VAT'} · remains unchanged</small></div>
         <div><span>Current usage</span><strong>{formatResolvedAssetUsage(usage, 'Not saved')}</strong><small>Used for remaining useful life</small></div>
       </div>
       <div className={styles.pricingPanel}>
@@ -1892,8 +1902,9 @@ function PricingSection({ assetId, mode, draft, reload, setNotice }: {
   return (
     <section className={`${styles.section} ${styles.editorSection}`}>
       <p className={styles.editorIntro}>Estimate what this asset could be worth in a future year.</p>
+      {vatSwitch}
       <div className={styles.pricingSummaryGrid}>
-        <div><span>Current value</span><strong>{money(draft.value)}</strong><small>Excl. VAT</small></div>
+        <div><span>Current value</span><strong>{displayMoney(draft.value)}</strong><small>{vatIncluded ? 'Incl. VAT' : 'Excl. VAT'}</small></div>
         <div><span>Current usage</span><strong>{formatResolvedAssetUsage(usage, 'Not saved')}</strong><small>Saved reading</small></div>
       </div>
       <div className={styles.pricingPanel}>
@@ -1904,7 +1915,7 @@ function PricingSection({ assetId, mode, draft, reload, setNotice }: {
           {usage.metric === 'percentage' ? <label className={`${styles.field} ${styles.fieldFull}`}><span>Expected worked percentage</span><input inputMode="decimal" value={targetPercent} onChange={(event) => setTargetPercent(event.target.value)} /></label> : <label className={`${styles.field} ${styles.fieldFull}`}><span>Extra {usage.metric === 'km' ? 'kilometres' : 'hours'}</span><input inputMode="decimal" value={extraUsage} onChange={(event) => setExtraUsage(event.target.value)} /></label>}
         </div>
         <button type="button" className={styles.primaryButton} disabled={Boolean(pricingBusy)} onClick={() => void calculateProjection()}>{pricingBusy === 'projection' ? 'Calculating…' : 'Calculate future price'}</button>
-        {projection ? <div className={styles.pricingResult}><span>Estimated {projection.targetYear} value</span><strong>{money(projection.projected.retailExVat)}</strong><small>{projection.inflationRatePct}% annual inflation · excl. VAT</small></div> : null}
+        {projection ? <div className={styles.pricingResult}><span>Estimated {projection.targetYear} value</span><strong>{displayMoney(projection.projected.retailExVat)}</strong><small>{projection.inflationRatePct}% annual inflation · {vatIncluded ? 'incl. VAT' : 'excl. VAT'}</small></div> : null}
       </div>
       {pricingError ? <div className={styles.errorNotice}>{pricingError}</div> : null}
     </section>
@@ -2066,7 +2077,7 @@ function MarketplaceSection({ draft, ownerContext, action, busy }: { draft: Asse
       </section>
 
       <section className={styles.marketplacePricePanel}>
-        <label className={styles.field}><span>Asking price excl. VAT</span><span className={styles.currencyInput}><span aria-hidden="true">R</span><GroupedCurrencyInput value={form.askingPriceExVat} onValueChange={(value) => setForm((current) => ({ ...current, askingPriceExVat: value }))} /></span></label>
+        <AssetNetAmountField className={styles.field} label="Asking price" value={form.askingPriceExVat} onChange={value=>setForm(current=>({...current,askingPriceExVat:value}))}/>
       </section>
 
       <section className={styles.marketplacePhotosPanel}>

@@ -1,10 +1,10 @@
 'use client';
+import AssetNetAmountField from '../../../../../components/asset-register/AssetNetAmountField';
 
 import { useEffect, useState, type FormEvent } from 'react';
 import MobileClassificationFields, {subtypeKey,readClassification} from '../../../../../components/asset-register/MobileClassificationFields';
 import { assetFieldRules, stockConditionOptions, propertyConditionOptions } from '../../../../../lib/asset-field-rules';
 import AssetContextFields from '../../../../../components/asset-register/AssetContextFields';
-import GroupedCurrencyInput, { normalizeCurrencyInput } from '../../../../../components/GroupedCurrencyInput';
 import styles from '../../../owner-app.module.css';
 
 type Register = { id: string; businessName: string };
@@ -65,8 +65,8 @@ export default function OwnerManualAssetClient() {
     setCreating(true);
     setError('');
     const body = Object.fromEntries(new FormData(event.currentTarget).entries());
-    body.value = normalizeCurrencyInput(String(body.value ?? ''));
-    body.replacementPriceExVat = normalizeCurrencyInput(String(body.replacementPriceExVat ?? ''));
+    body.value = currentValue;
+    body.replacementPriceExVat = rules.replacement ? replacementPrice : '';
 
     try {
       const response = await fetch('/api/owner-app/assets', {
@@ -128,8 +128,8 @@ export default function OwnerManualAssetClient() {
           {rules.serial && <label className={styles.field}><span>Model</span><input name="modelName" /></label>}
           {rules.year && <label className={styles.field}><span>{rules.yearLabel}</span><input name="yearModel" inputMode="numeric" /></label>}
           {rules.serial && <label className={styles.field}><span>{rules.serialLabel}</span><input name="serialNumber" /></label>}
-          <label className={styles.field}><span>Current value excl. VAT</span><span className={styles.currencyInput}><span aria-hidden="true">R</span><GroupedCurrencyInput name="value" value={currentValue} onValueChange={setCurrentValue} required /></span></label>
-          {rules.replacement && <label className={styles.field}><span>{rules.replacementLabel} excl. VAT{replacementRequired ? '' : ' (optional)'}</span><span className={styles.currencyInput}><span aria-hidden="true">R</span><GroupedCurrencyInput name="replacementPriceExVat" value={replacementPrice} onValueChange={setReplacementPrice} required={replacementRequired} /></span></label>}
+          <AssetNetAmountField className={styles.field} label="Current value" value={currentValue} onChange={setCurrentValue} required/>
+          {rules.replacement && <AssetNetAmountField className={styles.field} label={rules.replacementLabel} value={replacementPrice} onChange={setReplacementPrice} required={replacementRequired}/>}
           {rules.usage && <><label className={styles.field}>
             <span>Usage type</span>
             <select name="usageMetric" value={usageMetric} onChange={(event) => setUsageMetric(event.target.value)}>

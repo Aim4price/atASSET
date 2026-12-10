@@ -1,4 +1,5 @@
 "use client";
+import PricingVatToggle from '../../../components/PricingVatToggle';
 import { PageHelpHeading } from '../../../components/PageHelp';
 
 import {
@@ -755,10 +756,7 @@ export default function PartsClient({
                       <span aria-live="polite">{loading ? "Loading…" : `${total.toLocaleString()} ${search.trim() ? "matching " : ""}${total === 1 ? "part" : "parts"}`}</span>
                       {uploadedAt && <span>Updated {date(uploadedAt)}</span>}
                     </div>
-                    <div className={styles.displayVatToggle} role="group" aria-label="Display prices with or without VAT">
-                      <button type="button" aria-pressed={!displayVatIncluded} onClick={() => setDisplayVatPreference(false)}>Excl. VAT</button>
-                      <button type="button" aria-pressed={displayVatIncluded} onClick={() => setDisplayVatPreference(true)}>Incl. VAT</button>
-                    </div>
+                    <PricingVatToggle label="Display prices with or without VAT" included={displayVatIncluded} onChange={setDisplayVatPreference}/>
                   </div>
                   <div className={styles.tableToolbar}>
                   <div className={styles.search}>

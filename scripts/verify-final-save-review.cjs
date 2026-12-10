@@ -1,3 +1,4 @@
+const setVat = require('../tests/helpers/vat-switch.cjs');
 /* Result walkthrough browser checks with synthetic assets; no real writes. */
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const ts=require('typescript'),postcss=require('postcss'),puppeteer=require('puppeteer-core'),chromium=require('@sparticuz/chromium');
@@ -44,7 +45,8 @@ const start=client.indexOf("      {finalSaveIntent && !conversionAssetId && !sav
 const markup=client.slice(start,client.indexOf('      /> : null}',start)+'      /> : null}'.length);
 add('components/asset-register/AddAssetRegisterPicker');add('components/EstimateSavePhotos');add('components/asset-register/AssetDetailIcon');add('app/valuation/EstimatePriceInput');add('app/valuation/page.module.css');add('components/estimate-modal.module.css');
 const breakdown=client.slice(client.indexOf('  function renderResultReplacementBreakdown()'),client.indexOf('  function getCurrentResultReplacementPriceExVat()'));
-const fixture=`import React,{useState} from 'react';import registerStyles from 'components/valuation-register-review.module.css';import AssetDetailIcon from 'components/asset-register/AssetDetailIcon';import AddAssetRegisterPicker from 'components/asset-register/AddAssetRegisterPicker';import EstimateSavePhotos from 'components/EstimateSavePhotos'; import EstimatePriceInput from 'app/valuation/EstimatePriceInput';import styles from 'app/valuation/page.module.css';import modalStyles from 'components/estimate-modal.module.css';
+add('components/PricingVatToggle');
+const fixture=`import PricingVatToggle from 'components/PricingVatToggle';import React,{useState} from 'react';import registerStyles from 'components/valuation-register-review.module.css';import AssetDetailIcon from 'components/asset-register/AssetDetailIcon';import AddAssetRegisterPicker from 'components/asset-register/AddAssetRegisterPicker';import EstimateSavePhotos from 'components/EstimateSavePhotos'; import EstimatePriceInput from 'app/valuation/EstimatePriceInput';import styles from 'app/valuation/page.module.css';import modalStyles from 'components/estimate-modal.module.css';
 export default function Fixture(){
 const [finalSaveEditing,setFinalSaveEditing]=useState(false);
 const [savePhotoFiles,setSavePhotoFiles]=useState([]),[savePhotoMode,setSavePhotoMode]=useState('skip'),[requestedRegisterId,setRequestedRegisterId]=useState('farm'),[vatDisplayMode,setVatDisplayMode]=useState('excl');
@@ -153,9 +155,9 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
  assert.equal(await page.evaluate(()=>window.registerRequests.length),2);
  assert.equal(await page.evaluate(()=>window.registerRequests[1].businessName),'New farm');
  assert(await page.$eval('[aria-labelledby="final-save-title"]',el=>el.textContent.includes('R 4 625 068')),'Valuation survives register creation');
- await page.$$eval('[aria-label="Save values VAT basis"] button',els=>els[1].click());
+ await setVat(page, 'Save values VAT basis', true);
  assert(await page.$eval('[aria-labelledby="final-save-title"]',el=>el.textContent.includes('R 10 729 500')));
- await page.$$eval('[aria-label="Save values VAT basis"] button',els=>els[0].click());
+ await setVat(page, 'Save values VAT basis', false);
  await page.$eval('input[type=file]',el=>{
    const transfer=new DataTransfer();transfer.items.add(new File(['fixture'],'asset.png',{type:'image/png'}));el.files=transfer.files;el.dispatchEvent(new Event('change',{bubbles:true}));
  });

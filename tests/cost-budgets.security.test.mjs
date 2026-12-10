@@ -41,7 +41,7 @@ test('budget API is finance-authorized and always uses the authenticated owner s
 
 test('budget asset choices include every accessible saved asset regardless of fuel exclusion', () => {
   assert.match(collectionRoute, /listMyInvoiceAssets/);
-  assert.match(collectionRoute, /Promise\.all\(\[[\s\S]*?listCostBudgetsWithProgress\(access\.ownerUserId\)[\s\S]*?listMyInvoiceAssets\(access\.ownerUserId\)/);
+  assert.match(collectionRoute, /Promise\.all\(\[[\s\S]*?listCostBudgetsWithProgress\(access\.ownerUserId\)[\s\S]*?listMyInvoiceAssets\(access\.ownerUserId, access\.sessionKind === 'account' \? new URL\(request\.url\)\.searchParams\.get\('disposedAssetId'\) : null\)/);
   assert.match(collectionRoute, /allAssets\.filter\(\(asset\) => ownerAppCanAccessAsset\(access, asset\.id\)\)/);
   assert.match(collectionRoute, /NextResponse\.json\(\{ ok: true, budgets, assets, registers \}/);
   assert.doesNotMatch(collectionRoute, /workUseExcluded|work_use_excluded|fuel_asset_exclusions/);

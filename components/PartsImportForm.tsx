@@ -1,4 +1,5 @@
 "use client";
+import PricingVatToggle from './PricingVatToggle';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   type PartDetailField,
@@ -509,7 +510,7 @@ export default function PartsImportForm({
                   </label>
                   <PartInput label={label} required={required} onRemove={()=>{setHiddenInputs([...hiddenInputs,j]);change([(rows[0] || emptyRow()).map((v,k)=>k===j ? "" : v)]);}}>{j === 3 ? <div className={`${priceStyles.amountControl} ${styles.partEditPriceControl}`}>
                     <VatPriceInput id={`add-part-field-${j}`} aria-label={`${label} 1`} placeholder="Optional" aria-invalid={Boolean(error)} aria-describedby={error ? `single-error-${j}` : "add-part-price-hint"} onBlur={() => setTouched(t => ({...t, [`0:${j}`]: true}))} included={priceIncluded} vatRate={.15} valueExVat={rows[0]?.[3]?.trim() ? String(Number(rows[0][3])/(details.vatIncluded ? 1.15 : 1)) : ""} onValueChange={price=>change([(rows[0] || emptyRow()).map((v,k)=>k===3 ? (price.trim() && Number.isFinite(Number(price)) ? String(Number(price)*(details.vatIncluded ? 1.15 : 1)) : price) : v)])}/>
-                    <div className={priceStyles.amountVatToggle} role="group" aria-label="Unit price VAT basis"><button type="button" aria-label="Including VAT" aria-pressed={priceIncluded} onClick={()=>setPriceIncluded(true)}>Incl</button><button type="button" aria-label="Excluding VAT" aria-pressed={!priceIncluded} onClick={()=>setPriceIncluded(false)}>Excl</button></div>
+                    <PricingVatToggle label="Unit price VAT basis" included={priceIncluded} onChange={setPriceIncluded}/>
                   </div> : input}</PartInput>
                   {hint && <small id="add-part-price-hint">{hint}</small>}
                   {error && <small className={styles.cellError} id={`single-error-${j}`}>{error}</small>}
@@ -693,7 +694,7 @@ export default function PartsImportForm({
                       </label>
                     ),
                   )}
-                  {source!=="manual" && <PartsChoice label="Price VAT basis" value={String(details.vatIncluded)} onChange={value=>setDetails({...details,vatIncluded:value === "true"})} options={[{value:"false",label:"Exclude VAT",hint:"Prices before VAT"},{value:"true",label:"Include VAT",hint:"Prices already include VAT"}]} />}
+                  {source!=="manual" && <PricingVatToggle label="Imported prices include VAT" included={details.vatIncluded} onChange={vatIncluded=>setDetails({...details,vatIncluded})}/>}
                 </div>
               </section>
             </>

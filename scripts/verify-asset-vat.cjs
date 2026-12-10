@@ -23,7 +23,7 @@ async function check(browser, url) {
   page.on('request',request=>{
     const target=new URL(request.url());
     if(target.pathname.startsWith('/api/')) {
-      if(request.method()==='PUT')writes.push({path:target.pathname,body:JSON.parse(request.postData()||'{}')});
+      if(['POST','PATCH','PUT','DELETE'].includes(request.method()))writes.push({path:target.pathname,body:JSON.parse(request.postData()||'{}')});
       if(target.pathname==='/api/asset-register' && request.method()==='PUT') { const data=JSON.parse(request.postData());return request.respond({status:200,contentType:'application/json',body:JSON.stringify({ok:true,item:{...assets.find(a=>a.id===data.assetId),...data,id:data.assetId}})}); }
       if(target.pathname==='/api/asset-groups' && request.method()==='PATCH') {const data=JSON.parse(request.postData());groups=groups.map(g=>({...g,isFlagged:data.isFlagged}));}
       const body=target.pathname==='/api/me'?{ok:true,signedIn:true,user}:target.pathname==='/api/account-profile'?{ok:true,profile}:{ok:true,register:{id:'canvas-register',name:'Test farm'},items:assets,assets,groups,registers:[{id:'canvas-register',name:'Test farm'}],notifications:[],listings:[],storages:[],recentEvents:[],recentFuelSlips:[],requests:[],budgets:[],scanPin:{enabled:false,hasPin:false},enabled:false,hasPin:false};
@@ -31,43 +31,80 @@ async function check(browser, url) {
     }
     if(request.resourceType()==='media')return request.abort();return request.continue();
   });
-  const choose = async (selector, text) => {
-    await page.$eval(selector+' button',e=>e.click());
-    await page.waitForSelector('[role="option"]');
-    await page.$$eval('[role="option"]',(es,t)=>es.find(e=>e.textContent.includes(t)).click(),text);
-  };
-  for (const width of [1440,430]) {
-    await page.setViewport({width,height:1100,deviceScaleFactor:1});
-    await page.goto(url+'/canvas-validation?page=register',{waitUntil:'networkidle2',timeout:120000});
-    await page.waitForSelector('#asset-card-normal');
-    await page.$eval('[aria-label="VAT display for all asset values"] button:last-child',e=>e.click());
-    await page.$eval('#asset-card-normal [class*="cardViewDetailsButton"]',e=>e.click());
-    const trigger='#asset-card-normal [data-asset-return-action="detail-replacement"]';
-    await page.waitForSelector(trigger);
-    assert.match(await page.$eval(trigger,e=>e.textContent.replace(/[\s,]/g,'')),/575000Incl.VAT/);
-    await page.$eval(trigger,e=>e.click());
-    const field='[data-asset-detail-edit-target="replacement"]';
-    await page.waitForFunction(sel=>document.activeElement===document.querySelector(sel+' input'),{},field);
-    assert.equal(await page.$eval(field+' input',e=>e.value.replace(/\s/g,'')),'575000');
-    const before=writes.length;
-    for(let i=0;i<3;i++) {
-      await choose(field,'Excl. VAT');
-      assert.equal(await page.$eval(field+' input',e=>e.value.replace(/\s/g,'')),'500000');
-      await choose(field,'Incl. VAT');
-      assert.equal(await page.$eval(field+' input',e=>e.value.replace(/\s/g,'')),'575000');
+  for (const width of [1440,390]) {
+    await page.setViewport({width,height:1000,deviceScaleFactor:1});
+    await page.goto(url+'/canvas-validation',{waitUntil:'networkidle2',timeout:120000});
+    const record=()=>page.$eval('[data-record]',node=>JSON.parse(node.textContent));
+    await page.waitForSelector('[data-record]');
+    const initial=await record();
+    for (const [label,net,gross] of [
+      ['Current value','831600','956340'],['Replacement price','1400000','1610000'],
+      ['Insured value','',''],['Acquisition cost','1200000','1380000'],['Residual value','100000','100000'],
+    ]) {
+      const control='button[role=switch][aria-label="'+label+' VAT"]';
+      for (const key of ['Enter','Space','Space','Enter']) {
+        await page.focus(control);
+        await page.keyboard.press(key);
+        const [included,shown,fits]=await page.$eval(control,button=>{
+          const input=button.closest('[class*=vatValueRow]').querySelector('input');
+          const bounds=button.getBoundingClientRect();
+          return [button.getAttribute('aria-checked')==='true',input.value.replace(/\s/g,''),bounds.left>=0 && bounds.right<=innerWidth+1];
+        });
+        assert.equal(shown,included ? gross : net,label);
+        assert.ok(fits,label+' fits at '+width);
+      }
     }
-    await delay(1200);assert.equal(writes.length,before,'VAT switching must not save');
-    await page.$eval(field,e=>e.scrollIntoView({block:'center'}));await delay(500);
-    await page.screenshot({path:path.join(output,`vat-editor-${width}.png`)});
-    await page.focus(field+' input');await page.keyboard.down('Control');await page.keyboard.press('A');await page.keyboard.up('Control');await page.keyboard.press('Backspace');
-    assert.equal(await page.$eval(field+' input',e=>e.value),'');
-    await page.type(field+' input','115000');
-    assert.equal(await page.$eval(field+' input',e=>e.value.replace(/\s/g,'')),'115000');
-    await choose(field,'Excl. VAT');
-    assert.equal(await page.$eval(field+' input',e=>e.value.replace(/\s/g,'')),'100000');
-    await delay(1600);
-    assert.ok(writes.some(w=>w.path==='/api/asset-register' && w.body.assetId==='normal' && w.body.replacementPriceExVat===100000),'Inclusive entry saved as excl. VAT');
-    console.log(`PASS VAT ${width}: top toggle, input conversion, empty entry and drift-free switching`);
+    assert.deepEqual(await record(),initial,'Display switches restore the original figures');
+    for (const label of ['Carrying amount','Accumulated depreciation']) {
+      const selector='select[aria-label="'+label+' VAT options"]';
+      assert.equal(await page.$eval(selector,el=>el.value),'');
+      await page.select(selector,'No VAT');
+      await page.select(selector,'Unknown');
+      assert.equal(await page.$eval(selector,el=>el.value),'Unknown');
+      await page.select(selector,'Including VAT');
+      const id=await page.$eval(selector,el=>el.closest('[class*=vatValueRow]').querySelector('input').id);
+      const input='[id="'+id+'"]';
+      await page.type(input,'12345.67');
+      await page.click('[role=switch][aria-label="'+label+' VAT"]');
+      assert.equal(await page.$eval(input,el=>el.value.replace(/\s/g,'')),'12345.67');
+    }
+    const payment='button[role=switch][aria-label="Payment amount VAT"]';
+    await page.click(payment);
+    const paymentId=await page.$eval(payment,button=>button.parentElement.querySelector('input').id);
+    await page.type('input[id="'+paymentId+'"]','115000.03');
+    const stored=(await record()).payment;
+    assert.equal(stored,'100000.03');
+    await page.focus(payment);
+    for(const amount of ['100000.03','115000.03','100000.03','115000.03']) {
+      await page.keyboard.press('Space');
+      assert.equal(await page.$eval('input[id="'+paymentId+'"]',input=>input.value.replace(/\s/g,'')),amount);
+      assert.equal((await record()).payment,stored);
+      assert.ok(await page.$eval(payment,button=>button===document.activeElement));
+    }
+    await page.select('[data-vat-field=all] select','Including VAT');
+    await page.click('button[class*=vatMode]');
+    await page.click('[data-vat-field=value] [role=switch]');
+    assert.deepEqual(await page.$eval('[data-sheet]',el=>JSON.parse(el.textContent)),
+      {value:'excluded',replacement:'included',insuredValue:'included'});
+    await page.screenshot({path:path.join(output,'vat-fields-'+width+'.png')});
+    await page.goto(url+'/canvas-validation?page=register',{waitUntil:'networkidle2',timeout:120000});
+    const card='#asset-card-normal';
+    const selector=card+' button[role=switch][aria-label="Include VAT in asset value"]';
+    await page.waitForSelector(selector,{visible:true});
+    const before=writes.length;
+    const folded=()=>page.$eval(card,el=>!!el.querySelector('[aria-expanded="true"]'));
+    assert.equal(await folded(),false);
+    await page.focus(selector);
+    await page.keyboard.press('Space');
+    assert.equal(await page.$eval(selector,el=>el.getAttribute('aria-checked')),'true');
+    assert.equal(await folded(),false);
+    await page.click(selector);
+    assert.equal(await folded(),false);
+    await page.$$eval('[aria-label="VAT display for all asset values"]',nodes=>nodes[0].click());
+    assert.equal(await page.$eval(selector,el=>el.getAttribute('aria-checked')),'true');
+    await delay(1000);
+    assert.equal(writes.length,before,'VAT display changes never write to the register');
+    console.log('PASS seven amount fields, mixed sheet VAT, keyboard and folded register card at '+width);
   }
   assert.deepEqual(errors,[]);await page.close();
 }
@@ -77,7 +114,7 @@ async function main() {
   const external=process.env.CANVAS_TEST_URL;let server,browser;const fixture=path.join(root,'app/canvas-validation');
   try {
     if(!external) {
-      await fs.mkdir(fixture);await fs.copyFile(path.join(root,'tests/fixtures/website-canvas-page.tsx'),path.join(fixture,'page.tsx'));
+      await fs.mkdir(fixture);await fs.copyFile(path.join(root,'tests/fixtures/vat-switches-page.tsx'),path.join(fixture,'page.tsx'));
       server=spawn(process.execPath,['node_modules/next/dist/bin/next','dev','-p','3030'],{cwd:root,env:{...process.env,PGHOST:'127.0.0.1',PGPORT:'5432',PGUSER:'canvas_validation',PGPASSWORD:'local-validation-only',PGDATABASE:'canvas_validation',BETTER_AUTH_SECRET:'canvas-local-validation-secret-not-for-production'},stdio:['ignore','pipe','pipe']});
       await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('Next startup timed out')),90000);server.stdout.on('data',data=>{if(data.toString().includes('Ready')){clearTimeout(timer);resolve()}});server.stderr.on('data',data=>process.stderr.write(data));server.once('exit',code=>{clearTimeout(timer);reject(Error(`Next exited ${code}`))})});
     }

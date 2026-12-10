@@ -1,4 +1,5 @@
 'use client';
+import PricingVatToggle from '../../components/PricingVatToggle';
 import { IconBase, ChevronDownIcon, ManageCostIcon, LinkedAssetIcon, ReportFileIcon } from './LedgerIcons';
 import { costCategories, costCategory, categorySummary, appendReportCategories } from '../../lib/cost-categories';
 import categoryStyles from './cost-categories.module.css';
@@ -3843,15 +3844,7 @@ export default function MyInvoicesClient({
                         <h3 ref={budgetWizardStepHeadingRef} id="budget-limit-title" tabIndex={-1}>Set the spending limit</h3>
                         <p>{budgetDraft.includeVat ? 'Count costs including VAT.' : 'Count costs excluding VAT.'}</p>
                       </div>
-                      <label className={`${styles.budgetFuelToggle} ${styles.budgetVatToggle}`}>
-                        <input type="checkbox" role="switch" checked={budgetDraft.includeVat} disabled={budgetSaving}
-                          onChange={(event) => {
-                            const includeVat = event.currentTarget.checked;
-                            setBudgetDraft(current => ({ ...current, includeVat }));
-                          }} />
-                        <span aria-hidden="true" />
-                        <strong>Include VAT</strong>
-                      </label>
+                      <PricingVatToggle label="Count costs including VAT" included={budgetDraft.includeVat} disabled={budgetSaving} onChange={includeVat=>setBudgetDraft(current=>({...current,includeVat}))}/>
                     </div>
 
                     {groupBudget && <label className={styles.budgetField}>

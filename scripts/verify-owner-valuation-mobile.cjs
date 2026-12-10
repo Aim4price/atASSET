@@ -1,3 +1,4 @@
+const setVat = require('../tests/helpers/vat-switch.cjs');
 /* Owner valuation browser regression: real component/CSS, synthetic API fixtures; no live writes. */
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const ts=require('typescript'),postcss=require('postcss'),puppeteer=require('puppeteer-core'),chromium=require('@sparticuz/chromium');
@@ -167,7 +168,7 @@ if (Number(process.env.VIEWPORT_WIDTH || 393) >= 1280) assert(priceLayout.sideBy
 await page.type('input[placeholder="Enter price"]','460000');await click('Get my estimate');await shot('confirmation');if(process.env.DETAILS_ONLY==='1'){assert.deepEqual(errors,[]);console.log('PASS all valuation detail screens');return;}await click('I understand, get my estimate');await page.waitForSelector('dialog[open]');await shot('tour-value');await click('Next');await shot('tour-replacement');await click('Next');await shot('tour-market');await click('Done');await shot('result');
 const breakdown = '[aria-label="Estimate calculation"]';
 for (const included of [false, true, false]) {
-  await click(included ? 'VAT included' : 'VAT excluded');
+  await setVat(page,'VAT display mode',included);
   const report = await page.$eval(breakdown, section => ({
     caption: section.querySelector('caption').textContent,
     rows: [...section.querySelectorAll('tbody tr')].map(row => [...row.querySelectorAll('td')].map(cell => cell.textContent)),
@@ -243,7 +244,7 @@ if(appMode==='owner') {
  const next=()=>page.click(form+' button[type="submit"]');
  const count=saves.length;
  const price='#advert-asking-price';
- const basis=mode=>page.click(form+' [aria-label="Asking price VAT basis"] button:'+ (mode==='incl'?'last-child':'first-child'));
+ const basis=mode=>setVat(page,'Asking price VAT basis',mode==='incl',form);
  const readPrice=()=>page.$eval(price,e=>Number(e.value.replace(/\s/g,'')));
  await basis('incl');
  await page.click(price,{clickCount:3}); await page.keyboard.press('Backspace');
@@ -252,7 +253,7 @@ if(appMode==='owner') {
  await basis('excl');assert.equal(await readPrice(),100000);
  await basis('incl');assert.equal(await readPrice(),115000);
  assert.equal(await page.$(form+' [role=alert]'),null);
- await page.click(form+' [role=switch]');await shot('advert-details');
+ await page.click(form+' input[type=checkbox][role=switch]');await shot('advert-details');
  await next();await page.waitForFunction(()=>document.querySelector('#advert-title').textContent==='Advert photos');
  await page.$eval(form+' [data-valuation-footer] button',b=>b.click());
  assert.equal(await readPrice(),115000);

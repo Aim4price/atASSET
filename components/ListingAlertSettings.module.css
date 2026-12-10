@@ -6,3 +6,5 @@
 .details { margin-top: .8rem; }
 .details summary { cursor: pointer; padding: .7rem 0; font-weight: 700; }
 .error { color: var(--app-danger, #923d3d); }
+
+.priceField { display:grid; gap:.4rem; min-width:0; }
