@@ -1095,44 +1095,26 @@
 
 .deleteNotice {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 18px;
-  align-items: start;
-  padding: 24px;
+  gap: 0.45rem;
+  padding: 1.125rem var(--umbrella-padding);
   border: 1px solid var(--app-danger-line, #f2aaa4);
-  border-radius: 22px;
+  border-radius: 1rem;
   background: linear-gradient(135deg, var(--app-danger-soft, #fff5f4), var(--app-danger-soft, #fffafa));
-}
-
-.footer .ungroupButton { gap: 0.5rem; }
-
-.ungroupButtonIcon {
-  width: 1.1rem;
-  height: 1.1rem;
-  flex: none;
-}
-
-.deleteNoticeIcon {
-  width: 30px;
-  height: 30px;
-  color: var(--app-danger, #ae302a);
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  overflow-wrap: anywhere;
 }
 
 .deleteNotice strong {
   color: var(--app-danger, #9e2b26);
-  font-size: 17px;
+  font-size: 1.4rem;
+  line-height: 1.25;
 }
 
 .deleteNotice p {
-  margin: 7px 0 0;
-  color: var(--app-muted, #6f5553);
-  font-size: 13px;
-  font-weight: 650;
-  line-height: 1.55;
+  margin: 0;
+  color: var(--app-text, #253c34);
+  font-size: 1rem;
+  font-weight: 550;
+  line-height: 1.45;
 }
 
 .error {
@@ -1433,7 +1415,7 @@
 .accountModal.accountModal > header h3 {
   margin: 0 !important;
   color: var(--app-text, #12352d) !important;
-  font-size: clamp(1.55rem, calc(var(--website-design-vw, 1vw) * 2.3), 2rem) !important;
+  font-size: var(--group-heading-size, clamp(1.55rem, calc(var(--website-design-vw, 1vw) * 2.3), 2rem)) !important;
   font-weight: 800 !important;
   letter-spacing: -0.04em !important;
   line-height: 1.08 !important;
@@ -1442,7 +1424,7 @@
 .accountModal.accountModal > header p {
   margin: 0.35rem 0 0 !important;
   color: var(--app-muted, #64746a) !important;
-  font-size: 0.88rem !important;
+  font-size: var(--group-summary-size, 0.88rem) !important;
   font-weight: 650 !important;
   line-height: 1.5 !important;
 }
@@ -1460,15 +1442,11 @@
   padding: 1rem !important;
   border-radius: 1rem !important;
 }
-.accountModal .manageMenuGrid .manageMenuAction strong,
-.accountModal .sectionHeading span,
-.accountModal .deleteNotice strong {
+.accountModal .sectionHeading span {
   font-size: 0.95rem !important;
   font-weight: 800 !important;
 }
-.accountModal .manageMenuGrid .manageMenuAction .menuOptionSubtitle,
-.accountModal .sectionHeading small,
-.accountModal .deleteNotice p {
+.accountModal .sectionHeading small {
   color: var(--app-muted, #64746a) !important;
   font-size: 0.78rem !important;
   font-weight: 650 !important;
@@ -1535,43 +1513,52 @@
 /* Size these two group actions within the visible workspace, including at manual zoom. */
 .accountModal.manageModal,
 .accountModal[data-group-view='delete'] {
-  --umbrella-padding: clamp(1.35rem, calc(var(--website-design-vw, 1vw) * 3.5), 3rem);
+  --umbrella-padding: clamp(1.25rem, calc(var(--website-design-vw, 1vw) * 2.8), 2.375rem);
+  --group-heading-size: clamp(1.65rem, calc(var(--website-design-vw, 1vw) * 2.4), 2.125rem);
+  --group-summary-size: 1rem;
   width: min(var(--website-dialog-reference-width, 100%), calc(var(--website-visible-width, 100vw) - 3rem), var(--group-dialog-width)) !important;
 }
 .accountModal.manageModal {
   --group-dialog-width: 78rem;
 }
 .accountModal[data-group-view='delete'] {
-  --group-dialog-width: 68rem;
+  --group-dialog-width: 75rem;
+  --umbrella-padding: clamp(1.25rem, calc(var(--website-design-vw, 1vw) * 2.3), 2rem);
 }
 .accountModal.manageModal .manageMenuBody,
 .accountModal[data-group-view='delete'] .subviewBody {
-  padding-top: var(--umbrella-padding) !important;
+  padding-top: 1.5rem !important;
 }
 .accountModal.manageModal .manageMenuBody {
   overflow-y: auto !important;
 }
 .accountModal.manageModal .manageMenuGrid {
-  gap: clamp(1rem, calc(var(--website-design-vw, 1vw) * 2), 1.75rem) !important;
+  gap: 1.125rem !important;
 }
 .accountModal.manageModal .manageMenuGrid:has(> :only-child) {
   grid-template-columns: minmax(0, 1fr) !important;
 }
 .accountModal.manageModal .manageMenuAction {
-  --action-height: clamp(6rem, calc(var(--website-visible-height, 100dvh) * 0.2), 8.5rem);
+  --action-height: clamp(5.5rem, calc(var(--website-visible-height, 100dvh) * 0.16), 7rem);
 }
-.accountModal[data-group-view='delete'] .deleteNotice {
-  padding: clamp(1.25rem, calc(var(--website-design-vw, 1vw) * 3), 2.5rem);
+.accountModal[data-group-view='delete'] .subviewBody {
+  padding-bottom: 1.5rem !important;
 }
-.accountModal[data-group-view='delete'] .deleteAcknowledgement {
-  margin-top: clamp(1.25rem, calc(var(--website-design-vw, 1vw) * 2), 2rem);
+.accountModal[data-group-view='delete'] .footer {
+  padding-block: 0.875rem max(1rem, env(safe-area-inset-bottom)) !important;
+}
+.accountModal[data-group-view='delete'] .footer > button {
+  font-size: 1.0625rem;
 }
 
-.accountModal .manageMenuGrid .manageMenuAction strong {
-  font-size: 1rem !important;
-}
-.accountModal .manageMenuGrid .manageMenuAction .menuOptionSubtitle {
-  font-size: .88rem !important;
+@layer registerActionLayout {
+  .manageMenuGrid .manageMenuAction > span > strong {
+    font-size: 1.1875rem !important;
+  }
+  .manageMenuGrid .manageMenuAction > span > small {
+    font-size: 1rem !important;
+    font-weight: 550 !important;
+  }
 }
 
 /* Use the same chooser shell as manual costs; only the list scrolls. */
@@ -1605,9 +1592,9 @@
   display: flex;
   align-items: flex-start;
   gap: 12px;
-  margin-top: 20px;
+  margin-top: 1.125rem;
   color: var(--app-text, #12352d);
-  font-size: 14px;
+  font-size: 1.0625rem;
   font-weight: 650;
   line-height: 1.5;
   cursor: pointer;
