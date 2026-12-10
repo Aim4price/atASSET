@@ -103,7 +103,7 @@ export const paperworkFields: Record<PaperworkSection, PaperworkField[][]> = {
     {insurance:'active',key:'insurancePolicyNumber',label:'Policy number'},
     {insurance:'active',key:'insuranceStartDate',label:'Policy start date',type:'date'},
     {insurance:'active',key:'insuranceRenewalDate',label:'Policy renewal date',type:'date'},
-    {insurance:'active',key:'listing', label:'How is it listed?', options:['Individually','Under a group','Unknown']},
+    {insurance:'active',key:'listing', label:'How is it listed?', options:['Individually','Under a group']},
     {insurance:'active',key:'group', label:'Group reference', when:['listing','Under a group']},
     {insurance:'active',key:'assetGroupAmount',label:'Asset share under group cover',type:'money',when:['listing','Under a group']},
     {insurance:'active',key:'groupLimit',label:'Group insurance limit',type:'money',when:['listing','Under a group']},

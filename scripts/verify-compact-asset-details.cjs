@@ -1579,6 +1579,13 @@ async function click(page, text) {
       await openSectionTile(page,'Policy schedule','insurance');
       await page.click('button[aria-label^="How is it listed? —"]');
       const options='[role=group][aria-label="How is it listed?"] button';
+      assert.deepEqual(await page.$eval(options,buttons=>buttons.map(button=>button.title)),
+        ['Individually','Listed together with other assets']);
+      if (insuranceAnswers.listing==='Unknown') {
+        assert.equal(await page.$(options+'[aria-pressed="true"]'),null);
+        assert.ok(await page.$eval(options,button=>Array.from(button.closest('[role=dialog]').querySelectorAll('button'))
+          .find(action=>action.textContent==='Save choice').disabled));
+      }
       assert.ok(await page.$$eval(options,els=>els.every(el=>el.querySelector('small')?.textContent)));
       await page.click(options+'[title="'+choice+'"]');
       await click(page,'Save choice');
@@ -1597,7 +1604,10 @@ async function click(page, text) {
     await openSectionTile(page,'Policy details','insurance');
     await checkPaperworkDatePicker('fieldset[aria-label="Policy details"]');
     await returnToOverview(page,'insurance');
+    insuranceAnswers.listing='Unknown'; // A previously saved policy awaiting confirmation.
+    await openPaperwork('insurance');
     await chooseListing('Individually');
+    assert.equal(insuranceAnswers.listing,'Individually');
     assert.ok((await tileNames()).includes('Sum insured'));
     assert.ok(!(await tileNames()).includes('Group cover'));
     await openSectionTile(page,'Sum insured','insurance');
