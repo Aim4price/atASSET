@@ -5,6 +5,48 @@ const {randomUUID} = require('node:crypto');
 const {PGlite} = require('@electric-sql/pglite');
 const load = require('./helpers/load-ts.cjs');
 
+test('disposed ideal values use the saved snapshot, with an owner-scoped fallback for older disposals', async () => {
+  const pg = new PGlite();
+  const register = randomUUID();
+  const {listDisposedRegister, transferredDisposals} = load('lib/disposed-register.ts', {
+    './db': {getDb: () => pg}, './asset-lifecycle': {ensureAssetLifecycleSchema: async () => {}},
+    './asset-register-db': {getAssetRegisterItemsByRefs: async refs => refs.map(({userId, assetId}) => {
+      assert.equal(userId, 'seller');
+      return {id:assetId, aim4priceValueExVat:65000};
+    })},
+  });
+  try {
+    await pg.exec(`CREATE TABLE asset_register_items(id uuid PRIMARY KEY,user_id text,register_id uuid,lifecycle_state text);
+      CREATE TABLE asset_lifecycle_events(id uuid,asset_register_item_id uuid,owner_user_id text,register_id uuid,event_type text,
+        reason text,effective_date date,created_at timestamptz,transfer_status text,asset_snapshot_json jsonb,amount_ex_vat numeric,
+        disposal_group_name text,disposal_group_details jsonb,aim4price_outcome_influence text,aim4price_sale_influence text,note text,source_document_reference text);`);
+    const cases = [
+      [{idealValueExVat:42000}, false, 42000], [{}, false, 65000],
+      [{idealValueExVat:0}, false, 0], [{idealValueExVat:null}, false, null],
+      [{idealValueExVat:28000}, true, 28000], [{value:99000}, true, null],
+    ];
+    const expected = new Map();
+    for (const [snapshot, transferred, amount] of cases) {
+      const id = randomUUID();
+      expected.set(id, amount);
+      await pg.query('INSERT INTO asset_register_items VALUES($1,$2,$3,$4)',
+        [id, transferred ? 'buyer' : 'seller', register, transferred ? 'active' : 'disposed']);
+      await pg.query(`INSERT INTO asset_lifecycle_events(id,asset_register_item_id,owner_user_id,register_id,event_type,reason,
+        effective_date,created_at,transfer_status,asset_snapshot_json,amount_ex_vat)
+        VALUES($1,$2,'seller',$3,'disposed','sold',current_date,now(),$4,$5,1700)`,
+        [randomUUID(), id, register, transferred ? 'claimed' : null, snapshot]);
+    }
+    const held = await listDisposedRegister('seller', register);
+    const receipts = await transferredDisposals('seller', register);
+    assert.equal(held.length, 4);
+    assert.equal(receipts.length, 2);
+    for (const disposal of [...held.map(item => item.disposal), ...receipts]) {
+      assert.equal(disposal.idealValueExVat, expected.get(disposal.assetId));
+      assert.equal(disposal.amount, 1700);
+    }
+  } finally { await pg.close(); }
+});
+
 test('disposed card headings identify the outcome and only show VAT beside a displayed amount', () => {
   const { disposalValue, disposalShowsAmount } = load('lib/disposal-summary.ts');
   for (const [reason, amount, label, showsAmount] of [

@@ -80,6 +80,7 @@ function assetSnapshot(asset: AssetRegisterItem): Record<string, unknown> {
     kind: asset.kind,
     registerId: asset.registerId,
     value: asset.value,
+    idealValueExVat: asset.aim4priceValueExVat,
     replacementPriceExVat: asset.replacementPriceExVat,
     brandName: asset.brandName,
     modelName: asset.modelName,

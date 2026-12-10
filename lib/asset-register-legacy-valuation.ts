@@ -37,6 +37,7 @@ export function hydrateLegacyValuationRow<T extends object>(source: T): T {
     }
   };
   fill('selected_method', run.selected_method);
+  fill('aim4price_value_ex_vat', run.aim4price_value_ex_vat, output.aim4priceValueExVat);
   fill('equipment_model_id', run.equipment_model_id);
   fill('sector_id', run.sector_id);
   fill('depreciation_method_used', run.depreciation_method_used, output.depreciationMethodUsed);

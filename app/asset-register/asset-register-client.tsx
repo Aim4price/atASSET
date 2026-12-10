@@ -10,7 +10,7 @@ import { partnerDirectoryCopy } from '../../lib/partner-directory-copy';
 import { audienceDisplayLabel, dealerOrSupplier } from '../../lib/asset-partner-labels';
 import { financePaperworkLabel, readFinanceUseReason, type FinanceUseReason, assetFinanceStatus, parseFinanceMoney, financeLabels, financeCardLabel, withoutActiveFinance } from '../../lib/asset-finance-status';
 import RegisterGroupCard, {RegisterGroupList} from '../../components/asset-register/RegisterGroupCard';
-import AssetPriceRow from '../../components/asset-register/AssetPriceRow';
+import AssetPriceRow, {SavedIdealValueRow} from '../../components/asset-register/AssetPriceRow';
 import AssetUpdateSectionIcon from '../../components/asset-register/AssetUpdateSectionIcon';
 import RegisterHeaderButton from '../../components/asset-register/RegisterHeaderButton';
 import RegisterActionButton from '../../components/asset-register/RegisterActionButton';
@@ -16397,7 +16397,9 @@ export default function AssetRegisterClient({
                           {disposalShowsAmount(receipt) && <span>{included ? 'Incl. VAT' : 'Excl. VAT'}</span>}
                         </div>
                         <p>{disposalDate(receipt)} · Transferred to another account</p>
-                        <details><summary>View details</summary><p>{receipt.serial && 'Serial number · '+receipt.serial}</p><p>{receipt.note}</p></details>
+                        <details><summary>View details</summary><p>{receipt.serial && 'Serial number · '+receipt.serial}</p><p>{receipt.note}</p>
+                          <SavedIdealValueRow amount={receipt.idealValueExVat} included={included} />
+                        </details>
                         <div className={styles.assetHeaderActions}>
                           <button type="button" className={styles.assetGroupButton} onClick={() => openAssetGroupManager(choice)} aria-label={`Group assets with ${receipt.title}`}>
                             <GroupSquaresIcon className={styles.assetGroupButtonIcon} />
@@ -16987,6 +16989,9 @@ export default function AssetRegisterClient({
                                     </div>
 
                                     <div className={styles.assetValueBubbleStack}>
+                                      {disposedMode && asset.disposal && !valuesRestricted && (
+                                        <SavedIdealValueRow amount={asset.disposal.idealValueExVat} included={assetValueVatMode === 'included'} />
+                                      )}
                                       {rules.replacement && (
                                         <AssetPriceRow icon="replacement" label={rules.replacementLabel}
                                           onClick={canUseOwnerOnlyAssetActions && canQuickEditAssetDetail(asset, 'replacement')
