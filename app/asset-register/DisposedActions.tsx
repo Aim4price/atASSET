@@ -1,5 +1,5 @@
 'use client';
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import LeadActionDialog from '../../components/leads/LeadActionDialog';
 import { useLeadDialog } from '../../components/leads/useLeadDialog';
 import frame from '../../components/DealerAssetCorrectionEditor.module.css';
@@ -11,15 +11,21 @@ import {disposalDate,disposalValue,outcomeLabel} from '../../lib/disposal-summar
 import styles from './disposed.module.css';
 import register from './page.module.css';
 
-export type DisposalAction = 'edit'|'restore'|'share';
-const tiles = [
-  ['edit','Disposal details','Review or change the saved outcome.','reports'],
-  ['restore','Restore asset','Restore to register.','history'],
-] as const;
-export function DisposalTiles({onSelect}:{onSelect:(action:'edit'|'restore')=>void}) {
-  return <>{tiles.map(([action,title,copy,icon])=><RegisterActionButton key={action} type="button" data-manage-action={action}
-    className={register.optionActionButton+' '+register.ownerCommandAction+' '+(action==='edit'?styles.highlight:'')} onClick={()=>onSelect(action)}>
-    <AssetActionIcon action={icon} className={register.buttonIcon}/><span><strong>{title}</strong><small>{copy}</small></span></RegisterActionButton>)}</>;
+export type DisposalAction = 'edit'|'restore'|'delete'|'share';
+export function DisposalTiles({onSelect}:{onSelect:(action:'edit'|'restore'|'delete')=>void}) {
+  const actionClass = register.optionActionButton+' '+register.ownerCommandAction;
+  return <>
+    <RegisterActionButton type="button" data-manage-action="edit" className={actionClass+' '+styles.highlight} onClick={()=>onSelect('edit')}>
+      <AssetActionIcon action="reports" className={register.buttonIcon}/><span><strong>Disposal details</strong><small>Review the outcome.</small></span>
+    </RegisterActionButton>
+    <div className={styles.finalActions}>
+    <RegisterActionButton type="button" data-manage-action="restore" className={actionClass} onClick={()=>onSelect('restore')}>
+      <AssetActionIcon action="history" className={register.buttonIcon}/><span><strong>Restore asset</strong><small>Restore to register.</small></span>
+    </RegisterActionButton>
+    <RegisterActionButton type="button" data-manage-action="delete" className={[register.optionActionButton,register.ownerCommandAction,register.ownerCommandDangerAction,register.optionDangerButton].join(' ')} onClick={()=>onSelect('delete')}>
+      <svg className={register.buttonIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg>
+      <span><strong>Permanently delete asset</strong><small>Delete this asset permanently.</small></span>
+    </RegisterActionButton></div></>;
 }
 
 function RestoreAssetDialog({title, disposal, busy, message, onClose, onConfirm}: {
@@ -52,10 +58,10 @@ function RestoreAssetDialog({title, disposal, busy, message, onClose, onConfirm}
       aria-describedby={description} aria-busy={busy} className={dialog.surface + ' ' + styles.restoreDialog}>
       <header>
         <h2 id={heading}>{confirming ? 'Are you sure?' : 'Restore asset'}</h2>
-        <p id={description}>{confirming ? `Restore the ${title} to its original asset register?` : 'Return this asset to its original register.'}</p>
+        <p id={description}>{confirming ? 'Confirm restoration.' : 'Return to the original register.'}</p>
       </header>
       {confirming ? <p className={styles.restoreWarning}>
-        Any links shared from this disposal will stop working.{disposal.pendingTransfer && ' The outstanding transfer code will also be cancelled.'}
+        <strong>{title}</strong> will return to the register. Any links shared from this disposal will stop working.{disposal.pendingTransfer && ' The outstanding transfer code will also be cancelled.'}
       </p> : <div className={styles.restoreSummary}>
         <strong>{title}</strong>
         <span>Disposed {new Intl.DateTimeFormat('en-GB', {day:'numeric', month:'long', year:'numeric', timeZone:'UTC'}).format(new Date(disposal.day + 'T00:00:00Z'))} · {outcomeLabel(disposal.reason)}</span>
@@ -66,6 +72,68 @@ function RestoreAssetDialog({title, disposal, busy, message, onClose, onConfirm}
         <button type="button" className={register.primaryButton} disabled={busy} onClick={continueRestore}>
           {busy ? 'Restoring…' : confirming ? 'Yes, restore asset' : 'Restore to asset register'}
         </button>
+      </footer>
+    </section>
+  </div>;
+}
+
+type DeletePreview = {confirmation:string; expenses:number; maintenance:number; vault:number; files:string[]};
+
+function PermanentDeleteDialog({title,disposal,onClose,onSaved}:{
+  title:string; disposal:DisposalSummary; onClose:()=>void; onSaved:()=>void;
+}) {
+  const [preview,setPreview] = useState<DeletePreview | null>(null);
+  const [busy,setBusy] = useState(false);
+  const [message,setMessage] = useState('');
+  const heading = useId();
+  const ref = useLeadDialog(onClose,busy);
+  const url = '/api/disposed-assets/'+disposal.eventId;
+  useEffect(() => {
+    const controller = new AbortController();
+    async function load() {
+      try {
+        const response = await fetch(url,{method:'POST',signal:controller.signal,headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({action:'delete-preview',version:disposal.version})});
+        const result = await response.json();
+        if (!response.ok || !result.preview) throw Error(result.error || 'Could not load deletion details.');
+        if (!controller.signal.aborted) setPreview(result.preview);
+      } catch (error) {
+        if (!controller.signal.aborted) setMessage(error instanceof Error ? error.message : 'Could not load deletion details.');
+      }
+    }
+    void load();
+    return () => controller.abort();
+  },[url,disposal.version]);
+
+  async function remove() {
+    if (!preview || busy) return;
+    setBusy(true);
+    setMessage('');
+    try {
+      const response = await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({action:'delete',version:disposal.version,confirmation:preview.confirmation})});
+      if (!response.ok) throw Error((await response.json()).error || 'Could not delete this asset.');
+      onSaved();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Could not delete this asset.');
+      setBusy(false);
+    }
+  }
+  return <div className={frame.overlay} data-website-overlay>
+    <section ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={heading}
+      aria-busy={busy} className={dialog.surface+' '+styles.restoreDialog}>
+      <header><h2 id={heading}>Permanently delete asset?</h2><p>This action is final.</p></header>
+      <p><strong>{title}</strong> will be permanently removed from your register.</p>
+      {preview ? <>
+        <p>This deletes its disposal record, asset history, paperwork, parts, budgets, scan records, {preview.expenses} expense records and {preview.maintenance} maintenance records. Group membership, shared access and any pending transfer code are removed.</p>
+        <p><strong>Files to delete</strong></p>
+        {preview.files.length ? <ul>{preview.files.map((name,i)=><li key={i}>{name}</li>)}</ul> : <p>None.</p>}
+        <p>Your {preview.vault} linked Document Vault files stay in Documents. Files used by another asset stay available. Account-level finance agreements, fuel transactions and audit records are retained.</p>
+      </> : !message && <p role="status">Checking records and files…</p>}
+      {message && <p role="alert">{message}</p>}
+      <footer className={styles.restoreActions}>
+        <button type="button" data-modal-close="text" className={register.secondaryButton} disabled={busy} onClick={onClose}>Cancel</button>
+        <button type="button" className={register.deleteConfirmButton} disabled={!preview || busy} onClick={()=>void remove()}>{busy ? 'Deleting…' : 'Permanently delete'}</button>
       </footer>
     </section>
   </div>;
@@ -94,12 +162,14 @@ export function DisposalDialog({action,asset,onClose,onSaved}:{
     } catch(error) {setMessage(error instanceof Error?error.message:'Please try again.');}
     finally {setBusy(false);}
   }
+  if (action === 'delete') return <PermanentDeleteDialog title={asset.title} disposal={disposal} onClose={onClose} onSaved={onSaved} />;
   if (action === 'restore') return <RestoreAssetDialog key={disposal.eventId} title={asset.title} disposal={disposal}
     busy={busy} message={message} onClose={onClose} onConfirm={() => void submit('restore')} />;
   return <LeadActionDialog title="Share disposal record" assetTitle={asset.title}
-    assetSubtitle={disposalDate(disposal)+' · '+disposalValue(disposal)} busy={busy} onClose={onClose}>
+    assetSubtitle={disposalDate(disposal)} busy={busy} onClose={onClose}>
     <div className={styles.form}>
     <form onSubmit={e=>{e.preventDefault();void submit('share');}}>
+      <strong>{disposalValue(disposal)}</strong>
       <p>Share the asset name, disposal date and proceeds. The recipient opens the link using their atASSET account.</p>
       <label>Recipient’s account email<input required type="email" value={email} onChange={e=>{setEmail(e.target.value);setLink('');}}/></label>
       {disposal.documentId && <label><span><input type="checkbox" checked={invoice} onChange={e=>{setInvoice(e.target.checked);setLink('');}}/> Include supporting invoice</span></label>}

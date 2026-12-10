@@ -222,7 +222,7 @@ import styles from './page.module.css';
 import disposedStyles from './disposed.module.css';
 import DisposedHeader from './DisposedHeader';
 import { DisposalDialog, DisposalTiles, type DisposalAction } from './DisposedActions';
-import { disposalDate, disposalShowsAmount, disposalValue, outcomeLabel, type DisposalSummary } from '../../lib/disposal-summary';
+import { disposalDate, disposalMoney, disposalShowsAmount, disposalValue, outcomeLabel, type DisposalSummary } from '../../lib/disposal-summary';
 import futureStyles from './future-value.module.css';
 import revalueStyles from './recalculate-value.module.css';
 import actionColours from '../../components/leads/ManageActionGrid.module.css';
@@ -11349,7 +11349,7 @@ export default function AssetRegisterClient({
   }
 
   function openDeleteConfirmDialog(asset: RegisterAsset, saved?: DisposalSummary) {
-    setDeleteCandidateAsset({id:asset.id, title:asset.title, photo:assetPreviewImage(asset), modelTitle:[asset.yearModel,asset.brandName,asset.modelName].filter(Boolean).join(' '), summary:`${buildAssetMeta(asset)} · ${money(asset.value)}`, saved});
+    setDeleteCandidateAsset({id:asset.id, title:asset.title, photo:assetPreviewImage(asset), modelTitle:[asset.yearModel,asset.brandName,asset.modelName].filter(Boolean).join(' '), summary:saved ? disposalValue(saved)+(disposalShowsAmount(saved) ? ' Excl. VAT' : '') : `${buildAssetMeta(asset)} · ${money(asset.value)}`, saved});
   }
 
   function closeDeleteConfirmDialog() {
@@ -15998,7 +15998,7 @@ export default function AssetRegisterClient({
 
                   <div className={styles.heroSummaryValueRow}>
                     <strong className={`${styles.heroSummaryValue} ${styles.heroRegisterValue}`}>
-                      {valuesRestricted ? hiddenValue : money(displayedRegisterValue)}
+                      {valuesRestricted ? hiddenValue : disposedMode ? disposalMoney(totalValue, registerValueVatMode === 'included') : money(displayedRegisterValue)}
                       {registerValueVatMode === 'excluded' ? <span className={styles.heroRegisterVatSuffix}> + VAT</span> : null}
                     </strong>
                   </div>
@@ -16297,7 +16297,10 @@ export default function AssetRegisterClient({
                           .map((member) => assetsById.get(member.assetId))
                           .find((asset) => asset !== undefined)
                         ?? null;
-                      const groupValueExVat = disposedMode ? groupRegisterValue(group, assetGroupModalAssets) : groupRegisterValue(group, assets);
+                      const countedDisposals = disposedMode ? group.members
+                        .filter(member => assetCountsTowardRegisterTotal(member.assetId, assetGroupMemberships))
+                        .map(member => disposalRecords.get(member.assetId)).filter((record): record is DisposalSummary => Boolean(record && disposalShowsAmount(record))) : [];
+                      const groupValueExVat = disposedMode ? countedDisposals.reduce((sum, record) => sum + Math.round(record.amount! * 100), 0) / 100 : groupRegisterValue(group, assets);
                       const groupValueVatMode = assetGroupValueVatModes[group.id] ?? registerValueVatMode;
                       const displayedGroupValue = groupValueVatMode === 'included'
                         ? Math.round(groupValueExVat * ASSET_REGISTER_SUMMARY_VAT_MULTIPLIER)
@@ -16322,7 +16325,7 @@ export default function AssetRegisterClient({
                             preview={groupAnchorAsset?.title} additionalAssetCount={additionalAssetCount}
                             valueLabel={disposedMode ? 'Disposal proceeds' : undefined}
                             attention={attention} dropTarget={isAssetGroupDropTarget}
-                            value={valuesRestricted ? hiddenValue : money(displayedGroupValue)}
+                            value={disposedMode && !countedDisposals.length ? undefined : valuesRestricted ? hiddenValue : disposedMode ? disposalMoney(groupValueExVat, groupValueVatMode === 'included') : money(displayedGroupValue)}
                             vatIncluded={groupValueVatMode === 'included'} onToggleVat={() => handleAssetGroupValueVatToggle(group.id)}
                             onClick={(event) => {
                               if (draggingAssetId || window.getSelection()?.toString()) return;
@@ -16411,10 +16414,18 @@ export default function AssetRegisterClient({
                   renderAsset={(asset, assetGroup) => {
                     if ('receipt' in asset) {
                       const { receipt } = asset;
+                      const included = (assetValueVatModes[asset.id] ?? registerValueVatMode) === 'included';
                       const choice = assetGroupModalAssets.find(item => item.id === asset.id)!;
                       return <article key={asset.id} className={disposedStyles.record} draggable={canManageAssetGroups && !isSavingAssetGroup}
                         onDragStart={event => handleAssetDragStart(event, asset)} onDragEnd={handleAssetDragEnd}>
-                        <h2>{receipt.title}</h2><strong>{disposalValue(receipt)} {disposalShowsAmount(receipt) && 'excl. VAT'}</strong>
+                        <h2>{receipt.title}</h2>
+                        <div className={styles.assetValueVatText}>
+                          <div className={styles.assetValueVatAmountRow}>
+                            <strong>{disposalValue(receipt, included)}</strong>
+                            {disposalShowsAmount(receipt) && <CardVatToggle included={included} onToggle={() => handleAssetValueVatToggle(asset.id)} />}
+                          </div>
+                          {disposalShowsAmount(receipt) && <span>{included ? 'Incl. VAT' : 'Excl. VAT'}</span>}
+                        </div>
                         <p>{disposalDate(receipt)} · Transferred to another account</p>
                         <details><summary>View details</summary><p>{receipt.serial && 'Serial number · '+receipt.serial}</p><p>{receipt.note}</p></details>
                         <div className={styles.assetHeaderActions}>
@@ -16606,10 +16617,10 @@ export default function AssetRegisterClient({
                               <div className={styles.assetValueVatDisplay}>
                                 <div className={styles.assetValueVatText}>
                                   <div className={styles.assetValueVatAmountRow}>
-                                    <strong>{asset.disposal ? disposalValue(asset.disposal) : valuesRestricted ? hiddenValue : importPending(asset) ? 'Awaiting valuation' : money(displayedAssetValue)}</strong>
-                                    {!disposedMode && !importPending(asset) && <CardVatToggle included={assetValueVatMode === 'included'} onToggle={() => handleAssetValueVatToggle(asset.id)} label={assetValueVatToggleLabel} />}
+                                    <strong>{asset.disposal ? disposalValue(asset.disposal, assetValueVatMode === 'included') : valuesRestricted ? hiddenValue : importPending(asset) ? 'Awaiting valuation' : money(displayedAssetValue)}</strong>
+                                    {(asset.disposal ? disposalShowsAmount(asset.disposal) : !disposedMode && !importPending(asset)) && <CardVatToggle included={assetValueVatMode === 'included'} onToggle={() => handleAssetValueVatToggle(asset.id)} label={assetValueVatToggleLabel} />}
                                   </div>
-                                  <span>{asset.disposal ? (disposalShowsAmount(asset.disposal) ? 'Excl. VAT' : '') : !importPending(asset) && assetValueVatLabel}{!disposedMode && estimateNeedsUpdate ? ' · Previous value' : ''}</span>
+                                  <span>{asset.disposal ? (disposalShowsAmount(asset.disposal) ? assetValueVatLabel : '') : !importPending(asset) && assetValueVatLabel}{!disposedMode && estimateNeedsUpdate ? ' · Previous value' : ''}</span>
                                 </div>
                               </div>
                             </div>
@@ -17371,7 +17382,7 @@ export default function AssetRegisterClient({
               </div>
             )
           ) : !isLoading && !registerLoadError ? (
-            disposedMode ? <div className={styles.emptyState}><h3>No disposed assets yet</h3><p>Assets you dispose of in your register will appear here.</p></div> : showRegisterGuide ? (
+            disposedMode ? <div className={styles.emptyState}><h3>No disposed assets yet</h3><p>Your disposed assets appear here.</p></div> : showRegisterGuide ? (
               <AssetRegisterGuide onAdd={openAddAssetChoiceModal} />
             ) : (
               <div className={styles.emptyState}>
@@ -19814,7 +19825,6 @@ export default function AssetRegisterClient({
                 <p>{activeAsset.disposal ? disposalDate(activeAsset.disposal, activeAsset.disposal.reason === 'other' ? 'Disposed' : undefined) : buildAssetMeta(activeAsset)}</p>
               </div>
 
-              {activeAsset.disposal && (activeAsset.disposal.reason !== 'other' || activeAsset.disposal.amount !== null) && <div className={disposedStyles.price}>{disposalValue(activeAsset.disposal)}{disposalShowsAmount(activeAsset.disposal) && <small>Excl. VAT</small>}</div>}
               <button
                 type="button"
                 className={`${accountStyles.modalCloseButton} ${accountStyles.passwordModalCloseButton} ${disposedMode ? disposedStyles.manageClose : ''}`}
@@ -19829,7 +19839,7 @@ export default function AssetRegisterClient({
             <div className={`${styles.modalScrollBody} ${styles.optionsScrollBody} ${styles.ownerCommandScrollBody}`}>
               <div className={styles.optionsContent}>
                 <div className={`${styles.optionsGrid} ${styles.assetOptionsGrid} ${styles.ownerCommandGrid} ${actionColours.grid}`} data-manage-actions>
-                  <RegisterActionButton data-manage-action="history" data-access-restricted={desktopAccess ? "true" : undefined} aria-disabled={Boolean(desktopAccess)} type="button" className={`${styles.optionActionButton} ${styles.ownerCommandAction}`} onClick={()=>setHistoryAsset({id:activeAsset.id,title:activeAsset.title,details:buildAssetMeta(activeAsset)})}><AssetActionIcon action="history" className={styles.buttonIcon} /><span><strong>History</strong><small>View asset changes and corrections.</small></span></RegisterActionButton>
+                  <RegisterActionButton data-manage-action="history" data-access-restricted={desktopAccess ? "true" : undefined} aria-disabled={Boolean(desktopAccess)} type="button" className={`${styles.optionActionButton} ${styles.ownerCommandAction}`} onClick={()=>setHistoryAsset({id:activeAsset.id,title:activeAsset.title,details:buildAssetMeta(activeAsset)})}><AssetActionIcon action="history" className={styles.buttonIcon} /><span><strong>History</strong><small>{disposedMode ? 'View asset history.' : 'View asset changes and corrections.'}</small></span></RegisterActionButton>
                   <RegisterActionButton data-manage-action="details" data-access-restricted={desktopAccess && !(desktopAccess.data.permissions.editDetails || desktopAccess.data.permissions.updateUsage || desktopAccess.data.permissions.uploadPhotos || desktopAccess.data.permissions.uploadDocuments) ? "true" : undefined}
                     type="button"
                     className={`${styles.optionActionButton} ${styles.optionFeaturedButton} ${styles.ownerCommandAction}`}
@@ -19844,7 +19854,7 @@ export default function AssetRegisterClient({
                     <AssetActionIcon action="details" className={styles.buttonIcon} />
                     <span>
                       <strong>Update asset</strong>
-                      <small>Edit details, documents and photos.</small>
+                      <small>{disposedMode ? 'Edit details and files.' : 'Edit details, documents and photos.'}</small>
                     </span>
                   </RegisterActionButton>
 
@@ -19852,7 +19862,7 @@ export default function AssetRegisterClient({
                     <DownloadIcon className={styles.buttonIcon} />
                     <span>
                       <strong>Reports</strong>
-                      <small>Choose and download asset reports.</small>
+                      <small>{disposedMode ? 'Download reports.' : 'Choose and download asset reports.'}</small>
                     </span>
                   </RegisterActionButton>
 
@@ -19863,7 +19873,7 @@ export default function AssetRegisterClient({
                     <MoneyBagIcon className={styles.buttonIcon} />
                     <span>
                       <strong>{disposedMode ? 'Add past expense' : 'Add cost'}</strong>
-                      <small>{disposedMode ? 'Record an expense from before disposal.' : 'Record an expense for this asset.'}</small>
+                      <small>{disposedMode ? 'Record a past expense.' : 'Record an expense for this asset.'}</small>
                     </span>
                   </RegisterActionButton>
 
@@ -19883,7 +19893,7 @@ export default function AssetRegisterClient({
                       <MoneyBagIcon className={styles.buttonIcon} />
                       <span>
                         <strong>{desktopAccess ? 'Budgets' : budgetLookupState === 'loading' ? 'Loading budget…' : budgetLookupState === 'error' ? 'Retry budget' : budgetAssetIds.has(activeAsset.id) ? 'Manage budget' : disposedMode ? 'Record past budget' : 'Add budget'}</strong>
-                        <small>{budgetLookupState === 'error' ? 'Check this asset’s budget again.' : budgetAssetIds.has(activeAsset.id) ? 'Review or change this asset’s budget.' : disposedMode ? 'Enter the budget used before disposal.' : 'Set a spending limit for this asset.'}</small>
+                        <small>{disposedMode ? (budgetLookupState === 'error' ? 'Retry budget lookup.' : budgetAssetIds.has(activeAsset.id) ? 'Review the budget.' : 'Record a past budget.') : budgetLookupState === 'error' ? 'Check this asset’s budget again.' : budgetAssetIds.has(activeAsset.id) ? 'Review or change this asset’s budget.' : 'Set a spending limit for this asset.'}</small>
                       </span>
                     </RegisterActionButton>
                   ) : null}
@@ -19896,7 +19906,7 @@ export default function AssetRegisterClient({
                       <PlusIcon className={styles.buttonIcon} />
                       <span>
                         <strong>{disposedMode ? 'Add old fuel record' : 'Add fuel'}</strong>
-                        <small>{disposedMode ? 'Log fuel used before disposal.' : 'Capture a fuel record for this asset.'}</small>
+                        <small>{disposedMode ? 'Record past fuel use.' : 'Capture a fuel record for this asset.'}</small>
                       </span>
                     </RegisterActionButton>
                   ) : null}
@@ -19910,7 +19920,7 @@ export default function AssetRegisterClient({
                     <ManageIcon className={styles.buttonIcon} />
                     <span>
                       <strong>Maintenance</strong>
-                      <small>{disposedMode ? 'Add or review past maintenance records.' : 'Add or review maintenance records.'}</small>
+                      <small>{disposedMode ? 'Review maintenance records.' : 'Add or review maintenance records.'}</small>
                     </span>
                   </RegisterActionButton>
 
@@ -19981,7 +19991,11 @@ export default function AssetRegisterClient({
       ) : null}
 
       {disposalAction && <DisposalDialog key={disposalAction.asset.id+disposalAction.action} action={disposalAction.action} asset={disposalAction.asset}
-        onClose={()=>setDisposalAction(null)} onSaved={()=>{setDisposalAction(null);void handleRefreshAssetRegister(true);}}
+        onClose={()=>setDisposalAction(null)} onSaved={()=>{
+          if (disposalAction.action === 'delete') setNotice({tone:'success',message:'Asset permanently deleted.'});
+          setDisposalAction(null);
+          void handleRefreshAssetRegister(true,true);
+        }}
         />}
       {activeAsset && partsOpen && createPortal(<AssetPartsModal endpoint={`/api/asset-register/${activeAsset.id}/parts`} assetTitle={activeAsset.title} assetSubtitle={buildAssetMeta(activeAsset)} onClose={() => setPartsOpen(false)} />, document.body)}
 
@@ -20022,7 +20036,7 @@ export default function AssetRegisterClient({
                   <PlusIcon className={styles.buttonIcon} />
                   <span>
                     <strong>{disposedMode ? 'Add old maintenance record' : 'Add maintenance'}</strong>
-                    <small>{disposedMode ? 'Record work completed before disposal.' : 'Record completed work.'}</small>
+                    <small>{disposedMode ? 'Record past maintenance.' : 'Record completed work.'}</small>
                   </span>
                 </RegisterActionButton>
 
@@ -20762,7 +20776,7 @@ export default function AssetRegisterClient({
               <div className={styles.modalHeaderText}>
                 <h3 id="delete-confirm-title">Record an asset outcome</h3>
                 <p id="delete-confirm-copy">
-                  {deleteCandidateAsset.saved ? 'Review or update the outcome recorded for this asset.' : 'Record what happened to this asset. For a sale or trade-in, you can also send its record to the buyer, dealer or supplier.'}
+                  {deleteCandidateAsset.saved ? 'Review the saved outcome.' : 'Record what happened to this asset. For a sale or trade-in, you can also send its record to the buyer, dealer or supplier.'}
                 </p>
               </div>
               <button
@@ -20867,7 +20881,7 @@ export default function AssetRegisterClient({
               {disposalStepId === 'outcome' ? <section className={`${disposalStyles.step} ${disposalLayout.step}`} aria-labelledby="asset-disposal-outcome-title">
                 <div className={`${disposalStyles.stepHeader} ${disposalLayout.stepHeader}`}>
                     <strong id="asset-disposal-outcome-title">What happened to this asset?</strong>
-                    <small>{savedDisposal ? (savedDisposal.transferStatus ? 'This outcome is linked to a transfer. You can still edit the disposal details.' : 'Choose the outcome recorded for this asset.') : 'Choose what happened. Assets added by mistake can be deleted.'}</small>
+                    <small>{savedDisposal ? (savedDisposal.transferStatus ? 'Transfer outcome is fixed.' : 'Select an outcome.') : 'Choose what happened. Assets added by mistake can be deleted.'}</small>
                 </div>
                 <div className={`${disposalStyles.reasonGrid} ${disposalLayout.reasonGrid}`} role="group" aria-label="Reason for removing asset">
                   {([
@@ -20900,7 +20914,7 @@ export default function AssetRegisterClient({
               {disposalStepId === 'details' ? <section className={`${disposalStyles.step} ${disposalLayout.step}`} aria-labelledby="asset-disposal-details-title">
                 <div className={`${disposalStyles.stepHeader} ${disposalLayout.stepHeader}`}>
                     <strong id="asset-disposal-details-title">Record the details</strong>
-                    <small>Add the date, plus an optional amount or reference.</small>
+                    <small>{savedDisposal ? 'Enter the disposal details.' : 'Add the date, plus an optional amount or reference.'}</small>
                 </div>
                 {disposalDraft.reason === 'mistake_duplicate' ? <p className={disposalLayout.notice}>No price or disposal details are required. The final step will clearly confirm what is removed and what audit information is retained.</p> : <div className={`${disposalStyles.detailsGrid} ${disposalLayout.fields}`}>
                   <label className={disposalStyles.textField}><span>Effective date</span><DateInput required value={disposalDraft.disposalDate} onValueChange={(value) => setDisposalDraft((current) => ({ ...current, disposalDate: value }))} /></label>
@@ -20921,7 +20935,7 @@ export default function AssetRegisterClient({
               {disposalStepId === 'documents' && <section className={`${disposalStyles.step} ${disposalLayout.step}`} aria-labelledby="asset-disposal-documents-title">
                 <div className={`${disposalStyles.stepHeader} ${disposalLayout.stepHeader}`}>
                   <strong id="asset-disposal-documents-title">Disposal documents</strong>
-                  <small>Files are saved to Documents when you confirm this disposal.</small>
+                  <small>{savedDisposal ? 'Save files to Documents.' : 'Files are saved to Documents when you confirm this disposal.'}</small>
                 </div>
                 <PaperworkDocumentPicker label="Choose disposal documents"
                   onBrowse={() => setDisposalUploadFiles([])} onFiles={setDisposalUploadFiles} />
@@ -20959,7 +20973,7 @@ export default function AssetRegisterClient({
               {disposalStepId === 'impact' ? <section className={`${disposalStyles.step} ${disposalLayout.step}`} aria-labelledby="asset-disposal-impact-title">
                 <div className={`${disposalStyles.stepHeader} ${disposalLayout.stepHeader}`}>
                     <strong id="asset-disposal-impact-title">Did atASSET help with this outcome?</strong>
-                    <small>Consider pricing, reports, asset history or Marketplace.</small>
+                    <small>{savedDisposal ? 'Consider the tools you used.' : 'Consider pricing, reports, asset history or Marketplace.'}</small>
                 </div>
                 {disposalImpactRequired(disposalDraft.reason) ? <div className={disposalLayout.transferFlow}>
                   <div className={disposalLayout.answers} role="group" aria-label="Did atASSET help with this outcome in any way?">
@@ -20971,7 +20985,7 @@ export default function AssetRegisterClient({
               {disposalStepId === 'information' && disposalInformationView === 'summary' && disposalDraft.reason !== 'mistake_duplicate' ? <section className={`${disposalStyles.step} ${disposalLayout.step}`} aria-labelledby="asset-disposal-information-title">
                 <div className={`${disposalStyles.stepHeader} ${disposalLayout.stepHeader}`}>
                     <strong id="asset-disposal-information-title" tabIndex={-1} data-disposal-heading>Review the outcome</strong>
-                    <small>Review the outcome before saving. Private account information is never sent with an asset.</small>
+                    <small>{savedDisposal ? 'Check the details before saving.' : 'Review the outcome before saving. Private account information is never sent with an asset.'}</small>
                 </div>
                 <dl className={`${disposalStyles.summary} ${disposalLayout.summary}`}><div><dt>Outcome</dt><dd>{disposalReasonLabel(disposalDraft.reason)}</dd></div><div><dt>Date</dt><dd>{disposalDraft.disposalDate}</dd></div><div><dt>Amount (excl. VAT)</dt><dd>{disposalDraft.disposalAmountExVat ? `R ${Number(disposalDraft.disposalAmountExVat).toLocaleString('en-ZA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : 'Not recorded'}</dd></div>{disposalImpactRequired(disposalDraft.reason) ? <div><dt>atASSET helped</dt><dd>{disposalDraft.aim4priceOutcomeInfluence === 'yes' ? 'Yes' : disposalDraft.aim4priceOutcomeInfluence === 'no' ? 'No' : disposalDraft.aim4priceOutcomeInfluence==='unsure' ? 'Not sure' : 'Not recorded'}</dd></div> : null}{savedDisposal?.transferStatus && <div><dt>Asset record</dt><dd>Transfer · {outcomeLabel(savedDisposal.transferStatus)}</dd></div>}</dl>
                 {disposalDraft.documents.length > 0 && <p className={disposalLayout.reviewHint}>

@@ -41929,8 +41929,11 @@ button.documentOpenLink {
 .assetActivityChevron { width: 1.15rem; height: 1.15rem; }
 .assetActivity[open] > summary .assetActivityChevron { transform: rotate(180deg); }
 
+.page[data-disposed-register] [data-manage-action] small {
+  --register-action-white-space: nowrap;
+}
 .page[data-disposed-register] .managementAccountModal > .optionsModalHeader {
-  grid-template-columns: minmax(0, 1fr) minmax(0, max-content) 2.75rem !important;
+  grid-template-columns: minmax(0, 1fr) 2.75rem !important;
   column-gap: 1rem !important;
   width: auto !important;
 }

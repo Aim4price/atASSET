@@ -1,3 +1,4 @@
+import { disposedAssetDeletion } from '../../../../lib/disposed-asset-deletion';
 import {readDisposalSubmission, withDisposalDocuments, DisposalAttachmentError} from '../../../../lib/disposal-attachment-save';
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from '../../../../lib/auth-session';
@@ -37,7 +38,18 @@ export async function POST(request:NextRequest,{params}:{params:{eventId:string}
         const event = result.rows[0];
         if (!event) throw new ValidationError('This asset is no longer in your disposed register.');
         let token: string | undefined;
-        if (body.action==='restore') {
+        if (body.action==='delete-preview' || body.action==='delete') {
+          if (event.transfer_status==='claimed') throw new ValidationError('This asset belongs to another account.');
+          if (body.version !== event.version) throw new ValidationError('This disposal changed. Reopen Manage to review it.');
+          const deleting = body.action==='delete';
+          if (deleting && typeof body.confirmation !== 'string') throw new ValidationError('Review the deletion details first.');
+          const result = await disposedAssetDeletion(client,{owner,asset:event.asset_id,version:event.version},deleting && typeof body.confirmation === 'string' ? body.confirmation : undefined);
+          if (!deleting) {
+            await client.query('COMMIT');
+            return {ok:true as const, preview:result.preview};
+          }
+          if (!result.deleted) throw new ValidationError('The records or files changed. Reopen the confirmation.');
+        } else if (body.action==='restore') {
           if (event.transfer_status==='claimed') throw new ValidationError('The asset has been transferred to another account.');
           if (event.transfer_offer_id) {
             await client.query("UPDATE asset_transfer_offers SET status='cancelled',cancelled_at=now(),updated_at=now() WHERE id=$1 AND seller_user_id=$2 AND status='pending'",[event.transfer_offer_id,owner]);
