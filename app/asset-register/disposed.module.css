@@ -95,6 +95,8 @@
 .deleteDetailsBody p { margin: .25rem 0; }
 .deleteDetailsBody p:has(strong) { margin-top: .8rem; }
 .deleteDetailsBody ul { padding-left: 1.2rem; margin: .25rem 0; }
+.deleteConsent { margin-top: 1rem; max-width: 22rem; }
+.deleteConsent input { min-width: 0; }
 .previewStatus { display: flex; flex-wrap: wrap; align-items: baseline; gap: .5rem; }
 .retryPreview { padding: 0; border: 0; background: transparent; color: inherit; font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
 .deleteDetails summary:focus-visible, .retryPreview:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }

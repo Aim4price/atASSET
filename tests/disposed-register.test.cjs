@@ -145,9 +145,15 @@ test('disposal is owner scoped, sharing is recipient scoped, and restore cancels
     const legacyPreview=await mutate(request);
     assert.equal(legacyPreview.status,200);
     assert.deepEqual((await legacyPreview.json()).preview,preview);
-    assert.equal((await mutate({action:'delete',version:fresh,confirmation:'stale'})).status,409);
+    assert.equal((await mutate({action:'delete',version:fresh,confirmation:'stale',typedConfirmation:'DELETE'})).status,409);
     assert.equal((await query('SELECT count(*)::int AS n FROM asset_register_items')).rows[0].n,2);
-    const confirmation={action:'delete',version:fresh,confirmation:preview.confirmation};
+    const confirmation={action:'delete',version:fresh,confirmation:preview.confirmation,typedConfirmation:'DELETE'};
+    for (const typedConfirmation of [undefined, '', 'DEL', 'delete', 'DELETE ', true]) {
+      const rejected = await mutate({...confirmation, typedConfirmation});
+      assert.equal(rejected.status,409);
+      assert.equal((await rejected.json()).error,'Type DELETE to confirm deletion.');
+    }
+    assert.equal((await query('SELECT id FROM asset_register_items WHERE id=$1',[id])).rows.length,1);
     actor.id='outsider';
     assert.equal((await mutate(confirmation)).status,409);
     actor.id='owner';

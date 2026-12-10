@@ -87,6 +87,7 @@ function PermanentDeleteDialog({title,disposal,onClose,onSaved}:{
   title:string; disposal:DisposalSummary; onClose:()=>void; onSaved:()=>void;
 }) {
   const [preview, setPreview] = useState<DeletePreview | null>(null);
+  const [typedConfirmation, setTypedConfirmation] = useState('');
   const [deleting, setDeleting] = useState(false);
   const [message, setMessage] = useState('');
   const [attempt, setAttempt] = useState(0);
@@ -94,10 +95,12 @@ function PermanentDeleteDialog({title,disposal,onClose,onSaved}:{
   const description = useId();
   const ref = useLeadDialog(onClose, deleting);
   const url = '/api/disposed-assets/' + disposal.eventId;
+  const confirmation = typedConfirmation === 'DELETE' && !deleting ? preview?.confirmation : undefined;
 
   useEffect(() => {
     const controller = new AbortController();
     setPreview(null);
+    setTypedConfirmation('');
     setMessage('');
     async function loadPreview() {
       const fallback = 'Couldn’t load the list of records and files.';
@@ -122,13 +125,13 @@ function PermanentDeleteDialog({title,disposal,onClose,onSaved}:{
   }, [url, disposal.version, attempt]);
 
   async function remove() {
-    if (!preview || deleting) return;
+    if (!confirmation) return;
     setDeleting(true);
     const fallback = 'Couldn’t confirm deletion. Check the asset again.';
     try {
       const response = await fetch(url, {
         method:'POST', headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({action:'delete', version:disposal.version, confirmation:preview.confirmation}),
+        body:JSON.stringify({action:'delete', version:disposal.version, confirmation, typedConfirmation}),
       });
       const result = await response.json().catch(() => null);
       if (response.ok && result?.ok === true) {
@@ -162,9 +165,16 @@ function PermanentDeleteDialog({title,disposal,onClose,onSaved}:{
         <span role="alert">{message}</span>
         <button type="button" className={styles.retryPreview} onClick={() => setAttempt(current => current + 1)}>Try again</button>
       </div> : <p role="status" className={styles.previewStatus}>Checking records and files…</p>}
+      {preview && <div className={styles.form+' '+styles.deleteConsent}>
+        <label>
+          <span>Type <strong>DELETE</strong> to confirm</span>
+          <input type="text" autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false}
+            value={typedConfirmation} disabled={deleting} onChange={event => setTypedConfirmation(event.target.value)} />
+        </label>
+      </div>}
       <footer className={styles.restoreActions}>
         <button type="button" data-modal-close="text" aria-label="Cancel" className={register.secondaryButton} disabled={deleting} onClick={onClose}>Cancel</button>
-        <button type="button" className={register.primaryButton+' '+register.deleteConfirmButton} disabled={!preview || deleting} onClick={()=>void remove()}>
+        <button type="button" className={register.primaryButton+' '+register.deleteConfirmButton} disabled={!confirmation} onClick={()=>void remove()}>
           {deleting ? 'Deleting…' : 'Permanently delete'}
         </button>
       </footer>
@@ -195,7 +205,7 @@ export function DisposalDialog({action,asset,onClose,onSaved}:{
     } catch(error) {setMessage(error instanceof Error?error.message:'Please try again.');}
     finally {setBusy(false);}
   }
-  if (action === 'delete') return <PermanentDeleteDialog title={asset.title} disposal={disposal} onClose={onClose} onSaved={onSaved} />;
+  if (action === 'delete') return <PermanentDeleteDialog key={disposal.eventId + ':' + disposal.version} title={asset.title} disposal={disposal} onClose={onClose} onSaved={onSaved} />;
   if (action === 'restore') return <RestoreAssetDialog key={disposal.eventId} title={asset.title} disposal={disposal}
     busy={busy} message={message} onClose={onClose} onConfirm={() => void submit('restore')} />;
   return <LeadActionDialog title="Share disposal record" assetTitle={asset.title}
