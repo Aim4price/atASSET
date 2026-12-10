@@ -120,6 +120,7 @@ type EnquiryResponse = {
 };
 
 type Notice = {
+  assetId?: string;
   tone: "success" | "error";
   message: string;
 };
@@ -401,7 +402,9 @@ function ownerAccessDescription(asset: AssetDiscoveryAsset, photosUnlocked: bool
       : `The owner declined your request to view ${subject}.`;
   }
   if (asset.enquiryStatus === "pending") return `The owner is reviewing your request to view ${subject}.`;
-  return `Request the owner’s approval to view ${subject}.`;
+  return photosUnlocked
+    ? "Contact details unlock with owner approval."
+    : "Photos and contact details unlock with owner approval.";
 }
 
 function canEnquire(asset: AssetDiscoveryAsset): boolean {
@@ -409,6 +412,49 @@ function canEnquire(asset: AssetDiscoveryAsset): boolean {
   return (
     asset.enquiryStatus === "temporarily_denied" &&
     temporaryDenialExpired(asset)
+  );
+}
+
+function DiscoveryEnquiryActions({ busy, onRequest }: {
+  busy: boolean;
+  onRequest: (message: string) => void;
+}) {
+  const [message, setMessage] = useState<string | null>(null);
+  const enquireButton = useRef<HTMLButtonElement>(null);
+  if (message === null) {
+    return <div className={detailStyles.actions}>
+      <button type="button" className={detailStyles.secondary} disabled={busy} onClick={() => onRequest("")}>
+        {busy ? "Requesting…" : "Request access"}
+      </button>
+      <button type="button" ref={enquireButton} className={detailStyles.primary} disabled={busy} onClick={() => setMessage("")}>
+        Enquire
+      </button>
+    </div>;
+  }
+
+  return (
+    <form className={detailStyles.enquiryForm} onSubmit={event => {
+      event.preventDefault();
+      if (!busy && message.trim()) onRequest(message.trim());
+    }}>
+      <label htmlFor="discovery-enquiry-message">Your message</label>
+      <p id="discovery-enquiry-hint">The owner can read your message once they approve your request.</p>
+      <textarea id="discovery-enquiry-message" aria-describedby="discovery-enquiry-hint"
+        autoFocus required rows={3} maxLength={600} value={message} readOnly={busy}
+        onChange={event => setMessage(event.target.value)} />
+      <div className={detailStyles.enquiryFooter}>
+        <span>{message.length} / 600</span>
+        <div className={detailStyles.actions}>
+          <button type="button" className={detailStyles.secondary} disabled={busy} onClick={() => {
+            setMessage(null);
+            requestAnimationFrame(() => enquireButton.current?.focus());
+          }}>Cancel</button>
+          <button type="submit" className={detailStyles.primary} disabled={busy || !message.trim()}>
+            {busy ? "Sending…" : "Send enquiry"}
+          </button>
+        </div>
+      </div>
+    </form>
   );
 }
 
@@ -926,8 +972,8 @@ export default function AssetDiscoveryClient({
     setCurrentPage(safePage);
   }
 
-  async function handleEnquire(asset: AssetDiscoveryAsset) {
-    if (!canEnquire(asset) || processingAssetIds.has(asset.id)) return;
+  async function handleEnquire(asset: AssetDiscoveryAsset, message: string) {
+    if (!privateDiscoveryAccess || !canEnquire(asset) || processingAssetIds.has(asset.id)) return;
 
     setNotice(null);
     setProcessingAssetIds((current) => new Set(current).add(asset.id));
@@ -941,7 +987,7 @@ export default function AssetDiscoveryClient({
         },
         body: JSON.stringify({
           assetId: asset.id,
-          message: "",
+          message,
         }),
       });
       const data = (await response.json()) as EnquiryResponse;
@@ -968,12 +1014,13 @@ export default function AssetDiscoveryClient({
         ),
       );
       setNotice({
+        assetId: asset.id,
         tone: "success",
-        message:
-          "Access request sent. The owner will be asked if they are interested in selling.",
+        message: message ? "Enquiry sent. Awaiting owner approval." : "Access request sent. The owner will be asked if they are interested in selling.",
       });
     } catch (submitError) {
       setNotice({
+        assetId: asset.id,
         tone: "error",
         message:
           submitError instanceof Error
@@ -1034,11 +1081,13 @@ export default function AssetDiscoveryClient({
         ),
       );
       setNotice({
+        assetId: asset.id,
         tone: "success",
         message: "Enquiry retracted.",
       });
     } catch (retractError) {
       setNotice({
+        assetId: asset.id,
         tone: "error",
         message:
           retractError instanceof Error
@@ -1091,24 +1140,27 @@ export default function AssetDiscoveryClient({
     }
     const badge = discoveryAccessBadge(asset);
     return <section className={detailStyles.accessSummary} aria-label="Owner access">
-      <div className={detailStyles.accessCopy}>
-        <h3 className={detailStyles.accessBadge} data-tone={badge.tone}>{badge.label}</h3>
-        <p>{ownerAccessDescription(asset, details.photosUnlocked)}</p>
-        {details.accessSource === "dealer_share" && <p>Photos are available through your existing asset share.</p>}
+      <div className={detailStyles.accessNotice}>
+        <span className={detailStyles.accessIcon} data-tone={badge.tone}>
+          <SettingsDetailIcon name={badge.tone === "approved" ? "approvals" : "lock"} />
+        </span>
+        <div className={detailStyles.accessCopy}>
+          <h3>{badge.label}</h3>
+          <p>{ownerAccessDescription(asset, details.photosUnlocked)}</p>
+          {details.accessSource === "dealer_share" && <p>Photos are available through your existing asset share.</p>}
+        </div>
       </div>
-      <div className={detailStyles.actions}>
-        {access?.accountType === "public"
-          ? <a className={detailStyles.primary} href="/auth">Sign in to contact</a>
-          : privateDiscoveryAccess && asset.enquiryStatus === "pending" && asset.enquiryId
-            ? <button type="button" className={detailStyles.secondary} disabled={busy} onClick={() => void handleRetractEnquiry(asset)}>
+      {access?.accountType === "public"
+        ? <div className={detailStyles.actions}><a className={detailStyles.primary} href={`/auth?returnTo=${encodeURIComponent(`/asset-discovery?openAsset=${encodeURIComponent(asset.id)}`)}`}>Sign in to enquire</a></div>
+        : privateDiscoveryAccess && asset.enquiryStatus === "pending" && asset.enquiryId
+          ? <div className={detailStyles.actions}>
+              <button type="button" className={detailStyles.secondary} disabled={busy} onClick={() => void handleRetractEnquiry(asset)}>
                 {busy ? "Retracting…" : "Retract request"}
               </button>
-            : privateDiscoveryAccess && canEnquire(asset)
-              ? <button type="button" className={detailStyles.primary} disabled={busy} onClick={() => void handleEnquire(asset)}>
-                  {busy ? "Sending…" : "Request access"}
-                </button>
-              : null}
-      </div>
+            </div>
+          : privateDiscoveryAccess && canEnquire(asset)
+            ? <DiscoveryEnquiryActions key={asset.id} busy={busy} onRequest={message => void handleEnquire(asset, message)} />
+            : null}
     </section>;
   }
 
@@ -1170,7 +1222,7 @@ export default function AssetDiscoveryClient({
                 : details.photosUnlocked && <PhotoNotice />}
               {renderContact(asset, details)}
             </div>
-            {notice && <div role={notice.tone === "error" ? "alert" : "status"} className={notice.tone === "error" ? styles.noticeError : styles.noticeSuccess}>{notice.message}</div>}
+            {notice?.assetId === asset.id && <div role={notice.tone === "error" ? "alert" : "status"} className={notice.tone === "error" ? styles.noticeError : styles.noticeSuccess}>{notice.message}</div>}
           </div>}
       </DiscoveryAppDetails>
     );

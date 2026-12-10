@@ -50,18 +50,18 @@ function DetailsPanel({ id, title, subtitle, summary, onClose, children }: Props
       }}>
       <section ref={panel} id={id} className={`${styles.panel} ${summary ? styles.widePanel : ''} ${chrome.surface} ${chrome.flush}`}
         role="dialog" aria-modal="true" aria-labelledby={`${id}-title`}>
-        <header className={chrome.header}>
-          <div className={summary ? styles.assetSummary : undefined}>
-            <div>
-              <h2 id={`${id}-title`}>{title}</h2>
-              {subtitle && <p>{subtitle}</p>}
-            </div>
-            {summary}
+        <header className={summary ? styles.assetHeader : chrome.header}>
+          <div>
+            <h2 id={`${id}-title`}>{title}</h2>
+            {subtitle && <p>{subtitle}</p>}
           </div>
-          <button type="button" className={chrome.close} onClick={onClose}
-            aria-label="Close asset details" data-modal-close="true">×</button>
+          <button type="button" className={summary ? styles.assetClose : chrome.close} onClick={onClose}
+            aria-label="Close asset details" data-modal-close={summary ? "text" : "true"}>×</button>
         </header>
-        <div className={`${styles.scroll} ${chrome.body}`}>{children}</div>
+        <div className={`${styles.scroll} ${summary ? styles.assetScroll : chrome.body}`}>
+          {summary}
+          {children}
+        </div>
       </section>
     </div>
   );

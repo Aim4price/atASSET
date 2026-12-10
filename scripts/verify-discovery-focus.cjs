@@ -59,10 +59,12 @@ const evidence=path.join(root,'.next/discovery-focus-validation');
   let accountType='dealer', participationEnabled=true;
   let pagedResults = false;
   const access = () => ({
-    accountType, canBrowse: accountType !== 'owner' || participationEnabled, canContact: true,
+    accountType, canBrowse: accountType !== 'owner' || participationEnabled, canContact: accountType !== 'public',
     participationEnabled, reason: participationEnabled ? 'allowed' : 'participation_disabled',
   });
   let approved=false,fail=false,requested=false,denied=false,failedPhoto=false;
+  const submissions = [];
+  let rejectNextEnquiry = false;
   const state = () => approved ? 'approved' : denied ? 'temporarily_denied' : requested ? 'pending' : null;
   await page.setRequestInterception(true);
   page.on('request',request=>{
@@ -73,6 +75,11 @@ const evidence=path.join(root,'.next/discovery-focus-validation');
     return respond({ok:true,access:access()});
    }
    if(url.endsWith('/api/asset-discovery') && request.method()==='POST'){
+    submissions.push(JSON.parse(request.postData()));
+    if (rejectNextEnquiry) {
+      rejectNextEnquiry = false;
+      return request.respond({status: 503, contentType: 'application/json', body: JSON.stringify({ok: false, error: 'Please try again.'})});
+    }
     requested=true;return respond({ok:true,enquiry:{id:'enquiry-1',status:'pending'}});
    }
    if(url.includes('/enquiries/') && request.method()==='DELETE'){
@@ -98,7 +105,7 @@ const evidence=path.join(root,'.next/discovery-focus-validation');
    await page.setViewport({width,height:900});await page.goto('https://discovery.test/');
    const host = '<div id="app"></div><div id="aim4price-website-overlays"></div>';
    const layout = compact ? host : `<div data-website-canvas class="${canvasStyles.canvas}" style="zoom:${zoom}">${host}</div>`;
-   await page.setContent('<style>*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:#eef5f0}#app{padding:24px}button{font:inherit}'+fontCSS+fs.readFileSync(path.join(root,'app/modal-scrollbars.css'),'utf8')+sheets.join('\n')+'</style>'+layout);
+   await page.setContent('<style>*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:#eef5f0}#app{padding:24px}button{font:inherit}'+fontCSS+fs.readFileSync(path.join(root,'app/modal-close.css'),'utf8')+fs.readFileSync(path.join(root,'app/modal-scrollbars.css'),'utf8')+sheets.join('\n')+'</style>'+layout);
    await page.evaluate((compact,ownerApp)=>{window.compact=compact;window.ownerApp=ownerApp;},compact,compact&&accountType==='owner');
    await page.addScriptTag({content:react});await page.addScriptTag({content:reactDOM});await page.addScriptTag({content:appCode});
    await page.waitForSelector(access().canBrowse ? '[data-discovery-card] button[aria-expanded]' : '#discovery-opt-in-title');
@@ -194,21 +201,29 @@ const evidence=path.join(root,'.next/discovery-focus-validation');
    const trigger='button[aria-label="Open Toyota Hilux details"]';
    await page.click('[data-discovery-card] h2, [data-discovery-card] h3');
    const dialog = '#discovery-details-fixture-1';
-   await page.waitForFunction(selector => document.querySelector(selector)?.textContent.includes('Request the owner’s approval to view photos and contact details.'), {}, dialog);
+   await page.waitForFunction(selector => document.querySelector(selector)?.textContent.includes('Photos and contact details unlock with owner approval.'), {}, dialog);
    if(!compact) assert.equal(await accessMessageLines(),1,'Approval message fits on one line at '+width);
    const summary = await page.$eval(dialog, panel => {
     const header = panel.querySelector('header');
     const title = header.querySelector('h2').getBoundingClientRect();
-    const labels = [...header.querySelectorAll('dt')];
-    const firstFact = labels[0].getBoundingClientRect();
+    const labels = [...panel.querySelectorAll('dt')];
+    const facts = panel.querySelector('dl').getBoundingClientRect();
+    const notice = panel.querySelector('[aria-label="Owner access"]');
+    const lock = notice.querySelector('svg').parentElement.getBoundingClientRect();
+    const actions = [...notice.querySelectorAll('button')];
+    const enquire = actions.at(-1).getBoundingClientRect();
     const close = header.querySelector('button[data-modal-close]');
     return { width: panel.clientWidth, facts: labels.map(label => label.textContent.trim()),
-     besideTitle: firstFact.left >= title.right && firstFact.top < title.bottom,
+     ordered: facts.top > title.bottom && lock.top > facts.bottom && enquire.top > lock.bottom,
+     aligned: Math.abs(facts.left - title.left) < 2 && Math.abs(lock.left - facts.left) < 2 && Math.abs(enquire.right - facts.right) < 2,
+     actions: actions.map(button => button.textContent.trim()),
      closeText: close.textContent.trim(), closeWidth: close.getBoundingClientRect().width };
    });
    assert.deepEqual(summary.facts, ['Year', 'Usage', 'Condition']);
    assert.ok(summary.closeText === '×' && summary.closeWidth >= 44);
-   if (width >= 1440) assert.ok(summary.besideTitle && summary.width >= 1100);
+   assert.deepEqual(summary.actions, ['Request access', 'Enquire']);
+   assert.ok(summary.ordered && summary.aligned, 'Asset details and actions share the design grid at '+width);
+   if (width >= 1440) assert.ok(summary.width >= 1100);
    requestPanelWidths.set(width, summary.width);
    assert.equal(await page.$$eval('[role="dialog"]', nodes => nodes.length), 1);
    assert.equal(await page.$eval(dialog, e => e.closest('[data-discovery-card]')), null);
@@ -238,10 +253,45 @@ const evidence=path.join(root,'.next/discovery-focus-validation');
   }
   await clickAction('Request access');
   await page.waitForFunction(() => document.querySelector('[data-discovery-card]').textContent.includes('Awaiting approval'));
-  assert.equal(await accessMessageLines(),1,'Pending message fits beside the retract button');
+  assert.deepEqual(submissions.at(-1), {assetId:asset.id, message:''});
+  assert.equal(await accessMessageLines(),1,'Pending message fits on one line');
   await clickAction('Retract request');
   await page.waitForFunction(() => document.querySelector('[data-discovery-card]').textContent.includes('Approval required'));
   await page.keyboard.press('Escape');
+  for (const [width, compact] of [[1440, false], [390, true]]) {
+   await open(width, compact);
+   await page.click(openHilux);
+   await clickAction('Enquire');
+   const field = details + ' textarea';
+   assert.equal(await page.$eval(field, el => el === document.activeElement && el.maxLength === 600), true);
+   await page.type(field, '  ');
+   assert.equal(await page.$eval(details + ' [type="submit"]', el => el.disabled), true);
+   await clickAction('Cancel');
+   await page.waitForFunction(() => document.activeElement?.textContent.trim() === 'Enquire');
+   await clickAction('Enquire');
+   assert.equal(await page.$eval(field, el => el.value), '');
+   const message = 'Would you consider selling this asset?';
+   await page.type(field, message);
+   rejectNextEnquiry = true;
+   await clickAction('Send enquiry');
+   await page.waitForSelector(details + ' [role="alert"]');
+   assert.equal(await page.$eval(field, el => el.value), message);
+   await clickAction('Send enquiry');
+   await page.waitForFunction(() => document.querySelector('[data-discovery-card]').textContent.includes('Awaiting approval'));
+   assert.deepEqual(submissions.at(-1), {assetId: asset.id, message});
+   assert.equal(await page.$(field), null);
+   assert.equal(await page.$(details + ' a[href^="tel:"]'), null);
+   await clickAction('Retract request');
+   await page.keyboard.press('Escape');
+   console.log('PASS enquiry message, retry and retraction at '+width);
+  }
+  accountType = 'public';
+  await open(1440);
+  await page.click(openHilux);
+  const signIn = await page.waitForSelector(details+' a[href^="/auth?"]');
+  assert.equal(await signIn.evaluate(el => new URL(el.href).searchParams.get('returnTo')), '/asset-discovery?openAsset='+asset.id);
+  assert.equal(await page.$(details+' textarea'), null);
+  accountType = 'dealer';
   denied = true;
   for (const [width, compact, zoom] of [[1920, false, 1.325], [1440, false, 1], [320, true, 1]]) {
    await open(width, compact, zoom);
@@ -284,7 +334,7 @@ const evidence=path.join(root,'.next/discovery-focus-validation');
    await page.waitForFunction(selector => document.querySelector(selector)?.innerText.includes('Photo unavailable'), {}, details);
    const measurement=await page.$eval(details, dialog => {
     const body=dialog.querySelector('header + div');
-    const facts=[...dialog.querySelectorAll('header dt')].map(label=>label.getBoundingClientRect());
+    const facts=[...dialog.querySelectorAll('dl dt')].map(label=>label.getBoundingClientRect());
     return {fitsWidth:body.scrollWidth<=body.clientWidth, fitsHeight:body.scrollHeight<=body.clientHeight+1,
      aligned:facts.length === 3 && facts.every(label=>Math.abs(label.top-facts[0].top)<2)};
    });
