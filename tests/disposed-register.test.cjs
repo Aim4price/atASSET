@@ -137,6 +137,14 @@ test('disposal is owner scoped, sharing is recipient scoped, and restore cancels
     const {preview}=await (await mutate(request)).json();
     assert.deepEqual(preview.files,['Front.jpg']);
     assert.equal(preview.vault,1);
+    // The production register need not have columns named "photos" or "documents".
+    // A file can also survive through a different attachment column on another asset.
+    await pg.exec('ALTER TABLE asset_register_items RENAME photos TO photo_urls; ALTER TABLE asset_register_items RENAME documents TO attachments;');
+    await query('UPDATE asset_register_items SET photo_urls=NULL, attachments=$1 WHERE id=$2',
+      [JSON.stringify([{url:prefix+'photo-shared'}]),other]);
+    const legacyPreview=await mutate(request);
+    assert.equal(legacyPreview.status,200);
+    assert.deepEqual((await legacyPreview.json()).preview,preview);
     assert.equal((await mutate({action:'delete',version:fresh,confirmation:'stale'})).status,409);
     assert.equal((await query('SELECT count(*)::int AS n FROM asset_register_items')).rows[0].n,2);
     const confirmation={action:'delete',version:fresh,confirmation:preview.confirmation};

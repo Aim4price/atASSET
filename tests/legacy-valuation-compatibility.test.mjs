@@ -3,6 +3,7 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import ts from 'typescript';
+import { assetDocumentColumns, assetPhotoColumns } from '../lib/asset-register-attachment-columns.ts';
 import { hydrateLegacyValuationRow as hydrate, normalizeSavedValuationMethod, legacyValuationRecoveryReason } from '../lib/asset-register-legacy-valuation.ts';
 
 function loader(mocks) {
@@ -108,15 +109,15 @@ test('schema compatibility resolves both historical links and scopes every valua
   const source=readFileSync('lib/asset-register-db.ts','utf8');
   const body=source.slice(source.indexOf('function buildSelectList('),source.indexOf('function setField('));
   const js=ts.transpileModule(body,{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
-  const select=Function('resolveColumn',`${js}; return buildSelectList;`)((schema,...names)=>names.find(name=>schema.columnNames.has(name))??null);
-  const sql=select({columnNames:new Set(['id','user_id','valuation_run_id','run_id','specs_json'])});
+  const select=Function('assetPhotoColumns','assetDocumentColumns','resolveColumn',`${js}; return buildSelectList;`)(assetPhotoColumns,assetDocumentColumns,(schema,...names)=>names.find(name=>schema.columnNames.has(name))??null);
+  const sql=select({columns:new Map(),columnNames:new Set(['id','user_id','valuation_run_id','run_id','specs_json'])});
   assert.match(sql,/coalesce\(asset_register_items.valuation_run_id, asset_register_items.run_id,/);
   assert.match(sql,/valuationLastRunId/); assert.match(sql,/valuation_last_run_id/);
   assert.ok(sql.includes("'^[1-9][0-9]{0,14}$'"));
   for(const fallback of sql.matchAll(/from valuation_runs vr where ([\s\S]*?) limit 1/g)) {
     assert.match(fallback[1],/vr.user_id = asset_register_items.user_id/);
   }
-  const noOwner=select({columnNames:new Set(['id','run_id'])});
+  const noOwner=select({columns:new Map(),columnNames:new Set(['id','run_id'])});
   assert.match(noOwner,/and false limit 1/);
 });
 test('unlinked historical tractors can project without saving or creating history',async()=>{

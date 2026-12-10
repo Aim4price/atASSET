@@ -1,3 +1,4 @@
+import { assetDocumentColumns, assetPhotoColumns } from './asset-register-attachment-columns';
 import { createHash } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { listInternalAssetRegisterUploadIds } from './asset-register-uploads';
@@ -6,7 +7,14 @@ type DeleteTarget = {owner: string; asset: string; version: string};
 const catalogs = ['asset_register_uploads', 'asset_register_bucket_uploads'] as const;
 
 async function exclusiveFiles(client: PoolClient, owner: string, asset: string) {
-  const item = await client.query('SELECT photos, documents FROM asset_register_items WHERE id=$1 AND user_id=$2', [asset,owner]);
+  // Old registers may have different attachment columns, including more than one alias.
+  // Use the same fields for finding deletion candidates and protecting other assets' files.
+  const supported = [...assetPhotoColumns, ...assetDocumentColumns];
+  const schema = await client.query<{column_name:string}>(`SELECT column_name FROM information_schema.columns
+    WHERE table_schema='public' AND table_name='asset_register_items' AND column_name=ANY($1::text[])`, [supported]);
+  const existing = new Set(schema.rows.map(row => row.column_name));
+  const columns = supported.filter(column => existing.has(column));
+  const item = await client.query(`SELECT ${['id', ...columns].join(', ')} FROM public.asset_register_items WHERE id=$1 AND user_id=$2`, [asset,owner]);
   const invoices = await client.query('SELECT upload_url,upload_id FROM asset_invoice_documents WHERE asset_register_item_id=$1 AND user_id=$2', [asset,owner]);
   const accounting = await client.query('SELECT upload_url,upload_id FROM asset_accountant_documents WHERE asset_register_item_id=$1 AND owner_user_id=$2', [asset,owner]);
   const attachments = [...invoices.rows, ...accounting.rows];
@@ -21,11 +29,12 @@ async function exclusiveFiles(client: PoolClient, owner: string, asset: string) 
     return Array.isArray(value) ? value.flatMap(entry => typeof entry === 'string' ? entry : entry?.url ?? []) : [];
   };
   const ids = [...new Set([...listInternalAssetRegisterUploadIds([
-    ...urls(item.rows[0]?.photos), ...urls(item.rows[0]?.documents),
+    ...columns.flatMap(column => urls(item.rows[0]?.[column])),
     ...scans.rows.flatMap(row => urls(row.photo_urls)), ...attachments.flatMap(row => urls(row.upload_url)),
   ]), ...attachments.map(row => row.upload_id).filter(Boolean)])];
   const files: {catalog: typeof catalogs[number]; id: string; name: string}[] = [];
   if (!ids.length) return files;
+  const referencedByAsset = columns.map(column => `strpos(a.${column}::text,u.id::text)>0`).join(' OR ') || 'false';
   for (const catalog of catalogs) {
     const exists = await client.query('SELECT to_regclass($1) IS NOT NULL AS present', ['public.'+catalog]);
     if (!exists.rows[0].present) continue;
@@ -39,7 +48,7 @@ async function exclusiveFiles(client: PoolClient, owner: string, asset: string) 
         AND NOT EXISTS (SELECT 1 FROM asset_accountant_documents i WHERE i.asset_register_item_id<>$2 AND i.upload_id=u.id::text)
         AND NOT EXISTS (SELECT 1 FROM asset_scan_events s WHERE s.asset_id<>$2 AND strpos(s.photo_urls::text,u.id::text)>0)
         AND NOT EXISTS (SELECT 1 FROM asset_register_items a WHERE a.id<>$2 AND
-          (strpos(a.photos::text,u.id::text)>0 OR strpos(a.documents::text,u.id::text)>0))
+          (${referencedByAsset}))
       ORDER BY u.id FOR UPDATE OF u`, [owner,asset,ids]);
     for (const row of result.rows) files.push({...row,catalog});
   }

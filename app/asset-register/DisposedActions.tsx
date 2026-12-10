@@ -28,6 +28,13 @@ export function DisposalTiles({onSelect}:{onSelect:(action:'edit'|'restore'|'del
     </RegisterActionButton></div></>;
 }
 
+function DisposalAssetRow({title,disposal}:{title:string;disposal:DisposalSummary}) {
+  return <div className={styles.restoreSummary}>
+        <strong>{title}</strong>
+        <span>Disposed {new Intl.DateTimeFormat('en-GB', {day:'numeric', month:'long', year:'numeric', timeZone:'UTC'}).format(new Date(disposal.day + 'T00:00:00Z'))} · {outcomeLabel(disposal.reason)}</span>
+      </div>;
+}
+
 function RestoreAssetDialog({title, disposal, busy, message, onClose, onConfirm}: {
   title: string;
   disposal: DisposalSummary;
@@ -62,10 +69,7 @@ function RestoreAssetDialog({title, disposal, busy, message, onClose, onConfirm}
       </header>
       {confirming ? <p className={styles.restoreWarning}>
         <strong>{title}</strong> will return to the register. Any links shared from this disposal will stop working.{disposal.pendingTransfer && ' The outstanding transfer code will also be cancelled.'}
-      </p> : <div className={styles.restoreSummary}>
-        <strong>{title}</strong>
-        <span>Disposed {new Intl.DateTimeFormat('en-GB', {day:'numeric', month:'long', year:'numeric', timeZone:'UTC'}).format(new Date(disposal.day + 'T00:00:00Z'))} · {outcomeLabel(disposal.reason)}</span>
-      </div>}
+      </p> : <DisposalAssetRow title={title} disposal={disposal} />}
       {message && <p role="alert">{message}</p>}
       <footer className={styles.restoreActions}>
         <button ref={cancel} type="button" data-modal-close="text" aria-label="Cancel restore" className={register.secondaryButton} disabled={busy} onClick={onClose}>Cancel</button>
@@ -82,58 +86,87 @@ type DeletePreview = {confirmation:string; expenses:number; maintenance:number; 
 function PermanentDeleteDialog({title,disposal,onClose,onSaved}:{
   title:string; disposal:DisposalSummary; onClose:()=>void; onSaved:()=>void;
 }) {
-  const [preview,setPreview] = useState<DeletePreview | null>(null);
-  const [busy,setBusy] = useState(false);
-  const [message,setMessage] = useState('');
+  const [preview, setPreview] = useState<DeletePreview | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [message, setMessage] = useState('');
+  const [attempt, setAttempt] = useState(0);
   const heading = useId();
-  const ref = useLeadDialog(onClose,busy);
-  const url = '/api/disposed-assets/'+disposal.eventId;
+  const description = useId();
+  const ref = useLeadDialog(onClose, deleting);
+  const url = '/api/disposed-assets/' + disposal.eventId;
+
   useEffect(() => {
     const controller = new AbortController();
-    async function load() {
+    setPreview(null);
+    setMessage('');
+    async function loadPreview() {
+      const fallback = 'Couldn’t load the list of records and files.';
       try {
-        const response = await fetch(url,{method:'POST',signal:controller.signal,headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({action:'delete-preview',version:disposal.version})});
-        const result = await response.json();
-        if (!response.ok || !result.preview) throw Error(result.error || 'Could not load deletion details.');
-        if (!controller.signal.aborted) setPreview(result.preview);
-      } catch (error) {
-        if (!controller.signal.aborted) setMessage(error instanceof Error ? error.message : 'Could not load deletion details.');
+        const response = await fetch(url, {
+          method: 'POST', signal: controller.signal, headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({action:'delete-preview', version:disposal.version}),
+        });
+        const result = await response.json().catch(() => null);
+        if (controller.signal.aborted) return;
+        if (response.ok && result?.ok && result.preview?.confirmation && Array.isArray(result.preview.files)) {
+          setPreview(result.preview);
+        } else {
+          setMessage(result?.error || fallback);
+        }
+      } catch {
+        if (!controller.signal.aborted) setMessage(fallback);
       }
     }
-    void load();
+    void loadPreview();
     return () => controller.abort();
-  },[url,disposal.version]);
+  }, [url, disposal.version, attempt]);
 
   async function remove() {
-    if (!preview || busy) return;
-    setBusy(true);
-    setMessage('');
+    if (!preview || deleting) return;
+    setDeleting(true);
+    const fallback = 'Couldn’t confirm deletion. Check the asset again.';
     try {
-      const response = await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({action:'delete',version:disposal.version,confirmation:preview.confirmation})});
-      if (!response.ok) throw Error((await response.json()).error || 'Could not delete this asset.');
-      onSaved();
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Could not delete this asset.');
-      setBusy(false);
+      const response = await fetch(url, {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({action:'delete', version:disposal.version, confirmation:preview.confirmation}),
+      });
+      const result = await response.json().catch(() => null);
+      if (response.ok && result?.ok === true) {
+        onSaved();
+        return;
+      }
+      setMessage(result?.error || fallback);
+    } catch {
+      setMessage(fallback);
     }
+    setPreview(null);
+    setDeleting(false);
   }
+
   return <div className={frame.overlay} data-website-overlay>
     <section ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={heading}
-      aria-busy={busy} className={dialog.surface+' '+styles.restoreDialog}>
-      <header><h2 id={heading}>Permanently delete asset?</h2><p>This action is final.</p></header>
-      <p><strong>{title}</strong> will be permanently removed from your register.</p>
-      {preview ? <>
-        <p>This deletes its disposal record, asset history, paperwork, parts, budgets, scan records, {preview.expenses} expense {preview.expenses === 1 ? 'record' : 'records'} and {preview.maintenance} maintenance {preview.maintenance === 1 ? 'record' : 'records'}. Group membership, shared access and any pending transfer code are removed.</p>
-        <p><strong>Files to delete</strong></p>
-        {preview.files.length ? <ul>{preview.files.map((name,i)=><li key={i}>{name}</li>)}</ul> : <p>None.</p>}
-        <p>{preview.vault > 0 && <>Your {preview.vault} linked {preview.vault === 1 ? 'vault file stays' : 'vault files stay'} in Documents. </>} Files used by another asset stay available. Account-level finance agreements, fuel transactions and audit records are retained.</p>
-      </> : !message && <p role="status">Checking records and files…</p>}
-      {message && <p role="alert">{message}</p>}
+      aria-describedby={description} aria-busy={deleting} className={dialog.surface+' '+styles.restoreDialog}>
+      <header><h2 id={heading}>Permanently delete asset?</h2><p id={description}>This action is final.</p></header>
+      <DisposalAssetRow title={title} disposal={disposal} />
+      {preview ? <details className={styles.deleteDetails}>
+        <summary tabIndex={0}>View records and files to be deleted</summary>
+        <div className={styles.deleteDetailsBody}>
+          <p><strong>Records to delete</strong></p>
+          <p>Disposal record, asset history, paperwork, parts, budgets and scans. This also removes {preview.expenses} expense {preview.expenses === 1 ? 'record' : 'records'} and {preview.maintenance} maintenance {preview.maintenance === 1 ? 'record' : 'records'}, group membership, shared access and any pending transfer code.</p>
+          <p><strong>Files to delete</strong></p>
+          {preview.files.length ? <ul>{preview.files.map((name,i)=><li key={i}>{name}</li>)}</ul> : <p>None.</p>}
+          <p><strong>What you keep</strong></p>
+          <p>{preview.vault > 0 && <>Your {preview.vault} linked {preview.vault === 1 ? 'vault file stays' : 'vault files stay'} in Documents. </>}Files used by other assets, account-level finance agreements, fuel transactions and audit records are retained.</p>
+        </div>
+      </details> : message ? <div className={styles.previewStatus}>
+        <span role="alert">{message}</span>
+        <button type="button" className={styles.retryPreview} onClick={() => setAttempt(current => current + 1)}>Try again</button>
+      </div> : <p role="status" className={styles.previewStatus}>Checking records and files…</p>}
       <footer className={styles.restoreActions}>
-        <button type="button" data-modal-close="text" aria-label="Cancel" className={register.secondaryButton} disabled={busy} onClick={onClose}>Cancel</button>
-        <button type="button" className={register.deleteConfirmButton} disabled={!preview || busy} onClick={()=>void remove()}>{busy ? 'Deleting…' : 'Permanently delete'}</button>
+        <button type="button" data-modal-close="text" aria-label="Cancel" className={register.secondaryButton} disabled={deleting} onClick={onClose}>Cancel</button>
+        <button type="button" className={register.primaryButton+' '+register.deleteConfirmButton} disabled={!preview || deleting} onClick={()=>void remove()}>
+          {deleting ? 'Deleting…' : 'Permanently delete'}
+        </button>
       </footer>
     </section>
   </div>;
