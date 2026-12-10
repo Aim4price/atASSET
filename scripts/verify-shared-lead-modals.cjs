@@ -308,10 +308,10 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
   await click('View details');
   await page.waitForFunction(()=>document.body.textContent.includes('Mapped'));
   assert.equal(await page.$$eval('button[aria-label^="Edit "]',els=>els.length),expected,`${access} card respects field permissions`);
-  await page.click('button[role=switch][aria-checked="false"]');
+  await page.click('button[aria-label="Include VAT in card value"][aria-pressed="false"]');
   await page.waitForFunction(()=>document.body.textContent.replace(/\s/g,' ').includes('376 203')&&document.body.textContent.replace(/\s/g,' ').includes('546 250'));
   assert.equal(await page.$$eval('button[aria-label^="Edit "]',els=>els.length),expected,'VAT display does not change permissions');
-  await page.click('button[role=switch][aria-checked="true"]');
+  await page.click('button[aria-label="Include VAT in card value"][aria-pressed="true"]');
   if(access==='owner'){await page.addStyleTag({content:'*{animation:none!important;transition:none!important}button,input{font-family:inherit}'});await page.screenshot({path:'/tmp/shared-card-shortcuts.png'});}
  }
  console.log('PASS: shared dialogs, correction endpoint/stable asset ID, Escape return, report link, documents, verification gate and hidden permissions');

@@ -12,7 +12,7 @@ test('the register VAT selector updates the total and every asset card', () => {
   );
   assert.match(client, /assetValueVatModes\[asset\.id\] \?\? registerValueVatMode/);
   assert.match(client, /Number\(asset\.value \|\| 0\) \* ASSET_REGISTER_SUMMARY_VAT_MULTIPLIER/);
-  assert.equal((client.match(/onChange=\{included=>handleRegisterValueVatModeChange\(included \? 'included' : 'excluded'\)\}/g) ?? []).length,2);
+  assert.equal((client.match(/onToggle=\{\(\) => handleRegisterValueVatModeChange\((registerValueVatMode|replacementValueVatMode) === 'included' \? 'excluded' : 'included'\)\}/g) ?? []).length,2);
 });
 
 test('asset quick actions retain the original side rail', () => {
@@ -30,11 +30,12 @@ test('asset and umbrella prices retain independent VAT controls', () => {
   assert.match(client, /assetGroupValueVatModes\[group.id\] \?\? registerValueVatMode/);
   assert.match(client, /setAssetGroupValueVatModes\(\{\}\)/);
   const toggle = readFileSync(new URL('../components/CardVatToggle.tsx', import.meta.url),'utf8');
-  assert.match(toggle, /<PricingVatToggle label=\{label\} included=\{included\} onChange=\{onToggle\}/);
+  assert.match(toggle, /aria-pressed=\{included\}/);
+  assert.match(toggle, /included \? '‹' : '›'/);
 });
 
 test('the Register value selector continues to match Replacement value', () => {
   assert.doesNotMatch(client, /Show all asset values as/);
-  assert.match(client, /<PricingVatToggle label="VAT display for all asset values"/);
-  assert.match(client, /<PricingVatToggle label="Replacement value VAT display"/);
+  assert.match(client, /<CardVatToggle label="VAT display for all asset values"/);
+  assert.match(client, /<CardVatToggle label="Replacement value VAT display"/);
 });

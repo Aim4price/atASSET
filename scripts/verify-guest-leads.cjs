@@ -306,13 +306,13 @@ export default function Validation(){
     const value=card.querySelector('[class*="leadValueBlock"]');
     const shell=card.closest('[class*="shell"]');
     const edge=card.getBoundingClientRect();
-    const toggle=value.querySelector('button[role=switch]').getBoundingClientRect();
+    const toggle=value.querySelector('button[aria-label="Include VAT in card value"][aria-pressed]').getBoundingClientRect();
     const enquiry=shell.querySelector('header').getBoundingClientRect();
     const b=button.getBoundingClientRect(),v=value.getBoundingClientRect(),c=shell.getBoundingClientRect();
     const canvas=document.querySelector('[data-website-canvas]').getBoundingClientRect();
     return {insideToggle:toggle.left>=edge.left-1 && toggle.right<=edge.right+1,aligned:Math.abs(edge.right-enquiry.right)<2&&Math.abs(edge.left-enquiry.left)<2,rightGap:Math.abs(b.right-v.right),below:b.top>=v.bottom,leftGutter:c.left-canvas.left,rightGutter:canvas.right-c.right};
    });
-   assert.ok(layout.insideToggle&&layout.aligned,'Shared cards align with the enquiry and keep the VAT switch inside: '+JSON.stringify(layout));
+   assert.ok(layout.insideToggle&&layout.aligned,'Shared cards align with the enquiry and keep the VAT arrow inside: '+JSON.stringify(layout));
    assert.ok(layout.rightGap<3&&layout.below,'Manage sits at the far right below the value');
    assert.ok(layout.leftGutter>0&&Math.abs(layout.leftGutter-layout.rightGutter)<3,'Standard shell has equal side gutters');
    await page.click(manageCard);await page.waitForSelector('[role="dialog"] [aria-label="Close lead management"]');

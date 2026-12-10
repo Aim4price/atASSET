@@ -4,8 +4,8 @@ import {FinanceCardValue} from './SharedCardValue';
 import owner from '../../app/asset-register/page.module.css';
 import styles from '../asset-register/SharedAssetCards.module.css';
 
-export default function FinanceCardHeader({title,classification,status,position,value,followUp,actions}: {
-  title:string; classification:string; status:string; position?:string; value:number|null; followUp?:ReactNode; actions:ReactNode;
+export default function FinanceCardHeader({title,classification,status,position,value,followUp,actions,register}: {
+  title:string; classification:string; status:string; position?:string; value:number|null; followUp?:ReactNode; actions:ReactNode; register?:boolean;
 }) {
   return <header className={styles.accountingHeader}>
     <div className={styles.accountingOverview}>
@@ -18,7 +18,7 @@ export default function FinanceCardHeader({title,classification,status,position,
         {position && position!=='Shared facility' && <p>{position}</p>}
         {followUp && <p>{followUp}</p>}
       </div>
-      <FinanceCardValue value={value}/>
+      <FinanceCardValue value={value} register={register}/>
     </div>
     <div className={styles.accountingActions}>{actions}</div>
   </header>;
