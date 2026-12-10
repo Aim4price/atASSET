@@ -31,6 +31,7 @@ export const licenceDateHints:Record<string,string> = {
 };
 
 const ready = (caption:string):SectionSummary => ({state:'ready',caption});
+const optional = (caption:string):SectionSummary => ({state:'optional',caption});
 const partial = (caption:string):SectionSummary => ({state:'partial',caption});
 const complete = (caption:string):SectionSummary => ({state:'complete',caption});
 
@@ -63,10 +64,10 @@ export function licenceTile(title:LicenceSection,status:LicenceStatus,recorded:b
           return ready(status==='deregistered' ? 'Add the deregistration confirmation' : 'Add the submitted request');
         if (status==='deregistered') return a.deregistrationDate ? complete('Confirmed '+licenceDisplayDate(a.deregistrationDate)) : partial('Add the confirmation date');
         return a.deregistrationSubmitted ? complete('Submitted '+licenceDisplayDate(a.deregistrationSubmitted)) : partial('Add the submission date');
-      case 'Notes': return a.licenseNote?.trim() ? complete(a.licenseNote.trim()) : ready('Add a licence note');
+      case 'Notes': return a.licenseNote?.trim() ? complete(a.licenseNote.trim()) : optional('Add a licence note');
       case 'Documents':
         if (context.queuedDocuments) return partial('Documents awaiting upload');
-        return context.documents ? complete(context.documents+(context.documents===1 ? ' document attached' : ' documents attached')) : ready('Attach licence documents');
+        return context.documents ? complete(context.documents+(context.documents===1 ? ' document attached' : ' documents attached')) : optional('Attach licence documents');
     }
   }
   const detail = summary();
