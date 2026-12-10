@@ -297,10 +297,9 @@
 .advertDetails { grid-area: details; display: grid; gap: 1rem; min-width: 0; }
 .advertDetails .facts > div { padding-inline: .75rem; }
 
-@media (max-height: 44rem) {
-  .assetHeader { padding-block: 1.1rem; }
-  .inlineFacts { padding-block: .85rem; margin-bottom: 1rem; }
-}
+/* Leave room for the photo gallery when the owner has shared it. */
+.widePanel:has(.columns) .assetHeader { padding-block: 1.1rem; }
+.widePanel:has(.columns) .inlineFacts { padding-block: .85rem; margin-bottom: 1rem; }
 @container (max-width: 42rem) {
   .advertBody[data-has-photos="true"] {
     grid-template-columns: minmax(0, 1fr);
