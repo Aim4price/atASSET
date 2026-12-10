@@ -15,10 +15,10 @@ import InsuranceCoverTermsField, {type CoverTermSaveControls} from './InsuranceC
 import InsuranceCoverField from './InsuranceCoverField';
 import InsuranceLocationField from './InsuranceLocationField';
 import DateInput from './DateInput';
-import {firstApplicationCopy, licenceDateHints, licenceStatusOptions} from './licence-paperwork-overview';
+import {firstApplicationCopy, licenceStatusOptions} from './licence-paperwork-overview';
 import {agriculturalMotorLevelCopy,listingCopy} from './insurance-paperwork-copy';
 import {pledgeLabels} from '../lib/secured-facilities';
-import { financeChoiceCopy, financeDateHints } from './finance-paperwork-copy';
+import { financeChoiceCopy } from './finance-paperwork-copy';
 import GroupedCurrencyInput from './GroupedCurrencyInput';
 import styles from '../app/asset-register/page.module.css';
 import ui from './AssetPaperworkFields.module.css';
@@ -199,7 +199,7 @@ export function RegisterPaperworkField({ field, value, onChange, coverProfile, a
   if (moneyRecord && field.type === 'money') return <PaperworkMoneyField field={field} {...moneyRecord} />;
   if (accounting && field.key === 'start') return <div className={ui.field}>
     <span>{field.label}</span>
-    <DateInput calendarHint={accountingHints.start} aria-label={field.label} value={value} onValueChange={onChange}/>
+    <DateInput aria-label={field.label} value={value} onValueChange={onChange}/>
     {accounting.answers.available && accounting.answers.available !== value && <div>
       <button type="button" className={ui.textAction} onClick={()=>onChange(accounting.answers.available)}>Use ready-for-use date</button>
     </div>}
@@ -247,7 +247,7 @@ export function RegisterPaperworkField({ field, value, onChange, coverProfile, a
     insuranceRenewalDate:'Renewal date',section:'Schedule item',available:'Date ready for use'};
   return <label className={`${styles.field} ${ui.field} ${note ? ui.wide : ''}`}>
     <span>{shortLabels[field.key] || field.label}</span>
-    {field.type === 'date' ? <DateInput calendarHint={accounting ? accountingHints[field.key] : finance ? financeDateHints[field.key] : insurance && field.key==='insuranceRenewalDate' ? 'Use the renewal date on the current policy schedule.' : licenceDateHints[field.key]} value={value} onValueChange={onChange} /> : note
+    {field.type === 'date' ? <DateInput value={value} onValueChange={onChange} /> : note
       ? <textarea rows={3} value={value} maxLength={2000} placeholder="Optional" onChange={event => onChange(event.target.value)} />
       : <input value={value} aria-required={needsReference || undefined} inputMode={field.type ? 'decimal' : 'text'} maxLength={2000}
         placeholder={needsReference ? 'Required for a group limit' : term?.[0] || (field.key === 'securityHolder' ? 'e.g. ABSA + Nedbank' : field.key === 'assetClass' ? 'e.g. Plant and machinery' : 'Optional')} onChange={event => onChange(field.key === 'licenseRegistrationNumber' ? event.target.value.toUpperCase() : event.target.value)} />}

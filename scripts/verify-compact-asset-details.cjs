@@ -880,6 +880,10 @@ async function click(page, text) {
         assert.ok(height>=3.74,scope+' date field height in rem: '+height);
         await page.click(field+' button[aria-label="Open calendar"]');
         await page.waitForSelector(calendar,{visible:true});
+        assert.ok(await page.$eval(calendar,dialog=>{
+          const title = document.getElementById(dialog.getAttribute('aria-labelledby'))?.textContent.trim();
+          return !!title && dialog.querySelector('header').textContent.trim()===title;
+        }),scope+' calendar header contains only its field title');
         assert.ok(await page.$eval(calendar,el=>{
           const box=el.getBoundingClientRect();
           return box.left>=-1 && box.right<=innerWidth+1 && el.scrollWidth<=el.clientWidth+1;

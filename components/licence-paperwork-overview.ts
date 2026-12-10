@@ -23,12 +23,6 @@ export const firstApplicationCopy = {
   subtitle:'Has the first licence application for this asset been submitted?',
   captions:{Yes:'Record the application date and reference', No:'An application has not been submitted', Unknown:'Check with the person handling the application'} as Record<string,string>,
 };
-export const licenceDateHints:Record<string,string> = {
-  licenseRenewalDate:'Use the expiry date printed on the current licence disc.',
-  applicationDate:'When was the first licence application submitted?',
-  deregistrationSubmitted:'When was the deregistration request submitted?',
-  deregistrationDate:'Use the date on the deregistration confirmation.',
-};
 
 const ready = (caption:string):SectionSummary => ({state:'ready',caption});
 const partial = (caption:string):SectionSummary => ({state:'partial',caption});

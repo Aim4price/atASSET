@@ -90,9 +90,10 @@ const chromium = require('@sparticuz/chromium');
       assert.notEqual(await page.evaluate(()=>getComputedStyle(document.documentElement).overflow),'hidden','Background scrolling restored');
     }
     await page.evaluate(()=>{document.documentElement.style.removeProperty('--website-visible-height');document.documentElement.style.removeProperty('--website-visible-width');document.querySelector('dialog').style.zoom='1';});
-    await page.evaluate(()=>renderCalendar({defaultValue:'2026-08-03',calendarHint:'Choose a reporting date.'},true));
+    await page.evaluate(()=>renderCalendar({defaultValue:'2026-08-03','aria-label':'Agreement start date'},true));
     for (const [width,height] of [[1440,900],[390,844],[320,640],[844,390]]) {
       await page.setViewport({width,height});await open();
+      assert.equal(await page.$eval('dialog[open] header',el=>el.textContent.trim()),'Agreement start date');
       const layout=await page.$eval('dialog[open][data-paperwork-date]',el=>{
         const box=el.getBoundingClientRect(), footer=el.querySelector('.summary button').getBoundingClientRect();
         return {width:box.width,right:box.right,top:box.top,bottom:footer.bottom,overflow:el.scrollWidth-el.clientWidth,day:el.querySelector('[data-date]').getBoundingClientRect().height,
@@ -101,7 +102,9 @@ const chromium = require('@sparticuz/chromium');
       });
       assert.ok(layout.fits,'Paperwork calendar and confirmation fit at '+width+'px: '+JSON.stringify(layout));
       if(width>=1000) assert.ok(layout.width>=800 && layout.day>=60,'Enlarged paperwork calendar and day targets');
+      await page.click('[data-date="2026-08-14"]');
       await page.click('.summary > button');
+      assert.equal(await value(),'2026-08-14');
     }
     // Blank dates require a selection; close does not submit a surrounding form.
     await page.evaluate(()=>renderCalendar({defaultValue:''}));await open();

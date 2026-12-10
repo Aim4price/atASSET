@@ -14,7 +14,7 @@ export default function SettlementConfirmation({date,onDate,group,busy,error,onC
       <button type="button" className={styles.secondaryButton} disabled={busy} onClick={onClose}>Cancel</button>
       <button type="button" className={styles.primaryButton} disabled={busy || date===''} onClick={onConfirm}>{busy ? 'Saving…' : 'Confirm paid off'}</button>
     </>}>
-    {date!==undefined && onDate && <label className={ui.field}><span>Settlement date</span><DateInput calendarHint="Use the date confirmed by the lender." value={date} onValueChange={onDate}/></label>}
+    {date!==undefined && onDate && <label className={ui.field}><span>Settlement date</span><DateInput value={date} onValueChange={onDate}/></label>}
     {error && <p role="alert">{error}</p>}
   </LeadActionDialog>,document.body);
 }

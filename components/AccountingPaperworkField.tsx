@@ -41,11 +41,6 @@ export const accountingHints:Record<string,string> = {
   depreciates:'Check whether depreciation applies under the recorded accounting treatment.',
   fullyDepreciated:'Does the asset schedule show that depreciation is complete?',
   method:'Choose the method used in the asset’s depreciation schedule.',
-  acquisitionDate:'Use the date the business acquired the asset.',
-  available:'When was the asset ready for use by the business?',
-  start:'Use the depreciation start date recorded in the books.',
-  bookDate:'Use the reporting date shown in your accounting records.',
-  disposalDate:'Use the date the disposal was recorded.',
 };
 
 export function accountingChoiceCaption(key: string, value: string) {
