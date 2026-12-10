@@ -47,7 +47,10 @@ export default function Page({searchParams}:{searchParams?:{readOnly?:string}}){
   }));
   page.on('pageerror',e=>errors.push(e.message));
   await page.setViewport({width:1440,height:900});
-  await page.evaluateOnNewDocument(()=>localStorage.setItem('aim4price.website-canvas.v2.intro','seen'));
+  await page.evaluateOnNewDocument(()=>{
+    Object.defineProperty(window, 'outerWidth', {configurable:true, get:()=>innerWidth});
+    localStorage.setItem('aim4price.website-canvas.v2.intro','seen');
+  });
   await page.setRequestInterception(true);
   page.on('request',async r=>{
    const u=new URL(r.url());if(!u.pathname.startsWith('/api/'))return r.continue();
@@ -107,6 +110,10 @@ export default function Page({searchParams}:{searchParams?:{readOnly?:string}}){
   assert.equal(await page.$eval('[aria-label="Open Second policy"]',button=>button.closest('article').hasAttribute('data-expiry-attention')),false);
   await click('Open Standalone');
   assert.match(await page.$eval('#document-details-standalone',el=>el.innerText),/Expires today/);
+  await click('Delete Standalone');
+  await page.waitForSelector('[data-move-to-bin]');
+  assert.match(await page.$eval('[data-move-to-bin]', el=>el.innerText), /Account-level document/);
+  await click('Keep document');
   await click('Close Standalone');
   await click('Filter');await click('General document');await click('Other');
   await page.waitForSelector('[aria-label="Open Standalone"]');
@@ -132,6 +139,23 @@ export default function Page({searchParams}:{searchParams?:{readOnly?:string}}){
   assert.equal(await page.$('[aria-label="Open Standalone"]'),null);
   await click('Clear filter');
   await openPolicyGroup();
+  await click('Delete Saved title');
+  const moveDialog = await page.waitForSelector('[data-move-to-bin]');
+  assert.equal(await moveDialog.$eval('h2', el=>el.textContent), 'Move to Recycle Bin?');
+  assert.equal(await moveDialog.$eval('[aria-label="Linked assets"] li', el=>el.textContent), 'Tractor 1');
+  assert.match(await moveDialog.$eval('#document-restore-window', el=>el.textContent), /90 days/);
+  for (const width of [1440,390]) {
+    await page.setViewport({width,height:900});
+    await page.waitForFunction(() => {
+      const dialog = document.querySelector('[data-move-to-bin]');
+      const rect = dialog.getBoundingClientRect();
+      return rect.left >= -1 && rect.right <= innerWidth + 1 && rect.width >= innerWidth * .72;
+    });
+    assert.equal(await moveDialog.evaluate(el=>el.scrollWidth <= el.clientWidth + 1), true);
+  }
+  await page.setViewport({width:1440,height:900});
+  await click('Keep document');
+  assert.equal(await page.$('[data-move-to-bin]'), null);
   const groupHeader = await page.$('details > summary');
   await groupHeader.focus();
   await page.keyboard.press('Enter');

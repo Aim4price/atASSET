@@ -139,6 +139,9 @@ type IconName =
   | 'chevron-right'
   | 'close'
   | 'document'
+  | 'file-outline'
+  | 'receipt'
+  | 'checklist'
   | 'download'
   | 'edit'
   | 'eye'
@@ -243,6 +246,15 @@ function Icon({ name, ...props }: { name: IconName } & SVGProps<SVGSVGElement>) 
     case 'document':
       paths = <><path d="M6.3 3.5h7.9l3.5 3.6v13.4H6.3z" /><path d="M14.2 3.5v3.8h3.5M9 11h6M9 14.5h6M9 18h4" /></>;
       break;
+    case 'file-outline':
+      paths = <path d="M5 3h9l5 5v13H5zM14 3v5h5" />;
+      break;
+    case 'receipt':
+      paths = <><path d="M5 3h14v18l-3.5-2.5L12 21l-3.5-2.5L5 21z" /><path d="M8.5 7h7M8.5 11h7M8.5 15h4" /></>;
+      break;
+    case 'checklist':
+      paths = <><path d="M9 5H6a2 2 0 0 0-2 2v13a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V7a2 2 0 0 0-2-2h-3" /><rect x="9" y="2.5" width="6" height="5" rx="1.5" /><path d="m7 11 1.2 1.2 2-2.2m2.8 1.5h4M7 16l1.2 1.2 2-2.2m2.8 1.5h4" /></>;
+      break;
     case 'download':
       paths = <><path d="M12 3.7v11.4M7.8 11.2 12 15.4l4.2-4.2M5 20h14" /></>;
       break;
@@ -288,6 +300,16 @@ function Icon({ name, ...props }: { name: IconName } & SVGProps<SVGSVGElement>) 
       {paths}
     </svg>
   );
+}
+
+function VaultFileIcon({ document }: { document: VaultDocument }) {
+  const type = getAccountDocumentType(document.documentType);
+  if (isAssetInvoiceType(type?.value)) return <Icon name="receipt" />;
+  const category = type?.category ?? document.category;
+  if (category !== 'other') return <CategoryIcon kind={documentIcons[category]} />;
+  const checklist = type?.value === 'inspection-report' || type?.value === 'service-record'
+    || /\bcheck[ -]?lists?\b/i.test(`${document.title} ${document.fileName}`.replaceAll('_', ' '));
+  return <Icon name={checklist ? 'checklist' : 'file-outline'} />;
 }
 
 function categoryLabel(category: DocumentCategory): string {
@@ -1260,18 +1282,18 @@ export default function DocumentsClient({ disposedRegisterId, businessVault = fa
         <div className={styles.documentBody}>
           <div className={styles.documentTitleRow}>
             <div className={styles.fileMark} aria-hidden="true">
-              <Icon name="document" />
+              <VaultFileIcon document={document} />
               <span>{document.fileName.split('.').pop()?.slice(0, 4).toUpperCase() || 'FILE'}</span>
             </div>
             <div className={styles.documentHeadingCopy}>
               <h3>{document.title}</h3>
               <p>{getAccountDocumentTypeLabel(document.documentType) ?? categoryLabel(document.category)}</p>
             </div>
-            <button type="button" className={styles.disclosureAction} aria-expanded={isOpen}
+            <button type="button" className={`${styles.disclosureAction} ${styles.vaultDisclosure}`} aria-expanded={isOpen}
               aria-label={`${isOpen ? 'Close' : 'Open'} ${document.title}`}
               aria-controls={`document-details-${document.id}`}
               onClick={() => setOpenDocumentId(isOpen ? null : document.id)}>
-              <Icon name="chevron-down" /> {isOpen ? 'Close' : 'Open'}
+              {isOpen ? 'Close' : 'Open'} <Icon name="chevron-down" aria-hidden="true" />
             </button>
           </div>
 
@@ -1523,8 +1545,8 @@ export default function DocumentsClient({ disposedRegisterId, businessVault = fa
                     </div>
                   </div>
                   <strong className={styles.categoryCount}>{group.documents.length} documents</strong>
-                  <span className={styles.disclosureAction}><Icon name="chevron-down" />
-                    <span className={styles.whenClosed}>Open</span><span className={styles.whenOpen}>Close</span>
+                  <span className={`${styles.disclosureAction} ${styles.vaultDisclosure}`}>
+                    <span className={styles.whenClosed}>Open</span><span className={styles.whenOpen}>Close</span><Icon name="chevron-down" aria-hidden="true" />
                   </span>
                 </summary>
                 <div className={styles.documentList}>{group.documents.map(renderDocumentCard)}</div>
@@ -1921,14 +1943,15 @@ export default function DocumentsClient({ disposedRegisterId, businessVault = fa
 
       {documentPendingDelete ? (
         <div className={`${styles.modalBackdrop} ${styles.accountDocumentBackdrop}`} data-website-overlay onMouseDown={(event) => { if (event.target === event.currentTarget && !busyRef.current) setDocumentPendingDelete(null); }}>
-          <section ref={deleteModalRef} className={`${styles.confirmationModal} ${styles.accountDocumentModal} ${accountStyles.modalTheme}`} role="dialog" aria-modal="true" aria-labelledby="document-delete-title">
+          <section ref={deleteModalRef} data-move-to-bin={view === 'documents' || undefined} aria-describedby={view === 'documents' ? 'document-restore-window' : undefined} className={`${styles.confirmationModal} ${styles.accountDocumentModal} ${accountStyles.modalTheme}`} role="dialog" aria-modal="true" aria-labelledby="document-delete-title">
             <header className={`${styles.modalHeader} ${styles.compactModalHeader}`}>
               <div>
                 <h2 id="document-delete-title">
                   {view === 'recycle-bin'
                     ? 'Are you sure you want to permanently delete this document?'
-                    : 'Are you sure you want to delete this document?'}
+                    : 'Move to Recycle Bin?'}
                 </h2>
+                {view === 'documents' && <p id="document-restore-window">You can restore this document for <strong>90 days</strong>.</p>}
               </div>
               <button type="button" className={`${accountStyles.modalCloseButton} ${accountStyles.passwordModalCloseButton}`} onClick={() => setDocumentPendingDelete(null)} disabled={busy} aria-label="Close delete confirmation" data-modal-initial-focus="true" data-modal-close="true"><span aria-hidden="true">×</span></button>
             </header>
@@ -1941,27 +1964,40 @@ export default function DocumentsClient({ disposedRegisterId, businessVault = fa
                   <button type="button" onClick={() => setModalNotice(null)} aria-label="Dismiss error" data-modal-close="true"><Icon name="close" /></button>
                 </div>
               ) : null}
-              <p>
-                {view === 'recycle-bin'
-                  ? 'This cannot be undone. The document file, details and asset links will be permanently removed.'
-                  : 'The document will move to the Recycle Bin and can be restored for 90 days.'}
-              </p>
-              <div className={styles.selectedDocumentCard}>
-                <span>Selected document</span>
-                <strong>{documentPendingDelete.title}</strong>
-                <p>
-                  {documentPendingDelete.fileName} · {getAccountDocumentTypeLabel(documentPendingDelete.documentType) ?? categoryLabel(documentPendingDelete.category)} · {formatBytes(documentPendingDelete.byteSize)}
-                </p>
-                <small>
-                  {documentPendingDelete.assetLinks.length
-                    ? `Linked to ${documentPendingDelete.assetLinks.map((asset) => asset.title).join(', ')}`
-                    : 'Account-level document'}
-                </small>
-              </div>
+              {view === 'recycle-bin' ? <>
+                <p>This cannot be undone. The document file, details and asset links will be permanently removed.</p>
+                <div className={styles.selectedDocumentCard}>
+                  <span>Selected document</span>
+                  <strong>{documentPendingDelete.title}</strong>
+                  <p>
+                    {documentPendingDelete.fileName} · {getAccountDocumentTypeLabel(documentPendingDelete.documentType) ?? categoryLabel(documentPendingDelete.category)} · {formatBytes(documentPendingDelete.byteSize)}
+                  </p>
+                  <small>
+                    {documentPendingDelete.assetLinks.length
+                      ? `Linked to ${documentPendingDelete.assetLinks.map((asset) => asset.title).join(', ')}`
+                      : 'Account-level document'}
+                  </small>
+                </div>
+              </> : (
+                <div className={styles.recycleDocumentRow}>
+                  <div className={styles.recycleDocumentIdentity}>
+                    <span className={styles.recycleFileIcon}><Icon name="file-outline" aria-hidden="true" /></span>
+                    <div>
+                      <strong>{documentPendingDelete.title}</strong>
+                      <small>{documentPendingDelete.fileName} · {formatBytes(documentPendingDelete.byteSize)}</small>
+                    </div>
+                  </div>
+                  {documentPendingDelete.assetLinks.length ? (
+                    <ul className={styles.recycleAssetLinks} aria-label="Linked assets">
+                      {documentPendingDelete.assetLinks.map(asset => <li key={asset.id}><Icon name="link" aria-hidden="true" />{asset.title}</li>)}
+                    </ul>
+                  ) : <span className={styles.recycleAccountLabel}>Account-level document</span>}
+                </div>
+              )}
             </div>
 
             <footer className={styles.modalFooter}>
-              <button type="button" className={styles.cancelButton} disabled={busy} onClick={() => setDocumentPendingDelete(null)}>Cancel</button>
+              <button type="button" className={styles.cancelButton} disabled={busy} onClick={() => setDocumentPendingDelete(null)}>{view === 'recycle-bin' ? 'Cancel' : 'Keep document'}</button>
               <button
                 type="button"
                 className={styles.dangerButton}
@@ -1970,8 +2006,8 @@ export default function DocumentsClient({ disposedRegisterId, businessVault = fa
               >
                 {busy ? <span className={styles.buttonSpinner} /> : <Icon name="trash" />}
                 {busy
-                  ? view === 'recycle-bin' ? 'Permanently deleting…' : 'Deleting…'
-                  : view === 'recycle-bin' ? 'Yes, permanently delete' : 'Yes, delete document'}
+                  ? view === 'recycle-bin' ? 'Permanently deleting…' : 'Moving…'
+                  : view === 'recycle-bin' ? 'Yes, permanently delete' : 'Move to Recycle Bin'}
               </button>
             </footer>
           </section>

@@ -312,9 +312,9 @@ test('Document Vault refinements use guided modal flows instead of pills and bro
   assert.match(client, /if \(modalMode === 'filter'\) return applyFilter\(documentType\)/);
   assert.doesNotMatch(client, /id="document-vault-filters" className=\{styles\.filterPanel\}/);
 
-  assert.match(client, /Are you sure you want to delete this document\?/);
-  assert.match(client, /Yes, delete document/);
-  assert.match(client, /can be restored for 90 days/);
+  assert.match(client, /Move to Recycle Bin\?/);
+  assert.match(client, /Keep document/);
+  assert.match(client, /You can restore this document for <strong>90 days<\/strong>/);
   assert.doesNotMatch(client, /window\.confirm/);
 
   assert.match(styles, /\.documentActions\s*\{[\s\S]*?grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\)/);

@@ -4027,6 +4027,95 @@
 .accountDocumentModal .confirmationBody { padding: 1.3rem var(--document-dialog-padding) var(--document-dialog-padding); }
 .accountDocumentModal .confirmationBody > p { color: #64746a; }
 .accountDocumentModal :is(.modalScroll, .confirmationBody) { scrollbar-gutter: stable; overscroll-behavior: contain; scrollbar-color: #4b806b #edf4f0; }
+/* The Vault's reversible action gets a wide, compact document summary. */
+.confirmationModal.accountDocumentModal[data-move-to-bin] {
+  width: min(var(--website-dialog-reference-width, 100%), calc(var(--website-visible-width, 100vw) - 2rem), 78rem) !important;
+}
+.confirmationModal[data-move-to-bin] .modalHeader {
+  padding-bottom: 0 !important;
+  border-bottom: 0 !important;
+}
+.confirmationModal.accountDocumentModal[data-move-to-bin] .modalHeader h2 {
+  font-size: clamp(1.65rem, calc(var(--website-design-vw, 1vw) * 2.8), 2.5rem) !important;
+}
+.confirmationModal.accountDocumentModal[data-move-to-bin] .modalHeader p {
+  font-size: 1.05rem !important;
+}
+.confirmationModal[data-move-to-bin] .modalHeader p strong { color: #153c32; }
+.confirmationModal[data-move-to-bin] .confirmationBody {
+  padding-block: 1.1rem 1.3rem;
+  scrollbar-gutter: auto;
+}
+.recycleDocumentRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem 1.5rem;
+  padding: .9rem 1.1rem;
+  border: 1px solid #cddbd5;
+  border-radius: 1rem;
+  background: #fff;
+}
+.recycleDocumentIdentity {
+  display: flex;
+  flex: 1 1 16rem;
+  align-items: center;
+  gap: .9rem;
+  min-width: 0;
+}
+.recycleDocumentIdentity > div { min-width: 0; overflow-wrap: anywhere; }
+.recycleDocumentIdentity strong { display: block; color: #123c32; font-size: 1.35rem; }
+.recycleDocumentIdentity small, .recycleAccountLabel {
+  color: #56696a;
+  font-size: .88rem;
+  font-weight: 650;
+}
+.recycleFileIcon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 3rem;
+  height: 3rem;
+  border-radius: .72rem;
+  color: #15583f;
+  background: #e9f6ee;
+}
+.recycleFileIcon svg { width: 1.5rem; height: 1.5rem; }
+.recycleAssetLinks {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .4rem;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.recycleAssetLinks li {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  max-width: 100%;
+  padding: .4rem .7rem;
+  border-radius: .85rem;
+  color: #14513c;
+  background: #e7f7ed;
+  font-size: .88rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.recycleAssetLinks svg { flex: 0 0 1rem; width: 1rem; height: 1rem; }
+.confirmationModal[data-move-to-bin] .modalFooter {
+  padding-block: .85rem 1rem !important;
+}
+.confirmationModal[data-move-to-bin] .dangerButton {
+  background: #bf232c;
+  border-color: #b12329;
+  box-shadow: none;
+}
+.confirmationModal[data-move-to-bin] .dangerButton:hover:not(:disabled) { background: #a81e27; }
+
 .accountDocumentModal .modalHeader > button:hover:not(:disabled) { background: #eaf3ee !important; border-color: #a7c3b5 !important; }
 .accountDocumentModal .modalHeader > button:focus-visible { outline: 3px solid rgba(24, 112, 83, .35); outline-offset: 3px; }
 
@@ -4042,7 +4131,7 @@
 }
 .documentCard .fileMark {
   width: 3.5rem;
-  height: 4rem;
+  height: 3.5rem;
   min-height: 0;
   align-self: start;
   gap: .3rem;
@@ -4107,7 +4196,6 @@
 .linkedAssetNames { white-space: normal; overflow: visible; }
 @media (max-width: 620px) {
   :global(:where(html:not(:has([data-website-canvas])))) .documentCard { grid-template-columns: 1fr; }
-  :global(:where(html:not(:has([data-website-canvas])))) .documentCard .fileMark { width: auto; height: 2.5rem; justify-self: start; display: flex; padding: .5rem .7rem; gap: .4rem; }
 }
 
 
@@ -4156,7 +4244,8 @@
 .documentHeadingCopy { flex: 1; min-width: 0; }
 .documentHeadingCopy h3 { margin: 0; }
 .documentHeadingCopy p { margin: .4rem 0 0; color: var(--app-text-muted, #6b7d88); font-size: .88rem; font-weight: 650; }
-.documentCard .fileMark { flex: 0 0 3.5rem; }
+.documentCard .fileMark { flex: 0 0 3.5rem; align-self: center; }
+.documentCard .fileMark svg { width: 1.5rem; height: 1.5rem; }
 .documentCard .documentFacts {
   grid-template-columns: minmax(0, 1fr);
   gap: .6rem;
@@ -4434,6 +4523,24 @@
   box-shadow: inset 0 1px 0 var(--app-shadow-colour, rgba(255,255,255,.94));
   stroke-width: 2.6;
   transition: transform 150ms ease;
+}
+.disclosureAction.vaultDisclosure {
+  width: auto;
+  min-height: 2.75rem;
+  height: auto;
+  padding-inline: 1.1rem;
+  gap: .55rem;
+}
+.vaultDisclosure svg {
+  width: 1.1rem;
+  height: 1.1rem;
+  flex-basis: 1.1rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  stroke-width: 2;
 }
 .disclosureAction[aria-expanded='true'] svg,
 .categoryGroup[open] > summary .disclosureAction svg { transform: rotate(180deg); }
