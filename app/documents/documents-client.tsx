@@ -434,7 +434,7 @@ type DocumentsClientProps = {
   showNavigationArrows?: boolean;
 };
 
-export default function DocumentsClient({ disposedRegisterId, businessVault = false, initialAssetId = '', initialReturnTo = '', uploadContext, showNavigationArrows = !uploadContext?.disposalLabels }: DocumentsClientProps) {
+export default function DocumentsClient({ disposedRegisterId, businessVault = false, initialAssetId = '', initialReturnTo = '', uploadContext, showNavigationArrows = false }: DocumentsClientProps) {
   const disposed = disposedRegisterId !== undefined;
   const vaultUrl = useCallback((path: string) => {
     if (disposedRegisterId === undefined) return path;
@@ -753,9 +753,9 @@ export default function DocumentsClient({ disposedRegisterId, businessVault = fa
       {selectedFiles.length > 1 && ` · Applies to all ${selectedFiles.length} files`}
     </small></span>
     {selectedFiles.length > 1 && <nav aria-label="Review files" className={styles.reviewPager}>
-      <button type="button" aria-label="Previous file" disabled={currentFilePage===0} onClick={()=>setFilePage(currentFilePage-1)}>{showNavigationArrows ? '‹' : 'Previous'}</button>
+      <button type="button" aria-label="Previous file" disabled={currentFilePage===0} onClick={()=>setFilePage(currentFilePage-1)}>{uploadContext?.disposalLabels ? 'Previous' : 'Previous file'}</button>
       <span>{currentFilePage+1} / {selectedFiles.length}</span>
-      <button type="button" aria-label="Next file" disabled={currentFilePage+1===selectedFiles.length} onClick={()=>setFilePage(currentFilePage+1)}>{showNavigationArrows ? '›' : 'Next'}</button>
+      <button type="button" aria-label="Next file" disabled={currentFilePage+1===selectedFiles.length} onClick={()=>setFilePage(currentFilePage+1)}>{uploadContext?.disposalLabels ? 'Next' : 'Next file'}</button>
     </nav>}
     <PendingDocumentPreviewButton file={selectedFiles[currentFilePage]}/>
   </div>;
@@ -1289,11 +1289,11 @@ export default function DocumentsClient({ disposedRegisterId, businessVault = fa
               <h3>{document.title}</h3>
               <p>{getAccountDocumentTypeLabel(document.documentType) ?? categoryLabel(document.category)}</p>
             </div>
-            <button type="button" className={`${styles.disclosureAction} ${styles.vaultDisclosure}`} aria-expanded={isOpen}
+            <button type="button" className={styles.disclosureAction} aria-expanded={isOpen}
               aria-label={`${isOpen ? 'Close' : 'Open'} ${document.title}`}
               aria-controls={`document-details-${document.id}`}
               onClick={() => setOpenDocumentId(isOpen ? null : document.id)}>
-              {isOpen ? 'Close' : 'Open'} <Icon name="chevron-down" aria-hidden="true" />
+              <Icon name="chevron-down" /> {isOpen ? 'Close' : 'Open'}
             </button>
           </div>
 
@@ -1545,8 +1545,8 @@ export default function DocumentsClient({ disposedRegisterId, businessVault = fa
                     </div>
                   </div>
                   <strong className={styles.categoryCount}>{group.documents.length} documents</strong>
-                  <span className={`${styles.disclosureAction} ${styles.vaultDisclosure}`}>
-                    <span className={styles.whenClosed}>Open</span><span className={styles.whenOpen}>Close</span><Icon name="chevron-down" aria-hidden="true" />
+                  <span className={styles.disclosureAction}><Icon name="chevron-down" />
+                    <span className={styles.whenClosed}>Open</span><span className={styles.whenOpen}>Close</span>
                   </span>
                 </summary>
                 <div className={styles.documentList}>{group.documents.map(renderDocumentCard)}</div>
@@ -2015,9 +2015,9 @@ export default function DocumentsClient({ disposedRegisterId, businessVault = fa
       ) : null}
     </>
   );
-  const isDocumentUpload = modalMode === 'upload' && !uploadContext?.disposalLabels;
+  const documentFlow = !uploadContext?.disposalLabels && modalMode;
   const vault = (
-    <div className={uploadContext ? styles.uploadHost : styles.page} data-document-upload={isDocumentUpload || undefined}>
+    <div className={uploadContext ? styles.uploadHost : styles.page} data-document-flow={documentFlow || undefined}>
       {content}
     </div>
   );
