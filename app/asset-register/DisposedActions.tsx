@@ -125,14 +125,14 @@ function PermanentDeleteDialog({title,disposal,onClose,onSaved}:{
       <header><h2 id={heading}>Permanently delete asset?</h2><p>This action is final.</p></header>
       <p><strong>{title}</strong> will be permanently removed from your register.</p>
       {preview ? <>
-        <p>This deletes its disposal record, asset history, paperwork, parts, budgets, scan records, {preview.expenses} expense records and {preview.maintenance} maintenance records. Group membership, shared access and any pending transfer code are removed.</p>
+        <p>This deletes its disposal record, asset history, paperwork, parts, budgets, scan records, {preview.expenses} expense {preview.expenses === 1 ? 'record' : 'records'} and {preview.maintenance} maintenance {preview.maintenance === 1 ? 'record' : 'records'}. Group membership, shared access and any pending transfer code are removed.</p>
         <p><strong>Files to delete</strong></p>
         {preview.files.length ? <ul>{preview.files.map((name,i)=><li key={i}>{name}</li>)}</ul> : <p>None.</p>}
-        <p>Your {preview.vault} linked Document Vault files stay in Documents. Files used by another asset stay available. Account-level finance agreements, fuel transactions and audit records are retained.</p>
+        <p>{preview.vault > 0 && <>Your {preview.vault} linked {preview.vault === 1 ? 'vault file stays' : 'vault files stay'} in Documents. </>} Files used by another asset stay available. Account-level finance agreements, fuel transactions and audit records are retained.</p>
       </> : !message && <p role="status">Checking records and files…</p>}
       {message && <p role="alert">{message}</p>}
       <footer className={styles.restoreActions}>
-        <button type="button" data-modal-close="text" className={register.secondaryButton} disabled={busy} onClick={onClose}>Cancel</button>
+        <button type="button" data-modal-close="text" aria-label="Cancel" className={register.secondaryButton} disabled={busy} onClick={onClose}>Cancel</button>
         <button type="button" className={register.deleteConfirmButton} disabled={!preview || busy} onClick={()=>void remove()}>{busy ? 'Deleting…' : 'Permanently delete'}</button>
       </footer>
     </section>

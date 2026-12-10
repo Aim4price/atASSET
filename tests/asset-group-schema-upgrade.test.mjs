@@ -22,10 +22,11 @@ test('existing schema without umbrella flags runs the runtime upgrade before gro
   try {
     await db.exec(`
       create table asset_registers (id text, user_id text, business_name text, email text, phone text,
-        address_line_1 text, logo_urls jsonb, show_logos_on_register boolean, is_primary boolean,
+        address_line_1 text, logo_urls jsonb, show_logos_on_register boolean, financial_year_end text, include_in_combined_totals boolean, is_primary boolean,
         is_selected boolean, created_at timestamptz, updated_at timestamptz);
-      create table asset_register_items (id text, user_id text, register_id text, lifecycle_state text,
+      create table asset_register_items (id text, user_id text, register_id text, lifecycle_state text, fixed_location boolean,
         license_renewal_alert_noted_for_date date, license_renewal_alert_noted_at timestamptz);
+      create table asset_custom_types (user_id text, name_key text, name text);
       create table asset_groups (id text, user_id text, register_id text not null, name text,
         value_mode text, created_at timestamptz, updated_at timestamptz);
       create table asset_group_members (group_id text, asset_id text, role text, relationship text,
@@ -36,6 +37,7 @@ test('existing schema without umbrella flags runs the runtime upgrade before gro
     let probes = 0;
     const makeRuntime = () => load('../lib/asset-registers.ts', {
       './database-schema-readiness': readiness,
+      './report-branding': load('../lib/report-branding.ts'),
       './db': { getDb: () => ({ query: async (sql, args) => {
         // Run the actual readiness probe and umbrella upgrade against PostgreSQL.
         // Unrelated legacy setup statements are outside this regression's scope.
