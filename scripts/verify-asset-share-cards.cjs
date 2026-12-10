@@ -216,9 +216,9 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
    assert.ok(layout.beforeSwitch>0 && layout.beforeSwitch<=24 && layout.afterSearch>0 && layout.afterSearch<=24,'Owner spacing at '+width+': '+JSON.stringify(layout));
    assert.notEqual(layout.activeColor,'rgb(255, 255, 255)','Active register view uses the pale owner treatment');
    await page.screenshot({path:'/tmp/aim4price-group-collapsed-'+width+'.png'});
-   await page.click(group+' button[role=switch][aria-checked="false"]');
+   await page.click(group+' button[aria-label="Include VAT in card value"][aria-pressed="false"]');
    assert.match(await page.$eval(group,e=>e.innerText.replace(/\s+/g,' ')),/R 465 290.*Incl\. VAT/);
-   await page.click(group+' button[role=switch][aria-checked="true"]');
+   await page.click(group+' button[aria-label="Include VAT in card value"][aria-pressed="true"]');
    await click('Open');
    const panelSelector=group+' section > [id]';
    async function checkGroupFit() {
@@ -846,12 +846,12 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
    for(const basis of ['Excl. VAT','Incl. VAT']) {
      const aligned=await page.$eval(price,(el,basis)=>{
        const amount=el.querySelector('strong');
-       const label=[...el.querySelectorAll('span')].find(span=>span.textContent==='Asset value');
+       const label=[...el.querySelectorAll('span')].find(span=>span.textContent==='Asset value · '+basis);
        const textBox=node=>{const range=document.createRange();range.selectNodeContents(node);return range.getBoundingClientRect();};
        const bounds=el.closest('[data-shared-register-card]').getBoundingClientRect();
        const digits=textBox(amount),vat=textBox(label),arrow=el.querySelector('button').getBoundingClientRect();
-       return el.querySelector('button').textContent===basis && vat.top>=digits.bottom-2 &&
-         digits.left>=bounds.left-1 && (arrow.left>=digits.right-1 || arrow.top>=digits.bottom-1) && arrow.right<=bounds.right+1;
+       return Math.abs(digits.right-vat.right)<2 && vat.top>=digits.bottom-2 &&
+         digits.left>=bounds.left && arrow.left>=digits.right-1 && arrow.right<=bounds.right+1;
      },basis);
      assert.ok(aligned,'VAT caption aligns under the price at '+width+' px ('+basis+')');
      await page.click(price+' button');

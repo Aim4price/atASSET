@@ -16007,7 +16007,8 @@ export default function AssetRegisterClient({
                   </div>
 
                   <div className={`${styles.heroSummaryFooter} ${styles.heroVatFooter}`}>
-<PricingVatToggle label="VAT display for all asset values" included={registerValueVatMode === 'included'} onChange={included=>handleRegisterValueVatModeChange(included ? 'included' : 'excluded')}/>
+                    <CardVatToggle label="VAT display for all asset values" showBasis included={registerValueVatMode === 'included'}
+                      onToggle={() => handleRegisterValueVatModeChange(registerValueVatMode === 'included' ? 'excluded' : 'included')}/>
                   </div>
                 </div>
 
@@ -16158,7 +16159,8 @@ export default function AssetRegisterClient({
                   </div>
 
                   <div className={`${styles.heroSummaryFooter} ${styles.heroVatFooter}`}>
-                    <PricingVatToggle label="Replacement value VAT display" included={replacementValueVatMode === 'included'} onChange={included=>handleRegisterValueVatModeChange(included ? 'included' : 'excluded')}/>
+                    <CardVatToggle label="Replacement value VAT display" showBasis included={replacementValueVatMode === 'included'}
+                      onToggle={() => handleRegisterValueVatModeChange(replacementValueVatMode === 'included' ? 'excluded' : 'included')}/>
                   </div>
                 </div>
               </div>
@@ -16464,6 +16466,8 @@ export default function AssetRegisterClient({
                       : asset.value;
                     const assetValueVatLabel = assetValueVatMode === 'included' ? 'Incl. VAT' : 'Excl. VAT';
                     const assetValueVatToggleLabel = 'Include VAT in asset value';
+                    const showVatArrow = asset.disposal ? disposalShowsAmount(asset.disposal) : !disposedMode && !importPending(asset);
+                    const valueCaption = [showVatArrow && assetValueVatLabel, !disposedMode && estimateNeedsUpdate && 'Previous value'].filter(Boolean).join(' · ');
                     const maintenanceDoneLabel =
                       latestMaintenanceStatus?.kind === 'checked'
                         ? 'Maintenance checked'
@@ -16587,9 +16591,9 @@ export default function AssetRegisterClient({
                                 <div className={styles.assetValueVatText}>
                                   <div className={styles.assetValueVatAmountRow}>
                                     <strong>{asset.disposal ? disposalValue(asset.disposal, assetValueVatMode === 'included') : valuesRestricted ? hiddenValue : importPending(asset) ? 'Awaiting valuation' : money(displayedAssetValue)}</strong>
-                                    {(asset.disposal ? disposalShowsAmount(asset.disposal) : !disposedMode && !importPending(asset)) && <CardVatToggle included={assetValueVatMode === 'included'} onToggle={() => handleAssetValueVatToggle(asset.id)} label={assetValueVatToggleLabel} />}
+                                    {showVatArrow && <CardVatToggle included={assetValueVatMode === 'included'} onToggle={() => handleAssetValueVatToggle(asset.id)} label={assetValueVatToggleLabel} />}
                                   </div>
-                                  {!disposedMode && estimateNeedsUpdate && <span>Previous value</span>}
+                                  {valueCaption && <span>{valueCaption}</span>}
                                 </div>
                               </div>
                             </div>

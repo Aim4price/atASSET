@@ -249,7 +249,7 @@ export default function SharedAssetCards({
       >
         <LeadAssetCard registerLayout expanded={showDetails}
             header={licensing && audienceCard ? <LicenceCardHeader title={item.title} facts={audienceCard.facts} actions={cardActions}/>
-              : audienceCard?.finance ? <FinanceCardHeader title={item.title} {...audienceCard.finance} position={showDetails && audienceCard.facts.some(([key,value])=>key==='Finance type' && value==='Shared facility') ? undefined : audienceCard.position}
+              : audienceCard?.finance ? <FinanceCardHeader register title={item.title} {...audienceCard.finance} position={showDetails && audienceCard.facts.some(([key,value])=>key==='Finance type' && value==='Shared facility') ? undefined : audienceCard.position}
                   value={item.valueExVat} followUp={gapAction || gap?.caption} actions={cardActions}/>
               : accounting && audienceCard ? <header className={styles.accountingHeader}>
                 <div className={styles.accountingOverview}>
@@ -293,7 +293,7 @@ export default function SharedAssetCards({
                     {audienceCard.value && <><strong>{audienceCard.value}</strong><span>{audienceCard.valueLabel}</span></>}
                     {audienceCard.date && <span>{audienceCard.date}</span>}
                   </div>
-                </div> : <SharedCardValue onOpen={enquiry&&item.assetId&&(enquiry.access==='owner'||(enquiry.access==='active'&&enquiry.permissions.suggestValue))?()=>setValueAsset({id:item.assetId!,title:item.title}):undefined} value={item.valueExVat} included={!!vatIncluded[item.assetId||String(index)]} onToggle={()=>setVatIncluded(current=>({...current,[item.assetId||String(index)]:!current[item.assetId||String(index)]}))}/>}
+                </div> : <SharedCardValue register onOpen={enquiry&&item.assetId&&(enquiry.access==='owner'||(enquiry.access==='active'&&enquiry.permissions.suggestValue))?()=>setValueAsset({id:item.assetId!,title:item.title}):undefined} value={item.valueExVat} included={!!vatIncluded[item.assetId||String(index)]} onToggle={()=>setVatIncluded(current=>({...current,[item.assetId||String(index)]:!current[item.assetId||String(index)]}))}/>}
                 {cardActions}
               </>
             }

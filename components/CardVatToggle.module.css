@@ -99,3 +99,19 @@
 }
 .button.button:focus-visible::before,
 .button.button:focus-visible::after { opacity: 1; }
+
+.inlineControl {
+  display: inline-flex;
+  align-items: center;
+  gap: .25rem;
+  max-width: 100%;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.inlineControl > .button {
+  position: relative;
+  inset: auto;
+  flex: none;
+  transform: none;
+}
+.inlineControl > .button[aria-pressed]:hover { transform: none; }

@@ -1,5 +1,6 @@
 'use client';
 import AssetNetAmountField from '../../../../components/asset-register/AssetNetAmountField';
+import CardVatToggle from '../../../../components/CardVatToggle';
 import PricingVatToggle from '../../../../components/PricingVatToggle';
 import DisposalConfirmation from '../../../../components/asset-register/DisposalConfirmation';
 import { ATASSET_CONTACT_EMAIL } from '../../../../lib/email-brand';
@@ -1037,7 +1038,7 @@ export default function OwnerAssetDetailClient({ assetId, view = 'summary', sect
             <div className={styles.detailValueSummary}>
               <span>atASSET value</span>
               <strong>{draft.valuesRestricted ? <span aria-label="Value restricted"><span aria-hidden="true" style={{ filter: 'blur(6px)', userSelect: 'none' }}>R ••• •••</span><small style={{ display: 'block', fontSize: 14, filter: 'none' }}>Value restricted</small></span> : money(draft.value * (cardVatIncluded ? 1.15 : 1))}</strong>
-              {!draft.valuesRestricted && <PricingVatToggle label="Asset values VAT" included={cardVatIncluded} onChange={setCardVatIncluded}/>}
+              {!draft.valuesRestricted && <CardVatToggle label="Asset values VAT" showBasis included={cardVatIncluded} onToggle={()=>setCardVatIncluded(current=>!current)}/>}
               <small>Updated {dateOnly(draft.updatedAtIso)}</small>
               {renderEstimateUpdateAction()}
             </div>
@@ -1147,7 +1148,7 @@ export default function OwnerAssetDetailClient({ assetId, view = 'summary', sect
             <div className={styles.detailValueSummary}>
               <span>atASSET value</span>
               <strong>{draft.valuesRestricted ? <span aria-label="Value restricted"><span aria-hidden="true" style={{ filter: 'blur(6px)', userSelect: 'none' }}>R ••• •••</span><small style={{ display: 'block', fontSize: 14, filter: 'none' }}>Value restricted</small></span> : money(draft.value * (cardVatIncluded ? 1.15 : 1))}</strong>
-              {!draft.valuesRestricted && <PricingVatToggle label="Asset values VAT" included={cardVatIncluded} onChange={setCardVatIncluded}/>}
+              {!draft.valuesRestricted && <CardVatToggle label="Asset values VAT" showBasis included={cardVatIncluded} onToggle={()=>setCardVatIncluded(current=>!current)}/>}
               <small>Updated {dateOnly(draft.updatedAtIso)}</small>
               {renderEstimateUpdateAction()}
             </div>

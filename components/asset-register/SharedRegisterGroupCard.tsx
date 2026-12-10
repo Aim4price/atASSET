@@ -90,7 +90,7 @@ export default function SharedRegisterGroupCard({members, messages, specialistGr
             </div>}
             {value !== undefined && <div className={ui.groupValue}>
               <small>Combined value</small>
-              <strong>{formatAssetCardPrice(value,vatIncluded)}</strong>
+              <strong>{formatAssetCardPrice(value,vatIncluded)} <small>{vatIncluded ? 'Incl. VAT' : 'Excl. VAT'}</small></strong>
               {partialValueNote && <small>{partialValueNote}</small>}
               <CardVatToggle included={vatIncluded} onToggle={() => setVatIncluded(current => !current)}/>
             </div>}
