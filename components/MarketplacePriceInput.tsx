@@ -8,7 +8,7 @@ export default function MarketplacePriceInput({ value, onChange, disabled = fals
   value: string; onChange: (value: string) => void; disabled?: boolean; vatIncluded?: boolean; noVat?:boolean; onVatIncludedChange?: (included: boolean) => void;
 }) {
   const [localIncluded, setLocalIncluded] = useState(false);
-  const included = vatIncluded ?? localIncluded;
+  const included = !noVat && (vatIncluded ?? localIncluded);
   const setIncluded = (next: boolean) => { setLocalIncluded(next); onVatIncludedChange?.(next); };
   const [entry, setEntry] = useState<{ canonical: string; text: string; included: boolean } | null>(null);
   const amount = parseCurrencyInput(value);
