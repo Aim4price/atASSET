@@ -844,6 +844,7 @@ export default function AssetGroupManagerModal({
           : useReportModalDesign
             ? `${registerStyles.modalCard} ${registerStyles.assetReportModal}`
             : styles.dialog} ${view === 'reports' ? downloadStyles.dialog : ''} ${view === 'reports' && reportStep === 'categories' ? categoryStyles.dialog : ''} ${isAssetPickerStep ? `${pickerStyles.modal} ${styles.assetPickerModal}` : ''}`}
+        data-group-view={view}
         data-hide-scrollbars={useManageModalDesign || undefined}
         data-asset-choice-modal={isAssetPickerStep ? 'true' : undefined}
         role="dialog"
