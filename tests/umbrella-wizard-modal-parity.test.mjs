@@ -226,7 +226,7 @@ test("atASSET capture is the full-width final choice in Add asset cost", () => {
 
 test("Create umbrella reuses the export asset picker hierarchy with one modal scroll", () => {
   assert.match(assetRegister, /detailLine:\s*registerAssetDetailLine\(asset\)/);
-  assert.match(assetRegister, /sourceLabel:\s*methodLabel\(asset\.selectedMethod\)/);
+  assert.match(assetRegister, /sourceLabel:\s*disposedMode && asset\.disposal \? disposalDate\(asset\.disposal\) : methodLabel\(asset\.selectedMethod\)/);
 
   assert.match(umbrella, /type="search"[\s\S]*?value=\{search\}[\s\S]*?onChange=\{\(event\) => setSearch\(event\.target\.value\)\}/);
   assert.match(umbrella, />\s*Select all\s*</);

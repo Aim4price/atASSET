@@ -74,7 +74,7 @@ function loader(fetch, requestRef = { current:1 }) {
   const output = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
   const state = { groups:['stale'], registers:['deleted'], target:'deleted' };
   const deps = {
-    ownerFetch:fetch, canManageAssetGroups:true, assetRegisterMoveGroupsRequestRef:requestRef,
+    ownerFetch:fetch, disposedMode:false, canManageAssetGroups:true, assetRegisterMoveGroupsRequestRef:requestRef,
     buildAssetGroupsApiUrl:() => '/api/asset-groups?scope=combined',
     setIsLoadingAssetRegisterMoveGroups:v => state.loading=v,
     setAssetRegisterMoveGroupLoadError:v => state.error=v,

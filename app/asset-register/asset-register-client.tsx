@@ -37,7 +37,7 @@ import PropertyAreaField from '../../components/asset-register/PropertyAreaField
 import { assetFieldRules, registerConditionLabel, stockConditionOptions, propertyConditionOptions } from '../../lib/asset-field-rules';
 import { realisticSellingAssessment, reportSellingAssessment, sellingPriceComparison } from '../../lib/selling-price';
 import { assetSaleabilityInput, saleabilityBasis, type SavedSaleability } from '../../lib/asset-saleability';
-import DisposalGroupControls from '../disposed-assets/disposal-group-controls';
+import { disposalGroupChange, savedDisposalGroupInput } from '../../lib/disposal-groups';
 import disposalStyles from '../../components/MarketplaceOutcomeModal.module.css';
 import DisposalIcon from '../../components/asset-register/DisposalIcon';
 import disposalLayout from '../../components/asset-register/AssetDisposal.module.css';
@@ -151,6 +151,7 @@ import { desktopRegisterAssets, desktopRegisterSummaries, projectTeamGroups, typ
 import type { ReactNode } from 'react';
 const SaleabilityModal = dynamic(() => import('../../components/SaleabilityModal'));
 import AssetGroupManagerModal, {
+  type AssetGroupModalAsset,
   type AssetGroupReportFilters,
   type AssetGroupReportFormat,
   type AssetGroupReportKind,
@@ -5774,7 +5775,6 @@ export default function AssetRegisterClient({
   dealerRegisterBaseHref?: string;
 } = {}) {
 
-  const [selectedDisposalGroup, setSelectedDisposalGroup] = useState('');
   const [receipts,setReceipts]=useState<TransferReceipt[]>([]);
   const [receiptAction,setReceiptAction]=useState<{receipt:TransferReceipt;action:'share'}|null>(null);
   const [disposalAction,setDisposalAction] = useState<{action:Exclude<DisposalAction,'edit'>;asset:RegisterAsset & {disposal:DisposalSummary}}|null>(null);
@@ -5804,7 +5804,7 @@ export default function AssetRegisterClient({
   const [budgetLookupState, setBudgetLookupState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [assetGroups, setAssetGroups] = useState<AssetGroup[]>([]);
   const layoutOwner = desktopAccess?.membership || assetGroups[0]?.userId;
-  const layoutKey = layoutOwner ? `aim4price:asset-register:layout:${layoutOwner}` : '';
+  const layoutKey = layoutOwner ? `aim4price:${disposedMode ? 'disposed-assets' : 'asset-register'}:layout:${layoutOwner}` : '';
   const savedLayout = useMemo(() => {
     try {
       return layoutKey && window.localStorage.getItem(layoutKey) === 'individual' ? 'individual' : 'grouped';
@@ -5824,7 +5824,7 @@ export default function AssetRegisterClient({
   const [isSavingValueInclusion, setIsSavingValueInclusion] = useState(false);
   const [valueInclusionError, setValueInclusionError] = useState('');
   const [isCreatingUmbrellaFromMove, setIsCreatingUmbrellaFromMove] = useState(false);
-  const [assetGroupModalAsset, setAssetGroupModalAsset] = useState<RegisterAsset | null>(null);
+  const [assetGroupModalAsset, setAssetGroupModalAsset] = useState<AssetGroupModalAsset | null>(null);
   const [assetGroupModalGroup, setAssetGroupModalGroup] = useState<AssetGroup | null>(null);
   const [assetGroupModalInitialView, setAssetGroupModalInitialView] = useState<'menu' | 'reports' | 'members'>('menu');
   const [assetGroupError, setAssetGroupError] = useState('');
@@ -6514,7 +6514,7 @@ export default function AssetRegisterClient({
     setExternalShareReportFiles((current) => current.filter((file) => file.id !== reportId));
   }
 
-  function openAssetGroupManager(asset: RegisterAsset) {
+  function openAssetGroupManager(asset: AssetGroupModalAsset) {
     if (!canManageAssetGroups) {
       setNotice({
         tone: 'warning',
@@ -6524,8 +6524,8 @@ export default function AssetRegisterClient({
     }
 
     const group = allAssetGroupMemberships.get(asset.id)?.group ?? null;
-    if (group && group.registerId === null && !isCombinedRegisterView) {
-      window.location.assign('/asset-register');
+    if (group && group.registerId === null && !inGroupCombinedScope) {
+      window.location.assign(disposedMode ? '/disposed-assets?editUmbrella=' + encodeURIComponent(group.id) : '/asset-register');
       return;
     }
     setAssetGroupModalInitialView('menu');
@@ -6592,6 +6592,15 @@ export default function AssetRegisterClient({
     setExpandedAssetGroupIds(nextExpandedGroupIds);
   }
 
+  async function updateDisposedGroup(group: AssetGroup | null, input: Parameters<typeof disposalGroupChange>[2],
+    options: { flagged?: boolean; fromEditor?: boolean } = {}) {
+    const records = options.fromEditor ? editorDisposalRecords.current ?? disposalRecords : disposalRecords;
+    return ownerFetch('/api/disposed-assets', {
+      method: 'PUT', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(disposalGroupChange(records, group, input, inGroupCombinedScope ? null : activeRegisterId, options.flagged)),
+    });
+  }
+
   async function handleSaveAssetGroup(input: AssetGroupSaveInput) {
     if (isSavingAssetGroup) return;
 
@@ -6605,12 +6614,14 @@ export default function AssetRegisterClient({
         registerId: combinedScope ? null : input.registerId,
         scope: combinedScope ? 'combined' : 'register',
       };
-      const response = await ownerFetch(buildAssetGroupsApiUrl(undefined, combinedScope), {
-        method: input.groupId ? 'PUT' : 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
+      const response = disposedMode
+        ? await updateDisposedGroup(assetGroupModalGroup, input, { fromEditor: true })
+        : await ownerFetch(buildAssetGroupsApiUrl(undefined, combinedScope), {
+          method: input.groupId ? 'PUT' : 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
       const data = await response.json() as AssetGroupApiResponse;
 
       if (!response.ok || !data.ok) {
@@ -6618,7 +6629,7 @@ export default function AssetRegisterClient({
       }
 
       const nextGroups = Array.isArray(data.groups) ? data.groups : assetGroups;
-      applyAssetGroups(nextGroups);
+      if (!disposedMode) applyAssetGroups(nextGroups);
       setExpandedAssetGroupIds((current) => {
         const next = new Set(current);
         if (data.group?.id) next.delete(data.group.id);
@@ -6636,7 +6647,7 @@ export default function AssetRegisterClient({
         tone: 'success',
         message: input.groupId ? 'Asset group updated.' : 'Asset group created.',
       });
-      await handleRefreshAssetRegister(true);
+      await handleRefreshAssetRegister(true, disposedMode);
     } catch (error) {
       setAssetGroupError(error instanceof Error ? error.message : 'Failed to save the group.');
     } finally {
@@ -6649,6 +6660,7 @@ export default function AssetRegisterClient({
     const persistedTargetGroup = assetGroups.find((group) => group.id === targetGroup.id) ?? targetGroup;
     if (persistedTargetGroup.members.some((member) => member.assetId === assetId)) return false;
 
+    if (disposedMode) return disposalRecords.has(assetId) && (inGroupCombinedScope || targetGroup.registerId === activeRegisterId);
     const asset = assets.find((entry) => entry.id === assetId);
     if (!asset || !String(asset.registerId ?? '').trim()) return false;
     return isCombinedRegisterView
@@ -6656,7 +6668,7 @@ export default function AssetRegisterClient({
       || String(asset.registerId ?? '').trim() === targetGroup.registerId;
   }
 
-  function handleAssetDragStart(event: ReactDragEvent<HTMLDivElement>, asset: RegisterAsset) {
+  function handleAssetDragStart(event: ReactDragEvent<HTMLElement>, asset: { id: string }) {
     const target = event.target as HTMLElement;
 
     if (
@@ -6707,7 +6719,7 @@ export default function AssetRegisterClient({
     setAssetGroupDropTargetId(null);
     if (!canDropAssetIntoGroup(assetId, targetGroup)) return;
 
-    const asset = assets.find((entry) => entry.id === assetId);
+    const asset = assetGroupModalAssets.find((entry) => entry.id === assetId);
     const sourceGroup = allAssetGroupMemberships.get(assetId)?.group ?? null;
     if (!asset) return;
 
@@ -6716,24 +6728,27 @@ export default function AssetRegisterClient({
 
     try {
       const combinedScope = isCombinedRegisterView || targetGroup.registerId === null;
-      const response = await ownerFetch(buildAssetGroupsApiUrl(undefined, combinedScope), {
-        method: 'PATCH',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          assetId,
-          targetGroupId: targetGroup.id,
-          registerId: combinedScope ? null : targetGroup.registerId,
-          scope: combinedScope ? 'combined' : 'register',
-        }),
-      });
+      const response = disposedMode
+        ? await updateDisposedGroup(targetGroup, savedDisposalGroupInput(targetGroup, assetId))
+        : await ownerFetch(buildAssetGroupsApiUrl(undefined, combinedScope), {
+          method: 'PATCH',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            assetId,
+            targetGroupId: targetGroup.id,
+            registerId: combinedScope ? null : targetGroup.registerId,
+            scope: combinedScope ? 'combined' : 'register',
+          }),
+        });
       const data = await response.json() as AssetGroupApiResponse;
 
       if (!response.ok || !data.ok) {
         throw new Error(data.error ?? 'The asset could not be added to this group.');
       }
 
-      applyAssetGroups(Array.isArray(data.groups) ? data.groups : assetGroups);
+      if (disposedMode) await handleRefreshAssetRegister(true, true);
+      else applyAssetGroups(Array.isArray(data.groups) ? data.groups : assetGroups);
       setExpandedAssetGroupIds((current) => {
         const next = new Set(current);
         next.delete(targetGroup.id);
@@ -6758,13 +6773,13 @@ export default function AssetRegisterClient({
 
   async function handleDeleteAssetGroup(group: AssetGroup) {
     if (isSavingAssetGroup) return;
-    if (!window.confirm(`Remove “${group.name}”? Shared links to this group will stop working. This cannot be undone: you will need to rebuild the group and create and send new links. The assets and their records will not be deleted.`)) return;
+    if (!window.confirm(disposedMode ? `Ungroup “${group.name}”? All disposal records will stay in the register.` : `Remove “${group.name}”? Shared links to this group will stop working. This cannot be undone: you will need to rebuild the group and create and send new links. The assets and their records will not be deleted.`)) return;
 
     setIsSavingAssetGroup(true);
     setAssetGroupError('');
 
     try {
-      const response = await ownerFetch(buildAssetGroupsApiUrl(
+      const response = disposedMode ? await updateDisposedGroup(group, null, { fromEditor: true }) : await ownerFetch(buildAssetGroupsApiUrl(
         group.id,
         isCombinedRegisterView || group.registerId === null,
       ), {
@@ -6777,7 +6792,8 @@ export default function AssetRegisterClient({
         throw new Error(data.error ?? 'Failed to remove the group.');
       }
 
-      applyAssetGroups(Array.isArray(data.groups) ? data.groups : []);
+      if (disposedMode) await handleRefreshAssetRegister(true, true);
+      else applyAssetGroups(Array.isArray(data.groups) ? data.groups : []);
       setExpandedAssetGroupIds((current) => {
         const next = new Set(current);
         next.delete(group.id);
@@ -6800,14 +6816,21 @@ export default function AssetRegisterClient({
     setBusyFlagGroupId(group.id);
     setNotice(null);
     try {
-      const response = await ownerFetch(buildAssetGroupsApiUrl(undefined, group.registerId === null), {
-        method: 'PATCH',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ groupId: group.id, registerId: group.registerId, isFlagged: !group.isFlagged }),
-      });
+      const response = disposedMode
+        ? await updateDisposedGroup(group, savedDisposalGroupInput(group), { flagged: !group.isFlagged })
+        : await ownerFetch(buildAssetGroupsApiUrl(undefined, group.registerId === null), {
+          method: 'PATCH',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ groupId: group.id, registerId: group.registerId, isFlagged: !group.isFlagged }),
+        });
       const data = await response.json() as { ok: boolean; error?: string; groups?: AssetGroup[] };
       if (!response.ok || !data.ok) throw new Error(data.error || 'Could not update the group flag.');
+      if (disposedMode) {
+        await handleRefreshAssetRegister(true, true);
+        if (!group.isFlagged) setCurrentPage(1);
+        return;
+      }
       const updated = data.groups?.find((entry) => entry.id === group.id);
       if (!updated) throw new Error('The updated asset group could not be loaded. Refresh and try again.');
       setAssetGroups((current) => current.map((entry) => entry.id === group.id ? updated : entry));
@@ -6821,10 +6844,10 @@ export default function AssetRegisterClient({
     }
   }
 
-  function openAssetGroupEditor(group: AssetGroup, anchor: RegisterAsset | null) {
+  function openAssetGroupEditor(group: AssetGroup, anchor: AssetGroupModalAsset | null) {
     if (!canManageAssetGroups) return;
-    if (group.registerId === null && !isCombinedRegisterView) {
-      window.location.assign(`/asset-register?editUmbrella=${encodeURIComponent(group.id)}`);
+    if (group.registerId === null && !inGroupCombinedScope) {
+      window.location.assign(`${disposedMode ? '/disposed-assets' : '/asset-register'}?editUmbrella=${encodeURIComponent(group.id)}`);
       return;
     }
     setAssetGroupModalInitialView('members');
@@ -7025,9 +7048,8 @@ export default function AssetRegisterClient({
     : activeRegister ? [activeRegister] : assetRegisters.filter(register => register.id === activeRegisterId);
   const canUseOwnerOnlyAssetActions = !desktopAccess;
   const canManageRegisterStructure = canUseOwnerOnlyAssetActions;
-  const canManageAssetGroups =
-    !disposedMode && canUseOwnerOnlyAssetActions
-    ;
+  const canManageAssetGroups = canUseOwnerOnlyAssetActions;
+  const inGroupCombinedScope = isCombinedRegisterView || (disposedMode && !activeRegisterId);
   const activeRegisterUnnotedAlertCount = useMemo(() => assetListUnnotedAlertCount(assets), [assets]);
   const registerUnnotedAlertCounts = useMemo(() => {
     const countsByRegisterId = new Map<string, number>();
@@ -7402,6 +7424,7 @@ export default function AssetRegisterClient({
       setRegisterLoadError('');
       setActiveRegister(null);
       setAssets([]);
+      setReceipts([]);
       setAssetGroups([]);
 
       try {
@@ -7495,9 +7518,9 @@ export default function AssetRegisterClient({
     };
   }, [desktopAccess, hasAutomaticValueUpdates, activeRegister, activeRegisterId, isLoading]);
 
-  async function handleRefreshAssetRegister(silent = false) {
+  async function handleRefreshAssetRegister(silent = false, afterGroupWrite = false) {
     if (desktopAccess) { desktopAccess.onRefresh(); return; }
-    if (isLoading || refreshInFlight.current) return;
+    if (isLoading || (refreshInFlight.current && !afterGroupWrite)) return;
     refreshInFlight.current = true;
 
     const requestVersion = ++registerRequestVersion.current;
@@ -7526,7 +7549,7 @@ export default function AssetRegisterClient({
 
       if (requestVersion !== registerRequestVersion.current) return;
       setAssets(loadedAssets);
-        if (disposedMode) setReceipts(assetsData.transferred ?? []);
+      if (disposedMode) setReceipts(assetsData.transferred ?? []);
       setAssetGroups(Array.isArray(assetsData.groups) ? assetsData.groups : []);
 
       if (assetsData.profile) {
@@ -7555,8 +7578,10 @@ export default function AssetRegisterClient({
       if (requestVersion !== registerRequestVersion.current) return;
       setRegisterLoadError(error instanceof Error ? error.message : 'Failed to refresh your asset register.');
     } finally {
-      refreshInFlight.current = false;
-      setIsRefreshingRegister(false);
+      if (requestVersion === registerRequestVersion.current) {
+        refreshInFlight.current = false;
+        setIsRefreshingRegister(false);
+      }
     }
   }
 
@@ -7661,7 +7686,8 @@ export default function AssetRegisterClient({
       const groupsUrl = buildAssetGroupsApiUrl(undefined, true);
       const [registerPayload, groupPayload] = await Promise.all([
         read('/api/asset-registers'),
-        canManageAssetGroups
+        disposedMode ? Promise.resolve({ groups: assetGroups.filter(group => inGroupCombinedScope || group.registerId === activeRegisterId) })
+          : canManageAssetGroups
           ? read(`${groupsUrl}${groupsUrl.includes('?') ? '&' : '?'}destinations=1`)
           : Promise.resolve({ groups: [] }),
       ]);
@@ -7786,17 +7812,19 @@ export default function AssetRegisterClient({
       setAssetRegisterMoveError('');
 
       try {
-        const response = await ownerFetch(buildAssetGroupsApiUrl(undefined, combinedScope), {
-          method: 'PATCH',
-          credentials: 'include',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            assetId: assetRegisterMoveAsset.id,
-            targetGroupId: targetGroup.id,
-            registerId: combinedScope ? null : targetGroup.registerId,
-            scope: combinedScope ? 'combined' : 'register',
-          }),
-        });
+        const response = disposedMode
+          ? await updateDisposedGroup(targetGroup, savedDisposalGroupInput(targetGroup, assetRegisterMoveAsset.id))
+          : await ownerFetch(buildAssetGroupsApiUrl(undefined, combinedScope), {
+            method: 'PATCH',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              assetId: assetRegisterMoveAsset.id,
+              targetGroupId: targetGroup.id,
+              registerId: combinedScope ? null : targetGroup.registerId,
+              scope: combinedScope ? 'combined' : 'register',
+            }),
+          });
         const payload = await response.json() as AssetGroupApiResponse;
 
         if (!response.ok || !payload.ok) {
@@ -7806,7 +7834,8 @@ export default function AssetRegisterClient({
           throw new Error(payload.error ?? 'The asset could not be moved to this group.');
         }
 
-        applyAssetGroups(Array.isArray(payload.groups) ? payload.groups : assetRegisterMoveGroups);
+        if (disposedMode) await handleRefreshAssetRegister(true, true);
+        else applyAssetGroups(Array.isArray(payload.groups) ? payload.groups : assetRegisterMoveGroups);
         setExpandedAssetGroupIds((current) => {
           const next = new Set(current);
           next.delete(targetGroup.id);
@@ -8402,10 +8431,23 @@ export default function AssetRegisterClient({
     return undefined;
   }, [isAssetSettingsModalOpen, assetSettingsView]);
 
+  const receiptRows = useMemo(() => receipts.map(receipt => ({ id: receipt.eventId, receipt })), [receipts]);
+  type RegisterRow = RegisterAsset | (typeof receiptRows)[number];
+  const registerRows = useMemo<RegisterRow[]>(() => disposedMode ? [...assets, ...receiptRows] : assets, [assets, receiptRows, disposedMode]);
+  const disposalRecords = useMemo(() => new Map<string, DisposalSummary>([
+    ...assets.flatMap(asset => asset.disposal ? [[asset.id, asset.disposal] as const] : []),
+    ...receiptRows.map(row => [row.id, row.receipt] as const),
+  ]), [assets, receiptRows]);
+  const editorDisposalRecords = useRef<typeof disposalRecords | null>(null);
+  useEffect(() => {
+    if (!isAssetGroupModalOpen) editorDisposalRecords.current = null;
+    else if (disposedMode) editorDisposalRecords.current ??= disposalRecords;
+  }, [disposalRecords, disposedMode, isAssetGroupModalOpen]);
+
   const displayAssetGroups = useMemo(
-    () => projectAssetGroupsToAssets(assetGroups, assets)
+    () => projectAssetGroupsToAssets(assetGroups, registerRows)
       .sort((left, right) => left.name.localeCompare(right.name, 'en-ZA', { sensitivity: 'base' }) || left.id.localeCompare(right.id)),
-    [assetGroups, assets],
+    [assetGroups, registerRows],
   );
   const assetsById = useMemo(
     () => new Map(assets.map((asset) => [asset.id, asset])),
@@ -8419,28 +8461,31 @@ export default function AssetRegisterClient({
     () => buildAssetGroupMembershipMap(assetGroups),
     [assetGroups],
   );
-  const assetGroupModalAssets = useMemo(
-    () => assets.map((asset) => ({
+  const assetGroupModalAssets = useMemo<AssetGroupModalAsset[]>(
+    () => [...assets.map((asset) => ({
       id: asset.id,
       title: asset.title,
       registerId: asset.registerId,
       registerName: asset.registerName,
-      value: asset.value,
-      valueIncluded: asset.specsJson?.includeInRegisterTotal !== false && asset.registerIncludedInCombinedTotals !== false,
+      value: disposedMode ? asset.disposal?.amount ?? 0 : asset.value,
+      valueIncluded: disposedMode || asset.specsJson?.includeInRegisterTotal !== false && asset.registerIncludedInCombinedTotals !== false,
       categoryLabel: assetKindLabel(asset),
       detailLine: registerAssetDetailLine(asset),
-      sourceLabel: methodLabel(asset.selectedMethod),
+      sourceLabel: disposedMode && asset.disposal ? disposalDate(asset.disposal) : methodLabel(asset.selectedMethod),
       serialNumber: assetFieldRules(asset.kind, asset.specsJson).serial ? asset.serialNumber : '',
       registrationNumber: readLicenseRegistrationNumber(asset),
       notes: [getManualAssetNote(asset.note), asset.financeNote, asset.marketplaceNotes].filter(Boolean).join(' '),
       searchableText: buildSearchableText(asset),
-    })),
-    [assets],
+    })), ...receiptRows.map(({ id, receipt }) => ({
+      id, title: receipt.title, registerId: null, value: receipt.amount ?? 0, serialNumber: receipt.serial,
+      sourceLabel: disposalDate(receipt), detailLine: 'Transferred to another account', notes: receipt.note,
+    }))],
+    [assets, disposedMode, receiptRows],
   );
 
   const totalValue = useMemo(
-    () => disposedMode ? assets.reduce((sum, asset) => sum + (asset.disposal?.amount ?? 0), 0) : registerValueForAssets(assets, assetGroupMemberships),
-    [disposedMode, assetGroupMemberships, assets],
+    () => disposedMode ? Array.from(disposalRecords).reduce((sum, [id, record]) => sum + (assetCountsTowardRegisterTotal(id, assetGroupMemberships) ? record.amount ?? 0 : 0), 0) : registerValueForAssets(assets, assetGroupMemberships),
+    [disposedMode, disposalRecords, assetGroupMemberships, assets],
   );
 
   const totalValueInclVat = useMemo(() => Math.round(totalValue * 1.15), [totalValue]);
@@ -8871,15 +8916,17 @@ export default function AssetRegisterClient({
       : assets;
   }, [assetGroups, assets, individualView, searchTerm]);
 
-  const disposalGroupItems = useMemo(() => disposedMode ? [
-    ...assets.flatMap(asset => asset.disposal ? [{ ...asset.disposal, title: asset.title }] : []),
-    ...receipts,
-  ] : [], [disposedMode, assets, receipts]);
-  const disposalGroup = disposalGroupItems.some(item => item.groupName === selectedDisposalGroup) ? selectedDisposalGroup : '';
-  const filteredAssets = useMemo(() => {
-    const scopedAssets = disposalGroup ? searchMatchedAssets.filter(asset => asset.disposal?.groupName === disposalGroup) : searchMatchedAssets;
-    return sortAssetsByRegisterPriority(assetFilters.reduce((matches, filter) => filterAssetsByRegisterFilter(matches, filter), scopedAssets), assetSort);
-  }, [assetFilters, assetSort, searchMatchedAssets, disposalGroup]);
+  const filteredAssets = useMemo(
+    () => sortAssetsByRegisterPriority(assetFilters.reduce((matches, filter) => filterAssetsByRegisterFilter(matches, filter), searchMatchedAssets), assetSort),
+    [assetFilters, assetSort, searchMatchedAssets],
+  );
+  const filteredRegisterRows = useMemo<RegisterRow[]>(() => {
+    if (!disposedMode || !receiptRows.length) return filteredAssets;
+    const search = normalizeRegisterSearchText(searchTerm);
+    return [...filteredAssets, ...receiptRows.filter(({ receipt }) => !search || normalizeRegisterSearchText([
+      receipt.title, receipt.serial, receipt.note, individualView ? '' : receipt.groupName,
+    ].filter(Boolean).join(' ')).includes(search))];
+  }, [disposedMode, filteredAssets, receiptRows, searchTerm, individualView]);
   const filterAccountingDisposals=useCallback((records:RegisterAsset[])=>{
     const normal=normalizeRegisterSearchText(searchTerm);
     const compact=normalizeCompactSearchText(searchTerm);
@@ -9040,8 +9087,8 @@ export default function AssetRegisterClient({
     registerSummarySections[activeSummarySectionIndex] ?? registerSummarySections[0]!;
 
   const groupedFilteredAssets = useMemo(
-    () => individualView ? filteredAssets : orderAssetsByGroups(filteredAssets, displayAssetGroups),
-    [displayAssetGroups, filteredAssets, individualView],
+    () => individualView ? filteredRegisterRows : orderAssetsByGroups(filteredRegisterRows, displayAssetGroups),
+    [displayAssetGroups, filteredRegisterRows, individualView],
   );
   const umbrellaAttentionById = useMemo(() => {
     const byId = new Map(assets.map((asset) => [asset.id, asset]));
@@ -9055,7 +9102,11 @@ export default function AssetRegisterClient({
   const registerPaginationEntries = useMemo(
     () => buildAssetGroupPageEntries(groupedFilteredAssets, individualView ? [] : displayAssetGroups).map((entry) => (
       entry.kind === 'group'
-        ? { ...entry, assets: [...entry.assets].sort(compareUmbrellaAssetsByAttention) }
+        ? { ...entry, assets: [...entry.assets].sort((a, b) => {
+          if ('receipt' in a) return 'receipt' in b ? 0 : 1;
+          if ('receipt' in b) return -1;
+          return compareUmbrellaAssetsByAttention(a, b);
+        }) }
         : entry
     )).sort((left, right) => {
       if (left.kind !== 'group' || right.kind !== 'group') return 0;
@@ -9098,7 +9149,7 @@ export default function AssetRegisterClient({
     [visiblePaginationEntries],
   );
   useEffect(() => {
-    if (isLoading || !isCombinedRegisterView || !canManageAssetGroups) return;
+    if (isLoading || !inGroupCombinedScope || !canManageAssetGroups) return;
     const url = new URL(window.location.href);
     const groupId = url.searchParams.get('editUmbrella');
     if (!groupId) return;
@@ -9112,7 +9163,7 @@ export default function AssetRegisterClient({
     setIsAssetGroupModalOpen(true);
     url.searchParams.delete('editUmbrella');
     window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
-  }, [isLoading, isCombinedRegisterView, canManageAssetGroups, assetGroups, assets]);
+  }, [isLoading, inGroupCombinedScope, canManageAssetGroups, assetGroups, assets]);
 
   const focusedAssetGroupId = individualView ? null : expandedAssetGroupIds.values().next().value ?? null;
   const expandedAssetGroupId = expandedAssetId
@@ -15445,7 +15496,7 @@ export default function AssetRegisterClient({
   const activeAssetFilterCount = assetFilters.length + (assetSort === 'all' ? 0 : 1);
   const hasActiveAssetFilter = activeAssetFilterCount > 0;
   const hasGroupedPaginationEntries = registerPaginationEntries.some((entry) => entry.kind === 'group');
-  const registerRangeItems = filteredAssets.length
+  const registerRangeItems = filteredRegisterRows.length
     ? hasGroupedPaginationEntries
       ? [
         `${umbrellaPaginationEntryCount} ${umbrellaPaginationEntryCount === 1 ? 'asset group' : 'asset groups'} always shown`,
@@ -15455,7 +15506,7 @@ export default function AssetRegisterClient({
         ...(hasActiveAssetFilter ? [activeAssetFilterLabel] : []),
       ]
       : [
-        `Showing ${pageStart + 1}–${pageEnd} of ${filteredAssets.length} ${filteredAssets.length === 1 ? 'asset' : 'assets'}`,
+        `Showing ${pageStart + 1}–${pageEnd} of ${filteredRegisterRows.length} ${filteredRegisterRows.length === 1 ? 'asset' : 'assets'}`,
         ...(hasActiveAssetFilter ? [activeAssetFilterLabel] : []),
       ]
     : searchTerm.trim() || hasActiveAssetFilter
@@ -15992,7 +16043,7 @@ export default function AssetRegisterClient({
                   </div>
 
                   <div className={styles.heroSummaryValueRow}>
-                    <strong className={styles.heroSummaryValue}>{assets.length}</strong>
+                    <strong className={styles.heroSummaryValue}>{registerRows.length}</strong>
                   </div>
 
                   <div className={`${styles.heroSummaryFooter} ${styles.heroTotalFooter}`}>
@@ -16180,11 +16231,6 @@ export default function AssetRegisterClient({
             </label>
 
             <div className={styles.toolbarActions}>
-              {disposedMode && disposalGroupItems.length > 0 && (
-                <DisposalGroupControls items={disposalGroupItems} group={disposalGroup}
-                  onSelect={name => { setSelectedDisposalGroup(name); setCurrentPage(1); }}
-                  onSaved={() => handleRefreshAssetRegister(true)} />
-              )}
               {displayAssetGroups.length > 0 && (
                 <div className={styles.toolbarViewSwitch} role="group" aria-label="Asset list view">
                   {(['individual', 'grouped'] as const).map((layout) => (
@@ -16201,7 +16247,7 @@ export default function AssetRegisterClient({
                 </div>
               )}
 
-              {canManageAssetGroups && assets.length > 0 ? (
+              {canManageAssetGroups && registerRows.length > 0 ? (
                 <button
                   type="button"
                   className={`${styles.secondaryButton} ${styles.toolbarUmbrellaButton}`}
@@ -16237,19 +16283,21 @@ export default function AssetRegisterClient({
             </div>
           )}
 
-          {!isLoading && assets.length ? (
-            filteredAssets.length ? (
+          {!isLoading && registerRows.length ? (
+            filteredRegisterRows.length ? (
               <>
                 <RegisterGroupList entries={visiblePaginationEntries} expandedIds={expandedAssetGroupIds}
                   renderGroup={(group, isCollapsed) => {
                       const attention = umbrellaAttentionById.get(group.id);
                       const primaryAssetId = getAssetGroupPrimaryAssetId(group);
-                      const groupAnchorAsset = assetsById.get(primaryAssetId)
+                      const groupAnchorAsset = disposedMode
+                        ? assetGroupModalAssets.find(asset => asset.id === (primaryAssetId || group.members[0]?.assetId)) ?? null
+                        : assetsById.get(primaryAssetId)
                         ?? group.members
                           .map((member) => assetsById.get(member.assetId))
                           .find((asset) => asset !== undefined)
                         ?? null;
-                      const groupValueExVat = groupRegisterValue(group, assets);
+                      const groupValueExVat = disposedMode ? groupRegisterValue(group, assetGroupModalAssets) : groupRegisterValue(group, assets);
                       const groupValueVatMode = assetGroupValueVatModes[group.id] ?? registerValueVatMode;
                       const displayedGroupValue = groupValueVatMode === 'included'
                         ? Math.round(groupValueExVat * ASSET_REGISTER_SUMMARY_VAT_MULTIPLIER)
@@ -16272,6 +16320,7 @@ export default function AssetRegisterClient({
                           <RegisterGroupCard name={group.name} collapsed={isCollapsed} flagged={group.isFlagged}
                             subtitle={`${group.members.length} grouped ${group.members.length === 1 ? 'asset' : 'assets'} · ${assetGroupValueModeLabel(group)}${group.registerId === null ? ' · Combined group' : ''}`}
                             preview={groupAnchorAsset?.title} additionalAssetCount={additionalAssetCount}
+                            valueLabel={disposedMode ? 'Disposal proceeds' : undefined}
                             attention={attention} dropTarget={isAssetGroupDropTarget}
                             value={valuesRestricted ? hiddenValue : money(displayedGroupValue)}
                             vatIncluded={groupValueVatMode === 'included'} onToggleVat={() => handleAssetGroupValueVatToggle(group.id)}
@@ -16311,7 +16360,7 @@ export default function AssetRegisterClient({
                             ) : undefined}
                             flagStatus={group.isFlagged ? <span className={styles.umbrellaFlagStatus}><FlagIcon className={styles.buttonIcon} />Asset group flagged</span> : undefined}
                             actions={<>
-                                {(canShareActiveRegister || desktopAccess) && !dealerRegisterMode ? (
+                                {!disposedMode && (canShareActiveRegister || desktopAccess) && !dealerRegisterMode ? (
                                   <button
                                     data-access-restricted={desktopAccess ? "true" : undefined}
                                     type="button"
@@ -16360,6 +16409,23 @@ export default function AssetRegisterClient({
                       );
                   }}
                   renderAsset={(asset, assetGroup) => {
+                    if ('receipt' in asset) {
+                      const { receipt } = asset;
+                      const choice = assetGroupModalAssets.find(item => item.id === asset.id)!;
+                      return <article key={asset.id} className={disposedStyles.record} draggable={canManageAssetGroups && !isSavingAssetGroup}
+                        onDragStart={event => handleAssetDragStart(event, asset)} onDragEnd={handleAssetDragEnd}>
+                        <h2>{receipt.title}</h2><strong>{disposalValue(receipt)} {receipt.amount !== null && 'excl. VAT'}</strong>
+                        <p>{disposalDate(receipt)} · Transferred to another account</p>
+                        <details><summary>View details</summary><p>{receipt.serial && 'Serial number · '+receipt.serial}</p><p>{receipt.note}</p></details>
+                        <div className={styles.assetHeaderActions}>
+                          <button type="button" className={styles.assetGroupButton} onClick={() => openAssetGroupManager(choice)} aria-label={`Group assets with ${receipt.title}`}>
+                            <GroupSquaresIcon className={styles.assetGroupButtonIcon} />
+                          </button>
+                          <button className={styles.optionsButton} onClick={() => setReceiptAction({receipt, action:'share'})}>Share</button>
+                          <button className={styles.optionsButton} onClick={() => setDeleteCandidateAsset({id:receipt.assetId,title:receipt.title,summary:disposalDate(receipt)+' · '+disposalValue(receipt),saved:receipt})}>Disposal details</button>
+                        </div>
+                      </article>;
+                    }
                     const persistedAssetGroup = allAssetGroupMemberships.get(asset.id)?.group ?? null;
                     const cardGroup = individualView ? assetGroupMemberships.get(asset.id)?.group : assetGroup;
                     const isResolvedCombinedGroup = !cardGroup && persistedAssetGroup?.registerId === null;
@@ -17274,7 +17340,7 @@ export default function AssetRegisterClient({
                   }}
                 />
 
-                {filteredAssets.length > 0 ? (
+                {filteredRegisterRows.length > 0 ? (
                   <ListPagination
                     label="Asset register pagination"
                     page={safeCurrentPage}
@@ -17305,7 +17371,7 @@ export default function AssetRegisterClient({
               </div>
             )
           ) : !isLoading && !registerLoadError ? (
-            disposedMode && receipts.length ? null : disposedMode ? <div className={styles.emptyState}><h3>No disposed assets yet</h3><p>Assets you dispose of in your register will appear here.</p></div> : showRegisterGuide ? (
+            disposedMode ? <div className={styles.emptyState}><h3>No disposed assets yet</h3><p>Assets you dispose of in your register will appear here.</p></div> : showRegisterGuide ? (
               <AssetRegisterGuide onAdd={openAddAssetChoiceModal} />
             ) : (
               <div className={styles.emptyState}>
@@ -17313,12 +17379,6 @@ export default function AssetRegisterClient({
               </div>
             )
           ) : null}
-          {disposedMode && receipts.filter(receipt => !disposalGroup || receipt.groupName === disposalGroup).map(receipt=><article key={receipt.eventId} className={disposedStyles.record}>
-            <h2>{receipt.title}</h2><strong>{disposalValue(receipt)} {receipt.amount!==null && 'excl. VAT'}</strong>
-            <p>{disposalDate(receipt)} · Transferred to another account</p>
-            <details><summary>View details</summary><p>{receipt.serial && 'Serial number · '+receipt.serial}</p><p>{receipt.note}</p></details>
-            <div className={styles.assetHeaderActions}><button className={styles.optionsButton} onClick={()=>setReceiptAction({receipt,action:'share'})}>Share</button>
-            <button className={styles.optionsButton} onClick={()=>setDeleteCandidateAsset({id:receipt.assetId,title:receipt.title,summary:disposalDate(receipt)+' · '+disposalValue(receipt),saved:receipt})}>Disposal details</button></div></article>)}
           {receiptAction && <DisposalDialog action={receiptAction.action} asset={{id:receiptAction.receipt.assetId,title:receiptAction.receipt.title,disposal:receiptAction.receipt}}
             onClose={()=>setReceiptAction(null)} onSaved={()=>{setReceiptAction(null);void handleRefreshAssetRegister(true);}}/>}
         </section>
@@ -21666,12 +21726,13 @@ export default function AssetRegisterClient({
 
       <AssetGroupManagerModal
         open={isAssetGroupModalOpen}
+        disposed={disposedMode}
         anchorAsset={assetGroupModalAsset}
         group={assetGroupModalGroup}
         assets={assetGroupModalAssets}
         groups={assetGroups}
         initialView={assetGroupModalInitialView}
-        combinedMode={isCombinedRegisterView}
+        combinedMode={inGroupCombinedScope}
         busy={isSavingAssetGroup}
         reportBusy={isExporting}
         reportDeliveryMode={externalShareReportScope === 'group' ? 'attach' : 'download'}

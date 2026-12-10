@@ -382,6 +382,7 @@ type Props = {
   assets: AssetGroupModalAsset[];
   groups: AssetGroup[];
   initialView?: 'menu' | 'reports' | 'members';
+  disposed?: boolean;
   combinedMode?: boolean;
   busy?: boolean;
   reportBusy?: boolean;
@@ -480,6 +481,7 @@ export default function AssetGroupManagerModal({
   assets,
   groups,
   initialView = 'menu',
+  disposed = false,
   combinedMode = false,
   busy = false,
   reportBusy = false,
@@ -887,7 +889,7 @@ export default function AssetGroupManagerModal({
                     <small className={styles.menuOptionSubtitle}>Name, structure and assets.</small>
                   </span>
                 </button>
-                <button type="button" className={`${registerStyles.optionActionButton} ${styles.manageMenuAction} ${styles.manageMenuReport}`} onClick={() => {
+                {!disposed && <button type="button" className={`${registerStyles.optionActionButton} ${styles.manageMenuAction} ${styles.manageMenuReport}`} onClick={() => {
                   setReportStep('options');
                   setView('reports');
                 }} disabled={!onDownloadReport && !onDownloadPdf && !onDownloadXlsx} data-download-option="true">
@@ -898,14 +900,14 @@ export default function AssetGroupManagerModal({
                     <strong>Download reports</strong>
                     <small className={styles.menuOptionSubtitle}>Reports for grouped assets.</small>
                   </span>
-                </button>
+                </button>}
                 <button type="button" className={`${registerStyles.optionActionButton} ${registerStyles.optionDangerButton} ${styles.manageMenuAction} ${styles.manageMenuDanger}`} onClick={() => { setDeleteAcknowledged(false); setView('delete'); }} data-download-option="true">
                   <i className={`${styles.manageMenuIconTile} ${styles.manageMenuRemoveIcon}`} aria-hidden="true">
                     <UngroupIcon className={styles.manageMenuIconGlyph} />
                   </i>
                   <span>
                     <strong>Ungroup assets</strong>
-                    <small className={styles.menuOptionSubtitle}>Permanently ungroup assets.<br />Shared group links will stop working.</small>
+                    <small className={styles.menuOptionSubtitle}>Permanently ungroup assets.{!disposed && <><br />Shared group links will stop working.</>}</small>
                   </span>
                 </button>
               </div>
@@ -1009,13 +1011,13 @@ export default function AssetGroupManagerModal({
                 <UngroupIcon className={styles.deleteNoticeIcon} />
                 <div>
                   <strong>Ungroup {group.name}?</strong>
-                  <p>Existing group links will stop working permanently. To share these assets as a group again, rebuild the group and send new links.</p>
+                  {!disposed && <p>Existing group links will stop working permanently. To share these assets as a group again, rebuild the group and send new links.</p>}
                   <p>Asset values, maintenance history, documents and photos will stay with each asset.</p>
                 </div>
               </section>
               <label className={styles.deleteAcknowledgement}>
                 <input type="checkbox" checked={deleteAcknowledged} onChange={(event) => setDeleteAcknowledged(event.target.checked)} disabled={busy} />
-                <span>I understand that existing group links will stop working.</span>
+                <span>{disposed ? 'I understand that these assets will be ungrouped.' : 'I understand that existing group links will stop working.'}</span>
               </label>
               {error ? <p className={styles.error} role="alert">{error}</p> : null}
             </div>
