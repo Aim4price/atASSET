@@ -1,5 +1,6 @@
 'use client';
 
+import DateInput from '../../../components/DateInput';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { Allocation } from '../../../lib/accounting-allocations';
 import { categorySummary, costCategories } from '../../../lib/cost-categories';
@@ -117,7 +118,7 @@ export default function AllocationCards({rows, assets, status, money, dateLabel,
           {step==='edit' && <div className={styles.formGrid}>
             <label className={styles.field}>Supplier<input name="supplier" defaultValue={item.supplier} required maxLength={180}/></label>
             <label className={styles.field}>Invoice number<input name="invoice" defaultValue={item.invoice} required maxLength={120}/></label>
-            <label className={styles.field}>Invoice date<input type="date" name="date" required defaultValue={item.date}/></label>
+            <label className={styles.field}>Invoice date<DateInput name="date" required defaultValue={item.date} /></label>
             <label className={styles.field}>Total incl. VAT (R)<input type="number" step="0.01" min="0.01" name="total" required defaultValue={item.total}/></label>
             <label className={styles.field}>VAT included (R)<input type="number" step="0.01" min="0" name="vat" defaultValue={item.vat ?? ''}/></label>
             <label className={styles.field}>Category<select name="category" defaultValue={item.category}>{costCategories.map(c=><option key={c.value} value={c.value}>{c.label}</option>)}</select></label>

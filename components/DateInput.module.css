@@ -31,12 +31,27 @@
 
 
 /* Shared calendar standard. Size against the zoom-aware canvas, not the device. */
-.dateDialog.dateDialog { width: min(34rem, calc(var(--website-visible-width, 100vw) - 2rem)); max-width: calc(var(--website-visible-width, 100vw) - 2rem); max-height: calc(var(--website-visible-height, 100dvh) - 2rem); margin: auto; padding: 0; overflow: auto; container-type: inline-size; scrollbar-gutter: auto; overscroll-behavior: contain; border: 1px solid var(--app-line, #dce8e2); border-radius: 1.5rem; background: var(--app-surface, #fff); color: var(--app-text, #173f30); box-shadow: 0 28px 90px #00000045; font-family: var(--font-body, 'Montserrat'), sans-serif; font-size: 1rem; line-height: 1.4; }
-.dateDialog::backdrop { background: rgb(12 22 18 / 68%); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
-.dateDialog[data-paperwork-date] {
-  width: min(52rem, calc(var(--website-visible-width, 100vw) - 2rem));
+.dateDialog.dateDialog {
   --calendar-day-size: clamp(2.75rem, calc((var(--website-visible-height, 100dvh) - 21rem) / 6), 3.75rem);
+  width: min(52rem, calc(var(--website-visible-width, 100vw) - 2rem));
+  max-width: calc(var(--website-visible-width, 100vw) - 2rem);
+  max-height: calc(var(--website-visible-height, 100dvh) - 2rem);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  container-type: inline-size;
+  scrollbar-gutter: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--app-line, #dce8e2);
+  border-radius: 1.5rem;
+  background: var(--app-surface, #fff);
+  color: var(--app-text, #173f30);
+  box-shadow: 0 28px 90px #00000045;
+  font-family: var(--font-body, 'Montserrat'), sans-serif;
+  font-size: 1rem;
+  line-height: 1.4;
 }
+.dateDialog::backdrop { background: rgb(12 22 18 / 68%); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
 .dateDialog *, .dateDialog *::before, .dateDialog *::after { box-sizing: border-box; }
 .calendar { padding: clamp(.65rem, calc(var(--website-visible-height, 100dvh) * .025), 1.5rem); display: grid;  }
 /* Lock only while this top-layer calendar is open; closing restores page scrolling. */
@@ -81,7 +96,7 @@
 .summary > button:disabled, .navigationActions > button:disabled { opacity: .45; }
 /* Wrap controls against the dialog width, including on the zoom-aware website canvas. */
 @container (max-width: 29rem) {
-  .dateDialog[data-paperwork-date] .calendar {
+  .calendar {
     --calendar-day-size: clamp(2.5rem, calc((var(--website-visible-height, 100dvh) - 25rem) / 6), 3.75rem);
   }
   .navigation { flex-wrap: wrap; gap: .5rem; }
