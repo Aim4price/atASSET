@@ -14986,12 +14986,20 @@ body:has(.page) [data-value-input-surface]:has(> input:read-write) {
   --typing-field-focus: var(--app-surface, #fff);
   display: flex;
   align-items: center;
-  gap: .35em;
+  flex-wrap: wrap;
+  gap: .35rem .85rem;
   min-width: 0;
   padding: .6rem 1rem;
   border: 1px solid var(--app-accent, #85a496);
   border-radius: .8rem;
   background: var(--typing-field-surface);
+}
+.replacementAmountEntry {
+  display: flex;
+  align-items: center;
+  flex: 1 1 7em;
+  min-width: 0;
+  gap: .35em;
   font-size: clamp(1.6rem, 3.4cqi, 2.6rem);
   font-weight: 750;
   cursor: text;

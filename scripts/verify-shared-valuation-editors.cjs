@@ -171,6 +171,13 @@ assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)
 const editorSelector = 'dialog[open][aria-label="Replacement price"]';
 for (const [width, height] of [[1440, 656], [390, 844], [360, 420]]) {
   await page.setViewport({width, height});
+  assert(await page.$eval(editorSelector + ' [aria-label="Replacement price VAT basis"]', toggle => {
+    const bar = toggle.parentElement, input = bar.querySelector('input');
+    if (!input || parseFloat(getComputedStyle(bar).borderLeftWidth) === 0) return false;
+    const field = input.getBoundingClientRect(), control = toggle.getBoundingClientRect(), box = bar.getBoundingClientRect();
+    return control.right <= box.right && control.bottom <= box.bottom && field.width > 64 &&
+      (field.right <= control.left || field.bottom <= control.top);
+  }), 'Replacement amount and VAT switch fit inside one bordered input bar');
   const layout = await page.$eval(editorSelector, editor => ({
     copy: editor.innerText,
     scrollbar: getComputedStyle(editor).scrollbarWidth,

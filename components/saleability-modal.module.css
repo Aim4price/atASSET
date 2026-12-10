@@ -1029,11 +1029,7 @@
   :global(:where(html:not(:has([data-website-canvas])))) .modal.resultModal .sellingSummary > div + div { border-left: 0; border-top: 1px solid #dce7e1; }
 }
 
-.priceDifference { margin: 0; color: var(--app-text, #34564b); font-size: .9375rem; font-weight: 550; line-height: 1.5; }
 
-.priceDifference summary { cursor: pointer; }
-.priceDifference p { margin: 8px 0 0; }
-/* Leave room for the price comparison without crowding the pinned actions. */
 .modal.resultModal .result { gap: 10px; }
 .modal.resultModal .easeCard { padding-block: 10px; }
 .modal.resultModal .resultHero { padding-block: 14px; }

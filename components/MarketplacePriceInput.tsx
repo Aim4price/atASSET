@@ -17,11 +17,11 @@ export default function MarketplacePriceInput({ value, onChange, disabled = fals
   return <div className={styles.field}>
     <strong>Asking price</strong>
     <div className={styles.priceRow}>
-    <label className={styles.input} data-value-input-surface><span aria-hidden="true">R</span><GroupedCurrencyInput className={styles.amount} value={displayed} disabled={disabled} aria-label={noVat ? 'Asking price, no VAT' : `Asking price ${included ? 'including' : 'excluding'} VAT`} placeholder="0" onValueChange={text => {
-      const parsed = parseCurrencyInput(text);
-      const canonical = parsed === null ? '' : String(Math.round(parsed / (included ? 1.15 : 1) * 100) / 100);
-      setEntry({ canonical, text, included }); onChange(canonical);
-    }} /></label>
+      <label className={styles.input} data-value-input-surface><span aria-hidden="true">R</span><GroupedCurrencyInput className={styles.amount} value={displayed} disabled={disabled} aria-label={noVat ? 'Asking price, no VAT' : `Asking price ${included ? 'including' : 'excluding'} VAT`} placeholder="0" onValueChange={text => {
+        const parsed = parseCurrencyInput(text);
+        const canonical = parsed === null ? '' : String(Math.round(parsed / (included ? 1.15 : 1) * 100) / 100);
+        setEntry({ canonical, text, included }); onChange(canonical);
+      }} /></label>
       {noVat ? <span>No VAT</span> : <PricingVatToggle label="Asking price VAT basis" included={included} disabled={disabled} onChange={next=>{setIncluded(next);setEntry(null);}}/>}
     </div>
     <p>{noVat ? 'No VAT applies to this advert.' : included ? 'Includes 15% VAT. The excluding-VAT price is calculated automatically.' : 'Excludes VAT. Buyers can also view the price including 15% VAT.'}</p>

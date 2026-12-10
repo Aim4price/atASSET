@@ -229,12 +229,11 @@ export default function SaleabilityModal({
             <section className={styles.resultHero} aria-live="polite">
               <div className={styles.resultHeading}>
                 <span className={styles.resultLabel}><SaleIcon kind="route" value={answers.sellingRoute} />{plan.resultLabel}</span>
-                <PricingVatToggle included={vatIncluded} onChange={setVatIncluded} />
+                <PricingVatToggle large included={vatIncluded} onChange={setVatIncluded} />
               </div>
               <strong>{displayMoney(plan.priceExVat)}</strong>
               <p>{vatLabel} · Before selling fees</p>
             </section>
-            <details className={styles.priceDifference}><summary>Ideal Price: <strong>{displayMoney(valuationExVat)}</strong> · Why prices differ</summary><p>Demand and selling circumstances can move the Realistic Market Value above or below Ideal Price. Neither guarantees a sale.</p></details>
             {validSaleabilityEase(plan.ease) ? <section className={styles.easeCard} aria-label="Ease of selling">
               <div className={styles.easeHeading}><div><h3>Ease of selling</h3><p>{saleabilityEaseLabel(plan.ease.score)}{plan.ease.provisional ? ' · Provisional' : ''}</p></div><strong>{plan.ease.score}<span> / 100</span></strong></div>
               <div className={styles.easeMeter} role="meter" aria-label="Ease of selling score" aria-valuemin={0} aria-valuemax={100} aria-valuenow={plan.ease.score} aria-valuetext={`${plan.ease.score} out of 100 — ${saleabilityEaseLabel(plan.ease.score)}`} data-level={plan.ease.score >= 65 ? 'strong' : plan.ease.score >= 45 ? 'moderate' : 'limited'}><span style={{width: `${plan.ease.score}%`}} /></div>
