@@ -57,7 +57,6 @@ export const listingCopy = {
   captions: {
     Individually:'This asset has its own schedule entry',
     'Under a group':'Several assets share this schedule entry',
-    Unknown:'Check the schedule before confirming',
   } as Record<string,string>,
 };
 
