@@ -1,4 +1,5 @@
 'use client';
+import AssetNetAmountField from './asset-register/AssetNetAmountField';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { EMPTY_LISTING_FILTERS, listingMatchKey, type ListingWatch, type ListingWatchFilters } from '../lib/listing-alert-policy';
@@ -32,8 +33,9 @@ function Editor({app,initialFilters}:{app:PushApp;initialFilters?:ListingWatchFi
       <label>Asset type<select value={watch.filters.family} onChange={e=>filter('family',e.target.value)} disabled={!watch.filters.sector}><option value="">Any asset type</option>{watch.filters.family&&!available.some(f=>listingMatchKey(f.familyKey)===listingMatchKey(watch.filters.family))?<option value={watch.filters.family}>{watch.filters.family.replace(/[_-]/g,' ')}</option>:null}{available.map(f=><option key={f.familyKey} value={listingMatchKey(f.familyKey)}>{f.familyLabel}</option>)}</select></label>
       <label>Brand or model <span>(optional)</span><input maxLength={120} value={watch.filters.query} onChange={e=>filter('query',e.target.value)} placeholder="For example, John Deere" /></label>
       <label>Location<select value={watch.filters.province} onChange={e=>filter('province',e.target.value)}><option value="">Nationwide</option>{provinces.map(p=><option key={p} value={p}>{p}</option>)}</select></label>
-      <label>Minimum price, excl. VAT <span>(optional)</span><input type="number" inputMode="decimal" min="0" value={watch.filters.minPrice??''} onChange={e=>filter('minPrice',e.target.value===''?null:Number(e.target.value))} /></label>
-      <label>Maximum price, excl. VAT <span>(optional)</span><input type="number" inputMode="decimal" min="0" value={watch.filters.maxPrice??''} onChange={e=>filter('maxPrice',e.target.value===''?null:Number(e.target.value))} /></label>
+      {(['minPrice','maxPrice'] as const).map(key=><AssetNetAmountField key={key} className={form.priceField}
+        label={key==='minPrice' ? 'Minimum price' : 'Maximum price'} value={String(watch.filters[key] ?? '')}
+        onChange={value=>filter(key,value==='' ? null : Number(value))}/>)}
       <label>Phone delivery<select value={watch.delivery} onChange={e=>setWatch(w=>({...w,delivery:e.target.value as ListingWatch['delivery']}))}><option value="daily">Daily summary</option><option value="instant">As listings arrive</option></select></label>
       <button type="button" className={styles.button} disabled={busy} data-keyboard-action onClick={()=>void save(true)}>{busy?'Saving…':'Save listing alerts'}</button>
       {watch.enabled?<button type="button" className={styles.button} disabled={busy} onClick={()=>void save(false)}>Pause listing alerts</button>:null}

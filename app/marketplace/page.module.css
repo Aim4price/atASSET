@@ -4068,3 +4068,5 @@
 .marketplaceDeleteDangerButton {
   composes: appRedAction from global;
 }
+
+.listingVatRow { display:flex; align-items:center; flex-wrap:wrap; gap:.35rem .7rem; }

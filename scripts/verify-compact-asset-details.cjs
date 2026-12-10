@@ -1,3 +1,4 @@
+const setVat = require('../tests/helpers/vat-switch.cjs');
 /* Exercise the real register dialogs, including tracking at the user’s 106% page size. */
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
@@ -908,13 +909,10 @@ async function click(page, text) {
     await expectAccountingStep('Value in your accounts');
     const accountValueHelp = 'Choose a reporting date to estimate the figures';
     assert.ok((await page.$eval('[data-paperwork-header]',el=>el.textContent)).includes(accountValueHelp));
-    await page.click('button[aria-label^="Carrying amount VAT"]');
-    const vatOptions = '[role=group][aria-label="Carrying amount VAT"] button';
-    await page.waitForSelector(vatOptions);
-    assert.deepEqual(await page.$$eval(vatOptions,nodes=>nodes.map(n=>n.querySelector('strong').textContent)),
+    const vatOptions = 'select[aria-label="Carrying amount VAT options"]';
+    assert.deepEqual(await page.$$eval(vatOptions+' option',options=>options.map(option=>option.value).filter(value=>value && value!=='more')),
       ['Excluding VAT','Including VAT','No VAT','Unknown']);
-    assert.ok(await page.$$eval(vatOptions,nodes=>nodes.every(n=>n.querySelector('small')?.textContent)));
-    await click(page,'No VAT'); await click(page,'Save basis');
+    await page.select(vatOptions,'No VAT');
     await page.type(accountingFields+' input[inputmode=decimal]','0');
     await accountingOverview();
     assert.equal(await page.$eval('[data-accounting-section="Value in your accounts"]',el=>el.dataset.state),'partial');
@@ -1039,7 +1037,7 @@ async function click(page, text) {
     // A saved VAT choice on its own is an incomplete draft, even on a previously selected date.
     await openBookFixture({bookDate:'2026-12-01',bookDraft:'Yes',carrying:'',accumulated:'',accumulatedVat:'Excluding VAT'});
     assert.deepEqual(await readAmounts(),['500 684.93','249 315.07']);
-    assert.deepEqual(await page.$$eval(accountingFields+' button[aria-label*=" VAT"]',els=>els.map(el=>el.textContent)),['Excl. VAT','Excl. VAT']);
+    assert.deepEqual(await page.$$eval(accountingFields+' select[aria-label$=" VAT options"]',els=>els.map(el=>el.parentElement.querySelector('[role=switch]')?.textContent || el.value)),['Excl. VAT','Excl. VAT']);
     assert.equal(accountingAnswers.carrying,'');
     assert.equal(accountingAnswers.accumulated,'');
     await page.$eval(amounts,el=>{el.focus();el.select();});
@@ -1053,7 +1051,7 @@ async function click(page, text) {
     await openBookFixture({accumulated:'0',accumulatedVat:'No VAT',carryingVat:'Including VAT'});
     await chooseBookDate('31/12/2026','490 000.00');
     assert.deepEqual(await readAmounts(),['490 000.00','0']);
-    assert.deepEqual(await page.$$eval(accountingFields+' button[aria-label*=" VAT"]',els=>els.map(el=>el.textContent)),['Excl. VAT','No VAT']);
+    assert.deepEqual(await page.$$eval(accountingFields+' select[aria-label$=" VAT options"]',els=>els.map(el=>el.parentElement.querySelector('[role=switch]')?.textContent || el.value)),['Excl. VAT','No VAT']);
     await openBookFixture({bookDate:'2026-12-01',carrying:'0',carryingVat:'No VAT',bookDraft:'No',accumulated:''});
     assert.deepEqual(await readAmounts(),['0','']);
     assert.match(await page.$eval('[data-book-estimate]',el=>el.textContent),/recorded figures/);
@@ -1061,7 +1059,7 @@ async function click(page, text) {
 
     await click(page,'Agree');
     assert.deepEqual(await readAmounts(),['500 684.93','249 315.07']);
-    assert.deepEqual(await page.$$eval(accountingFields+' button[aria-label*=" VAT"]',els=>els.map(el=>el.textContent)),['Excl. VAT','Excl. VAT']);
+    assert.deepEqual(await page.$$eval(accountingFields+' select[aria-label$=" VAT options"]',els=>els.map(el=>el.parentElement.querySelector('[role=switch]')?.textContent || el.value)),['Excl. VAT','Excl. VAT']);
     assert.equal(accountingAnswers.carrying,'0','Agree only updates the form until confirmed');
     assert.equal(await page.$eval('[data-book-estimate] button',el=>el.textContent),'Agreed');
     await fillValue(amounts,'510000');
@@ -1668,7 +1666,7 @@ async function click(page, text) {
     await click(page,'Save choice');
     await page.waitForSelector('[data-insurance-overview]');
     await openSectionTile(page,'Sum insured','insurance');
-    await chooseAgriculturalDetail('Sum insured VAT','Including VAT');
+    await setVat(page,'Sum insured VAT',true);
     const insuredAmount=await page.waitForSelector('[aria-label="Sum insured"] input[inputmode=decimal]');
     await insuredAmount.click({clickCount:3});
     await insuredAmount.type('700000');

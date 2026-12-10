@@ -796,3 +796,6 @@
 .removeButton {
   composes: appRedAction from global;
 }
+
+.amountVatRow { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem .7rem; }
+.amountVatRow .moneyField { flex:1 1 10rem; min-width:0; }

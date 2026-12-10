@@ -1,16 +1,8 @@
 'use client';
 
-import AssetChoiceCards from './AssetChoiceCards';
-import layout from '../../app/asset-register/asset-update-refinements.module.css';
-
 import ui from '../AssetPaperworkFields.module.css';
 
-const options = [
-  {value: 'Excluding VAT', label: 'Excluding VAT', description: 'Amount before VAT'},
-  {value: 'Including VAT', label: 'Including VAT', description: 'Amount with VAT included'},
-] as const;
-
-export type AssetVatBasis = typeof options[number]['value'];
+export type AssetVatBasis = 'Excluding VAT' | 'Including VAT';
 
 export function shortVatBasis(basis: string) {
   if (basis === 'Including VAT') return 'Incl. VAT';
@@ -24,7 +16,8 @@ export function TermsSwitch({label,checked,caption,onChange,disabled}:{
   label:string; checked:boolean; caption:string; onChange:(checked:boolean)=>void; disabled?:boolean;
 }) {
   return <button type="button" role="switch" className={ui.termsSwitch} aria-label={label}
-    aria-checked={checked} disabled={disabled} onClick={()=>onChange(!checked)}>
+    aria-checked={checked} disabled={disabled} onKeyDown={event=>{if (event.key === ' ' || event.key === 'Enter') event.stopPropagation();}}
+    onClick={event=>{event.stopPropagation(); onChange(!checked);}}>
     <span aria-hidden="true" className={ui.switchTrack}/>{caption}
   </button>;
 }
@@ -36,11 +29,23 @@ export function VatSwitch({label,value,onChange,disabled}:{
     disabled={disabled} onChange={included=>onChange(included ? 'Including VAT' : 'Excluding VAT')}/>;
 }
 
-export default function AssetVatPicker({label, value, onChange, disabled, explainBasis}: {
-  label: string; value: string; onChange: (basis: AssetVatBasis) => void; disabled?: boolean; explainBasis?: boolean;
+// A document can explicitly record a special basis or leave the basis unset.
+export function RecordedVatBasis({label,value,onChange,disabled,allowSpecial=true}: {
+  label:string; value:string; onChange:(basis:string)=>void; disabled?:boolean; allowSpecial?:boolean;
 }) {
-  const selected = options.find(option => option.value === value)?.value ?? '';
-  return <AssetChoiceCards<AssetVatBasis> label={label} subtitle={explainBasis ? "Choose the VAT basis for this amount." : undefined} hideLabel className={layout.vatValueSelect}
-    value={selected} compactLabel={shortVatBasis(value)} options={options.map(({value,label,description})=>({value,label,description:explainBasis ? description : undefined}))}
-    placeholder={shortVatBasis(value)} disabled={disabled} onChange={onChange} />;
+  const binary = value === 'Including VAT' || value === 'Excluding VAT';
+  return <div className={ui.recordedVatBasis}>
+    {binary && <VatSwitch label={label} value={value} onChange={onChange} disabled={disabled}/>}
+    {(!binary || allowSpecial) && <select aria-label={label+' options'} disabled={disabled}
+      value={binary ? 'more' : value} onChange={event=>onChange(event.target.value)}>
+      {binary && <option value="more" disabled>More…</option>}
+      <option value="">Choose VAT</option>
+      <option>Excluding VAT</option>
+      <option>Including VAT</option>
+      {allowSpecial && <option>No VAT</option>}
+      {allowSpecial && <option>Unknown</option>}
+    </select>}
+  </div>;
 }
+
+export default VatSwitch;

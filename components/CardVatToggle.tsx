@@ -1,11 +1,8 @@
 'use client';
+import PricingVatToggle from './PricingVatToggle';
 
-import registerStyles from '../app/asset-register/page.module.css';
-import styles from './CardVatToggle.module.css';
-
-export default function CardVatToggle({ included, onToggle, label }: { included: boolean; onToggle: () => void; label?: string }) {
-  const action = included ? 'Show excl. VAT' : 'Show incl. VAT';
-  return <button type="button" className={`${styles.button} ${registerStyles.controlTooltip}`} onClick={onToggle} aria-label={label || action} aria-pressed={included} data-tooltip={action}>
-    <span aria-hidden="true">{included ? '‹' : '›'}</span>
-  </button>;
+export default function CardVatToggle({included,onToggle,label='Include VAT in card value'}: {
+  included:boolean; onToggle:()=>void; label?:string;
+}) {
+  return <PricingVatToggle label={label} included={included} onChange={onToggle}/>;
 }

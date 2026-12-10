@@ -1,4 +1,6 @@
 "use client";
+import PricingVatToggle from './PricingVatToggle';
+import VatPriceInput from './VatPriceInput';
 import SheetColumnCards from './SheetColumnCards';
 import { useEffect, useRef, useState } from "react";
 import ShareModalCloseButton from "./asset-register/ShareModalCloseButton";
@@ -27,6 +29,7 @@ export default function PartsSheetTools({ tool, rows, selected, hidden, vatInclu
   const [field, setField] = useState(4);
   const [operation, setOperation] = useState("replace");
   const [value, setValue] = useState("");
+  const [bulkPriceIncluded,setBulkPriceIncluded] = useState(vatIncluded);
   const [numberMode, setNumberMode] = useState<"add" | "remove">("remove");
   const [numberDrafts, setNumberDrafts] = useState({add: {prefix: "", suffix: ""}, remove: {prefix: "", suffix: ""}});
   const {prefix, suffix} = numberDrafts[numberMode];
@@ -153,7 +156,13 @@ export default function PartsSheetTools({ tool, rows, selected, hidden, vatInclu
               {value:"fill",label:"Fill empty cells",hint:"Keep existing values"},
               ...(field !== 2 ? [{value:"clear",label:"Clear field",hint:"Remove values"}] : []),
             ]}/>
-            {operation !== "clear" && <label className={styles.bulkValue}>{field === 3 ? `Unit price (R, ${vatIncluded ? "incl." : "excl."} VAT)` : "New value"}<input value={value} inputMode={field === 2 ? "numeric" : field === 3 ? "decimal" : undefined} onChange={e => setValue(e.target.value)}/></label>}
+            {operation !== "clear" && (field === 3 ? <div className={styles.bulkValue}>
+              <label htmlFor="bulk-parts-price">Unit price</label>
+              <VatPriceInput id="bulk-parts-price" included={bulkPriceIncluded} vatRate={0.15}
+                valueExVat={value ? String(Number(value)/(vatIncluded ? 1.15 : 1)) : ''}
+                onValueChange={net=>setValue(net ? (Number(net)*(vatIncluded ? 1.15 : 1)).toFixed(2) : '')}/>
+              <PricingVatToggle label="Bulk unit price VAT" included={bulkPriceIncluded} onChange={setBulkPriceIncluded}/>
+            </div> : <label className={styles.bulkValue}>New value<input value={value} inputMode={field===2 ? 'decimal' : undefined} onChange={e=>setValue(e.target.value)}/></label>)}
           </> : <>
             <PartsChoice hideLabel label="Part number action" value={numberMode} onChange={mode => setNumberMode(mode === "add" ? "add" : "remove")} options={[
               {value:"add",label:"Add text",hint:"Before or after the number"},

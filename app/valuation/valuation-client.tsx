@@ -1,4 +1,5 @@
 'use client';
+import PricingVatToggle from '../../components/PricingVatToggle';
 import { ATASSET_CONTACT_EMAIL } from '../../lib/email-brand';
 import { resolveAssetUsage, confirmedAssetUsage } from '../../lib/asset-usage';
 import { basicReplacementDraft, conversionFamily, type ConversionFamily } from '../../lib/manual-asset-conversion';
@@ -2078,6 +2079,7 @@ export default function ValuationClient({ dealerAppMode = false, ownerAppMode = 
   const [finalLifetimeOpen, setFinalLifetimeOpen] = useState(false);
   const [replacementRangeAnchor, setReplacementRangeAnchor] = useState<{key: string; amount: number | null} | null>(null);
   const [finalReplacementDraft, setFinalReplacementDraft] = useState('');
+  const [typedReplacement,setTypedReplacement] = useState<{editingResult:boolean; mode:VatDisplayMode; net:string; text:string} | null>(null);
   const replacementPriceDialogRef = useRef<HTMLDialogElement>(null);
   const [replacementModalError, setReplacementModalError] = useState('');
   const [completionToastVisible, setCompletionToastVisible] = useState(false);
@@ -2160,14 +2162,7 @@ export default function ValuationClient({ dealerAppMode = false, ownerAppMode = 
     [basicReplacementBands, basicSpecLevel, selectedFamily],
   );
   const basicSpecLevelLabel = BASIC_SPECIFICATION_LEVELS.find((option) => option.key === basicSpecLevel)?.label ?? '';
-  const basicReplacementEnteredPrice = parseMoneyInput(basicReplacementPrice);
-  const basicBaseReplacementPriceExVat = basicReplacementEnteredPrice === null
-    ? null
-    : (
-        basicReplacementVatMode === 'incl'
-          ? basicReplacementEnteredPrice / (1 + VAT_RATE)
-          : basicReplacementEnteredPrice
-      );
+  const basicBaseReplacementPriceExVat = parseMoneyInput(basicReplacementPrice);
   const primaryExtraReplacementPriceExVat = basicExtraChoice === 'family'
     ? parseMoneyInput(basicFamilyExtraReplacementPrice)
     : basicExtraChoice === 'other'
@@ -3387,7 +3382,7 @@ export default function ValuationClient({ dealerAppMode = false, ownerAppMode = 
     const defaultMode = getDefaultVatDisplayMode(selectedSector, selectedFamily?.familyKey);
     setBasicReplacementVatMode(defaultMode);
     if (!basicReplacementGuide) return;
-    const suggestedPrice = getVatDisplayValue(basicReplacementGuide.suggestedExVat, defaultMode);
+    const suggestedPrice = basicReplacementGuide.suggestedExVat;
     if (suggestedPrice !== null) setBasicReplacementPrice(String(Math.round(suggestedPrice)));
   }, [basicEstimateActive, basicReplacementGuide, basicReplacementPrice, selectedFamily?.familyKey, selectedSector, step]);
 
@@ -4146,7 +4141,7 @@ export default function ValuationClient({ dealerAppMode = false, ownerAppMode = 
       if (!response.ok || !data.ok || !data.result) throw new Error(data.error ?? 'Failed to recalculate with user replacement price.');
       setResultState({ kind: 'generic', result: data.result });
       if (replacementParts) {
-        setBasicReplacementPrice(String(getVatDisplayValue(replacementParts.basic_asset_replacement_price_ex_vat, basicReplacementVatMode)));
+        setBasicReplacementPrice(String(replacementParts.basic_asset_replacement_price_ex_vat));
       }
       setUserReplacementPrice(String(priceExVat));
       setReplacementPriceBasis('user');
@@ -6570,7 +6565,7 @@ export default function ValuationClient({ dealerAppMode = false, ownerAppMode = 
       const nextGuide = selectedFamily?.basicCatalogue
         ? resolveCatalogueGuide(selectedFamily.basicCatalogue, level)
         : resolveBasicReplacementGuide(basicReplacementBands, level);
-      const nextPrice = getVatDisplayValue(nextGuide?.suggestedExVat ?? null, basicReplacementVatMode);
+      const nextPrice = nextGuide?.suggestedExVat ?? null;
       setBasicSpecLevel(level);
       setBasicReplacementPrice(nextPrice === null ? '' : String(Math.round(nextPrice)));
       setMessage('');
@@ -6580,12 +6575,21 @@ export default function ValuationClient({ dealerAppMode = false, ownerAppMode = 
   }
 
   function renderBasicReplacementStep(editingResult = false) {
-    const editorPrice = editingResult ? finalReplacementDraft : basicReplacementPrice;
-    const setEditorPrice = editingResult ? setFinalReplacementDraft : setBasicReplacementPrice;
+    const netPrice = editingResult ? finalReplacementDraft : basicReplacementPrice;
+    const setNetPrice = editingResult ? setFinalReplacementDraft : setBasicReplacementPrice;
     const editorVatMode = editingResult ? replacementModalVat : basicReplacementVatMode;
     const setEditorVatMode = editingResult ? setReplacementModalVat : setBasicReplacementVatMode;
-    const displayPrice = parseMoneyInput(editorPrice);
-    const editorBaseExVat = displayPrice === null ? null : editorVatMode === 'incl' ? displayPrice / (1 + VAT_RATE) : displayPrice;
+    const multiplier = editorVatMode === 'incl' ? 1 + VAT_RATE : 1;
+    const editorBaseExVat = parseMoneyInput(netPrice);
+    const editorPrice = typedReplacement && typedReplacement.editingResult === editingResult &&
+      typedReplacement.net === netPrice && typedReplacement.mode === editorVatMode
+      ? typedReplacement.text : netPrice ? String(Number((Number(netPrice) * multiplier).toFixed(2))) : '';
+    function setEditorPrice(text:string) {
+      const digits = text.replace(/\s/g,'');
+      const net = digits && Number.isFinite(Number(digits)) ? String(Number(digits) / multiplier) : '';
+      setNetPrice(net);
+      setTypedReplacement({editingResult,mode:editorVatMode,net,text});
+    }
     const tractorExtras = resultState?.kind === 'tractor'
       ? (resultState.result.frontPtoReplacementPriceExVat ?? 0) + (resultState.result.frontLoaderReplacementPriceExVat ?? 0)
         + (resultState.result.gpsReplacementPriceExVat ?? 0) + (resultState.result.otherExtraReplacementPriceExVat ?? 0) : 0;
@@ -6621,19 +6625,6 @@ export default function ValuationClient({ dealerAppMode = false, ownerAppMode = 
     const progress = ((sliderValue - replacementSliderMin) / Math.max(1, replacementSliderMax - replacementSliderMin)) * 100;
     const sliderStyle = { '--year-progress': `${Math.min(100, Math.max(0, progress))}%` } as CSSProperties;
 
-    function setEditorVatModePreservingPrice(nextMode: VatDisplayMode) {
-      if (nextMode === editorVatMode) return;
-      const currentDisplayPrice = parseMoneyInput(editorPrice);
-      if (currentDisplayPrice !== null) {
-        const convertedPrice = nextMode === 'incl'
-          ? currentDisplayPrice * (1 + VAT_RATE)
-          : currentDisplayPrice / (1 + VAT_RATE);
-        setEditorPrice(String(convertedPrice));
-      }
-      setEditorVatMode(nextMode);
-      setMessage('');
-      if (!editingResult) resetResult();
-    }
 
     return (
       <div className={`${styles.stepBlock} ${styles.replacementStage}`}>
@@ -6723,24 +6714,7 @@ export default function ValuationClient({ dealerAppMode = false, ownerAppMode = 
           <section className={styles.assetPricePanel} aria-label="Asset price">
             <div className={styles.assetPriceHeading}>
               <h3>Asset price</h3>
-              <div className={styles.replacementVatToggle} role="group" aria-label="Replacement price VAT basis">
-                <button
-                  type="button"
-                  className={editorVatMode === 'excl' ? styles.replacementVatToggleActive : ''}
-                  aria-pressed={editorVatMode === 'excl'}
-                  onClick={() => setEditorVatModePreservingPrice('excl')}
-                >
-                  Excl. VAT
-                </button>
-                <button
-                  type="button"
-                  className={editorVatMode === 'incl' ? styles.replacementVatToggleActive : ''}
-                  aria-pressed={editorVatMode === 'incl'}
-                  onClick={() => setEditorVatModePreservingPrice('incl')}
-                >
-                  Incl. VAT
-                </button>
-              </div>
+              <PricingVatToggle label="Replacement price VAT basis" included={editorVatMode === 'incl'} onChange={included=>setEditorVatMode(included ? 'incl' : 'excl')}/>
             </div>
             <label className={styles.replacementEditableAmount} data-value-input-surface>
               <span aria-hidden="true">R</span>
@@ -8430,10 +8404,7 @@ export default function ValuationClient({ dealerAppMode = false, ownerAppMode = 
             <div className={styles.extrasEditorBody}>
             <div className={styles.extrasVatBar}>
               <span>Prices entered</span>
-              <div className={styles.replacementVatToggle} role="group" aria-label="Extras price VAT basis">
-                <button type="button" aria-pressed={!extrasVatIncluded} className={!extrasVatIncluded ? styles.replacementVatToggleActive : ''} onClick={() => setExtrasVatIncluded(false)}>Excl. VAT</button>
-                <button type="button" aria-pressed={extrasVatIncluded} className={extrasVatIncluded ? styles.replacementVatToggleActive : ''} onClick={() => setExtrasVatIncluded(true)}>Incl. VAT</button>
-              </div>
+              <PricingVatToggle label="Extras price VAT basis" included={extrasVatIncluded} onChange={setExtrasVatIncluded}/>
             </div>
             <div className={`${styles.choiceGrid} ${styles.basicExtrasGrid}`}>
               {basicFamilyExtra ? (
@@ -9247,24 +9218,7 @@ export default function ValuationClient({ dealerAppMode = false, ownerAppMode = 
             <div data-value-tour-focus className={`${styles.resultValueLine} ${resultValueSizeClass}`}>
               <strong className={styles.resultValue}>{money(headlineDisplayValue)}</strong>
               {headlineValue !== null ? (
-                <div className={`${styles.resultVatToggle} ${styles.resultVatToggleInline}`} role="group" aria-label="VAT display mode">
-                  <button
-                    type="button"
-                    className={`${styles.resultVatToggleButton} ${vatDisplayMode === 'excl' ? styles.resultVatToggleButtonActive : ''}`}
-                    onClick={() => setVatDisplayMode('excl')}
-                    aria-pressed={vatDisplayMode === 'excl'}
-                  >
-                    VAT excluded
-                  </button>
-                  <button
-                    type="button"
-                    className={`${styles.resultVatToggleButton} ${vatDisplayMode === 'incl' ? styles.resultVatToggleButtonActive : ''}`}
-                    onClick={() => setVatDisplayMode('incl')}
-                    aria-pressed={vatDisplayMode === 'incl'}
-                  >
-                    VAT included
-                  </button>
-                </div>
+                <PricingVatToggle label="VAT display mode" included={vatDisplayMode === 'incl'} onChange={included=>setVatDisplayMode(included ? 'incl' : 'excl')}/>
               ) : null}
             </div>
             <p className={styles.resultConfidenceNote}>Indicative estimate · {headlineVatLabel}</p>
@@ -9409,7 +9363,7 @@ export default function ValuationClient({ dealerAppMode = false, ownerAppMode = 
                 <div><h3>Replacement price</h3><p>Cost to replace this asset today</p></div>
               </div>
               <button type="button" className={modalStyles.adjustButton}
-                aria-haspopup="dialog" onClick={() => { setReplacementModalError(''); setReplacementModalVat(vatDisplayMode); const price = getCurrentResultReplacementPriceExVat() ?? 0; const base = basicEstimateActive ? Math.max(0, price - basicExtraReplacementPriceExVat) : price; setReplacementRangeAnchor(null); setFinalReplacementDraft(String(getVatDisplayValue(base, vatDisplayMode))); setReplacementPanelOpen(true); }}>
+                aria-haspopup="dialog" onClick={() => { setReplacementModalError(''); setReplacementModalVat(vatDisplayMode); const price = getCurrentResultReplacementPriceExVat() ?? 0; const base = basicEstimateActive ? Math.max(0, price - basicExtraReplacementPriceExVat) : price; setReplacementRangeAnchor(null); setTypedReplacement(null); setFinalReplacementDraft(String(base)); setReplacementPanelOpen(true); }}>
                 Adjust
               </button>
               <div data-value-tour-focus className={styles.resultReplacementAmount}>
@@ -9436,9 +9390,8 @@ export default function ValuationClient({ dealerAppMode = false, ownerAppMode = 
                 <div className={`${styles.replacementInputActions} ${modalStyles.actions}`}>
                   <button type="button" className={styles.secondaryButton} disabled={replacementRecalculateLoading} onClick={() => setReplacementPanelOpen(false)}>Cancel</button>
                   <button type="button" data-keyboard-action className={styles.primaryButton} disabled={replacementRecalculateLoading || advancedRecalculateLoading || !(parseMoneyInput(finalReplacementDraft)! > 0)} onClick={() => {
-                    const display = parseMoneyInput(finalReplacementDraft);
-                    if (!display || display <= 0) return;
-                    const base = replacementModalVat === 'incl' ? display / (1 + VAT_RATE) : display;
+                    const base = parseMoneyInput(finalReplacementDraft);
+                    if (base === null) return;
                     setReplacementModalError('');
                     setVatDisplayMode(replacementModalVat);
                     if (isGeneric) void calculateGenericWithReplacementPrice(base + (basicEstimateActive ? basicExtraReplacementPriceExVat : 0), setReplacementModalError);
@@ -9948,9 +9901,7 @@ export default function ValuationClient({ dealerAppMode = false, ownerAppMode = 
                     <button type="button" className={styles.finalSaveEditButton} aria-expanded={finalSaveEditing || finalSaveHasPendingReplacementPrice} aria-controls="final-save-edit-values" onClick={() => setFinalSaveEditing(value => !value)}>
                       Edit values
                     </button>
-                    <div className={styles.resultVatToggle} role="group" aria-label="Save values VAT basis">
-                      {(['excl', 'incl'] as const).map(mode => <button key={mode} type="button" className={`${styles.resultVatToggleButton} ${vatDisplayMode === mode ? styles.resultVatToggleButtonActive : ''}`} aria-pressed={vatDisplayMode === mode} onClick={() => setVatDisplayMode(mode)}>{getVatDisplayLabel(mode)}</button>)}
-                    </div>
+                    <PricingVatToggle label="Save values VAT basis" included={vatDisplayMode === 'incl'} onChange={included=>setVatDisplayMode(included ? 'incl' : 'excl')}/>
                   </div>
                 </div>
                 <div className={savingToRegister ? registerStyles.amounts : styles.finalSaveSummaryGrid}>
@@ -10164,10 +10115,7 @@ export default function ValuationClient({ dealerAppMode = false, ownerAppMode = 
                 <div className={advertStyles.price}>
                   <div className={advertStyles.toolbar}>
                     <label htmlFor="advert-asking-price">Asking price ({marketplaceDraft.vatMode === 'incl' ? 'incl. VAT' : 'excl. VAT'})</label>
-                    <div className={advertStyles.vatToggle} role="group" aria-label="Asking price VAT basis">
-                      {(['excl', 'incl'] as const).map(mode => <button key={mode} type="button" aria-pressed={marketplaceDraft.vatMode === mode}
-                        onClick={() => setMarketplaceDraft(current => current && { ...current, vatMode: mode })}>{mode === 'excl' ? 'Excl. VAT' : 'Incl. VAT'}</button>)}
-                    </div>
+                    <PricingVatToggle label="Asking price VAT basis" included={marketplaceDraft.vatMode === 'incl'} onChange={included=>setMarketplaceDraft(current=>current && {...current,vatMode:included ? 'incl' : 'excl'})}/>
                   </div>
                   <VatPriceInput id="advert-asking-price" name="askingPriceExVat" included={marketplaceDraft.vatMode === 'incl'} vatRate={VAT_RATE}
                     valueExVat={marketplaceDraft.askingPriceExVat} placeholder="0"

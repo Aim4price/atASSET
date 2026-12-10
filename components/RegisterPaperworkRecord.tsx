@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import {insuranceGroupScope} from '../lib/insurance-group-scope';
 import { depreciationMethods, bookFields, paperworkFields, visibleQuestion, validateAnswers, validateDeregistrationDates, type Answers, type PaperworkSection, type PaperworkField } from '../lib/register-paperwork';
 import type { RegisterAsset } from '../app/asset-register/asset-register-client';
-import AssetVatPicker from './asset-register/AssetVatPicker';
+import {RecordedVatBasis} from './asset-register/AssetVatPicker';
 import AssetNetAmountField from './asset-register/AssetNetAmountField';
 import AssetChoiceCards from './asset-register/AssetChoiceCards';
 import {PaperworkMoneyField, AccountingTreatmentField, accountingHints, accountingChoiceCaption} from './AccountingPaperworkField';
@@ -232,7 +232,7 @@ export function RegisterPaperworkField({ field, value, onChange, coverProfile, a
   if (insurance && field.key==='basis') return <InsuranceValuationBasisField value={value} profile={coverProfile} onChange={onChange}/>;
   if (field.key === 'cover') return <InsuranceCoverField label={coverProfile==='tractor' ? 'Policy sections and covers' : field.label} value={value} profile={coverProfile} onChange={onChange} />;
   if (field.basisFor || field.key==='vatBasis') return <div className={ui.field}><span>{field.label}</span>
-    <AssetVatPicker label={field.label} value={value} disabled={disabled} onChange={onChange}/></div>;
+    <RecordedVatBasis label={field.label} value={value} disabled={disabled} onChange={onChange}/></div>;
   if (field.key === 'licenseStatus') return <AssetChoiceCards className={ui.field} label={field.label} value={value}
     placeholder={value || undefined} disabled={disabled} options={licenceStatusOptions.map(({label}) => ({value:label, label}))}
     confirmLabel="Save choice" onChange={onChange}/>;

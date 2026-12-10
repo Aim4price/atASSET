@@ -1,4 +1,5 @@
 'use client';
+import PricingVatToggle from '../../components/PricingVatToggle';
 import { publicSiteUrl } from '../../lib/public-site-url';
 import { marketplaceListingFacts } from '../../lib/marketplace-listing-facts';
 import PageHelp from '../../components/PageHelp';
@@ -256,14 +257,6 @@ function IconPlus() {
   );
 }
 
-function VatSwitchIcon({ included }: { included: boolean }) {
-  return (
-    <svg className={styles.vatSwitchIcon} viewBox="0 0 28 18" aria-hidden="true">
-      <rect x="1" y="1" width="26" height="16" rx="8" />
-      <circle cx={included ? 19 : 9} cy="9" r="5" />
-    </svg>
-  );
-}
 
 function IconShare() {
   return (
@@ -3284,13 +3277,6 @@ export default function MarketplaceClient({
                           <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m16 3 5 5M4 20l4-1L21 6a2.12 2.12 0 0 0-3-3L5 16l-1 4Z" /><path d="M13 20h8" /></svg>
                         </button>
                       ) : null}
-                      <button type="button" className={`${styles.cardShareButton} ${styles.cardVatButton}`}
-                        role="switch" aria-label="Include VAT in prices"
-                        data-tooltip={vatIncluded ? 'Show excl. VAT' : 'Show incl. VAT'} aria-checked={vatIncluded}
-                        onKeyDown={event => event.stopPropagation()}
-                        onClick={event => { event.stopPropagation(); setVatIncluded(current => !current); }}>
-                        <VatSwitchIcon included={vatIncluded} />
-                      </button>
                       <button
                         type="button"
                         className={styles.cardShareButton}
@@ -3306,7 +3292,8 @@ export default function MarketplaceClient({
                     </div>
 
                     <div className={styles.cardBody}>
-                      <PriceWithVat included={vatIncluded} value={listing.askingPriceExVat} className={styles.cardPrice} />
+                      <div className={styles.listingVatRow}><strong className={styles.cardPrice}>{money(listing.askingPriceExVat * (vatIncluded ? 1.15 : 1))}</strong>
+                        <PricingVatToggle label="Include VAT in prices" included={vatIncluded} onChange={setVatIncluded}/></div>
                       <h3>{listingDisplayTitle(listing)}</h3>
                       <p className={styles.cardLocation}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="2.5" /></svg><span>{formatLocation(listing)}</span></p>
                       {facts.length > 0 && <p className={styles.cardMeta}>{facts.map(fact => fact.value).join(' · ')}</p>}
@@ -3500,7 +3487,8 @@ export default function MarketplaceClient({
 
             <aside className={styles.modalDetails} tabIndex={0} aria-label="Listing details">
               <div className={styles.modalTitleArea}>
-                <PriceWithVat included={vatIncluded} value={activeListing.askingPriceExVat} className={styles.modalPrice} />
+                <div className={styles.listingVatRow}><strong className={styles.modalPrice}>{money(activeListing.askingPriceExVat * (vatIncluded ? 1.15 : 1))}</strong>
+                        <PricingVatToggle label="Include VAT in prices" included={vatIncluded} onChange={setVatIncluded}/></div>
                 <h2 id="marketplace-listing-title">{listingDisplayTitle(activeListing)}</h2>
                 <p>{formatLocation(activeListing)}</p>
               </div>
@@ -3510,11 +3498,7 @@ export default function MarketplaceClient({
                   <IconShare />
                   Share
                 </button>
-                <button type="button" className={styles.modalShareButton} role="switch" aria-label="Include VAT in prices" aria-checked={vatIncluded}
-                  data-tooltip={vatIncluded ? 'Show excl. VAT' : 'Show incl. VAT'} onClick={() => setVatIncluded(current => !current)}>
-                  <VatSwitchIcon included={vatIncluded} />
-                  {vatIncluded ? 'Incl. VAT' : 'Excl. VAT'}
-                </button>
+
                 {activeListing.sourceUrl ? (
                   <a
                     href={activeListing.sourceUrl}

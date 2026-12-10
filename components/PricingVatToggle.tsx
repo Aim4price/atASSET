@@ -1,8 +1,9 @@
 'use client';
-import styles from './PricingVatToggle.module.css';
-export default function PricingVatToggle({ included, onChange }: { included: boolean; onChange: (included: boolean) => void }) {
-  return <div className={styles.toggle} role="group" aria-label="Price VAT display">
-    <button type="button" aria-pressed={!included} onClick={() => onChange(false)}>Excl. VAT</button>
-    <button type="button" aria-pressed={included} onClick={() => onChange(true)}>Incl. VAT</button>
-  </div>;
+import {VatSwitch} from './asset-register/AssetVatPicker';
+
+export default function PricingVatToggle({included,onChange,label='Include VAT in prices',disabled}: {
+  included:boolean; onChange:(included:boolean)=>void; label?:string; disabled?:boolean;
+}) {
+  return <VatSwitch label={label} value={included ? 'Including VAT' : 'Excluding VAT'}
+    disabled={disabled} onChange={basis=>onChange(basis === 'Including VAT')}/>;
 }

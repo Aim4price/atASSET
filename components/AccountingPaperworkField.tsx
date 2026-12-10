@@ -2,7 +2,7 @@
 
 import {scheduledAmountExVat} from '../lib/insurance-schedule';
 import {useId, useState} from 'react';
-import {accountingMoneyBasis, accountingVatOptions, purchaseExVat, purchaseInclVat, treatmentChoices} from '../lib/accounting-paperwork';
+import {accountingMoneyBasis, purchaseExVat, purchaseInclVat, treatmentChoices} from '../lib/accounting-paperwork';
 import type {Answers, PaperworkField} from '../lib/register-paperwork';
 import GroupedCurrencyInput, {formatCurrencyInput} from './GroupedCurrencyInput';
 import AssetChoiceCards, {AssetChoiceDialog} from './asset-register/AssetChoiceCards';
@@ -12,7 +12,7 @@ import ui from './AssetPaperworkFields.module.css';
 import choice from './asset-register/AssetChoiceCards.module.css';
 import fieldStyle from './AssetDetailChoiceField.module.css';
 
-import AssetVatPicker from './asset-register/AssetVatPicker';
+import {RecordedVatBasis} from './asset-register/AssetVatPicker';
 import layout from '../app/asset-register/asset-update-refinements.module.css';
 type Props = {field: PaperworkField; answers: Answers; change: (key: string, value: string) => void};
 
@@ -47,17 +47,12 @@ export function accountingChoiceCaption(key: string, value: string) {
   return accountingCaptions[key]?.[value] ?? (key === 'method' ? 'Previously recorded method' : undefined);
 }
 
-const vatCaptions = {
-  'Excluding VAT':'VAT excluded from the amount', 'Including VAT':'VAT included in the amount',
-  'No VAT':'No VAT applies', Unknown:'VAT basis to confirm',
-};
-
 export function PaperworkMoneyField({field, answers, change, disabled, className = ''}: Props & {disabled?:boolean; className?:string}) {
   const id = useId();
   const purchase = field.key === 'acquisitionCost';
   const insurance = field.key === 'scheduledAmount' || field.key === 'assetGroupAmount';
   const basisKey = insurance ? 'vatBasis' : accountingMoneyBasis[field.key];
-  const basis = answers[basisKey] || (purchase || insurance ? 'Excluding VAT' : '');
+  const basis = answers[basisKey] ?? ((purchase || insurance) && answers[field.key] ? 'Excluding VAT' : '');
   const gross = purchase && basis === 'Including VAT';
   const amount = answers[field.key] || '';
   const display = gross ? purchaseInclVat(amount, answers.acquisitionGross) : amount;
@@ -90,12 +85,8 @@ export function PaperworkMoneyField({field, answers, change, disabled, className
   return <div className={`${ui.field} ${layout.vatValueField} ${className}`}>
     <label htmlFor={id}>{label}</label>
     <div className={layout.vatValueRow} data-residual={residual || undefined}>
-      {residual && amountInput}
-      {insurance ? <AssetVatPicker explainBasis disabled={disabled} label={label+' VAT'} value={basis} onChange={setBasis}/> :
-        <AssetChoiceCards disabled={disabled} label={label+' VAT'} hideLabel singleLine wrapDescriptions subtitle="Choose the VAT basis of the amount you are entering." confirmLabel="Save basis" className={layout.vatValueSelect}
-          value={basis} compactLabel={basis === 'Including VAT' ? 'Incl. VAT' : basis === 'Excluding VAT' ? 'Excl. VAT' : basis || 'Choose VAT'}
-          options={accountingVatOptions.map(value=>({value,label:value,description:vatCaptions[value]}))} onChange={setBasis}/>}
-      {!residual && amountInput}
+      {amountInput}
+      <RecordedVatBasis label={label+' VAT'} value={basis} disabled={disabled} onChange={setBasis}/>
     </div>
     {gross && amount !== '' && <small className={ui.moneyHint}>R {formatCurrencyInput(amount)} excl. VAT</small>}
     {purchase && basis === 'Unknown' && <small className={ui.moneyHint}>Enter the VAT-exclusive amount</small>}

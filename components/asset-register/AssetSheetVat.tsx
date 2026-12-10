@@ -1,16 +1,16 @@
 'use client';
 
 import { assetColumns, basisForColumn, type Basis, type MoneyColumn, type SheetBasis } from '../../lib/asset-sheet';
+import {RecordedVatBasis} from './AssetVatPicker';
 import css from './AssetSheetDialog.module.css';
 
 function VatChoices({ label, field, value, onChange }: {
   label: string; field: string; value: Basis; onChange: (value: Basis) => void;
 }) {
-  return <div className={css.vatChoices} role="group" aria-label={label} data-vat-field={field}>
-    {(['excluded', 'included'] as const).map(option =>
-      <button key={option} type="button" aria-pressed={value === option} onClick={() => onChange(option)}>
-        {option === 'included' ? 'Including VAT' : 'Excluding VAT'}
-      </button>)}
+  return <div data-vat-field={field}>
+    <RecordedVatBasis label={label} allowSpecial={false}
+      value={value==='included' ? 'Including VAT' : value==='excluded' ? 'Excluding VAT' : ''}
+      onChange={basis=>onChange(basis==='Including VAT' ? 'included' : basis==='Excluding VAT' ? 'excluded' : '')}/>
   </div>;
 }
 

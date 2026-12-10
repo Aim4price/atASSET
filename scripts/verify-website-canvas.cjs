@@ -600,11 +600,11 @@ async function check(browser, url) {
   await page.click('dialog[open] footer button:last-child');
   await page.type('input[aria-label="Replacement price row 39"]', '115000');
   const vat = assetDialog + ' [aria-label="VAT on sheet values"]';
-  assert.equal(await page.$(vat + ' button[aria-pressed="true"]'), null);
-  await page.click(vat + ' [data-vat-field="all"] button:last-child');
+  assert.equal(await page.$(vat + ' button[role="switch"]'), null);
+  await page.select(vat + ' [data-vat-field="all"] select','Including VAT');
   await page.type('input[aria-label="Current value row 39"]', '50000');
   await page.click(vat + ' button[class*="vatMode"]');
-  await page.click(vat + ' [data-vat-field="value"] button:first-child');
+  await page.click(vat + ' [data-vat-field="value"] button[role=switch]');
   await openColumnAction('Add column');
   await page.click('dialog[open] [data-detail="custom"]');
   await page.type('dialog[open] [aria-label="Custom field name"]', 'Insurance reference');

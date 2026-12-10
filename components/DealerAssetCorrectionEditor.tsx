@@ -1,4 +1,5 @@
 'use client';
+import AssetNetAmountField from './asset-register/AssetNetAmountField';
 import DateInput from './DateInput';
 import LeadActionDialog from './leads/LeadActionDialog';
 
@@ -264,22 +265,12 @@ export default function DealerAssetCorrectionEditor({
                 <strong>{ownerValue}</strong>
               </div>
 
-              <label className={styles.field}>
-                <span>{fieldIsSerial ? 'Correct serial number' : fieldIsLicenseRenewal ? 'New renewal date' : 'Correct replacement price (excl. VAT)'}</span>
-                {fieldIsLicenseRenewal ? <DateInput autoFocus value={draft} onValueChange={setDraft} /> : (
-                <input
-                  autoFocus
-                  type={fieldIsSerial ? 'text' : 'number'}
-                  inputMode={fieldIsSerial || fieldIsLicenseRenewal ? undefined : 'decimal'}
-                  min={fieldIsSerial || fieldIsLicenseRenewal ? undefined : '1'}
-                  step={fieldIsSerial || fieldIsLicenseRenewal ? undefined : '0.01'}
-                  maxLength={fieldIsSerial ? 200 : undefined}
-                  value={draft}
-                  onChange={(event) => setDraft(event.target.value)}
-                  placeholder={fieldIsSerial ? 'Enter the serial number' : fieldIsLicenseRenewal ? undefined : 'Enter the VAT-exclusive amount'}
-                />
-                )}
-              </label>
+              {!fieldIsSerial && !fieldIsLicenseRenewal
+                ? <AssetNetAmountField className={styles.field} label="Correct replacement price" value={draft} onChange={setDraft} autoFocus/>
+                : <label className={styles.field}><span>{fieldIsSerial ? 'Correct serial number' : 'New renewal date'}</span>
+                    {fieldIsLicenseRenewal ? <DateInput autoFocus value={draft} onValueChange={setDraft}/> :
+                      <input autoFocus type="text" maxLength={200} value={draft} onChange={event=>setDraft(event.target.value)} placeholder="Enter the serial number"/>}
+                  </label>}
 
               <div className={styles.explainer}>
                 <strong>How this works</strong>

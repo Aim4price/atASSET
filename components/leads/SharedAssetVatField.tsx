@@ -15,8 +15,9 @@ export default function SharedAssetVatField({label,value,onChange,className='',t
  return <div className={`${styles.field} ${className} ${refinements.vatValueField}`} data-asset-detail-edit-target={target}>
   <span>{label}</span>
   <div className={refinements.vatValueRow}>
-   <AssetVatPicker label={label+' VAT'} value={basis} onChange={next=>{setBasis(next);setEntry(null);}}/>
+
    <div className={styles.manualCurrencyInput}><span>R</span><input onClick={()=>onOpen?.(basis)} onKeyDown={e=>{if(onOpen&&(e.key==='Enter'||e.key===' ')){e.preventDefault();onOpen(basis);}}} role={onOpen?'button':undefined} aria-haspopup={onOpen?'dialog':undefined} aria-label={onOpen?`Change ${label.toLowerCase()}`:label} type="text" inputMode="numeric" value={displayed} readOnly={!onChange} disabled={disabled} placeholder="Not saved" onChange={event=>{const digits=event.target.value.replace(/[^0-9]/g,'');const text=digits?format(Number(digits)):'';const canonical=digits?String(pricingInputExVat(Number(digits),included)):'';setEntry({canonical,included,text});onChange?.(canonical);}}/></div>
+   <AssetVatPicker label={label+' VAT'} value={basis} onChange={next=>{setBasis(next);setEntry(null);}}/>
   </div>
  </div>;
 }

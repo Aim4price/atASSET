@@ -2,15 +2,6 @@
 .value strong[role='button'] { cursor:pointer; border-radius:.3rem; }
 .value strong[role='button']:focus-visible { outline:3px solid #74b99c; outline-offset:4px; }
 
-/* Keep the VAT control beside the amount in shared register cards and groups. */
-:global([data-shared-register-card]) .value button[aria-pressed],
-:global([data-shared-register-group]) .value button[aria-pressed] {
-  position:static;
-  flex:none;
-  margin-inline-start:.25rem;
-  transform:none;
-}
-
 .financePrice .financeColumns {
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
@@ -18,15 +9,9 @@
 .financePrice .financeAmount { display: contents; }
 .financeColumns > span { grid-column: 1; grid-row: 2; justify-self: end; }
 
-.value.financePrice button[aria-pressed] {
-  position:static;
-  flex:none;
-  width:1.5rem;
-  min-width:1.5rem;
-  height:1.65rem;
-  min-height:1.65rem;
-  margin-inline-start:.25rem;
-  transform:none;
+.value.financePrice [role=switch] { justify-self:end; }
+@container (max-width:24rem) {
+  .financePrice .financeColumns { grid-template-columns: minmax(0,1fr); }
 }
 
 @media(max-width:760px) {

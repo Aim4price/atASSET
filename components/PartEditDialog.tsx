@@ -1,4 +1,5 @@
 "use client";
+import PricingVatToggle from './PricingVatToggle';
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import ShareModalCloseButton from "./asset-register/ShareModalCloseButton";
@@ -32,10 +33,7 @@ export default function PartEditDialog<T extends PartEditValue>({value,onChange,
                 <label htmlFor={`${id}-price`}>Unit price <small>{value.priceIncluded ? "Incl." : "Excl."} VAT</small></label>
                 <PartInput label="Unit price" onRemove={()=>removeInput("price")}><div className={`${priceStyles.amountControl} ${styles.partEditPriceControl}`}>
                   <VatPriceInput id={`${id}-price`} valueExVat={value.price} included={value.priceIncluded} vatRate={0.15} onValueChange={price=>onChange({...value,price})} placeholder="Optional" aria-label={`Unit price, ${value.priceIncluded ? "including" : "excluding"} VAT`} />
-                  <div className={priceStyles.amountVatToggle} role="group" aria-label="Unit price VAT basis">
-                    <button type="button" aria-label="Including VAT" aria-pressed={value.priceIncluded} onClick={()=>onChange({...value,priceIncluded:true})}>Incl</button>
-                    <button type="button" aria-label="Excluding VAT" aria-pressed={!value.priceIncluded} onClick={()=>onChange({...value,priceIncluded:false})}>Excl</button>
-                  </div>
+                  <PricingVatToggle label="Unit price VAT basis" included={value.priceIncluded} onChange={priceIncluded=>onChange({...value,priceIncluded})}/>
                 </div>
                 </PartInput><small>Leave blank for price on request.</small>
               </div>}

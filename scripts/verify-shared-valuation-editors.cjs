@@ -1,3 +1,4 @@
+const setVat = require('../tests/helpers/vat-switch.cjs');
 /* Result walkthrough browser checks with synthetic assets; no real writes. */
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const ts=require('typescript'),postcss=require('postcss'),puppeteer=require('puppeteer-core'),chromium=require('@sparticuz/chromium');
@@ -49,7 +50,9 @@ add('app/valuation/ManufacturingYearDialog');
 const replacementDialog=client.slice(client.indexOf('              <dialog ref={replacementPriceDialogRef}'),client.indexOf('              </dialog>',client.indexOf('              <dialog ref={replacementPriceDialogRef}'))+'              </dialog>'.length);
 const priceFormatter=client.slice(client.indexOf('function formatReplacementPriceInput('),client.indexOf('function normalizeAccountType('));
 add('app/valuation/ValuationNumberDialog');
-const fixture=`import React,{useState,useRef,useEffect} from 'react';
+add('components/PricingVatToggle');
+const fixture=`import PricingVatToggle from 'components/PricingVatToggle';
+import React,{useState,useRef,useEffect} from 'react';
 import {replacementSliderRange} from 'lib/replacement-slider';
 import ManufacturingYearDialog from 'app/valuation/ManufacturingYearDialog';
 import ValuationNumberDialog, { DialogAlternative, NumberRange } from 'app/valuation/ValuationNumberDialog';
@@ -58,7 +61,7 @@ import styles from 'app/valuation/page.module.css';import modalStyles from 'comp
 export default function Fixture(){
 const [mode,setMode]=useState('lifetime'),[unit,setUnit]=useState('hours'),[usageLifetimeDraft,setUsageLifetimeDraft]=useState('16000');
 const [finalLifetimeOpen,setFinalLifetimeOpen]=useState(true),[finalReplacementDraft,setFinalReplacementDraft]=useState('100000');
-const [replacementModalVat,setReplacementModalVat]=useState('excl');
+const [replacementModalVat,setReplacementModalVat]=useState('excl');const [typedReplacement,setTypedReplacement]=useState(null);
 const [basicReplacementPrice,setBasicReplacementPrice]=useState('100000'),[basicReplacementVatMode,setBasicReplacementVatMode]=useState('excl');
 const [replacementRangeAnchor,setReplacementRangeAnchor]=useState(null);
 const [applied,setApplied]=useState(null);
@@ -143,11 +146,11 @@ const summary = '[aria-label="Replacement price breakdown"]';
 const readBreakdown = () => page.$$eval(summary + ' :is(dd, strong)', nodes =>
   nodes.map(node => Number(node.textContent.replace(/[^0-9]/g, ''))));
 assert.deepEqual(await readBreakdown(), [100000, 25000, 125000]);
-await click('Incl. VAT');
+await setVat(page,'Replacement price VAT basis',true);
 assert.deepEqual(await readBreakdown(), [115000, 28750, 143750]);
 await page.$eval('input[inputmode="decimal"]',el=>{const setter=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;setter.call(el,'230000');el.dispatchEvent(new Event('input',{bubbles:true}));});
 assert.deepEqual(await readBreakdown(), [230000, 28750, 258750]);
-await click('Excl. VAT');assert.equal(await page.$eval('input[inputmode="decimal"]',el=>Math.round(Number(el.value.replaceAll(' ','')))),200000);
+await setVat(page,'Replacement price VAT basis',false);assert.equal(await page.$eval('input[inputmode="decimal"]',el=>Math.round(Number(el.value.replaceAll(' ','')))),200000);
 assert.equal(await page.$$eval('input[inputmode="decimal"]',els=>els.length),1,'Only one price input');
 await page.focus('input[inputmode="decimal"]');
 const oldBounds=await page.$eval('input[type="range"]',el=>[el.min,el.max]);
@@ -157,7 +160,7 @@ assert.deepEqual(await page.$eval('input[type="range"]',el=>[el.min,el.max]),old
 await page.keyboard.press('Tab');
 await page.waitForFunction(()=>Number(document.querySelector('input[type="range"]').max)>8000123.45);
 assert.equal(await page.$eval('input[type="range"]',el=>Number(el.value)),8000123.45,'Exact typed price is not snapped');
-await click('Incl. VAT');await click('Excl. VAT');
+await setVat(page,'Replacement price VAT basis',true);await setVat(page,'Replacement price VAT basis',false);
 assert(Math.abs(await page.$eval('input[inputmode="decimal"]',el=>Number(el.value.replaceAll(' ','')))-8000123.45)<.01);
 await page.click('input[inputmode="decimal"]',{clickCount:3});await page.keyboard.press('Backspace');await page.type('input[inputmode="decimal"]','200000');await page.keyboard.press('Tab');
 await page.addStyleTag({content:fs.readFileSync(path.join(root,'public/app-theme.css'),'utf8')});

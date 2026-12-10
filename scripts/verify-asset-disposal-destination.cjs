@@ -1,3 +1,4 @@
+const setVat = require('../tests/helpers/vat-switch.cjs');
 /* Render the actual Asset Register disposal JSX with local state; no API mutations. */
 const applyGlobalCompositions = require('../tests/helpers/global-css-compositions.cjs');
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
@@ -49,7 +50,7 @@ add('components/asset-register/ShareRecipientIcons');
 add('lib/disposal-document-options');
 add('lib/account-document-taxonomy');
 add('components/DateInput');
-add('components/VatPriceInput');
+add('components/VatPriceInput');add('components/PricingVatToggle');
 add('components/asset-register/DisposalIcon');
 add('components/asset-register/DisposalConfirmation');
 add('components/asset-register/AssetFlowProgress');
@@ -85,6 +86,7 @@ const {getAccountDocumentTypeLabel}=require('lib/account-document-taxonomy');
 const cardLayout=require('components/asset-register/AssetCardDetails.module.css');
 const DisposalConfirmation=require('components/asset-register/DisposalConfirmation').default;
 const DateInput=require('components/DateInput').default;
+const PricingVatToggle=require('components/PricingVatToggle').default;
 const VatPriceInput=require('components/VatPriceInput').default;
 const DisposalIcon=require('components/asset-register/DisposalIcon').default;
 const AssetFlowProgress=require('components/asset-register/AssetFlowProgress').default;
@@ -198,7 +200,7 @@ const fixture=ts.transpileModule(source,{compilerOptions:{jsx:ts.JsxEmit.React,m
    assert.equal(geometry.bar,'none');assert.equal(geometry.barNote,'none');assert.match(geometry.inputFont,/Montserrat/);
    assert.equal(geometry.sideBySide,width>720);
    if(width>720)assert(geometry.fits,'Details should fit the desktop dialog');
-   assert.deepEqual(await page.$$eval('[aria-label="Amount VAT basis"] button', buttons => buttons.map(button => [button.textContent, button.getAttribute('aria-pressed')])), [['Excl. VAT', 'true'], ['Incl. VAT', 'false']]);
+   await setVat(page,'Amount VAT basis',false);
    await page.click('[aria-label="Open calendar"]');await page.waitForSelector('dialog[open]');
    assert.equal(await page.$eval('dialog[open]',b=>getComputedStyle(b).scrollbarWidth),'none');
    await page.keyboard.press('Escape');
@@ -229,27 +231,21 @@ const fixture=ts.transpileModule(source,{compilerOptions:{jsx:ts.JsxEmit.React,m
  await page.evaluate(reason=>window.renderFixture(reason),reason);await page.waitForSelector('#asset-disposal-information-title');
  await click('Back');await click('Back');await click('Back');await page.waitForSelector('#asset-disposal-amount');
  assert.equal(await page.$eval('#asset-disposal-amount',el=>el.value),'5 000');
- await click('Incl. VAT');assert.equal(await page.$eval('#asset-disposal-amount',el=>el.value),'5 750');
+ await setVat(page,'Amount VAT basis',true);assert.equal(await page.$eval('#asset-disposal-amount',el=>el.value),'5 750');
  await page.focus('#asset-disposal-amount');await page.keyboard.down('Control');await page.keyboard.press('A');await page.keyboard.up('Control');await page.keyboard.type('115.23');
  assert(Math.abs(Number(await page.evaluate(()=>window.disposalDraft.disposalAmountExVat))-100.2)<0.000001);
- for(let i=0;i<3;i++){await click('Excl. VAT');assert.equal(await page.$eval('#asset-disposal-amount',el=>el.value),'100.2');await click('Incl. VAT');assert.equal(await page.$eval('#asset-disposal-amount',el=>el.value),'115.23');}
+ for(let i=0;i<3;i++){await setVat(page,'Amount VAT basis',false);assert.equal(await page.$eval('#asset-disposal-amount',el=>el.value),'100.2');await setVat(page,'Amount VAT basis',true);assert.equal(await page.$eval('#asset-disposal-amount',el=>el.value),'115.23');}
  assert(Math.abs(Number(await page.evaluate(()=>window.disposalDraft.disposalAmountExVat))-100.2)<0.000001,'Toggling must not change the saved basis');
  assert(await page.$eval('#asset-disposal-amount',el=>el.getAttribute('aria-label').includes('including VAT')));
  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'VAT controls must fit mobile');
- await page.waitForFunction(() => {
-   const segment = document.querySelector('[aria-label="Amount VAT basis"] button[aria-pressed="true"]');
-   const track = segment.parentElement;
-   const thumb = getComputedStyle(track, '::before');
-   const left = track.getBoundingClientRect().left + parseFloat(thumb.left) + new DOMMatrix(thumb.transform).m41;
-   return Math.abs(left - segment.getBoundingClientRect().left) < 1 && Math.abs(parseFloat(thumb.width) - segment.getBoundingClientRect().width) < 1;
- });
+ assert.equal(await page.$eval('[aria-label="Amount VAT basis"] span',track=>getComputedStyle(track).backgroundColor),'rgb(25, 94, 71)');
  await page.screenshot({path:'/tmp/disposal-vat-'+reason+'-'+width+'.png'});
  await click('Next');await click('Next');await click('Next');
  assert.match(await page.$$eval('dl > div',rows=>rows.find(row=>row.querySelector('dt')?.textContent==='Amount (excl. VAT)').querySelector('dd').textContent),/^R 100[.,]20$/,'Review must show a rounded amount and explicit VAT basis');
  await click('Back');await click('Back');await click('Back');
  assert.equal(await page.$eval('#asset-disposal-amount',el=>el.value),'115.23','Back navigation preserves amount and VAT basis');
  await page.focus('#asset-disposal-amount');await page.keyboard.down('Control');await page.keyboard.press('A');await page.keyboard.up('Control');await page.keyboard.press('Backspace');
- await click('Excl. VAT');assert.equal(await page.$eval('#asset-disposal-amount',el=>el.value),'');assert.equal(await page.evaluate(()=>window.disposalDraft.disposalAmountExVat),'');
+ await setVat(page,'Amount VAT basis',false);assert.equal(await page.$eval('#asset-disposal-amount',el=>el.value),'');assert.equal(await page.evaluate(()=>window.disposalDraft.disposalAmountExVat),'');
  if(reason==='written_off'){
    assert.equal(await page.$eval('label[for="asset-disposal-amount"]',el=>el.childNodes[0].textContent.trim()),'How much did you recover?');
    await page.focus('#asset-disposal-amount');await page.keyboard.type('0');

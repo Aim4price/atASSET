@@ -1,4 +1,5 @@
 'use client';
+import PricingVatToggle from './PricingVatToggle';
 import { publicSiteUrl } from '../lib/public-site-url';
 import { marketplaceDealComparison } from '../lib/selling-price';
 
@@ -182,6 +183,7 @@ export function MiddlemanShowroomManager({
   const [previewTarget, setPreviewTarget] = useState<MarketplaceListing | null>(null);
   const [previewUrl, setPreviewUrl] = useState('');
   const [previewError, setPreviewError] = useState('');
+  const [showroomVatIncluded,setShowroomVatIncluded] = useState(false);
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState('newest');
   const [showroom, setShowroom] = useState(initialShowroom);
@@ -461,6 +463,7 @@ export function MiddlemanShowroomManager({
         <section className={styles.inventorySection} aria-label="Your live adverts">
           {listings.length ? <div className={styles.inventoryTools}>
             <label className={styles.inventorySearch}><span className={styles.visuallyHidden}>Search adverts</span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 5 5" /></svg><input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search adverts by asset or details" /></label>
+            <PricingVatToggle label="Showroom prices include VAT" included={showroomVatIncluded} onChange={setShowroomVatIncluded}/>
             <AssetModalSelect className={styles.inventorySort} label="Sort adverts" value={sort} onChange={setSort} usePortal={false} options={[{ value: 'newest', label: 'Newest first' }, { value: 'price-low', label: 'Price: low to high' }, { value: 'price-high', label: 'Price: high to low' }]} />
           </div> : null}
           {listings.length > 0 && !visibleListings.length ? <div className={styles.emptyStock}><h3>No matching adverts</h3><button type="button" className={styles.secondaryButton} onClick={() => setQuery('')}>Clear search</button></div> : null}
@@ -476,7 +479,7 @@ export function MiddlemanShowroomManager({
                         <strong>{showroomListingTitle(listing)}</strong>
                       </div>
                       <small>{showroomListingDetails(listing)}</small>
-                      <b>{money(listing.askingPriceExVat)} excl. VAT</b>
+                      <b>{money(listing.askingPriceExVat * (showroomVatIncluded ? 1.15 : 1))} {showroomVatIncluded ? 'incl. VAT' : 'excl. VAT'}</b>
                     </div>
                     <div className={styles.listingActions}>
                       <button
@@ -806,7 +809,7 @@ ${publicSiteUrl(publicHref(showroom.slug))}`)}`} target="_blank" rel="noreferrer
               <img src={manageListingTarget.imageSrc || '/brand/Tractor.png'} alt="" />
               <div>
                 <strong>{showroomListingTitle(manageListingTarget)}</strong>
-                <span>{money(manageListingTarget.askingPriceExVat)} excl. VAT · {showroomListingDetails(manageListingTarget)}</span>
+                <span>{money(manageListingTarget.askingPriceExVat * (showroomVatIncluded ? 1.15 : 1))} {showroomVatIncluded ? 'incl. VAT' : 'excl. VAT'} · {showroomListingDetails(manageListingTarget)}</span>
               </div>
             </div>
 

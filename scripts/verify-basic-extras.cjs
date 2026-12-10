@@ -1,3 +1,4 @@
+const setVat = require('../tests/helpers/vat-switch.cjs');
 /* Result walkthrough browser checks with synthetic assets; no real writes. */
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const ts=require('typescript'),postcss=require('postcss'),puppeteer=require('puppeteer-core'),chromium=require('@sparticuz/chromium');
@@ -42,7 +43,9 @@ const client=fs.readFileSync(path.join(root,'app/valuation/valuation-client.tsx'
 const render=client.slice(client.indexOf('    function renderBasicExtrasModal()'),client.indexOf('\n    return (\n      <div className={basicEstimateActive',client.indexOf('    function renderBasicExtrasModal()')));
 const sums=client.slice(client.indexOf('  const basicExtras = useMemo('),client.indexOf('  const basicUsageNotRequired'));
 add('components/VatPriceInput');add('app/valuation/page.module.css');add('components/estimate-modal.module.css');
-const fixture=`import React,{useState,useMemo} from 'react';
+add('components/PricingVatToggle');
+const fixture=`import PricingVatToggle from 'components/PricingVatToggle';
+import React,{useState,useMemo} from 'react';
 import VatPriceInput from 'components/VatPriceInput';
 import styles from 'app/valuation/page.module.css';import modalStyles from 'components/estimate-modal.module.css';
 export default function Fixture(){
@@ -71,7 +74,7 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
 
 (async()=>{const browser=await puppeteer.launch({executablePath:process.env.CANVAS_BROWSER_PATH||await chromium.executablePath(),args:['--no-sandbox'],headless:true});try{const page=await browser.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.setViewport({width:1366,height:900});await page.setContent('<style>*{box-sizing:border-box}body{font-family:Arial}'+sheets.join('\n')+'</style><div id="app"></div>');await page.addScriptTag({content:react});await page.addScriptTag({content:reactDOM});await page.addScriptTag({content:runtime+"if(!crypto.randomUUID)crypto.randomUUID=()=>String(Math.random());ReactDOM.createRoot(document.getElementById('app')).render(React.createElement(require('fixture').default));"});
 const click=async text=>{for(const b of await page.$$('button'))if(await b.evaluate(e=>e.textContent.trim())===text){await b.click();return;}throw Error('Missing '+text)};
-await page.waitForSelector('[aria-label="Choose fitted extras"]');await page.click('[aria-label="Choose fitted extras"]');await click('Other extraEnter a name and price');await page.type('input[maxlength="100"]','Weights');await page.type('input[inputmode="decimal"]','10000');assert.equal(await page.$eval('input[inputmode="decimal"]',e=>e.value),'10 000');await click('Incl. VAT');await page.waitForFunction(()=>document.querySelector('input[inputmode="decimal"]').value==='11 500');await click('Excl. VAT');await page.waitForFunction(()=>document.querySelector('input[inputmode="decimal"]').value==='10 000');await click('+ Add another extra');
+await page.waitForSelector('[aria-label="Choose fitted extras"]');await page.click('[aria-label="Choose fitted extras"]');await click('Other extraEnter a name and price');await page.type('input[maxlength="100"]','Weights');await page.type('input[inputmode="decimal"]','10000');assert.equal(await page.$eval('input[inputmode="decimal"]',e=>e.value),'10 000');await setVat(page,'Extras price VAT basis',true);await page.waitForFunction(()=>document.querySelector('input[inputmode="decimal"]').value==='11 500');await setVat(page,'Extras price VAT basis',false);await page.waitForFunction(()=>document.querySelector('input[inputmode="decimal"]').value==='10 000');await click('+ Add another extra');
 assert(await page.$$eval('button',bs=>bs.find(b=>b.textContent.trim()==='Continue').disabled));await page.type('[aria-label="Extra 2 name"]','GPS');await page.type('[aria-label="Extra 2 replacement price"]','25000');assert.equal(await page.$eval('[aria-label="Extra 2 replacement price"]',e=>e.value),'25 000');await click('+ Add another extra');await page.type('[aria-label="Extra 3 name"]','Loader');await page.type('[aria-label="Extra 3 replacement price"]','100000');await page.click('[aria-label="Remove extra 2"]');await click('Continue');await page.waitForSelector('output');let result=JSON.parse(await page.$eval('output',e=>e.textContent));assert.equal(result.basicExtraReplacementPriceExVat,110000);assert.equal(result.basicExtras.length,2);
 await click('Edit');await page.click('[aria-label="Choose fitted extras"]');await page.screenshot({path:'/tmp/multiple-extras.png'});
 for (const viewport of [{width:1366,height:768},{width:390,height:650}]) {
@@ -88,13 +91,13 @@ for (const viewport of [{width:1366,height:768},{width:390,height:650}]) {
  await page.$$eval('button',buttons=>buttons.find(el=>el.textContent.trim()==='Continue').scrollIntoView({block:'end'}));
  assert(await page.$$eval('button',buttons=>{const b=buttons.find(el=>el.textContent.trim()==='Continue');const r=b.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight;}),'Continue remains visible');
 }
-await page.setViewport({width:1366,height:900});await page.click('[aria-label="Remove first extra"]');await click('Continue');await page.waitForSelector('output');result=JSON.parse(await page.$eval('output',e=>e.textContent));assert.equal(result.basicExtras[0].name,'Loader');assert.equal(result.basicTotalReplacementPriceExVat,600000);await click('Edit');await page.click('[aria-label="No fitted extras"]');await page.waitForSelector('output');result=JSON.parse(await page.$eval('output',e=>e.textContent));assert.equal(result.basicTotalReplacementPriceExVat,500000);await click('Edit');await page.click('[aria-label="Choose fitted extras"]');await click('LoaderSuggested extra');await click('Incl. VAT');
+await page.setViewport({width:1366,height:900});await page.click('[aria-label="Remove first extra"]');await click('Continue');await page.waitForSelector('output');result=JSON.parse(await page.$eval('output',e=>e.textContent));assert.equal(result.basicExtras[0].name,'Loader');assert.equal(result.basicTotalReplacementPriceExVat,600000);await click('Edit');await page.click('[aria-label="No fitted extras"]');await page.waitForSelector('output');result=JSON.parse(await page.$eval('output',e=>e.textContent));assert.equal(result.basicTotalReplacementPriceExVat,500000);await click('Edit');await page.click('[aria-label="Choose fitted extras"]');await click('LoaderSuggested extra');await setVat(page,'Extras price VAT basis',true);
 await page.type('input[inputmode="decimal"]','4000');
 assert.equal(await page.$eval('input[inputmode="decimal"]',e=>e.value),'4 000');
 await page.click('input[inputmode="decimal"]',{clickCount:3});await page.keyboard.press('Backspace');await page.type('input[inputmode="decimal"]','28750.50');
 assert.equal(await page.$eval('input[inputmode="decimal"]',e=>e.value),'28 750.50');
 await click('+ Add another extra');await page.type('[aria-label="Extra 2 name"]','GPS');await page.type('[aria-label="Extra 2 replacement price"]','11500');
-for(let i=0;i<5;i++){await click('Excl. VAT');await page.waitForFunction(()=>document.querySelector('input[inputmode="decimal"]').value==='25 000.43');await click('Incl. VAT');await page.waitForFunction(()=>document.querySelector('input[inputmode="decimal"]').value==='28 750.5');}
+for(let i=0;i<5;i++){await setVat(page,'Extras price VAT basis',false);await page.waitForFunction(()=>document.querySelector('input[inputmode="decimal"]').value==='25 000.43');await setVat(page,'Extras price VAT basis',true);await page.waitForFunction(()=>document.querySelector('input[inputmode="decimal"]').value==='28 750.5');}
 assert.equal(await page.$eval('input[inputmode="decimal"]',e=>e.value),'28 750.5');
 assert.equal(await page.$eval('[aria-label="Extra 2 replacement price"]',e=>e.value),'11 500');
 await click('Continue');await page.waitForSelector('output');result=JSON.parse(await page.$eval('output',e=>e.textContent));

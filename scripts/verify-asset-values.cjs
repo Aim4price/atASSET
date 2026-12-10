@@ -1,3 +1,4 @@
+const setVat = require('../tests/helpers/vat-switch.cjs');
 /* Shared-link/Leads dialog checks with synthetic data; no real writes. */
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const ts=require('typescript'),postcss=require('postcss'),puppeteer=require('puppeteer-core'),chromium=require('@sparticuz/chromium');
@@ -72,21 +73,13 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
    matches[0].click();
   },text);
  }
- async function chooseVat(label, value) {
-  await page.click(`button[role="combobox"][aria-label="${label}"]`);
-  const list = `[role="listbox"][aria-label="${label}"]`;
-  await page.waitForSelector(list, {visible:true});
-  const option = await page.waitForSelector(list + ` [role="option"]:nth-child(${value === 'Including VAT' ? 2 : 1})`);
-  assert.equal(await option.$eval('span', span => span.textContent), value === 'Including VAT' ? 'Incl. VAT' : 'Excl. VAT');
-  await option.click();
-  await page.waitForSelector(list, {hidden:true});
- }
+ const chooseVat=(label,value)=>setVat(page,label,value==='Including VAT');
  async function fill(selector,value){await page.waitForSelector(selector);await page.$eval(selector,(n,v)=>{Object.getOwnPropertyDescriptor(n.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:HTMLInputElement.prototype,'value').set.call(n,v);n.dispatchEvent(new Event('input',{bubbles:true}));},value);}
  await click('Review suggestion');await page.waitForSelector('textarea');assert(await page.evaluate(()=>document.body.textContent.includes('Example Dealer')));await fill('textarea','Accept inspected value');await page.screenshot({path:'/tmp/value-approval.png'});await click('Approve value');await page.waitForFunction(()=>document.body.textContent.includes('Saved.'));assert.equal(await page.evaluate(()=>window.writes[0].proposalId),'proposal');
- await click('Incl. VAT');
+ await setVat(page,'Saved values VAT display',true);
  assert.equal(await page.$eval('button[aria-label="Edit current value"]',b=>b.previousElementSibling.textContent),'R 920 000');
  assert.equal(await page.$eval('button[aria-label="Edit replacement price"]',b=>b.previousElementSibling.textContent),'R 1 150 000');
- await click('Excl. VAT');
+ await setVat(page,'Saved values VAT display',false);
  assert.equal(await page.$eval('button[aria-label="Edit current value"]',b=>b.previousElementSibling.textContent),'R 800 000');
  await click('Refresh values');
  await click('Edit current value');

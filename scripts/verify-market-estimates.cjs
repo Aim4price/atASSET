@@ -1,3 +1,4 @@
+const setVat = require('../tests/helpers/vat-switch.cjs');
 /* Shared-link/Leads dialog checks with synthetic data; no real writes. */
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const ts=require('typescript'),postcss=require('postcss'),puppeteer=require('puppeteer-core'),chromium=require('@sparticuz/chromium');
@@ -97,7 +98,7 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
  await page.addScriptTag({content:react});await page.addScriptTag({content:reactDOM});await page.addScriptTag({content:runtime+`window.root=ReactDOM.createRoot(document.getElementById('app'));window.renderCard=(saved,replacementPrice=1000000)=>{function App(){const [view,setView]=React.useState('fair'),[vat,setVat]=React.useState(false);return React.createElement(require('components/asset-register/AssetPriceSwitch').default,{value:459000,manual:false,view,onViewChange:setView,replacementPrice,replacementParts:{asset:900000,extras:100000},onEditReplacement:()=>{window.editReplacement=true},onRecalculate:()=>{window.recalculate=true},included:vat,onVatChange:setVat,saved,stale:!!saved,canCalculate:true,loading:false,error:false,onCalculate:()=>{window.calculateClicked=true}})}window.root.render(React.createElement(App,{key:String(Math.random())}));};window.renderCard();`});
  const click=async text=>{const basis={'Replacement':'replacement','Fair value':'fair','Market estimate':'market'}[text];if(basis){await page.waitForSelector('select[aria-label="Value basis"]');await page.select('select[aria-label="Value basis"]',basis);return;}await page.waitForFunction(t=>[...document.querySelectorAll('button')].some(b=>(b.textContent===t||b.querySelector("strong")?.textContent===t)),{},text);await page.$$eval('button',(nodes,t)=>nodes.find(n=>(n.textContent===t||n.querySelector("strong")?.textContent===t)).click(),text)};
  await page.setViewport({width:1366,height:768});await click('Market estimate');await click('Calculate market estimate');assert(await page.evaluate(()=>window.calculateClicked));
- await page.evaluate(()=>window.renderCard({priceExVat:425000,assessedAt:'2026-10-19T10:00:00Z'}));await click('Market estimate');await click('Incl. VAT');
+ await page.evaluate(()=>window.renderCard({priceExVat:425000,assessedAt:'2026-10-19T10:00:00Z'}));await click('Market estimate');await setVat(page,'Include VAT in prices',true);
  assert(await page.evaluate(()=>document.querySelector('section strong').textContent.replace(/\D/g,'')==='488750'));
  await click('Fair value');assert(await page.evaluate(()=>document.querySelector('section strong').textContent.replace(/\D/g,'')==='527850'));
  await click('Replacement');assert(await page.evaluate(()=>document.querySelector('section strong').textContent.replace(/\D/g,'')==='1150000'));
@@ -170,7 +171,7 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
  await page.setViewport({width:1366,height:768});
  assert(await page.$eval('[aria-label="Your selling estimate"]',el=>el.scrollHeight<=el.clientHeight+1));
  assert.equal(await page.$eval('[role="meter"]',el=>el.getAttribute('aria-valuenow')),'72');
- await click('Incl. VAT');
+ await setVat(page,'Include VAT in prices',true);
  assert.equal(await page.$eval('[role="meter"]',el=>el.getAttribute('aria-valuenow')),'72','VAT does not change ease');
  assert(await page.evaluate(()=>document.body.textContent.includes('Not a probability or guarantee of sale.')));
  await page.screenshot({path:'/tmp/saleability-v2-desktop.png'});

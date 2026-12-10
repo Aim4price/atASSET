@@ -1,9 +1,9 @@
 'use client';
+import PricingVatToggle from './PricingVatToggle';
 
 import { useEffect, useId, useRef, useState } from 'react';
 import type { MarketplaceListing } from '../lib/marketplace';
 import styles from './MarketplaceOutcomeModal.module.css';
-import disposalStyles from './asset-register/AssetDisposal.module.css';
 import accountStyles from '../app/account/page.module.css';
 
 export type MarketplaceOutcomeReason =
@@ -462,10 +462,7 @@ export default function MarketplaceOutcomeModal({
                       {isCompletedDeal ? (
                         <div className={styles.textField}>
                           <label htmlFor={titleId + '-amount'}>{finalPriceLabel}</label>
-                          <div className={disposalStyles.amountVatToggle} role="group" aria-label="Entered price VAT basis">
-                            <button type="button" aria-pressed={!includesVat} disabled={submitting} onClick={() => setIncludesVat(false)}>Excluding VAT</button>
-                            <button type="button" aria-pressed={includesVat} disabled={submitting} onClick={() => setIncludesVat(true)}>Including VAT (15%)</button>
-                          </div>
+                          <div className={styles.amountVatRow}>
                           <div className={styles.moneyField}>
                             <span aria-hidden="true">R</span>
                             <input
@@ -481,6 +478,8 @@ export default function MarketplaceOutcomeModal({
                               disabled={submitting}
                               aria-label={finalPriceLabel}
                             />
+                          </div>
+                          <PricingVatToggle label="Entered price VAT basis" included={includesVat} disabled={submitting} onChange={setIncludesVat}/>
                           </div>
                           <small>{finalSalePriceExVat === null ? 'Reports use the final value excluding VAT.' : money(finalSalePriceExVat) + ' excluding VAT'}</small>
                         </div>

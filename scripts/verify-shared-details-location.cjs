@@ -1,3 +1,4 @@
+const setVat = require('../tests/helpers/vat-switch.cjs');
 /* Real shared settings with fixture APIs; no production access or writes. */
 const assert=require('node:assert/strict'),fs=require('node:fs/promises'),path=require('node:path'),{spawn}=require('node:child_process'),puppeteer=require('puppeteer-core');
 const root=path.resolve(__dirname,'..'),fixture=path.join(root,'app/business/shared-settings-validation');
@@ -112,7 +113,7 @@ export default function Page(){const [action,setAction]=useState('');return <><b
  await click('Insurance');
  await choose('Insurance status','Insured');
  await page.click('button[aria-label^="Insured amount VAT —"]');
- await page.click('[role="group"][aria-label="Insured amount VAT"] button[title="Including VAT"]');
+ await setVat(page,'Insured amount VAT',true);
  await fill('Insured amount','402500');
  await fill('Insurer name','Example insurer');
  await fill('Policy number','P-123');
