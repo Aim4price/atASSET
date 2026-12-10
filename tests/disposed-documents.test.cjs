@@ -64,3 +64,80 @@ test('disposal uploads retain their purpose on return to the asset and on retry'
     assert.equal((await vault.listAccountDocuments('owner', {assetId: 'another-asset'})).length, 0);
   } finally { await db.close(); }
 });
+
+test('disposal and attachments commit together and a lost confirmation replays the same receipt', async () => {
+  const {randomUUID} = require('node:crypto');
+  const {readFileSync} = require('node:fs');
+  const db = new PGlite();
+  const query = (sql, values) => values ? db.query(sql, values) : db.exec(sql).then(results => results.at(-1));
+  const client = {query, release() {}};
+  const eventId = randomUUID(), assetId = randomUUID(), owner = 'seller';
+  const uploaded = new Set();
+  const dbOverride = {'./db': {getDb: () => ({query, connect: async () => client})}};
+  const vault = load('lib/account-documents.ts', {...dbOverride,
+    './asset-register-db': {}, './asset-history-schema': {installAssetHistoryTriggers: async () => {}}
+  });
+  const {disposalSaveBody} = load('lib/staged-asset-document.ts');
+  const {readDisposalSubmission, withDisposalDocuments} = load('lib/disposal-attachment-save.ts', {...dbOverride,
+    './account-documents': {...vault, removeUnusedAccountDocumentUpload: async (_, id) => uploaded.delete(id)},
+    './asset-register-uploads': {
+      MAX_DOCUMENT_VAULT_UPLOAD_BYTES: 25 * 1024 * 1024, isAllowedAssetRegisterDocument: () => true,
+      createAssetRegisterUpload: async ({file}) => {
+        const id = randomUUID(); uploaded.add(id);
+        return {id, fileName:file.name, contentType:file.type, byteSize:file.size};
+      },
+    },
+    './business-credits': {spendBusinessCredit: async (tx, actor, _, key) => tx.query('INSERT INTO charges VALUES ($1,$2)', [actor,key])},
+  });
+  const files = ['sales-invoice','contract-agreement'].map((documentType,i)=>({
+    requestId:randomUUID(), file:new File(['test'], 'doc-'+i+'.pdf', {type:'application/pdf'}), documentType,
+    title:'Document '+i, notes:'', expiryDate:'', category:'contract',
+  }));
+  const createRequest = (reason='sold') => new Request('https://example.test/api/asset-register', {
+    method:'DELETE', ...disposalSaveBody({reason}, files),
+  });
+  const receipt = {ok:true, mode:'transfer_pending', transfer:{id:randomUUID(), transferCode:'fixture-only-code'}};
+  try {
+    await db.exec('CREATE TABLE asset_register_items(id uuid PRIMARY KEY,user_id text); CREATE TABLE asset_lifecycle_events(id uuid PRIMARY KEY, owner_user_id text, source_document_reference text); CREATE TABLE charges(actor text, key text UNIQUE);');
+    await vault.ensureAccountDocumentTables();
+    await db.exec(readFileSync('database/migrations/186-disposal-document-saves.sql','utf8'));
+    await query('INSERT INTO asset_register_items VALUES($1,$2)',[assetId,owner]);
+    await assert.rejects(readDisposalSubmission(createRequest('scrapped')), /document type/);
+    const batch = await readDisposalSubmission(createRequest());
+    assert.equal(uploaded.size, 0, 'selecting and classifying files writes nothing');
+    let fail = true, attempts = 0;
+    const save = async commit => {
+      attempts++;
+      await client.query('BEGIN');
+      try {
+        await client.query('INSERT INTO asset_lifecycle_events VALUES($1,$2,NULL)', [eventId,owner]);
+        await commit(client, eventId, assetId, receipt);
+        if (fail) throw Error('fixture failure before commit');
+        await client.query('COMMIT');
+        return receipt;
+      } catch (error) {
+        await client.query('ROLLBACK');
+        throw error;
+      }
+    };
+    const count = async table => Number((await query('SELECT count(*) FROM '+table)).rows[0].count);
+    await assert.rejects(withDisposalDocuments(batch,owner,{kind:'asset',id:assetId},true,save), /fixture failure/);
+    for (const table of ['asset_lifecycle_events','account_documents','account_document_asset_links','disposal_document_saves','charges']) {
+      assert.equal(await count(table), 0, table+' must roll back');
+    }
+    assert.equal(uploaded.size,0);
+    fail = false;
+    assert.deepEqual(await withDisposalDocuments(batch,owner,{kind:'asset',id:assetId},true,save), receipt);
+    const retry = await readDisposalSubmission(createRequest());
+    assert.deepEqual(await withDisposalDocuments(retry,owner,{kind:'asset',id:assetId},true,save), receipt);
+    assert.equal(attempts, 2);
+    assert.equal(uploaded.size, 2);
+    assert.equal(await count('charges'), 2);
+    assert.equal(await count('asset_lifecycle_events'), 1);
+    const links = await query('SELECT d.id,d.document_type FROM account_documents d JOIN account_document_asset_links l ON l.document_id=d.id WHERE d.disposal_event_id=$1 AND l.asset_id=$2', [eventId,assetId]);
+    assert.equal(links.rows.length, 2);
+    assert.equal((await query('SELECT source_document_reference FROM asset_lifecycle_events')).rows[0].source_document_reference,
+      links.rows.find(d=>d.document_type==='sales-invoice').id);
+    assert(!(await query('SELECT response FROM disposal_document_saves')).rows[0].response.includes(receipt.transfer.transferCode));
+  } finally {await db.close();}
+});

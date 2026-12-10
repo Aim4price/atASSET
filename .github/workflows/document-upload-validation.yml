@@ -8,6 +8,8 @@ on:
       - 'components/WebsitePortal.tsx'
       - 'scripts/verify-document-type-picker.cjs'
       - 'tests/account-document-vault.test.mjs'
+      - 'tests/disposed-documents.test.cjs'
+      - 'lib/disposal-attachment-save.ts'
       - '.github/workflows/document-upload-validation.yml'
   workflow_dispatch:
 permissions:
@@ -27,5 +29,5 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck
-      - run: node --test tests/account-document-vault.test.mjs tests/asset-register-card-ui.test.mjs
+      - run: node --test tests/account-document-vault.test.mjs tests/asset-register-card-ui.test.mjs tests/disposed-documents.test.cjs
       - run: node scripts/verify-document-type-picker.cjs

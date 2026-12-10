@@ -1,3 +1,4 @@
+import {readDisposalSubmission, withDisposalDocuments, DisposalAttachmentError} from '../../../lib/disposal-attachment-save';
 import { isRegisterTypeChoice } from '../../../lib/valued-asset-type';
 import { editReplacementPrice } from '../../../lib/asset-edit-replacement';
 import { getDb } from '../../../lib/db';
@@ -1145,8 +1146,8 @@ export async function DELETE(request: NextRequest) {
     return unauthorized();
   }
 
-  const ownerError = await requireAssetRegisterAccount(session);
-  if (ownerError) return ownerError;
+  const access = await getAssetRegisterAccountAccess(session);
+  if (!access) return NextResponse.json({ok:false,error:'Asset Register access is required.'},{status:403});
 
   const { searchParams } = new URL(request.url);
   const assetId = String(searchParams.get('id') ?? '').trim();
@@ -1155,20 +1156,10 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ ok: false, error: 'Valid asset id is required.' }, { status: 400 });
   }
 
-  const existing = await getAssetRegisterItemById(session.user.id, assetId);
-
-  if (!existing) {
-    return NextResponse.json({ ok: false, error: 'Asset not found.' }, { status: 404 });
-  }
-
-  const uploadIds = listInternalAssetRegisterUploadIds([...existing.photos, ...documentUrls(existing.documents)]);
-
-  let body: Record<string, unknown> = {};
-  try {
-    body = await request.json() as Record<string, unknown>;
-  } catch {
-    body = {};
-  }
+  let submission;
+  try { submission = await readDisposalSubmission(request); }
+  catch (error) { return NextResponse.json({ok:false,error:error instanceof DisposalAttachmentError ? error.message : 'Invalid disposal submission.'},{status:400}); }
+  const {body} = submission;
   const reason = String(body.reason ?? '').trim() as AssetDisposalReason;
   if (!reason) {
     return NextResponse.json({ ok: false, error: 'Choose what happened to the asset before continuing.' }, { status: 400 });
@@ -1180,25 +1171,42 @@ export async function DELETE(request: NextRequest) {
   }
   const transferRequested = String(body.transferAction ?? '').trim().toLowerCase() === 'claim_code';
 
-  let outcome: Awaited<ReturnType<typeof disposeOrDeleteAsset>>;
   try {
-    outcome = await disposeOrDeleteAsset({
-      ownerUserId: session.user.id,
-      assetId,
-      reason,
-      disposalDate: body.disposalDate,
-      documentId: body.documentId,
-      disposalAmountExVat: body.disposalAmountExVat,
-      note: body.note,
-      aim4priceOutcomeInfluence: impactQuestionRequired
-        ? aim4priceOutcomeInfluence as 'yes' | 'no' | 'unsure'
-        : null,
-      transferRequested,
-      actorUserId: session.user.id,
-      actorName: session.user.name,
+    const result = await withDisposalDocuments(submission, session.user.id, {kind:'asset', id:assetId}, Boolean(access.profile.meteredBusiness), async saveDocuments => {
+      const outcome = await disposeOrDeleteAsset({
+        saveDocuments,
+        ownerUserId: session.user.id,
+        assetId,
+        reason,
+        disposalDate: body.disposalDate,
+        documentId: body.documentId,
+        disposalAmountExVat: body.disposalAmountExVat,
+        note: body.note,
+        aim4priceOutcomeInfluence: impactQuestionRequired
+          ? aim4priceOutcomeInfluence as 'yes' | 'no' | 'unsure'
+          : null,
+        transferRequested,
+        actorUserId: session.user.id,
+        actorName: session.user.name,
+      });
+      if (outcome.mode === 'deleted') {
+        try {
+          await deleteUnreferencedAssetRegisterUploads({
+            userId: session.user.id,
+            uploadIds: listInternalAssetRegisterUploadIds([...outcome.asset.photos, ...documentUrls(outcome.asset.documents)]),
+            excludeAssetId: assetId,
+          });
+        } catch (error) {
+          console.error('asset register upload cleanup failed after delete', error);
+        }
+      }
+      return {ok: true, mode: outcome.mode, transfer: outcome.transfer};
     });
+    return NextResponse.json(result);
   } catch (error) {
     console.error('asset register delete failed', error);
+    if (error instanceof Error && error.message === 'ASSET_NOT_FOUND') return NextResponse.json({ok:false,error:'Asset not found.'},{status:404});
+    if (error instanceof Error && error.message === 'Your monthly Business credits have been used.') return NextResponse.json({ok:false,error:error.message},{status:402});
     if (error instanceof Error && error.message === 'DISPOSAL_DOCUMENT_INVALID') return NextResponse.json({ok:false,error:'Choose a document linked to this asset.'},{status:400});
     if (error instanceof Error && error.message === 'ASSET_ALREADY_DISPOSED') return NextResponse.json({ok:false,error:'This asset is already disposed. Revive it from Disposed assets.'},{status:409});
     if (error instanceof Error && error.message === 'ASSET_DELETE_HAS_DEPENDENCIES') {
@@ -1213,6 +1221,7 @@ export async function DELETE(request: NextRequest) {
         { status: 409 },
       );
     }
+    if (error instanceof DisposalAttachmentError) return NextResponse.json({ok:false,error:error.message},{status:409});
     if (error instanceof Error && error.message === 'ASSET_TRANSFER_IDENTIFIER_REQUIRED') {
       return NextResponse.json(
         { ok: false, error: 'Add a serial number to this asset before creating a transfer.' },
@@ -1224,18 +1233,4 @@ export async function DELETE(request: NextRequest) {
       { status: 500 },
     );
   }
-
-  if (outcome.mode === 'deleted') {
-    try {
-      await deleteUnreferencedAssetRegisterUploads({
-        userId: session.user.id,
-        uploadIds,
-        excludeAssetId: assetId,
-      });
-    } catch (error) {
-      console.error('asset register upload cleanup failed after delete', error);
-    }
-  }
-
-  return NextResponse.json({ ok: true, mode: outcome.mode, transfer: outcome.transfer });
 }

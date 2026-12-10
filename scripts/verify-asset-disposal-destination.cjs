@@ -76,6 +76,7 @@ const source=`
 const disposalStyles=require('components/MarketplaceOutcomeModal.module.css'),disposalLayout=require('components/asset-register/AssetDisposal.module.css');
 const PaperworkDocumentPicker=require('components/documents/PaperworkDocumentPicker').default;
 const SavedDocumentPreviewButton=require('components/documents/SavedDocumentPreviewButton').default;
+const PendingDocumentPreviewButton=require('components/documents/PendingDocumentPreviewButton').default;
 const {DocumentIcon}=require('components/asset-register/ShareRecipientIcons');
 const {disposalDocumentLabels}=require('lib/disposal-document-options');
 const {getAccountDocumentTypeLabel}=require('lib/account-document-taxonomy');
@@ -92,7 +93,10 @@ ${freshDraft}
 function Fixture({reason,editing}){
  const savedDisposal=editing ? {reason,day:'2026-10-26',influence:'yes'} : undefined;
  const disposalEditError='';
- const setDisposalUploadFiles=files=>{window.uploadFiles=files.map(file=>file.name);};
+ const replacingDisposalFile=React.useRef(null);
+ const setDisposalUploadFiles=files=>{window.uploadFiles=files?.map(file=>file.name) ?? null;};
+ const setDisposalEditError=()=>{};
+
  const vaultDocumentsLoadingByAssetId={},vaultDocumentsErrorByAssetId={};
  const vaultDocumentsByAssetId={fixture:[
    {id:'receipt',fileName:'scrap-receipt.pdf',documentType:'accounting-record',disposalReason:'scrapped'},
@@ -109,7 +113,10 @@ function Fixture({reason,editing}){
  window.disposalDraft=disposalDraft;
  const disposalBodyRef=React.useRef(null),disposalCandidateAsset={id:'fixture',title:'2022 John Deere 6135B',photo:'data:image/png;base64,${fs.readFileSync(path.join(root,'public/brand/Tractor.png')).toString('base64')}'},busyDeleteId=null;
  ${client.slice(client.indexOf('  const disposalDocuments = disposalCandidateAsset'), client.indexOf('  const editorVaultDocuments ='))}
- const setNotice=()=>{},setDisposalCandidateAsset=()=>{};
+ const setNotice=()=>{},setDisposalCandidateAsset=()=>setShowIntro(true);
+ ${client.slice(client.indexOf('  function stageDisposalDocuments('),client.indexOf('  function openDisposalReview('))}
+ window.stageFile=name=>ReactDOM.flushSync(()=>stageDisposalDocuments([{requestId:name,file:new File(['draft preview'],name,{type:'text/plain'}),documentType:'accounting-record'}]));
+
  function handleConfirmDisposal(event){event.preventDefault();window.saved={...disposalDraft};}
  ${next}
  const deleteCandidateAsset={...disposalCandidateAsset,summary:'2022 · Good · R 50 000',saved:savedDisposal},handleConfirmDeleteAsset=()=>setShowIntro(false),closeDeleteConfirmDialog=()=>{};
@@ -285,12 +292,33 @@ const fixture=ts.transpileModule(source,{compilerOptions:{jsx:ts.JsxEmit.React,m
  });
  assert.deepEqual(await page.evaluate(()=>window.uploadFiles),['invoice.pdf']);
  assert.deepEqual(await page.$$eval('[aria-label="Uploaded disposal documents"] strong', nodes=>nodes.map(n=>n.textContent)),['scrap-receipt.pdf','sale.pdf']);
+ await page.evaluate(()=>window.stageFile('estimate.txt'));
+ const pending='[aria-label="Documents ready to save"]';
+ await page.waitForSelector(pending,{timeout:3000}).catch(e=>{throw Error(e.message+' '+JSON.stringify(errors));});
+ assert.match(await page.$eval(pending, el=>el.textContent), /estimate.txt.*Ready to save/);
+ await page.click('[aria-label="Preview estimate.txt"]');
+ await page.waitForFunction(()=>document.querySelector('dialog[open] pre')?.textContent==='draft preview');
+ await page.keyboard.press('Escape');
+ await page.click('[aria-label="Replace estimate.txt"]');
+ await page.evaluate(()=>window.stageFile('invoice.txt'));
+ assert.equal(await page.$$eval(pending+' strong',xs=>xs.map(x=>x.textContent).join()),'invoice.txt');
+ await page.evaluate(()=>window.stageFile('remove.txt'));
+ await page.click('[aria-label="Remove remove.txt"]');
+ assert.equal(await page.$('[aria-label="Preview remove.txt"]'),null);
+ assert.equal(await page.evaluate(()=>window.saved),null);
  await click('Next');await click('No');await click('Next');
  assert(!await page.evaluate(()=>document.body.textContent.includes('Supporting invoice')));
  assert(await page.evaluate(()=>document.body.textContent.includes('This record is in Disposed Assets.')));
  await click('Save changes');
  assert.equal(await page.evaluate(()=>window.saved.reason),'scrapped');
  assert.equal(await page.evaluate(()=>window.saved.aim4priceOutcomeInfluence),'no');
+ assert.equal(await page.evaluate(()=>window.saved.documents.length),1);
+ await page.evaluate(()=>window.renderFixture('sold'));
+ await click('Back');await click('Back');
+ await page.evaluate(()=>window.stageFile('discard.txt'));
+ await page.click('[aria-label="Close disposal details"]');
+ assert.equal(await page.evaluate(()=>window.disposalDraft.documents.length),0);
+ assert.equal(await page.evaluate(()=>window.saved),null);
  for(const reason of ['scrapped','written_off','mistake_duplicate','other']){
  await page.evaluate(reason=>window.renderFixture(reason),reason);await page.waitForSelector('#asset-disposal-information-title');
  assert.equal(await page.$('#asset-register-transfer-title'),null);if(reason!=='mistake_duplicate')await click('Next');await click(reason==='mistake_duplicate'?'Delete asset':'Save disposal');assert.equal(await page.evaluate(()=>window.saved.reason),reason);
