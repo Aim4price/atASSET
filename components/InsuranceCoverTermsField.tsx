@@ -249,7 +249,7 @@ export default function InsuranceCoverTermsField({covers,value,onChange,allowGro
               <InsuranceExcessInput value={draft.excess || ''} maxLength={600} onChange={text=>change('excess',text)}/>
             </label>
             <label className={editor.field+" "+ui.fieldBox}><span>{policyDate ? 'Different cover start date' : 'Cover start date'}</span>
-              <DateInput calendarHint="When did these cover terms take effect?" value={draft.effective || ''} onValueChange={text=>change('effective',text)}/></label>
+              <DateInput value={draft.effective || ''} onValueChange={text=>change('effective',text)}/></label>
           </div>
         </TermGroup>
         {draft.confirmed && <small>Last confirmed · {draft.confirmed}</small>}

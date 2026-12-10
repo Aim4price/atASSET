@@ -32,13 +32,3 @@ export const financeChoiceCopy: Record<string, {subtitle: string; captions: Reco
     },
   },
 };
-
-export const financeDateHints: Record<string, string> = {
-  balanceDate: 'Use the date shown on the balance statement.',
-  agreementStart: 'When did this agreement begin?',
-  agreementEnd: 'When is the agreement scheduled to end?',
-  nextPayment: 'When is the next instalment due?',
-  quoteExpiry: 'When does the lender’s settlement quote expire?',
-  released: 'Use the effective release date confirmed by the security holder.',
-  settled: 'When did the lender confirm the agreement was paid off?',
-};

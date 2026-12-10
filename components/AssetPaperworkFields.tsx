@@ -5,7 +5,6 @@ import { licenceLabels, licenceCanRenew, licenceShowsRegistration, parseLicenceS
 import { Fragment, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import {TermsSwitch,type AssetVatBasis} from './asset-register/AssetVatPicker';
 import {type BalloonBasis, percentageBalloon, agreementEndFromTerm, resolvePayments,type RepaymentData,type PaymentEdits,type DatedPayment, scheduleIssue, localFinanceDay, financeDay, balloonSummary, financeMoney, formatFinanceDate, rand} from '../lib/finance-repayments';
-import {financeDateHints} from './finance-paperwork-copy';
 import {depreciationStatus, depreciationStatusChoices} from '../lib/accounting-paperwork';
 import {financeAnswerText} from '../lib/secured-facilities';
 import PaperworkTaskHeader from './PaperworkTaskHeader';
@@ -25,7 +24,7 @@ import {usesStraightLine} from '../lib/straight-line-estimate';
 import {AccountingTreatmentDialog} from './AccountingPaperworkField';
 import {accountingSections, accountingTile, accountingHelp, hasDepreciationTerms, hasAccountingDetails, type AccountingDocuments, type AccountingSection} from './accounting-paperwork-overview';
 import PaperworkSectionOverview from './PaperworkSectionOverview';
-import {licenceDateHints, licenceStatusOptions, licenceTile, type LicenceOverviewContext, type LicenceSection} from './licence-paperwork-overview';
+import {licenceStatusOptions, licenceTile, type LicenceOverviewContext, type LicenceSection} from './licence-paperwork-overview';
 import InsuranceGroupedAssets from './InsuranceGroupedAssets';
 import {insuranceTile,type InsuranceOverviewContext,type InsuranceSection} from './insurance-paperwork-overview';
 import FinancePaperworkOverview, {type FinanceOverviewContext, type FinanceSection} from './FinancePaperworkOverview';
@@ -330,7 +329,7 @@ function PaperworkEditor(props: EditorProps) {
     return (
       <label className={`${styles.field} ${ui.field}`}>
         <span>{label} {section !== 'finance' && <small>(optional)</small>}</span>
-        <DateInput calendarHint={section === 'finance' ? financeDateHints.agreementEnd : insuranceBoard ? 'Use the renewal date on the current policy schedule.' : licenceDateHints[key]} value={draft[key]} onValueChange={value => update(key, value)} />
+        <DateInput value={draft[key]} onValueChange={value => update(key, value)} />
       </label>
     );
   }

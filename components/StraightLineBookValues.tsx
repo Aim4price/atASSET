@@ -4,7 +4,7 @@ import {forwardRef, useEffect, useImperativeHandle, useState} from 'react';
 import {bookFields, type Answers} from '../lib/register-paperwork';
 import {accountingMoneyBasis} from '../lib/accounting-paperwork';
 import {straightLineEstimate} from '../lib/straight-line-estimate';
-import {PaperworkMoneyField, accountingHints} from './AccountingPaperworkField';
+import {PaperworkMoneyField} from './AccountingPaperworkField';
 import DateInput from './DateInput';
 import ui from './AssetPaperworkFields.module.css';
 
@@ -89,7 +89,7 @@ export default forwardRef<BookValueEditor,Props>(function StraightLineBookValues
 
   return <>
     <div className={ui.field}><span>Reporting date</span>
-      <DateInput aria-label="Reporting date" calendarHint={accountingHints.bookDate} value={day} onValueChange={selectDate}/>
+      <DateInput aria-label="Reporting date" value={day} onValueChange={selectDate}/>
     </div>
     {amountFields.map(field=><PaperworkMoneyField key={field.key} field={field} answers={values} change={change} disabled={blocked}/>)}
     <div className={ui.estimate} data-book-estimate>
