@@ -41,6 +41,13 @@ export function financeDay(value:unknown):value is string {
 export function financeMoney(value:unknown):value is string {
   return typeof value==='string' && /^\d{1,12}(\.\d{1,2})?$/.test(value);
 }
+export function statementDateIssue(day:unknown, previousDay:string, today=localFinanceDay()) {
+  if (!financeDay(day) || day>today) return 'Enter a valid statement date up to today.';
+  if (financeDay(previousDay) && previousDay<=today && day<previousDay)
+    return 'Use a statement dated on or after '+formatFinanceDate(previousDay)+'.';
+  return '';
+}
+export type FacilityStatementRevision = {before:string; after:string};
 export function rand(value:string) {
   const [integer,fraction]=Number(value).toFixed(2).split('.');
   return 'R '+integer.replace(/\B(?=(\d{3})+(?!\d))/g,' ')+(fraction==='00' ? '' : '.'+fraction);

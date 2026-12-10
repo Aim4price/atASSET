@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { assetFinanceStatus, isGroupFinance } from './asset-finance-status';
 import { getDb } from './db';
-import { financeMoney, matchingBalloonBasis, type BalloonBasis } from './finance-repayments';
+import { financeMoney, statementDateIssue, matchingBalloonBasis, type BalloonBasis } from './finance-repayments';
 import { updateAssetRegisterItemStatusDetails, type UpdateAssetRegisterItemStatusDetailsInput } from './asset-register-db';
 
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -136,6 +136,11 @@ export async function saveFinanceFacility(owner: string, input: UpdateAssetRegis
       ON CONFLICT(finance_agreement_id,asset_register_item_id) DO UPDATE SET link_role=CASE WHEN asset_finance_agreement_assets.link_role='collateral_only'
         THEN 'directly_financed' ELSE asset_finance_agreement_assets.link_role END`,[owner,facilityId,ids]);
     if (selection.balance !== undefined && (Boolean(selection.balance)!==Boolean(current.balance) || Number(selection.balance)!==Number(current.balance) || selection.day!==current.day)) {
+      if (selection.balance || selection.day) {
+        if (!financeMoney(selection.balance)) throw new FinanceFacilityError('Enter a valid facility balance.');
+        const issue=statementDateIssue(selection.day,current.day);
+        if (issue) throw new FinanceFacilityError(issue);
+      }
       await db.query(`INSERT INTO asset_finance_agreement_snapshots(owner_user_id,finance_agreement_id,outstanding_balance,
         outstanding_balance_date,recorded_by_user_id,settlement_amount,settlement_valid_date)
         SELECT $1,$2,$3,$4,$1,s.settlement_amount,s.settlement_valid_date FROM (SELECT 1) anchor

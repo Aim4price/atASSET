@@ -4,7 +4,7 @@ import {getDb} from './db';
 import {readFinanceFacility} from './register-finance-facility';
 import {lockLinkedPaperwork, readPaperwork, writePaperwork} from './register-paperwork-db';
 import {PaperworkValidationError, validateAnswers, type Answers} from './register-paperwork';
-import {matchingBalloonBasis, estimateBalance, financeDay, financeMoney, localFinanceDay, nextScheduledDay, scheduleIssue, type RepaymentAction, type RepaymentData, type RepaymentPlan} from './finance-repayments';
+import {matchingBalloonBasis, estimateBalance, financeDay, financeMoney, statementDateIssue, type FacilityStatementRevision, localFinanceDay, nextScheduledDay, scheduleIssue, type RepaymentAction, type RepaymentData, type RepaymentPlan} from './finance-repayments';
 
 type Db=Pick<PoolClient,'query'>;
 const frequencyCodes:Record<string,string>={Monthly:'monthly',Weekly:'weekly',Quarterly:'quarterly','Twice yearly':'six_monthly',Annually:'annual',Seasonal:'seasonal',Other:'other'};
@@ -39,7 +39,7 @@ async function repaymentState(db:Db,owner:string,assetId:string,answers:Answers,
   const version=createHash('sha256').update(JSON.stringify([owner, shared ? facilityId : assetId, facility?.members,answers.financeStatus,
     answers.financierName,answers.financeReferenceNumber,plan,statement,result.rows[0]?.id])).digest('hex');
   const data:RepaymentData={shared,needsFacility:shared && !facilityId,version,agreed,plan,statement,automaticInstalment:!!extra.automaticAmount && Number(extra.automaticAmount)===Number(plan.instalment),firstDueConfirmed:!!due && extra.confirmedDue===due};
-  return {data,facilityId,extra};
+  return {data,facilityId,facilityVersion:facility?.version ?? '',extra};
 }
 export async function sharedFacilityRepayments(owner:string,assetId:string,facility:Awaited<ReturnType<typeof readFinanceFacility>>) {
   const answers={...facility.details,financeStatus:'Financed',sharedFacility:'Yes'};
@@ -60,15 +60,22 @@ export async function saveRepayment(owner:string,assetId:string,version:string,a
     if (!asset.rowCount) fail('Asset unavailable.');
     const record=await readPaperwork(owner,assetId,'finance',db);
     if (record.answers.financeStatus!=='Financed') fail('Choose an active finance agreement.');
-    const {data,facilityId,extra}=await repaymentState(db,owner,assetId,record.answers);
+    const {data,facilityId,facilityVersion,extra}=await repaymentState(db,owner,assetId,record.answers);
     if (version!==data.version) throw Error('Another user updated the repayments. Reopen the agreement to review the latest figures.');
     if (data.needsFacility) fail('Save the shared facility and its assets before recording repayments.');
     let details=extra, agreed=data.agreed;
     let patch:Answers={};
+    let facilityRevision:FacilityStatementRevision | undefined;
     if (action.kind==='statement') {
       const entry=action.statement;
-      if (!entry || !financeDay(entry.day) || !financeMoney(entry.amount) || entry.day>localFinanceDay()) fail('Enter the lender balance and a statement date up to today.');
-      if (data.statement.day && entry.day<data.statement.day) fail('Use a statement dated on or after the recorded statement.');
+      if (!entry || !financeMoney(entry.amount)) fail('Enter a valid statement balance.');
+      const issue=statementDateIssue(entry.day,data.statement.day);
+      if (issue) fail(issue);
+      const unchanged=entry.day===data.statement.day && financeMoney(data.statement.amount) && Number(entry.amount)===Number(data.statement.amount);
+      if (unchanged) {
+        await db.query('COMMIT');
+        return;
+      }
       if (facilityId) {
         await db.query(`INSERT INTO asset_finance_agreement_snapshots(owner_user_id,finance_agreement_id,outstanding_balance,
           outstanding_balance_date,recorded_by_user_id,settlement_amount,settlement_valid_date)
@@ -76,6 +83,7 @@ export async function saveRepayment(owner:string,assetId:string,version:string,a
           LEFT JOIN LATERAL (SELECT settlement_amount,settlement_valid_date FROM asset_finance_agreement_snapshots
             WHERE owner_user_id=$1 AND finance_agreement_id=$2 ORDER BY created_at DESC,id DESC LIMIT 1) s ON true`,
           [owner,facilityId,entry.amount,entry.day]);
+        facilityRevision={before:facilityVersion,after:(await readFinanceFacility(owner,assetId,db)).version};
       } else patch={financeCurrentOutstandingExVat:entry.amount,balanceDate:entry.day};
     } else if (action.kind==='agree') {
       if (!financeDay(action.day) || action.day>localFinanceDay()) fail('Choose a balance date up to today.');
@@ -109,6 +117,7 @@ export async function saveRepayment(owner:string,assetId:string,version:string,a
     if (action.kind!=='statement') await db.query(`INSERT INTO asset_finance_repayment_history(owner_id,asset_id,facility_id,details,agreed)
       VALUES($1,$2,$3,$4,$5)`,[owner,facilityId ? null : assetId,facilityId,JSON.stringify(details),agreed ? JSON.stringify(agreed) : null]);
     await db.query('COMMIT');
+    return facilityRevision;
   } catch (error) {
     await db.query('ROLLBACK');
     throw error;

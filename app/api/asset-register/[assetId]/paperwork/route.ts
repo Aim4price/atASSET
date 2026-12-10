@@ -52,9 +52,9 @@ export async function PUT(request: NextRequest, context: Context) {
   if (body.repaymentAction!==undefined) {
     if (scope.section!=='finance') return reply({error:'Choose Finance to save repayments.'},400);
     try {
-      await saveRepayment(scope.owner,scope.assetId,body.version,body.repaymentAction);
+      const facilityRevision=await saveRepayment(scope.owner,scope.assetId,body.version,body.repaymentAction);
       const [record,item]=await Promise.all([ownerRecord(scope.owner,scope.assetId,'finance'),getAssetRegisterItemById(scope.owner,scope.assetId)]);
-      return reply({...record,item});
+      return reply({...record,item,facilityRevision});
     } catch (error) {
       if (error instanceof PaperworkValidationError) return reply({error:error.message},400);
       if (error instanceof Error && error.message.startsWith('Another user')) return reply({error:error.message},409);

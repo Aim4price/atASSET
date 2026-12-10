@@ -171,9 +171,18 @@ export function usePaperworkRecord(endpoint: string | undefined, section: Paperw
     if (!endpoint) throw Error('Open a saved finance agreement.');
     const response=await fetch(endpoint,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({version,repaymentAction})});
     const result=await response.json();
+    if (response.status===409 && repaymentAction.kind==='statement') {
+      const latest=await fetch(endpoint,{cache:'no-store'});
+      if (latest.ok) {
+        const fresh:RecordVersion=await latest.json();
+        setRecord(previous=>previous && {...previous,repayments:fresh.repayments});
+      }
+      throw Error('The agreement changed. Close this editor and reopen it to review the latest balance.');
+    }
     if (!response.ok) throw Error(result.error || 'Could not save repayments.');
     setRecord(result);
-    return result.item as RegisterAsset;
+    return {item:result.item as RegisterAsset,repayments:result.repayments as import('../lib/finance-repayments').RepaymentData,
+      facilityRevision:result.facilityRevision as import('../lib/finance-repayments').FacilityStatementRevision | undefined};
   }
   async function readRepayments() {
     if (!endpoint) throw Error('Open a saved finance agreement.');
