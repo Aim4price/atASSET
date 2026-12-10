@@ -48,6 +48,7 @@ const saveEntry=valuationSource.slice(valuationSource.indexOf('  function openFi
 const optionStart=valuationSource.indexOf('<div className={registerStyles.optionRow} aria-label="Market value option"');
 const saveOption=valuationSource.slice(optionStart,valuationSource.indexOf('</div>}',optionStart));
 const marketAmount=valuationSource.slice(valuationSource.indexOf('  const registerMarketValue ='),valuationSource.indexOf('  const finalSaveTitle ='));
+add('components/MarketplacePriceInput');
 add('components/asset-register/AssetDetailIcon');
 add('components/valuation-register-review.module.css');
 const completionProps=valuationSource.slice(valuationSource.indexOf('          onClose={() => {\n            setSaleabilityOpen(false);'),valuationSource.indexOf('          assetTitle={machineTitle}',valuationSource.indexOf('        <SaleabilityModal')));
@@ -171,6 +172,8 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
  await page.setViewport({width:1366,height:768});
  assert(await page.$eval('[aria-label="Your selling estimate"]',el=>el.scrollHeight<=el.clientHeight+1));
  assert.equal(await page.$eval('[role="meter"]',el=>el.getAttribute('aria-valuenow')),'72');
+ assert(await page.$eval('[aria-label="Your selling estimate"]', el => !/Ideal Price|Why prices differ/i.test(el.textContent)), 'Market result omits the ideal-price comparison');
+ assert(await page.$eval('[aria-label="Your selling estimate"] [role="switch"]', el => el.offsetHeight >= 44 && el.firstElementChild.offsetWidth >= 44));
  await setVat(page,'Include VAT in prices',true);
  assert.equal(await page.$eval('[role="meter"]',el=>el.getAttribute('aria-valuenow')),'72','VAT does not change ease');
  assert(await page.evaluate(()=>document.body.textContent.includes('Not a probability or guarantee of sale.')));
@@ -248,6 +251,21 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
  await click('Done');
  assert.equal(await page.evaluate(()=>window.completedQuote.priceExVat),390000);
  assert.equal(await page.evaluate(()=>window.completedAnswers.modelVersion),2);
+ await page.evaluate(() => window.root.render(React.createElement(require('components/MarketplacePriceInput').default, {value:'100000', onChange:()=>{}})));
+ const asking = '[aria-label="Asking price VAT basis"]';
+ await page.waitForSelector(asking);
+ for (const width of [1366, 390, 320]) {
+   await page.setViewport({width, height:844});
+   assert(await page.$eval(asking, toggle => {
+     const bar = toggle.parentElement, input = bar.querySelector('input');
+     const edge = bar.getBoundingClientRect(), control = toggle.getBoundingClientRect(), amount = input.getBoundingClientRect();
+     return parseFloat(getComputedStyle(bar).borderRightWidth) > 0 && Math.abs(edge.width - bar.parentElement.clientWidth) < 2 &&
+       control.right <= edge.right && control.bottom <= edge.bottom && (amount.right <= control.left || amount.bottom <= control.top);
+   }), 'The asking price bar spans its field and contains both the amount and switch');
+ }
+ await page.focus(asking);
+ await page.keyboard.press('Space');
+ assert.equal(await page.$eval('input[aria-label="Asking price including VAT"]', el => el.value), '115 000');
  assert.deepEqual(errors,[]);console.log('PASS all three price views, replacement actions, independent VAT, empty states, mobile fit and save retry');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});

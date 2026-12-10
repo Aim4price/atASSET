@@ -162,6 +162,13 @@ const priceLayout = await page.evaluate(() => {
     sideBySide: summary.left >= editor.right && Math.abs(summary.top - editor.top) < 1};
 });
 assert(priceLayout.fits);
+assert(await page.$eval('[aria-label="Replacement price VAT basis"]', toggle => {
+  const bar = toggle.parentElement, amount = bar.querySelector('input');
+  if (!amount) return false;
+  const edge = bar.getBoundingClientRect(), control = toggle.getBoundingClientRect(), input = amount.getBoundingClientRect();
+  return parseFloat(getComputedStyle(bar).borderRightWidth) > 0 && control.right <= edge.right &&
+    control.bottom <= edge.bottom && (input.right <= control.left || input.bottom <= control.top);
+}), 'Replacement step keeps the amount and VAT switch inside the same bar');
 if (Number(process.env.VIEWPORT_WIDTH || 393) <= 430) assert(priceLayout.stacked, 'Breakdown follows price controls on phones');
 if (Number(process.env.VIEWPORT_WIDTH || 393) >= 1280) assert(priceLayout.sideBySide, 'Desktop shows the breakdown beside the price');
 

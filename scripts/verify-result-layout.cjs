@@ -76,6 +76,8 @@ const modalMap=JSON.parse(modules['components/estimate-modal.module.css'].slice(
  },{code,styleMap,modalMap,modules});
  await page.waitForSelector('[data-value-tour="saleability"]');assert.deepEqual(errors,[]);
  const rect=selector=>page.$eval(selector,e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,bottom:r.bottom};});
+ const prominentVat = () => page.$eval('[aria-label="VAT display mode"]', el => el.offsetHeight >= 44 && el.firstElementChild.offsetWidth >= 44);
+ assert(await prominentVat(), 'Final value VAT switch has a larger track and a 44px target');
  const hero=await rect('[data-value-tour="value"]'),actions=await rect('[aria-label="Estimate actions"]');
  assert(Math.abs(hero.y-actions.y)<2,'Main value and actions share the top row');
  const replacement=await rect('[data-value-tour="replacement"]'),market=await rect('[data-value-tour="saleability"]');
@@ -95,6 +97,7 @@ const modalMap=JSON.parse(modules['components/estimate-modal.module.css'].slice(
  await page.screenshot({path:'/tmp/price-cards.png',fullPage:true});
 
  await page.setViewport({width:390,height:844});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'No mobile horizontal overflow');
+ assert(await prominentVat(), 'Final value VAT switch stays easy to tap on mobile');
  await page.screenshot({path:'/tmp/final-layout-mobile.png',fullPage:true});
  await page.evaluate(()=>{
    Object.assign(window.env,{breakdownAccess:true,activeBreakdown:{report:{}},getResultUsageMetricType:()=> 'hours',getResultMaxLifetimeUsage:()=>14000,formatPlainNumber:v=>String(v).replace(/\B(?=(\d{3})+(?!\d))/g,' '),EstimateTools:()=>null});

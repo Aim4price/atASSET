@@ -57,7 +57,7 @@ const [userReplacementPrice,setUserReplacementPrice]=useState('9330000');
 const [finalSaveIntent,setFinalSaveIntent]=useState('asset-register');
 const savingToRegister=finalSaveIntent==='asset-register',registerMarketValue=null;
 const finalSaveTitle=finalSaveIntent==='marketplace'?'Create advert':'Save to Asset Register',finalSaveDescription=finalSaveIntent==='marketplace'?'Check your values before creating the advert.':'Choose where to save this asset and its valuation.',finalSaveCta=finalSaveIntent==='marketplace'?'Save and continue':'Save asset';
-const conversionAssetId=null,saveMarketChoice=null,isDealerAccount=false,saveLoading=false,replacementRecalculateLoading=false,advancedRecalculateLoading=false,basicEstimateActive=true,finalSaveInputPrice=Number(userReplacementPrice),finalSaveCanConfirm=true,finalSaveHasPendingReplacementPrice=false,finalSaveError='',headlineValue=4625068,finalSaveReplacementPrice=9330000;
+const conversionAssetId=null,saveMarketChoice=null,isDealerAccount=false,saveLoading=false,replacementRecalculateLoading=false,advancedRecalculateLoading=false,basicEstimateActive=true,finalSaveInputPrice=Number(userReplacementPrice),finalSaveCanConfirm=true,finalSavePriceReady=true,finalSaveHasPendingReplacementPrice=false,finalSaveError='',headlineValue=4625068,finalSaveReplacementPrice=9330000;
 const closeFinalSaveModal=()=>{},recalculateFinalReplacementPrice=()=>{},confirmFinalSaveAction=()=>{},getVatDisplayLabel=mode=>mode==='incl'?'VAT included':'VAT excluded',getVatDisplayValue=(v,mode)=>mode==='incl'?v*1.15:v,money=v=>'R '+String(Math.round(v)).replace(/\\B(?=(\\d{3})+(?!\\d))/g,' ');
 const resultState={kind:'generic',result:{specsJson:{basic_extra_replacement_price_ex_vat:0}}},getCurrentResultReplacementPriceExVat=()=>9330000;
 ${client.slice(client.indexOf('  async function createFinalSaveRegister('),client.indexOf('  function openFinalSaveModal('))}
@@ -82,6 +82,8 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
  await page.addStyleTag({content:fs.readFileSync(path.join(root,'public/app-theme.css'),'utf8')});
  await page.waitForSelector('#final-save-title');
  assert(await page.$eval('[aria-labelledby="final-save-title"]',el=>el.scrollHeight<=el.clientHeight+2));
+ assert.equal(await page.$('[aria-controls="final-save-edit-values"]'), null, 'Register review has no Edit values action');
+ assert.equal(await page.$('[data-estimate-price-entry]'), null, 'Confirmed values are read-only in the register review');
  const assertCompactReview = async () => assert(await page.$eval('[aria-labelledby="final-save-title"]', panel => {
    const bounds = panel.getBoundingClientRect(), actions = panel.querySelector('[data-valuation-footer]'), footer = actions.getBoundingClientRect();
    const back = actions.firstElementChild.getBoundingClientRect(), save = actions.lastElementChild.getBoundingClientRect();
@@ -98,8 +100,9 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
    await assertCompactReview();
    assert(await page.$eval('[aria-label="Save values VAT basis"]', toggle => {
      const toolbar = toggle.parentElement.parentElement;
-     return toolbar.querySelector('strong').getBoundingClientRect().bottom <= toggle.getBoundingClientRect().top;
-   }), 'Values heading stays above the VAT selector on phones');
+     const title = toolbar.querySelector('strong').getBoundingClientRect(), control = toggle.getBoundingClientRect();
+     return title.right <= control.left || title.bottom <= control.top;
+   }), 'Values heading and VAT selector fit together on phones');
  }
  await page.setViewport({width:1366,height:900});
  await page.screenshot({path:'/tmp/save-simple.png'});
@@ -109,7 +112,6 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
  await page.evaluate(()=>{document.getElementById('app').style.zoom='1';document.getElementById('app').style.removeProperty('--website-visible-height');document.getElementById('app').style.removeProperty('--website-visible-width');});
  // Expanded content must never move the header or primary actions out of view.
  await page.evaluate(()=>{document.getElementById('app').style.zoom='1.25';document.getElementById('app').style.setProperty('--website-visible-height',innerHeight/1.25+'px');document.getElementById('app').style.setProperty('--website-visible-width',innerWidth/1.25+'px');});
- await page.click('[aria-controls="final-save-edit-values"]');
  await page.$eval('input[aria-label="Upload asset photos"]',input=>{const transfer=new DataTransfer();for(let i=0;i<4;i++)transfer.items.add(new File(['photo fixture'],'photo-'+i+'.png',{type:'image/png'}));input.files=transfer.files;input.dispatchEvent(new Event('change',{bubbles:true}));});
  await page.waitForSelector('[aria-label="Remove photo 4"]');
  const checkWholeDialog=async()=>assert(await page.$eval('[data-save-review-body]',body=>{
@@ -123,7 +125,7 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
  await page.setViewport({width:390,height:720});await page.evaluate(()=>{document.getElementById('app').style.zoom='1';document.getElementById('app').style.removeProperty('--website-visible-height');document.getElementById('app').style.removeProperty('--website-visible-width');});
  await checkWholeDialog();
  await page.screenshot({path:'/tmp/save-expanded-mobile.png'});
- await page.setViewport({width:1366,height:900});await page.click('[aria-controls="final-save-edit-values"]');
+ await page.setViewport({width:1366,height:900});
  for(let count=4;count>0;count--){await page.$eval('[aria-label="Remove photo 1"]',el=>el.click());await page.waitForFunction(n=>document.querySelectorAll('[aria-label^="Remove photo "]').length===n,{},count-1);}
  // Use the real shared picker and creation form; mock only the HTTP boundary.
  await page.evaluate(()=>{window.registerRequests=[];window.failRegister=false;window.fetch=async(url,options)=>{window.registerRequests.push(JSON.parse(options.body));return {ok:!window.failRegister,json:async()=>window.failRegister?{ok:false,error:'Please try again.'}:{ok:true,register:{id:'new',businessName:'New farm'},registers:[{id:'new',businessName:'New farm'}]}};};});
@@ -169,14 +171,7 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
    const transfer=new DataTransfer();for(let i=0;i<4;i++)transfer.items.add(new File([Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII='),c=>c.charCodeAt(0))],'asset'+i+'.png',{type:'image/png'}));el.files=transfer.files;el.dispatchEvent(new Event('change',{bubbles:true}));
  });
  await page.waitForSelector('[aria-label="Remove photo 4"]');
- await page.click('[aria-controls="final-save-edit-values"]');
- await page.waitForSelector('[data-estimate-price-entry] input');
- assert.deepEqual(errors,[]);
- assert.equal(await page.$eval('[data-estimate-price-entry]',el=>getComputedStyle(el).backgroundColor),'rgb(237, 245, 240)');
- assert.equal(await page.$eval('[data-estimate-price-entry] input',el=>getComputedStyle(el).backgroundColor),'rgba(0, 0, 0, 0)');
- await page.click('[data-estimate-price-entry] input',{clickCount:3});await page.keyboard.press('Backspace');await page.type('[data-estimate-price-entry] input','25000');
- assert.equal(await page.$eval('[data-estimate-price-entry] input',el=>el.value),'25 000');
- // Expanded editor and four photos: the viewport scrolls the whole dialog, with no nested scroll area.
+ // With four photos, the viewport scrolls the whole dialog, with no nested scroll area.
  await page.setViewport({width:1366,height:700});
  await page.evaluate(()=>{document.getElementById('app').style.zoom='1.25';document.getElementById('app').style.setProperty('--website-visible-height',innerHeight/1.25+'px');});
  await checkWholeDialog();
@@ -191,12 +186,19 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
  await page.screenshot({path:'/tmp/save-expanded-mobile.png'});
  await page.setViewport({width:1366,height:900});
  await page.$eval('[data-save-review-body]',el=>el.closest('[role=dialog]').parentElement.scrollTop=0);
- await page.click('[aria-controls="final-save-edit-values"]');
  await page.screenshot({path:'/tmp/save-review.png'});
  await page.$$eval('button',els=>els.find(e=>e.textContent==='Advert fixture').click());
  await page.waitForFunction(()=>document.querySelector('#final-save-title').textContent==='Create advert');
  assert(await page.$eval('[aria-labelledby="final-save-title"]',el=>el.scrollHeight<=el.clientHeight+2));
  await page.screenshot({path:'/tmp/advert-review.png'});
+ await page.click('[aria-controls="final-save-edit-values"]');
+ await page.waitForSelector('[data-estimate-price-entry] input');
+ assert.deepEqual(errors,[]);
+ assert.equal(await page.$eval('[data-estimate-price-entry]',el=>getComputedStyle(el).backgroundColor),'rgb(237, 245, 240)');
+ assert.equal(await page.$eval('[data-estimate-price-entry] input',el=>getComputedStyle(el).backgroundColor),'rgba(0, 0, 0, 0)');
+ await page.click('[data-estimate-price-entry] input',{clickCount:3});await page.keyboard.press('Backspace');await page.type('[data-estimate-price-entry] input','25000');
+ assert.equal(await page.$eval('[data-estimate-price-entry] input',el=>el.value),'25 000');
+ await page.click('[aria-controls="final-save-edit-values"]');
  await page.setViewport({width:390,height:844});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  assert.deepEqual(errors,[]);console.log('PASS full green currency control, grouped entry, save/ad review fit and mobile containment');
 }finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1});

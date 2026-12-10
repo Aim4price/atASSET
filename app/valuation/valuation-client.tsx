@@ -6714,18 +6714,20 @@ export default function ValuationClient({ dealerAppMode = false, ownerAppMode = 
           <section className={styles.assetPricePanel} aria-label="Asset price">
             <div className={styles.assetPriceHeading}>
               <h3>Asset price</h3>
+            </div>
+            <div className={styles.replacementEditableAmount}>
+              <label className={styles.replacementAmountEntry} data-value-input-surface>
+                <span aria-hidden="true">R</span>
+                <input type="text" inputMode="decimal" aria-label={`Enter the asset replacement price (${editorVatMode === 'incl' ? 'incl. VAT' : 'excl. VAT'})`}
+                  {...requiredProps(!(editorBaseExVat && editorBaseExVat > 0))}
+                  value={formatReplacementPriceInput(editorPrice)}
+                  onFocus={() => setReplacementRangeAnchor({key: rangeKey, amount: anchorExVat})}
+                  onBlur={commitManualPrice}
+                  onChange={event => { handleReplacementPriceInput(event, setEditorPrice); setMessage(''); if (!editingResult) resetResult(); }}
+                  placeholder="Enter price" />
+              </label>
               <PricingVatToggle label="Replacement price VAT basis" included={editorVatMode === 'incl'} onChange={included=>setEditorVatMode(included ? 'incl' : 'excl')}/>
             </div>
-            <label className={styles.replacementEditableAmount} data-value-input-surface>
-              <span aria-hidden="true">R</span>
-              <input type="text" inputMode="decimal" aria-label={`Enter the asset replacement price (${editorVatMode === 'incl' ? 'incl. VAT' : 'excl. VAT'})`}
-                {...requiredProps(!(editorBaseExVat && editorBaseExVat > 0))}
-                value={formatReplacementPriceInput(editorPrice)}
-                onFocus={() => setReplacementRangeAnchor({key: rangeKey, amount: anchorExVat})}
-                onBlur={commitManualPrice}
-                onChange={event => { handleReplacementPriceInput(event, setEditorPrice); setMessage(''); if (!editingResult) resetResult(); }}
-                placeholder="Enter price" />
-            </label>
             {requiredHint(!(editorBaseExVat && editorBaseExVat > 0))}
             <div className={styles.priceRange}>
               <input
@@ -9218,7 +9220,7 @@ export default function ValuationClient({ dealerAppMode = false, ownerAppMode = 
             <div data-value-tour-focus className={`${styles.resultValueLine} ${resultValueSizeClass}`}>
               <strong className={styles.resultValue}>{money(headlineDisplayValue)}</strong>
               {headlineValue !== null ? (
-                <PricingVatToggle label="VAT display mode" included={vatDisplayMode === 'incl'} onChange={included=>setVatDisplayMode(included ? 'incl' : 'excl')}/>
+                <PricingVatToggle label="VAT display mode" large included={vatDisplayMode === 'incl'} onChange={included=>setVatDisplayMode(included ? 'incl' : 'excl')}/>
               ) : null}
             </div>
             <p className={styles.resultConfidenceNote}>Indicative estimate · {headlineVatLabel}</p>
@@ -9516,11 +9518,9 @@ export default function ValuationClient({ dealerAppMode = false, ownerAppMode = 
   const finalSaveReplacementPrice = getCurrentResultReplacementPriceExVat();
   const finalSaveInputPrice = parseMoneyInput(userReplacementPrice);
   const finalSaveHasPendingReplacementPrice = hasPendingReplacementPriceInput();
-  const finalSaveCanConfirm =
-    finalSaveReplacementPrice !== null &&
-    Number.isFinite(finalSaveReplacementPrice) &&
-    finalSaveReplacementPrice > 0 &&
-    !finalSaveHasPendingReplacementPrice &&
+  const finalSavePriceReady = finalSaveReplacementPrice !== null && Number.isFinite(finalSaveReplacementPrice)
+    && finalSaveReplacementPrice > 0 && !finalSaveHasPendingReplacementPrice;
+  const finalSaveCanConfirm = finalSavePriceReady &&
     (finalSaveIntent === 'marketplace' || isDealerAccount || (!registersLoading && !registerLoadError && dealerAssetRegisters.some(register => register.id === requestedRegisterId)));
   const savingToRegister = finalSaveIntent === 'asset-register';
   const registerMarketValue = completedMarketAssessment && completedMarketAssessment.result === resultState && completedMarketAssessment.value === headlineValue
@@ -9898,9 +9898,9 @@ export default function ValuationClient({ dealerAppMode = false, ownerAppMode = 
                 <div className={savingToRegister ? registerStyles.toolbar : styles.finalSaveValueToolbar}>
                   <strong>Values</strong>
                   <div className={savingToRegister ? registerStyles.controls : styles.finalSaveToolbarActions}>
-                    <button type="button" className={styles.finalSaveEditButton} aria-expanded={finalSaveEditing || finalSaveHasPendingReplacementPrice} aria-controls="final-save-edit-values" onClick={() => setFinalSaveEditing(value => !value)}>
+                    {!savingToRegister && <button type="button" className={styles.finalSaveEditButton} aria-expanded={finalSaveEditing || !finalSavePriceReady} aria-controls="final-save-edit-values" onClick={() => setFinalSaveEditing(value => !value)}>
                       Edit values
-                    </button>
+                    </button>}
                     <PricingVatToggle label="Save values VAT basis" included={vatDisplayMode === 'incl'} onChange={included=>setVatDisplayMode(included ? 'incl' : 'excl')}/>
                   </div>
                 </div>
@@ -9916,7 +9916,7 @@ export default function ValuationClient({ dealerAppMode = false, ownerAppMode = 
                 </div>
               </div>
 
-              {(finalSaveEditing || finalSaveHasPendingReplacementPrice) ? <div id="final-save-edit-values" className={styles.finalSaveEdit}>
+              {((!savingToRegister && finalSaveEditing) || !finalSavePriceReady) ? <div id="final-save-edit-values" className={styles.finalSaveEdit}>
                 <div className={styles.finalReplacementPanel}>
                   <label className={styles.finalReplacementField}>
                     <span>{basicEstimateActive ? 'Total replacement price' : 'Replacement price'} ({getVatDisplayLabel(vatDisplayMode)})</span>

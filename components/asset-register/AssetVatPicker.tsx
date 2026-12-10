@@ -12,10 +12,10 @@ export function shortVatBasis(basis: string) {
   return 'Choose VAT';
 }
 
-export function TermsSwitch({label,checked,caption,onChange,disabled,description}:{
-  label:string; checked:boolean; caption:string; description?:string; onChange:(checked:boolean)=>void; disabled?:boolean;
+export function TermsSwitch({label,checked,caption,onChange,disabled,description,large}:{
+  label:string; checked:boolean; caption:string; description?:string; large?:boolean; onChange:(checked:boolean)=>void; disabled?:boolean;
 }) {
-  return <button type="button" role="switch" className={ui.termsSwitch} aria-label={label}
+  return <button type="button" role="switch" className={ui.termsSwitch} data-size={large ? 'large' : undefined} aria-label={label}
     title={description} aria-description={description} aria-keyshortcuts={description ? 'ArrowDown Shift+F10' : undefined}
     aria-checked={checked} disabled={disabled} onKeyDown={event=>{if (event.key === ' ' || event.key === 'Enter') event.stopPropagation();}}
     onClick={event=>{event.stopPropagation(); onChange(!checked);}}>
@@ -23,11 +23,11 @@ export function TermsSwitch({label,checked,caption,onChange,disabled,description
   </button>;
 }
 
-export function VatSwitch({label,value,onChange,disabled}:{
-  label:string; value:AssetVatBasis; onChange:(basis:AssetVatBasis)=>void; disabled?:boolean;
+export function VatSwitch({label,value,onChange,disabled,large}:{
+  label:string; value:AssetVatBasis; large?:boolean; onChange:(basis:AssetVatBasis)=>void; disabled?:boolean;
 }) {
   return <TermsSwitch label={label} checked={value==='Including VAT'} caption={shortVatBasis(value)}
-    disabled={disabled} onChange={included=>onChange(included ? 'Including VAT' : 'Excluding VAT')}/>;
+    large={large} disabled={disabled} onChange={included=>onChange(included ? 'Including VAT' : 'Excluding VAT')}/>;
 }
 
 // A document can explicitly record a special basis or leave the basis unset.
