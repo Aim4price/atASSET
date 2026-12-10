@@ -372,7 +372,10 @@ section .locationChoices { grid-template-columns: repeat(2, minmax(0, 1fr)) !imp
 .manageBack, .manageOptions button { gap: .65rem; }
 .deviceManagement p { font-weight: 600; color: var(--app-text,#34584a); }
 
-.disconnectAction,
-.confirmDisconnectButton {
+.disconnectAction {
   composes: appRedAction from global;
+}
+
+.confirmDisconnectButton {
+  composes: appRedActionStrong from global;
 }

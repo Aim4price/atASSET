@@ -31,7 +31,7 @@ export default function PhotoViewerActions({url,title,onEdit,onDelete}:{url:stri
     <a className={styles.open} href={url} target="_blank" rel="noopener noreferrer"><PhotoActionIcon action="open"/><span>Open full photo</span></a>
     {onEdit&&<button className={styles.edit} type="button" disabled={busy} onClick={onEdit}><PhotoActionIcon action="edit"/><span>Edit photos</span></button>}
     {onDelete&&<button className={styles.remove} type="button" disabled={busy} onClick={()=>setConfirm(true)}><PhotoActionIcon action="delete"/><span>Delete photo</span></button>}
-    {confirm&&onDelete&&<div className={styles.confirm}><span>Remove this photo from the asset?</span><button className={styles.remove} type="button" disabled={busy} onClick={async()=>{setBusy(true);setError('');try{await onDelete();setConfirm(false);}catch{setError('Photo could not be removed. Please retry.');}finally{setBusy(false);}}}>Confirm delete</button><button type="button" disabled={busy} onClick={()=>setConfirm(false)}>Cancel</button></div>}
+    {confirm&&onDelete&&<div className={styles.confirm}><span>Remove this photo from the asset?</span><button className={styles.remove + ' appRedActionStrong'} type="button" disabled={busy} onClick={async()=>{setBusy(true);setError('');try{await onDelete();setConfirm(false);}catch{setError('Photo could not be removed. Please retry.');}finally{setBusy(false);}}}>Confirm delete</button><button type="button" disabled={busy} onClick={()=>setConfirm(false)}>Cancel</button></div>}
     {error&&<p role="alert">{error}</p>}
   </div>;
 }

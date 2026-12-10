@@ -3994,7 +3994,7 @@ export default function MyInvoicesClient({
             {budgetDeleteError ? <div className={styles.budgetFormError} role="alert">{budgetDeleteError}</div> : null}
             <div className={`${styles.budgetDeleteActions} ${budgetModalStyles.actions}`}>
               <button ref={budgetDeleteCancelRef} type="button" className={styles.secondaryButton} onClick={closeDeleteBudgetDialog} disabled={Boolean(budgetDeletingId)}>Keep budget</button>
-              <button type="button" className={styles.budgetDeleteButton} onClick={() => void confirmDeleteBudget()} disabled={Boolean(budgetDeletingId)}>
+              <button type="button" className={styles.budgetDeleteButton + ' appRedActionStrong'} onClick={() => void confirmDeleteBudget()} disabled={Boolean(budgetDeletingId)}>
                 {budgetDeletingId ? 'Deleting...' : 'Delete budget'}
               </button>
             </div>

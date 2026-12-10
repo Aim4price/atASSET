@@ -2395,5 +2395,5 @@
 .nameModal .qrModalFooter { flex-wrap: wrap; gap: .75rem; }
 
 .deleteButton {
-  composes: appRedAction from global;
+  composes: appRedActionStrong from global;
 }

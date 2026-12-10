@@ -4582,7 +4582,10 @@
 [data-document-flow] .reviewPager { flex-wrap: wrap; }
 
 .trashButton,
-.dangerButton,
 .removeQueuedFile {
   composes: appRedAction from global;
+}
+
+.dangerButton {
+  composes: appRedActionStrong from global;
 }

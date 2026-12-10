@@ -227,8 +227,11 @@
 .routeNote strong { color:#3c5d49; font-weight:700; }
 
 .deleteAction,
-.deleteButton,
 .trackingDeleteAction,
 .deleteAllAction {
   composes: appRedAction from global;
+}
+
+.deleteButton {
+  composes: appRedActionStrong from global;
 }

@@ -41938,10 +41938,13 @@ button.documentOpenLink {
 .updateEstimateInlineButton,
 .photoRemoveButton,
 .optionDangerButton,
-.deleteConfirmButton,
 .documentRemoveButton,
 .assetFlagButtonActive,
 .ownerCommandDangerAction,
 .ownerMarketplaceRemoveButton {
   composes: appRedAction from global;
+}
+
+.deleteConfirmButton {
+  composes: appRedActionStrong from global;
 }

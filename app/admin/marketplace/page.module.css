@@ -1167,7 +1167,10 @@
 .tableScroller td > .badge { display: inline-flex; width: fit-content; }
 .tableScroller td.moneyCell { font-variant-numeric: tabular-nums; }
 
-.deleteButton,
-.confirmDeleteButton {
+.deleteButton {
   composes: appRedAction from global;
+}
+
+.confirmDeleteButton {
+  composes: appRedActionStrong from global;
 }

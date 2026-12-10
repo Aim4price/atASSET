@@ -64,7 +64,10 @@
   color: #fff;
 }
 
-.removeTrigger,
-.remove {
+.removeTrigger {
   composes: appRedAction from global;
+}
+
+.remove {
+  composes: appRedActionStrong from global;
 }

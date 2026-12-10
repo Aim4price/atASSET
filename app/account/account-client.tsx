@@ -2931,7 +2931,7 @@ export default function AccountClient({
                 </button>
                 <button
                   type="submit"
-                  className={styles.dangerButton}
+                  className={styles.dangerButton + ' appRedActionStrong'}
                   disabled={isDeletingAccount}
                 >
                   {isDeletingAccount ? "Deleting account..." : "Delete account"}

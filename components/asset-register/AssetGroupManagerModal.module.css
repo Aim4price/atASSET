@@ -1673,7 +1673,10 @@
 
 .memberSelectOptionDanger,
 .menuActionDanger,
-.ungroupButton,
 .deleteButton {
   composes: appRedAction from global;
+}
+
+.ungroupButton {
+  composes: appRedActionStrong from global;
 }

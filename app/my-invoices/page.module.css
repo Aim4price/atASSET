@@ -7513,10 +7513,13 @@ button[aria-expanded='true'] .invoiceDetailsChevron { transform: rotate(180deg);
 
 .costActionAlert,
 .invoiceDeleteButton,
-.deleteConfirmButton,
 .budgetCardDeleteButton,
 .budgetDeleteButton,
-.invoiceDropRevokeButton,
-.dangerButtonSmall {
+.invoiceDropRevokeButton {
   composes: appRedAction from global;
+}
+
+.deleteConfirmButton,
+.dangerButtonSmall {
+  composes: appRedActionStrong from global;
 }

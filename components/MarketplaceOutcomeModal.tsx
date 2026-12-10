@@ -577,7 +577,7 @@ export default function MarketplaceOutcomeModal({
                   Next
                 </button>
               ) : (
-                <button type="button" className={styles.primaryButton} onClick={() => void submitOutcome()} disabled={submitting}>
+                <button type="button" className={styles.primaryButton + ' appRedActionStrong'} onClick={() => void submitOutcome()} disabled={submitting}>
                   {submitting ? 'Saving outcome…' : 'Save outcome & remove advert'}
                 </button>
               )}

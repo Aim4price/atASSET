@@ -8121,9 +8121,12 @@
 
 .clearDipstickButton,
 .deleteUnitButton,
-.deleteConfirmButton,
 .exclusionDangerButton,
-.fuelSlipManagerDeleteButton,
-.fuelSlipConfirmDeleteButton {
+.fuelSlipManagerDeleteButton {
   composes: appRedAction from global;
+}
+
+.deleteConfirmButton,
+.fuelSlipConfirmDeleteButton {
+  composes: appRedActionStrong from global;
 }

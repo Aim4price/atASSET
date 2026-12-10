@@ -5555,7 +5555,10 @@
 }
 
 .invoiceDeleteButton,
-.deleteConfirmButton,
 .dangerButtonSmall {
   composes: appRedAction from global;
+}
+
+.deleteConfirmButton {
+  composes: appRedActionStrong from global;
 }
