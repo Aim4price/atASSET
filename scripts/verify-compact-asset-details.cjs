@@ -1248,13 +1248,15 @@ async function click(page, text) {
     assert.deepEqual(await estimates.$$eval('section h4',heads=>heads.map(el=>el.textContent)),
       ['Annual instalment','Outstanding balance']);
     assert.doesNotMatch(await estimates.evaluate(el=>el.textContent),/First (?:monthly |annual )?payment/i);
-    const statementLink='[data-finance-slide] aside button[data-statement-editor]';
+    const statementLink='button[data-statement-editor]';
     const statementDialog='[role="dialog"]:has([aria-label="Close statement balance"])';
     const statementAmount=()=>page.waitForSelector(statementDialog+' input[inputmode="decimal"]',{visible:true});
     assert.equal(await page.$(statementDialog),null);
     assert.equal(await page.$eval(statementLink,el=>el.textContent),'Edit statement balance');
     assert.match(await estimates.evaluate(el=>el.textContent),/saved statement is dated in the future/);
-    assert.doesNotMatch(await estimates.evaluate(el=>el.textContent),/Estimates/);
+    assert.doesNotMatch(await estimates.evaluate(el=>el.textContent),/Estimates|Lender statement|Edit statement balance/i);
+    assert.ok(await page.$eval(statementLink,button=>button.nextElementSibling?.hasAttribute('data-paperwork-save')),
+      'Statement action should be immediately before Save in the repayment terms footer');
     const termsViewport=page.viewport();
     await page.setViewport({width:1920,height:870});
     assert.ok(await page.$eval(financeDialog,dialog=>{
@@ -1262,6 +1264,10 @@ async function click(page, text) {
       const save=dialog.querySelector('[data-paperwork-save]');
       return body.scrollHeight<=body.clientHeight+2 && save.getBoundingClientRect().bottom<=innerHeight;
     }),'Opening repayment terms should fit above Save on desktop');
+    assert.ok(await estimates.$eval('section + section',balance=>
+      parseFloat(getComputedStyle(balance).paddingTop)>16 && parseFloat(getComputedStyle(balance).marginTop)>16),
+      'Separate the instalment and outstanding balance on each side of the divider');
+    await page.screenshot({path:path.join(output,'finance-terms-footer.png')});
     await page.setViewport(termsViewport);
     const term=await financeInput('Finance term (months)');
     const agreementStartInput=await financeInput('Agreement start date');
@@ -1344,6 +1350,23 @@ async function click(page, text) {
       await returnToOverview(page);
     }
     await openStatement();
+    const editorViewport=page.viewport();
+    for (const width of [1672,390]) {
+      await page.setViewport({width,height:width===390 ? 844 : 941});
+      const layout=await page.$eval(statementDialog,dialog=>{
+        const [amount,date]=Array.from(dialog.querySelector('[class*="balanceCorrection"]').children);
+        const rect=dialog.getBoundingClientRect(), a=amount.getBoundingClientRect(), d=date.getBoundingClientRect();
+        const body=amount.parentElement.parentElement;
+        return {width:rect.width, available:innerWidth, fits:body.scrollWidth<=body.clientWidth+1,
+          inline:Math.abs(a.top-d.top)<2 && d.left>a.right && a.width>d.width,
+          stacked:d.top>=a.bottom, inViewport:rect.left>=-1 && rect.right<=innerWidth+1};
+      });
+      assert.ok(layout.fits,'Statement fields fit inside the editor');
+      if (width===1672) assert.ok(layout.width>layout.available*.7 && layout.inline,'Wide editor with aligned amount and date cards');
+      else assert.ok(layout.inViewport && (layout.stacked || layout.inline),'Statement fields remain accessible on a phone');
+      await page.screenshot({path:path.join(output,'finance-statement-editor-'+width+'.png')});
+    }
+    await page.setViewport(editorViewport);
     assert.equal(await (await statementAmount()).evaluate(input=>input.value),'14 552.47');
     await click(page,'Save balance');
     await page.waitForSelector(statementDialog+' [role="alert"]');

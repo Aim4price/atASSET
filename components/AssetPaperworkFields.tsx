@@ -9,7 +9,7 @@ import {depreciationStatus, depreciationStatusChoices} from '../lib/accounting-p
 import {financeAnswerText} from '../lib/secured-facilities';
 import PaperworkTaskHeader from './PaperworkTaskHeader';
 import PaperworkDiscardDialog from './PaperworkDiscardDialog';
-import {AgreementPayments,TermsSummary} from './AgreementPayments';
+import {AgreementPayments,StatementBalanceAction,TermsSummary} from './AgreementPayments';
 import SettlementConfirmation from './SettlementConfirmation';
 import PaperworkHub from './PaperworkHub';
 import { createPortal } from './WebsitePortal';
@@ -342,6 +342,7 @@ function PaperworkEditor(props: EditorProps) {
   const groupFinance = partner ? record.answers.sharedFacility==='Yes' : draft?.financeType === 'bulk_group';
   const payments = record.repayments?.shared===groupFinance ? record.repayments : groupFinance ? facilityTerms?.repayments : undefined;
   const termMonths = groupFinance ? paymentEdits.term ?? payments?.plan.term ?? '' : draft?.financeTermMonths || '';
+  const [balanceVat,setBalanceVat]=useState<AssetVatBasis>('Including VAT');
   const [loanVat,setLoanVat]=useState<AssetVatBasis>('Excluding VAT');
   const [loanGross,setLoanGross]=useState('');
   const loanVatProps={inlineVat:true,basis:loanVat,onBasisChange:(next:AssetVatBasis)=>{setLoanVat(next);setLoanGross('');},onGrossEntry:setLoanGross};
@@ -567,11 +568,7 @@ function PaperworkEditor(props: EditorProps) {
             term:termMonths,
           };
           return <TermsSummary data={{...payments,plan}} issue={incompleteBalloon ? balloonHint : ''}
-            balloon={Number(balloon)>0 ? balloonSummary(plan) : ''} onSave={async (version,statement)=>{
-              if (!ownerContext) throw Error('Open a saved finance agreement.');
-              const result=await record.saveRepaymentAction(version,{kind:'statement',statement});
-              ownerContext.onSaved(result.item,false,false,result);
-            }}/>;
+            balloon={Number(balloon)>0 ? balloonSummary(plan) : ''} balanceBasis={balanceVat} onBalanceBasisChange={setBalanceVat}/>;
         }
         case 'agreementEnd': if (!ownerPaperwork) return date('financeSettlementDate','Agreement end'); break;
       }
@@ -872,6 +869,7 @@ function PaperworkEditor(props: EditorProps) {
     setOpenTopic(undefined);
   }
   function openBoardTopic(topic: BoardTopic) {
+    if (topic==='Agreement terms') setBalanceVat('Including VAT');
     setEnteringBalloon(false);
     setEntryMode(undefined);
     lastTopic.current = topic;
@@ -1047,6 +1045,11 @@ function PaperworkEditor(props: EditorProps) {
         record.discardChange(eventChoice);
         setEventChoice('');
       }}>Back</button>}
+      {board && ownerContext && payments && openTopic==='Agreement terms' && groups.some(group=>group.topic===openTopic) &&
+        <StatementBalanceAction data={payments} balanceBasis={balanceVat} disabled={sectionBlocked} onSave={async (version,statement)=>{
+          const result=await record.saveRepaymentAction(version,{kind:'statement',statement});
+          ownerContext.onSaved(result.item,false,false,result);
+        }}/>}
       {sectionEditor ? <button type="button" data-paperwork-save className={styles.primaryButton}
         disabled={(sectionBlocked && !securitySaveAvailable) || incompleteFacility || incompleteBalloon || bookSaveBlocked} onClick={saveSection}>
         {savingSection || isSavingAssetStatus ? 'Saving…' : confirmingBooks ? 'Confirm and save' : 'Save'}
