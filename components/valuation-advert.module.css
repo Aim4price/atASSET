@@ -145,11 +145,13 @@
   }
 }
 @container (max-width: 320px) {
-  .price > [data-value-input-surface] { grid-template-columns: auto minmax(0, 1fr); }
-  .price [role='switch'] { grid-column: 1 / -1; justify-self: end; }
   .dropZone span { gap: 4px; }
   .dropZone svg { width: 18px; }
   .tileControls { gap: 2px; }
   .tileControls button { min-width: 25px; padding: 3px; }
   .outline { padding-inline: 8px; }
+}
+@container (max-width: 280px) {
+  .price > [data-value-input-surface] { grid-template-columns: auto minmax(0, 1fr); }
+  .price [role='switch'] { grid-column: 1 / -1; justify-self: end; }
 }

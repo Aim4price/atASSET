@@ -255,7 +255,7 @@ if(appMode==='owner') {
  const readPrice=()=>page.$eval(price,e=>Number(e.value.replace(/\s/g,'')));
  await page.addStyleTag({content:fs.readFileSync(path.join(root,'public/app-theme.css'),'utf8')});
  const viewport = page.viewport();
- for (const width of new Set([viewport.width, 320])) {
+ for (const width of new Set([viewport.width, 393, 320])) {
    await page.setViewport({...viewport, width});
    assert(await page.$eval(price, input => {
      const bar = input.closest('[data-value-input-surface]');
@@ -266,7 +266,7 @@ if(appMode==='owner') {
      return parseFloat(surface.borderTopLeftRadius) > 0 && parseFloat(surface.borderTopWidth) > 0 &&
        surface.backgroundColor !== 'rgba(0, 0, 0, 0)' && entry.backgroundColor === 'rgba(0, 0, 0, 0)' &&
        amount.width >= 80 && amount.left > box.left && control.right < box.right && control.bottom < box.bottom &&
-       (amount.right <= control.left || amount.bottom <= control.top) && box.right <= innerWidth + 1;
+       (amount.right <= control.left || (box.width <= 281 && amount.bottom <= control.top)) && box.right <= innerWidth + 1;
    }), 'The rounded asking-price surface contains the amount and VAT switch at ' + width + 'px');
  }
  await page.setViewport(viewport);
