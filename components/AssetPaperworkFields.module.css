@@ -465,7 +465,12 @@ h3:has(+ .overviewHeader > .taskHeader),
   display:grid; grid-template-columns:auto minmax(0, 1fr); align-items:center; gap:.75rem;
 }
 .balanceDate > span:last-child { justify-self:end; max-width:16rem; }
-.balanceCard details { border-top:1px solid var(--app-info-line,#cbded6); padding-top:.8rem; }
+.statementActions {
+  display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.25rem .75rem;
+  border-top:1px solid var(--app-info-line,#cbded6); padding-top:.55rem;
+}
+.statementDialog.statementDialog { width:min(32rem,100%); }
+
 .fields > :is(.balloonAmount, .termsEstimate) { grid-column:1 / -1; }
 @container (min-width:54rem) {
   .fields > .termsEstimate { grid-column:3; grid-row:1 / span 3; }
@@ -533,12 +538,7 @@ h3:has(+ .overviewHeader > .taskHeader),
   box-sizing:border-box; min-height:var(--paperwork-control-height,3.75rem);
   column-gap:.65rem; padding-inline:.4rem .65rem;
 }
-.termsEstimate summary { cursor: pointer; font-weight: 650; }
-.balanceCard details[open] {
-  background:var(--app-surface,#fff); border:1px solid var(--app-info-line,#cbded6);
-  border-radius:.85rem; padding:.85rem;
-}
-.balanceCorrection { display:grid; gap:.75rem; padding-top:.65rem; }
+.balanceCorrection { display:grid; gap:1rem; }
 .balanceCorrection > .field { display:grid; min-width:0; gap:.4rem; }
 .balanceCorrection .loanRow { background:transparent; border:0; padding:0; }
 .balanceCorrection .loanAmount { min-height:var(--paperwork-control-height); }
@@ -572,7 +572,8 @@ h3:has(+ .overviewHeader > .taskHeader),
   font-weight:700; line-height:1.35;
 }
 .loanAmount:focus-within { outline:2px solid var(--app-accent,#24614a); outline-offset:1px; }
-.fields.financeFields .field .loanRow .loanAmount > input[inputmode="decimal"] {
+.fields.financeFields .field .loanRow .loanAmount > input[inputmode="decimal"],
+.balanceCorrection .field .loanRow .loanAmount > input[inputmode="decimal"] {
   box-sizing:border-box; min-width:0; width:100%; height:auto !important; min-height:0 !important;
   margin:0; padding:.1em .25em !important; text-indent:0 !important; border-radius:0 !important; background:transparent !important; border:0 !important;
   box-shadow:none !important; outline:none; font:inherit; color:inherit; line-height:inherit;

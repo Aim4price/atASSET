@@ -176,6 +176,34 @@ test('owners agree to a dated estimate independently of lender statements; a fac
         assert.equal((await client.query('SELECT count(*)::int AS n FROM asset_finance_agreement_snapshots')).rows[0].n,1);
       }
     }
+    // Reproduce old future-dated records without going through current validation.
+    const future='2099-12-12';
+    await client.query("UPDATE asset_paperwork_revisions SET answers=jsonb_set(answers,'{balanceDate}',to_jsonb($2::text)) WHERE asset_id=$1 AND section='finance'",[ids[0],future]);
+    const facility=await facilities.readFinanceFacility('owner',ids[1]);
+    await client.query('UPDATE asset_finance_agreement_snapshots SET outstanding_balance_date=$2 WHERE finance_agreement_id=$1',[facility.id,future]);
+    for (const id of [ids[0],ids[2]]) {
+      const broken=await read(id);
+      assert.equal(broken.statement.day,future);
+      const save=(version,amount,day)=>store.saveRepayment('owner',id,version,{kind:'statement',statement:{amount,day}});
+      await assert.rejects(save(broken.version,'0',future),/up to today/);
+      await assert.rejects(save(broken.version,'','2024-06-01'),/valid statement balance/);
+      const revision=await save(broken.version,'0','2024-06-01');
+      const fixed=await read(id);
+      assert.equal(Number(fixed.statement.amount),0);
+      assert.equal(fixed.statement.day,'2024-06-01');
+      await assert.rejects(save(broken.version,'123','2024-06-02'),/Another user/);
+      await assert.rejects(save(fixed.version,'99','2024-05-01'),/on or after/);
+      await save(fixed.version,'0.00','2024-06-01');
+      assert.deepEqual(await read(id),fixed);
+      if (id===ids[2]) {
+        assert.deepEqual((await read(ids[1])).statement,fixed.statement);
+        const current=await facilities.readFinanceFacility('owner',ids[1]);
+        assert.equal(current.version,revision.after);
+        assert.notEqual(revision.before,revision.after);
+        assert.equal((await client.query('SELECT count(*)::int AS n FROM asset_finance_agreement_snapshots')).rows[0].n,2);
+        await assert.rejects(facilities.saveFinanceFacility('owner',input,{members:current.members,version:current.version,balance:'12',day:future}),/up to today/);
+      }
+    }
     await assert.rejects(store.saveRepayment('other',ids[0],'',{kind:'schedule',plan}),/unavailable/);
   } finally {await pg.close();}
 });

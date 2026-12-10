@@ -18570,7 +18570,7 @@ export default function AssetRegisterClient({
                         return saveAssetStatusSection('finance', true, includeFacility);
                       },
                       setSaving: setIsSavingAssetStatus,
-                      onSaved: (item, securityOnly, refreshMembers) => {
+                      onSaved: (item, securityOnly, refreshMembers, statement) => {
                         if (refreshMembers) void handleRefreshAssetRegister(true);
                         setPaperworkSavedAt(Date.now());
                         // Pledge answers live in the paperwork revision. Keep any unsaved asset draft.
@@ -18580,6 +18580,17 @@ export default function AssetRegisterClient({
                         const status = buildAssetStatusDraftFromAsset(next);
                         syncSettingsUpdatedAsset(next);
                         assetAutosaveBaselineRef.current = buildAssetAutosaveSignature(draft, status);
+                        if (statement) {
+                          // A balance save is independent of any terms the user is still editing.
+                          if (statement.repayments.shared) {
+                            const revision = statement.facilityRevision;
+                            setFacility(current => current && revision && current.version === revision.before
+                              ? {...current, version: revision.after, repayments: statement.repayments} : current);
+                          } else {
+                            setAssetStatusDraft(current => ({...current, financeCurrentOutstandingExVat: status.financeCurrentOutstandingExVat}));
+                          }
+                          return;
+                        }
                         // Group agreement edits are committed together on Done.
                         if (!facilityAssetId) {
                           setAssetDraft(draft);

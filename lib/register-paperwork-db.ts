@@ -1,3 +1,4 @@
+import {statementDateIssue} from './finance-repayments';
 import {readFinanceFacility} from './register-finance-facility';
 import {readFinanceSecurity} from './secured-facilities';
 import {liabilityOnly} from './asset-insurance-cover';
@@ -191,6 +192,10 @@ export async function writePaperwork(db:PoolClient,owner:string,assetId:string,a
     let removedMembers:string[] = [];
     let syncSchedule = false;
     if (current.version !== version || expected && Object.keys(answers).some(key=>(current.answers[key] ?? '')!==expected[key])) throw Error('Another user updated these details. Reopen the section to review their changes.');
+    if (section==='finance' && answers.balanceDate && answers.balanceDate!==current.answers.balanceDate) {
+      const issue=statementDateIssue(answers.balanceDate,current.answers.balanceDate || '');
+      if (issue) throw new PaperworkValidationError(issue);
+    }
     if (section==='finance' && Object.hasOwn(answers,'financeStatus') && (action!=='confirmStatus' || current.answers.financeStatus!=='Unknown' || current.answers.sharedFacility==='Yes'))
       throw Error('The owner must change an existing finance status.');
     if (section==='finance' && action==='agreement' && current.answers.pledged==='Yes' && Object.hasOwn(answers,'pledged') && answers.pledged!=='Yes')
