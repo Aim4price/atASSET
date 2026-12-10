@@ -1,6 +1,6 @@
 'use client';
 import {useRef,useState} from 'react';
-import {estimateBalance,financeDay,financeMoney,statementDateIssue,formatFinanceDate,resolvePayments,type PaymentEdits,isDated,localFinanceDay,rand,suggestedFirstDue,type RepaymentData,type DatedPayment} from '../lib/finance-repayments';
+import {estimateBalance,financeDay,financeMoney,statementDateIssue,resolvePayments,type PaymentEdits,isDated,localFinanceDay,rand,suggestedFirstDue,type RepaymentData,type DatedPayment} from '../lib/finance-repayments';
 import {purchaseInclVat} from '../lib/accounting-paperwork';
 import AssetNetAmountField from './asset-register/AssetNetAmountField';
 import {VatSwitch,type AssetVatBasis} from './asset-register/AssetVatPicker';
@@ -91,26 +91,40 @@ function StatementEditor({data,initialBasis,onSave,onClose}:{
       <button type="button" className={styles.primaryButton} disabled={busy} onClick={()=>void save()}>{busy ? 'Saving…' : 'Save balance'}</button>
     </>}>
     <div className={ui.balanceCorrection}>
-      <AssetNetAmountField className={ui.field} inlineVat label="Balance on statement" placeholder="Enter amount"
+      <AssetNetAmountField className={`${ui.field} ${ui.fieldBox}`} inlineVat label="Balance on statement" placeholder="Enter amount"
         basis={basis} onBasisChange={setBasis} disabled={busy} value={entry.amount}
         onChange={amount=>{setEntry(current=>({...current,amount}));setError('');}}/>
-      <label className={ui.field}><span>Statement date</span><DateInput aria-label="Statement date" value={entry.day}
+      <label className={`${ui.field} ${ui.fieldBox}`}><span>Statement date</span><DateInput aria-label="Statement date" value={entry.day}
         min={minimum} max={today} disabled={busy} onValueChange={day=>{setEntry(current=>({...current,day}));setError('');}}/></label>
       {error && <p role="alert">{error}</p>}
     </div>
   </LeadActionDialog>,document.body);
 }
 
-export function TermsSummary({data,issue,balloon,onSave}:{data:RepaymentData;issue:string;balloon:string;onSave:SaveStatement}) {
+export function StatementBalanceAction({data, balanceBasis, disabled, onSave}:{
+  data:RepaymentData; balanceBasis:AssetVatBasis; disabled:boolean; onSave:SaveStatement;
+}) {
   const [editing,setEditing]=useState(false);
+  const hasStatement=Boolean(data.statement.amount || data.statement.day);
+  return <>
+    <button type="button" className={ui.textAction} data-statement-editor aria-haspopup="dialog"
+      disabled={disabled || data.needsFacility} onClick={()=>setEditing(true)}>
+      {hasStatement ? 'Edit statement balance' : 'Enter correct balance'}
+    </button>
+    {editing && <StatementEditor data={data} initialBasis={hasStatement ? balanceBasis : 'Excluding VAT'}
+      onSave={onSave} onClose={()=>setEditing(false)}/>}
+  </>;
+}
+
+export function TermsSummary({data,issue,balloon,balanceBasis,onBalanceBasisChange}:{
+  data:RepaymentData; issue:string; balloon:string; balanceBasis:AssetVatBasis; onBalanceBasisChange:(basis:AssetVatBasis)=>void;
+}) {
   const [basis,setBasis]=useState<AssetVatBasis>('Including VAT');
-  const [balanceBasis,setBalanceBasis]=useState<AssetVatBasis>('Including VAT');
   const [asAt,setAsAt]=useState(localFinanceDay);
   const {plan,proposal}=resolvePayments(data,{});
   const balance=estimateBalance({...data,plan,firstDueConfirmed:data.firstDueConfirmed || !!proposal},asAt);
   const show=(net:string,vat:AssetVatBasis)=>rand(vat==='Including VAT' ? purchaseInclVat(net) : net);
   const saved=data.statement;
-  const hasStatement=Boolean(saved.amount || saved.day);
   const futureStatement=financeDay(saved.day) && saved.day>localFinanceDay();
   return <aside aria-label="Estimates" className={ui.termsEstimate}>
     {!plan.revolving && !isDated(plan.frequency) && <section aria-label="Instalment estimate" className={ui.estimateCard}>
@@ -127,21 +141,14 @@ export function TermsSummary({data,issue,balloon,onSave}:{data:RepaymentData;iss
         <h4>Outstanding balance</h4>
         <div className={ui.estimateRow}>
           <output aria-live="polite">{!issue && 'amount' in balance ? show(balance.amount,balanceBasis) : '—'}</output>
-          <VatSwitch label="Estimated outstanding balance VAT" value={balanceBasis} onChange={setBalanceBasis}/>
+          <VatSwitch label="Estimated outstanding balance VAT" value={balanceBasis} onChange={onBalanceBasisChange}/>
         </div>
-        {futureStatement ? <small>The saved statement is dated in the future. Edit its date below.</small> :
+        {futureStatement ? <small>The saved statement is dated in the future.</small> :
           'issue' in balance && !issue && <small>{balance.issue}</small>}
       </div>
       {balloon && <div>Final balloon · <b>{balloon}</b></div>}
       <label className={`${ui.field} ${ui.balanceDate}`}><span>As at</span><DateInput value={asAt} onValueChange={setAsAt}/></label>
-      <div className={ui.statementActions}>
-        {hasStatement && <small>Lender statement{financeMoney(saved.amount) && ' · '+show(saved.amount,balanceBasis)}{financeDay(saved.day) && ' · '+formatFinanceDate(saved.day)}</small>}
-        <button type="button" className={ui.textAction} data-statement-editor aria-haspopup="dialog" disabled={data.needsFacility}
-          onClick={()=>setEditing(true)}>{hasStatement ? 'Edit statement balance' : 'Enter correct balance'}</button>
-        {data.needsFacility && <small>Save the shared agreement first.</small>}
-      </div>
-      {editing && <StatementEditor data={data} initialBasis={hasStatement ? balanceBasis : 'Excluding VAT'}
-        onSave={onSave} onClose={()=>setEditing(false)}/>}
+      {data.needsFacility && <small>Save the shared agreement first.</small>}
     </section>
   </aside>;
 }
