@@ -154,7 +154,7 @@ export default function DealerMaintenanceNotificationsClient({
       {error ? (
         <div className={`${styles.errorNotice} ${styles.notificationError}`} role="alert">
           <span>{error}</span>
-          <button type="button" onClick={handleMarkChecked}>Try again</button>
+          <button className="appRedAction" type="button" onClick={handleMarkChecked}>Try again</button>
         </div>
       ) : null}
 

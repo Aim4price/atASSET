@@ -5553,3 +5553,9 @@
 @media (max-width: 600px) {
   :global(:where(html:not(:has([data-website-canvas])))) .schedulingDialog:has(.maintenanceChoiceGrid) { --choice-edge: 1rem; width: calc(100vw - 1.5rem); }
 }
+
+.invoiceDeleteButton,
+.deleteConfirmButton,
+.dangerButtonSmall {
+  composes: appRedAction from global;
+}

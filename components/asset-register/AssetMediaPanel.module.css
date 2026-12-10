@@ -121,3 +121,7 @@
   .range { flex-basis: 100%; }
   .panel .pager button { flex: 1; }
 }
+
+.remove {
+  composes: appRedAction from global;
+}

@@ -877,3 +877,8 @@
 .reportBar > small { grid-column: 1 / -1; font-weight: 500; }
 .summaryGrid article > span { text-transform: none; letter-spacing: normal; }
 .summaryGrid article > strong { font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+
+.stopButton,
+.deleteSessionButton {
+  composes: appRedAction from global;
+}

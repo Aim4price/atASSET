@@ -446,3 +446,7 @@
 .licenceDocumentList { display: grid; gap: .4rem; border: 0; padding: 0; margin: .75rem 0 0; }
 .licenceDocumentList legend { padding: 0 0 .4rem; }
 .licenceDocumentList label { overflow-wrap: anywhere; }
+
+.stopButton {
+  composes: appRedAction from global;
+}

@@ -1534,7 +1534,7 @@ export default function CaptureQueueClient({ initialStatus = "open", initialOwne
 
               {!["completed", "declined", "rejected", "cancelled"].includes(detail.status) ? (
                 <details className={styles.deletePanel}>
-                  <summary>Delete capture request</summary>
+                  <summary className="appRedAction">Delete capture request</summary>
                   <div className={styles.deletePanelBody}>
                     <p>The audit record is kept and uploaded files are removed.</p>
                     <label>
@@ -1546,7 +1546,7 @@ export default function CaptureQueueClient({ initialStatus = "open", initialOwne
                         placeholder="Explain why this request should be removed."
                       />
                     </label>
-                    <button
+                    <button className="appRedAction"
                       type="button"
                       disabled={Boolean(busyAction)}
                       onClick={() => void runAction("delete")}

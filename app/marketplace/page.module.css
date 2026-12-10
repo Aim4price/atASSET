@@ -4063,3 +4063,8 @@
 
 .pageHelpTitle { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin-bottom: .9rem; }
 .pageHelpTitle h1 { margin: 0; color: var(--app-text, #123d31); font-size: 1.2rem; font-weight: 800; letter-spacing: -.035em; }
+
+.marketplaceManageDeleteChoice,
+.marketplaceDeleteDangerButton {
+  composes: appRedAction from global;
+}

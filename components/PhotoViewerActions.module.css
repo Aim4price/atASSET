@@ -57,3 +57,8 @@
   box-shadow:none !important;
 }
 .viewer > button[aria-label="Close photo viewer"]:hover {background:#e1eee7 !important;border-color:#a5c4b3 !important}
+
+.remove,
+.confirm {
+  composes: appRedAction from global;
+}

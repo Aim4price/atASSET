@@ -3012,3 +3012,8 @@
 }
 :global(:where(html:not(:has([data-website-canvas])))) .appShell .assetDirectoryUmbrellaCard .assetTopRow { min-width: 0; }
 :global(:where(html:not(:has([data-website-canvas])))) .appShell .assetDirectoryUmbrellaCard .assetOpenButton { justify-self: end; }
+
+.logoutButton,
+.overviewConfirmButton {
+  composes: appRedAction from global;
+}

@@ -3730,7 +3730,7 @@ export default function ScanClient({
                               <strong>Photo attached</strong>
                               <span>Saved under this message.</span>
                             </div>
-                            <button
+                            <button className="appRedAction"
                               type="button"
                               onClick={() => handleRemoveSharePhoto(url)}
                               disabled={

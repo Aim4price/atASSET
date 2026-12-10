@@ -971,3 +971,9 @@
 .inventoryIntro > div { flex: 1 1 28rem; }
 .inventoryIntro .publicWhatsappContact { flex: 0 0 auto; font-size: .88rem; }
 .publicWhatsappContact:focus-visible { outline: 2px solid var(--app-accent, #31996b); outline-offset: 3px; }
+
+.dangerButton,
+.listingManagerRemove,
+.deleteConfirmButton {
+  composes: appRedAction from global;
+}

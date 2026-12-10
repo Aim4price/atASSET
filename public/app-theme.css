@@ -1,3 +1,40 @@
+/* The solid red action palette comes from the asset register's Choose outcome button. */
+:root {
+  --app-red-action-fill: #aa3038;
+  --app-red-action-hover: #922731;
+  --app-red-action-active: #80222b;
+  --app-red-action-border: #942931;
+}
+
+@layer aim4price-red-actions {
+  @media screen and (forced-colors: none) {
+    :is(button, a, summary, [role='button'], input).appRedAction {
+      background: var(--app-red-action-fill) !important;
+      border-color: var(--app-red-action-border) !important;
+      color: #fff !important;
+      box-shadow: 0 3px 8px rgb(126 34 45 / 14%) !important;
+    }
+    .appRedAction:is(button, a, summary, [role='button']) :where(svg, span, strong, small, b, p) {
+      color: inherit !important;
+      background: transparent !important;
+    }
+    :is(button, a, summary, [role='button'], input).appRedAction:hover:not(:disabled, [aria-disabled='true']) {
+      background: var(--app-red-action-hover) !important;
+    }
+    :is(button, a, summary, [role='button'], input).appRedAction:active:not(:disabled, [aria-disabled='true']) {
+      background: var(--app-red-action-active) !important;
+    }
+    .appRedAction:focus-visible {
+      outline: 3px solid var(--app-red-action-fill) !important;
+      outline-offset: 3px !important;
+    }
+    .appRedAction:is(:disabled, [aria-disabled='true']) {
+      opacity: .52 !important;
+      cursor: not-allowed;
+    }
+  }
+}
+
 /* Shared soft action palette. Apply to controls, not page/dialog surfaces.
    Existing category tokens keep their meaning across every account and portal. */
 @media screen and (forced-colors: none) {

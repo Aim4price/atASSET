@@ -41934,3 +41934,14 @@ button.documentOpenLink {
   column-gap: 1rem !important;
   width: auto !important;
 }
+
+.updateEstimateInlineButton,
+.photoRemoveButton,
+.optionDangerButton,
+.deleteConfirmButton,
+.documentRemoveButton,
+.assetFlagButtonActive,
+.ownerCommandDangerAction,
+.ownerMarketplaceRemoveButton {
+  composes: appRedAction from global;
+}

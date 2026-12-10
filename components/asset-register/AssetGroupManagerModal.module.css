@@ -1104,34 +1104,12 @@
   background: linear-gradient(135deg, var(--app-danger-soft, #fff5f4), var(--app-danger-soft, #fffafa));
 }
 
-.footer .ungroupButton {
-  gap: 0.5rem;
-  background: #b4232c;
-  border-color: #961c25;
-  color: #fff;
-}
-
-.footer .ungroupButton:hover:enabled {
-  background: #911b24;
-}
-
-.footer .ungroupButton:focus-visible {
-  outline: 3px solid #ce4049;
-  outline-offset: 3px;
-}
+.footer .ungroupButton { gap: 0.5rem; }
 
 .ungroupButtonIcon {
   width: 1.1rem;
   height: 1.1rem;
   flex: none;
-}
-
-.footer .ungroupButton:disabled {
-  background: var(--app-danger-soft, #f9eeee);
-  color: color-mix(in srgb, var(--app-danger, #963b34) 72%, var(--app-muted, #64736c));
-  border-color: var(--app-danger-line, #e1c4c4);
-  opacity: 1;
-  box-shadow: none;
 }
 
 .deleteNoticeIcon {
@@ -1692,3 +1670,10 @@
 .manageMenuGrid .manageMenuAction { border-width: 2px !important; }
 .manageMenuGrid .manageMenuAction .menuOptionSubtitle,
 .menuAction small, .reportMenuAction small { color: var(--app-text, #34564b); }
+
+.memberSelectOptionDanger,
+.menuActionDanger,
+.ungroupButton,
+.deleteButton {
+  composes: appRedAction from global;
+}

@@ -144,3 +144,6 @@
   }
 }
 
+.stopButton {
+  composes: appRedAction from global;
+}

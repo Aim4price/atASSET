@@ -9746,7 +9746,7 @@ export default function ValuationClient({ dealerAppMode = false, ownerAppMode = 
               </button>
               <button
                 type="button"
-                className={styles.primaryButton}
+                className={styles.primaryButton + ' appRedAction'}
                 onClick={() => {
                   closeReplacementPriceNotice();
                   void calculateValuation();

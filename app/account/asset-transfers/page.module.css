@@ -1108,3 +1108,8 @@
   :global(:where(html:not(:has([data-website-canvas])))) .modalFooter { padding: 1rem 1.1rem; }
   :global(:where(html:not(:has([data-website-canvas])))) .modalFooter > * { flex: 1 1 auto; }
 }
+
+.archiveButton,
+.footerDangerAction {
+  composes: appRedAction from global;
+}

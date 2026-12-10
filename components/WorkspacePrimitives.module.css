@@ -491,3 +491,6 @@
   }
 }
 
+.actionDanger {
+  composes: appRedAction from global;
+}

@@ -63,3 +63,8 @@
   border-color: #912d35;
   color: #fff;
 }
+
+.removeTrigger,
+.remove {
+  composes: appRedAction from global;
+}

@@ -238,3 +238,7 @@
   :global(:where(html:not(:has([data-website-canvas])))) .header { flex-wrap: wrap; }
   :global(:where(html:not(:has([data-website-canvas])))) .history { order: 2; flex-basis: 100%; }
 }
+
+.delete {
+  composes: appRedAction from global;
+}

@@ -164,3 +164,7 @@
   cursor: pointer;
 }
 .confirmation .discard:hover { background: var(--app-danger-soft, #fff4f4); }
+
+.discard {
+  composes: appRedAction from global;
+}

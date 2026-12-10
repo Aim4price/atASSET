@@ -313,3 +313,7 @@
 .entryActions > button { flex: 1 1 180px; }
 
 .panel .entryActions > button[aria-pressed="true"] { background: #286044; color: #fff; border-color: #286044; }
+
+.danger {
+  composes: appRedAction from global;
+}

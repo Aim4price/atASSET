@@ -792,3 +792,7 @@
   :global(:where(html:not(:has([data-website-canvas])))) .progress li { min-height: 3rem; padding: 0.5rem; }
   :global(:where(html:not(:has([data-website-canvas])))) .wizardActions { grid-template-columns: auto minmax(0, 1fr); }
 }
+
+.removeButton {
+  composes: appRedAction from global;
+}

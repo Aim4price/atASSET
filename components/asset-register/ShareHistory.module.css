@@ -43,3 +43,7 @@
 .people button[type=submit] { background:var(--app-accent,#185741); color:var(--app-surface,#fff); }
 
 .panel .viewersButton { justify-self:start; padding:.3rem 0; min-height:1.8rem; background:transparent; border:0; color:var(--app-text,#15392f); font-size:.85rem; text-decoration:underline; text-underline-offset:.2rem; }
+
+.revoke {
+  composes: appRedAction from global;
+}

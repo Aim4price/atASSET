@@ -877,3 +877,11 @@
 .previewGuidanceCard strong { color: var(--app-text, #173f31); font-size: 1.2rem; font-weight: 800; line-height: 1.3; }
 .previewGuidanceCard p { margin: 0; color: var(--app-text, #294b3d); font-size: .95rem; font-weight: 600; line-height: 1.6; }
 .previewGuidanceCard b { font-weight: 800; }
+
+.iconDangerButton,
+.dangerButton,
+.logoRemove,
+.previewPhotoRemove,
+.templateDelete {
+  composes: appRedAction from global;
+}

@@ -74,3 +74,7 @@
 /* Desktop access opts into the same modal surface as Manager App users. */
 .overlayTheme { color:var(--app-text,#14392f); font-family:var(--font-heading,"Montserrat"),sans-serif; }
 .ownerModal.ownerModal { display:flex; flex-direction:column; }
+
+.danger {
+  composes: appRedAction from global;
+}

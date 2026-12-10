@@ -84,3 +84,7 @@
 .editor .actions { gap: .75rem; margin-top: 1rem; }
 .editor .actions button { min-height: 44px; padding: .6rem 1rem; border: 1px solid var(--app-line, #cbded6); border-radius: 12px; font-weight: 700; }
 .editor .actions .save { background: var(--app-accent, #176345); border-color: transparent; color: #fff; }
+
+.delete {
+  composes: appRedAction from global;
+}

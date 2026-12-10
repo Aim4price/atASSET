@@ -33,3 +33,7 @@
 .compact .emptyFrame { aspect-ratio: auto; min-height: 12rem; background: var(--app-surface-soft, #eff7f3); border: 1px dashed var(--app-line, #b9d5c7); }
 .compact .empty { padding: 2.5rem 1rem 5rem; color: var(--app-muted, #64746a); }
 .compact .emptyFrame .add { left: 50%; transform: translateX(-50%); bottom: 1.5rem; box-shadow: none; white-space: nowrap; }
+
+.deleteAction {
+  composes: appRedAction from global;
+}

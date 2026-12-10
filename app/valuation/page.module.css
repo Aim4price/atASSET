@@ -15853,3 +15853,9 @@ body:has(.page) [data-value-input-surface]:has(> input:read-write) {
   :global(:where(html:not(:has([data-website-canvas])))) .page .advertOverlay [data-valuation-footer] { display:flex; flex-flow:row wrap; }
   :global(:where(html:not(:has([data-website-canvas])))) .page .advertOverlay [data-valuation-footer] button { width:auto; flex:0 1 auto; }
 }
+
+.unknownDangerButton,
+.lifetimeReset,
+.removeExtra {
+  composes: appRedAction from global;
+}

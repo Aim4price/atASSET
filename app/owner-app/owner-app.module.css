@@ -3855,3 +3855,12 @@
   text-align: left;
   font-weight: 500;
 }
+
+.logoutButton,
+.dangerButton,
+.detailValueUpdateButtonAttention,
+.manageButtonDanger,
+.notificationCorrectionDecline,
+.notificationClearAction {
+  composes: appRedAction from global;
+}

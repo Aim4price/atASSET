@@ -70,3 +70,7 @@
 }
 
 .action { cursor: pointer; }
+
+.danger {
+  composes: appRedAction from global;
+}

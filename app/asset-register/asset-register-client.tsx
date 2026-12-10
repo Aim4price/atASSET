@@ -16986,7 +16986,7 @@ export default function AssetRegisterClient({
                                     {vaultDocumentsError ? (
                                       <div className={styles.assetDocumentsLoadError} role="status">
                                         <span>{vaultDocumentsError}</span>
-                                        <button type="button" onClick={() => { void loadVaultDocuments(asset.id); }}>Retry</button>
+                                        <button className="appRedAction" type="button" onClick={() => { void loadVaultDocuments(asset.id); }}>Retry</button>
                                       </div>
                                     ) : null}
 
@@ -17165,7 +17165,7 @@ export default function AssetRegisterClient({
                                   <AssetMessageReader title={maintenanceAlert.heading || 'Maintenance upcoming'} assetTitle={asset.title} className={styles.partnerNoteText} actions={canUseOwnerOnlyAssetActions ? (
                                     <button
                                       type="button"
-                                      className={styles.partnerNoteButton}
+                                      className={styles.partnerNoteButton + ' appRedAction'}
                                       disabled={isMarkingMaintenanceAlertNoted}
                                       onClick={() => void handleMarkMaintenanceAlertNoted(maintenanceAlert.id, asset.id)}
                                     >
@@ -17185,7 +17185,7 @@ export default function AssetRegisterClient({
                                   <AssetMessageReader title={licenseRenewalAlert.heading || 'License renewal upcoming'} assetTitle={asset.title} className={styles.partnerNoteText} actions={canUseOwnerOnlyAssetActions ? (
                                     <button
                                       type="button"
-                                      className={styles.partnerNoteButton}
+                                      className={styles.partnerNoteButton + ' appRedAction'}
                                       disabled={isMarkingLicenseRenewalAlertNoted}
                                       onClick={() => void handleMarkLicenseRenewalAlertNoted(asset.id, licenseRenewalAlert.renewalDate)}
                                     >
@@ -17206,7 +17206,7 @@ export default function AssetRegisterClient({
                                   <AssetMessageReader title={'Open issue reported'} assetTitle={asset.title} className={styles.partnerNoteText} actions={canUseOwnerOnlyAssetActions ? (
                                     <button
                                       type="button"
-                                      className={styles.partnerNoteButton}
+                                      className={styles.partnerNoteButton + ' appRedAction'}
                                       disabled={isMarkingIssueNoteNoted}
                                       onClick={() => setResolveIssue({id:latestIssueNoteStatus.id,assetId:asset.id,title:asset.title,note:latestIssueNoteStatus.note})}
                                     >
@@ -20881,7 +20881,7 @@ export default function AssetRegisterClient({
                 {vaultDocumentsLoadingByAssetId[disposalCandidateAsset.id] && <p role="status">Loading documents…</p>}
                 {vaultDocumentsErrorByAssetId[disposalCandidateAsset.id] && <div className={styles.assetDocumentsLoadError} role="alert">
                   <span>{vaultDocumentsErrorByAssetId[disposalCandidateAsset.id]}</span>
-                  <button type="button" onClick={() => void loadVaultDocuments(disposalCandidateAsset.id)}>Retry</button>
+                  <button className="appRedAction" type="button" onClick={() => void loadVaultDocuments(disposalCandidateAsset.id)}>Retry</button>
                 </div>}
               </section>}
 

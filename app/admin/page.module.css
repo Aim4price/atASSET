@@ -2393,3 +2393,7 @@
 .nameModal .namePreviewTableWrap { min-height: 0; max-height: calc(var(--website-design-vh, 1vh) * 48); }
 .nameManagerEmpty { min-height: 5rem; }
 .nameModal .qrModalFooter { flex-wrap: wrap; gap: .75rem; }
+
+.deleteButton {
+  composes: appRedAction from global;
+}

@@ -5997,3 +5997,9 @@
     min-width: 0 !important;
   }
 }
+
+.deleteLeadButton,
+.accountantDeleteAction,
+.leadDeleteConfirmButton {
+  composes: appRedAction from global;
+}

@@ -156,3 +156,8 @@
 
 .recurringPanel > .memberSection { margin: .75rem 0 0; }
 .recurringContent { padding: 0 1rem .75rem; }
+
+.deleteButton,
+.deleteCost {
+  composes: appRedAction from global;
+}

@@ -18,6 +18,14 @@ function cssModule(file){
   globals.forEach((value,index)=>{selector=selector.replace('GLOBALTOKEN'+index,value);});
   rule.selector=selector;
  });
+ sheet.walkDecls('composes', decl => {
+  if (decl.value !== 'appRedAction from global') return;
+  for (const selector of decl.parent.selectors) {
+   const local = selector.slice(1 + prefix.length);
+   map[local] += ' appRedAction';
+  }
+  decl.remove();
+ });
  sheets.push(sheet.toString());modules[file]='module.exports='+JSON.stringify(map);
 }
 function add(file){

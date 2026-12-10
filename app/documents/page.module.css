@@ -4109,13 +4109,6 @@
 .confirmationModal[data-move-to-bin] .modalFooter {
   padding-block: .85rem 1rem !important;
 }
-.confirmationModal[data-move-to-bin] .dangerButton {
-  background: #bf232c;
-  border-color: #b12329;
-  box-shadow: none;
-}
-.confirmationModal[data-move-to-bin] .dangerButton:hover:not(:disabled) { background: #a81e27; }
-
 .accountDocumentModal .modalHeader > button:hover:not(:disabled) { background: #eaf3ee !important; border-color: #a7c3b5 !important; }
 .accountDocumentModal .modalHeader > button:focus-visible { outline: 3px solid rgba(24, 112, 83, .35); outline-offset: 3px; }
 
@@ -4587,3 +4580,9 @@
 [data-document-flow] .reviewFile { flex-wrap: wrap; }
 [data-document-flow] .reviewFile > span { flex-basis: 12rem; }
 [data-document-flow] .reviewPager { flex-wrap: wrap; }
+
+.trashButton,
+.dangerButton,
+.removeQueuedFile {
+  composes: appRedAction from global;
+}

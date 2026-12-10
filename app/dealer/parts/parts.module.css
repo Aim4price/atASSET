@@ -2268,3 +2268,10 @@
 }
 
 .choiceLink { text-decoration: none; }
+
+.deleteAction,
+.deleteConfirm,
+.sheetDelete,
+.detailTrash {
+  composes: appRedAction from global;
+}

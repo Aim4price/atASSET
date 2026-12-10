@@ -182,20 +182,14 @@
   min-height: 3rem;
   padding: 0 1.3rem;
   border-radius: 1rem;
-  border: 1px solid #942931;
-  background: #aa3038;
+  border: 1px solid var(--app-red-action-border);
   color: #fff;
-  box-shadow: 0 3px 8px rgb(126 34 45 / 14%);
   font: inherit;
   font-size: .95rem;
   font-weight: 700;
   line-height: 1.35;
   cursor: pointer;
 }
-[data-asset-outcome-dialog] button.outcomeButton:hover:not(:disabled) { background: #922731; }
-[data-asset-outcome-dialog] button.outcomeButton:active:not(:disabled) { background: #80222b; }
-[data-asset-outcome-dialog] button.outcomeButton:focus-visible { outline: 3px solid #aa3038; outline-offset: 3px; }
-[data-asset-outcome-dialog] button.outcomeButton:disabled { opacity: .52; cursor: not-allowed; }
 
 .recordCard, .shareRow {
   display: flex; align-items: center; gap: 1.25rem; padding: 1rem;
@@ -240,4 +234,8 @@
   border-radius: .7rem;
   font: inherit;
   cursor: pointer;
+}
+
+.outcomeButton {
+  composes: appRedAction from global;
 }

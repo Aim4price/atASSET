@@ -1054,3 +1054,8 @@
 .metrics.metrics strong { margin:0; }
 .pickCell input { width:1.1rem; height:1.1rem; accent-color:#196248; cursor:pointer; }
 .tableCard tr[data-picked='true'] > td { background:#edf7f1; }
+
+.rowDelete,
+.confirmDelete {
+  composes: appRedAction from global;
+}

@@ -4453,7 +4453,7 @@ button.heroSignOut {
 }
 
 .heroSignOut:hover:enabled {
-  background: #aa3038;
+  background: var(--app-red-action-fill);
   border-color: #f0a4aa;
   --action-hover-outline: #f0a4aa;
   --action-hover-shadow: 0 0 0 4px rgb(205 67 79 / 28%), 0 4px 24px 4px rgb(137 36 46 / 30%);
@@ -4509,4 +4509,9 @@ button.heroSignOut {
 
 .overviewShare > button {
   width: 100%;
+}
+
+.quickActionDanger,
+.dangerButton {
+  composes: appRedAction from global;
 }
