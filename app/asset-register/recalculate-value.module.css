@@ -28,7 +28,7 @@
 .dialog .heading { display: grid; gap: .35rem; min-width: 0; }
 .dialog .heading h3 { margin: 0; font-size: 1.85rem; font-weight: 800; letter-spacing: -.04em; line-height: 1.15; }
 .dialog .heading p { margin: 0; color: var(--revalue-copy); font-size: .95rem; line-height: 1.4; font-weight: 650; }
-.dialog .header > button {
+.dialog .header > [data-modal-close] {
   position: static !important;
   flex: 0 0 auto;
   width: 2.75rem !important;
@@ -54,8 +54,6 @@
 .body:focus { outline: none; }
 .dialog .context { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .dialog .context p { margin: 0; color: var(--revalue-copy); font-size: .9rem; line-height: 1.45; font-weight: 650; }
-.dialog .context [role='group'] { flex: 0 0 auto; margin: 0; padding: .2rem; gap: .2rem; border: 1px solid var(--revalue-border); border-radius: .85rem; background: var(--app-surface-soft, #f2f7f4); }
-.dialog .context button { min-height: 2.35rem; padding: .5rem .7rem; border-color: transparent; font-size: .85rem; border-radius: .65rem; }
 .dialog .question, .dialog .preview { display: grid; gap: 1rem; }
 .dialog h4 { margin: 0; color: var(--revalue-ink); font-size: 1.2rem; line-height: 1.35; font-weight: 800; letter-spacing: -.025em; }
 .dialog .question > p { margin: 0; font-size: .95rem; line-height: 1.5; font-weight: 550; color: var(--revalue-copy); }
@@ -173,10 +171,9 @@
   align-items: start;
   padding-bottom: 1.5rem;
 }
-.valueLayout .header:has(> [role='group']) { grid-template-columns: minmax(0, 1fr) auto auto; }
-/* Size the outer control so its border stays aligned at every canvas zoom. */
-.valueLayout .header > [role='group'] { box-sizing: border-box; height: 2.75rem; }
-.valueLayout .header > [role='group'] button { min-height: 0; }
+.valueLayout .header:has(> [role='switch']) { grid-template-columns: minmax(0, 1fr) auto auto; }
+/* Centre the switch beside the close button at each canvas zoom. */
+.valueLayout .header > [role='switch'] { box-sizing: border-box; height: 2.75rem; }
 .valueLayout .heading { overflow-wrap: anywhere; }
 .dialog.detailStep .heading p:not(.detailLine) { color: var(--revalue-ink); font-size: 1.05rem; font-weight: 700; }
 .dialog.detailStep .secondary {
@@ -202,10 +199,10 @@
 .valueLayout .actions { align-items: center; flex-wrap: wrap; }
 .valueLayout .keepCurrent { min-width: 0; background: transparent; border-color: transparent; box-shadow: none; padding-inline: .5rem; }
 @container value-menu (max-width: 36rem) {
-  .valueLayout .header, .valueLayout .header:has(> [role='group']) { grid-template-columns: minmax(0, 1fr) auto; gap: .75rem; padding-bottom: 1rem; }
-  .valueLayout .header:has(> [role='group']) .heading { grid-column: 1 / -1; }
-  .valueLayout .header > [role='group'] { grid-area: 2 / 1; justify-self: end; }
-  .valueLayout .header:has(> [role='group']) > button { grid-area: 2 / 2; }
+  .valueLayout .header, .valueLayout .header:has(> [role='switch']) { grid-template-columns: minmax(0, 1fr) auto; gap: .75rem; padding-bottom: 1rem; }
+  .valueLayout .header:has(> [role='switch']) .heading { grid-column: 1 / -1; }
+  .valueLayout .header > [role='switch'] { grid-area: 2 / 1; justify-self: end; }
+  .valueLayout .header:has(> [role='switch']) > [data-modal-close] { grid-area: 2 / 2; }
   .valueLayout .facts { column-gap: 1.25rem; padding-block: 1rem; }
   .valueLayout .actions { gap: .5rem; }
 }
