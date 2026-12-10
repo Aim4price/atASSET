@@ -131,8 +131,8 @@ test("public Discovery opens with a dedicated contact-free projection", () => {
   assert.match(publicProjection, /PUBLIC_SAFE_CONDITION_SQL/);
   assert.match(publicProjection, /PUBLIC_SAFE_PROVINCE_SQL/);
   assert.match(client, /access\?\.accountType === "public"/);
-  assert.match(client, /Sign in to contact/);
-  assert.match(client, /Request the owner’s approval to view/);
+  assert.match(client, /Sign in to enquire/);
+  assert.match(client, /Photos and contact details unlock with owner approval/);
   assert.doesNotMatch(client, /private@example\.com|000 000 0000/);
   assert.match(client, /toggleAssetDetails\(requestedAsset, data\.access\)/);
 });
@@ -201,7 +201,7 @@ test("locked assets explain owner approval without rendering photos or an empty 
   const placeholder = detailsPanel.slice(detailsPanel.indexOf("export function PhotoNotice"));
   assert.match(client, /privateDiscoveryAccess && details\?\.photosUnlocked\s*\? details\.photoUrls\s*: \[\]/);
   assert.match(client, /: details\.photosUnlocked && <PhotoNotice \/>/);
-  assert.match(client, /Request the owner’s approval to view/);
+  assert.match(client, /Photos and contact details unlock with owner approval/);
   assert.doesNotMatch(placeholder, /<img/);
 });
 
