@@ -1,4 +1,5 @@
 /* Render the actual Asset Register disposal JSX with local state; no API mutations. */
+const applyGlobalCompositions = require('../tests/helpers/global-css-compositions.cjs');
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const ts=require('typescript'),postcss=require('postcss'),puppeteer=require('puppeteer-core'),chromium=require('@sparticuz/chromium');
 const root=path.resolve(__dirname,'..'),modules={},sheets=[];
@@ -18,14 +19,7 @@ function cssModule(file){
   globals.forEach((value,index)=>{selector=selector.replace('GLOBALTOKEN'+index,value);});
   rule.selector=selector;
  });
- sheet.walkDecls('composes', decl => {
-  if (decl.value !== 'appRedAction from global') return;
-  for (const selector of decl.parent.selectors) {
-   const local = selector.slice(1 + prefix.length);
-   map[local] += ' appRedAction';
-  }
-  decl.remove();
- });
+ applyGlobalCompositions(sheet, map, prefix);
  sheets.push(sheet.toString());modules[file]='module.exports='+JSON.stringify(map);
 }
 function add(file){

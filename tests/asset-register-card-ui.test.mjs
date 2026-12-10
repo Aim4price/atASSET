@@ -88,7 +88,7 @@ test('a failed Vault load waits for the visible Retry action instead of looping'
 
   assert.ok(errorGuard >= 0, 'expected a failed-load guard');
   assert.match(loadEffect, /if \(vaultDocumentsErrorByAssetId\[assetId\]\) return;/);
-  assert.match(client, /<button type="button" onClick=\{\(\) => \{ void loadVaultDocuments\(asset\.id\); \}\}>Retry<\/button>/);
+  assert.match(client, /<button\b[^>]*\btype="button"[^>]*\bonClick=\{\(\) => \{ void loadVaultDocuments\(asset\.id\); \}\}>Retry<\/button>/);
 });
 
 test('card detail values truncate on one line and preserve their full value', () => {

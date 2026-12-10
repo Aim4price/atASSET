@@ -1,4 +1,5 @@
 /* Browser-level palette regression: real shared CSS, isolated controls, no account writes. */
+const applyGlobalCompositions = require('../tests/helpers/global-css-compositions.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
@@ -31,14 +32,7 @@ function css(file) {
     globals.forEach((value, i) => { selector = selector.replace(`GLOBALTOKEN${i}`, value); });
     rule.selector = selector;
   });
-  sheet.walkDecls('composes', decl => {
-    if (decl.value !== 'appRedAction from global') return;
-    for (const selector of decl.parent.selectors) {
-      const local = selector.slice(1 + prefix.length);
-      classes[local] += ' appRedAction';
-    }
-    decl.remove();
-  });
+  applyGlobalCompositions(sheet, classes, prefix);
   sheets.push(sheet.toString());
   return classes;
 }
