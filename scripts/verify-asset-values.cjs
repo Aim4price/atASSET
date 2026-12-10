@@ -76,6 +76,16 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
  const chooseVat=(label,value)=>setVat(page,label,value==='Including VAT');
  async function fill(selector,value){await page.waitForSelector(selector);await page.$eval(selector,(n,v)=>{Object.getOwnPropertyDescriptor(n.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:HTMLInputElement.prototype,'value').set.call(n,v);n.dispatchEvent(new Event('input',{bubbles:true}));},value);}
  await click('Review suggestion');await page.waitForSelector('textarea');assert(await page.evaluate(()=>document.body.textContent.includes('Example Dealer')));await fill('textarea','Accept inspected value');await page.screenshot({path:'/tmp/value-approval.png'});await click('Approve value');await page.waitForFunction(()=>document.body.textContent.includes('Saved.'));assert.equal(await page.evaluate(()=>window.writes[0].proposalId),'proposal');
+ for(const width of [1440,390,320]){
+   await page.setViewport({width,height:1000});
+   const fits=await page.$eval('[aria-label="Saved values VAT display"]',toggle=>{
+     const rect=toggle.getBoundingClientRect();
+     const close=toggle.parentElement.querySelector('[data-modal-close]').getBoundingClientRect();
+     return rect.left>=0 && rect.right<=innerWidth+1 && (rect.right<=close.left || rect.top>=close.bottom);
+   });
+   assert.ok(fits,'Saved values VAT switch has its own space at '+width);
+ }
+ await page.setViewport({width:1440,height:1000});
  await setVat(page,'Saved values VAT display',true);
  assert.equal(await page.$eval('button[aria-label="Edit current value"]',b=>b.previousElementSibling.textContent),'R 920 000');
  assert.equal(await page.$eval('button[aria-label="Edit replacement price"]',b=>b.previousElementSibling.textContent),'R 1 150 000');
