@@ -14,6 +14,8 @@
   background: var(--typing-field-surface, var(--app-surface, #fff));
 }
 .input {
+  --typing-field-surface: transparent;
+  --typing-field-focus: transparent;
   display: flex;
   flex: 1 1 12rem;
   align-items: center;

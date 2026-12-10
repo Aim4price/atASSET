@@ -96,6 +96,26 @@ async function check(browser, url) {
     await page.click('[data-vat-field=value] [role=switch]');
     assert.deepEqual(await page.$eval('[data-sheet]',el=>JSON.parse(el.textContent)),
       {value:'excluded',replacement:'included',insuredValue:'included'});
+    await page.goto(url+'/canvas-validation?page=edit-values',{waitUntil:'networkidle2',timeout:120000});
+    await page.waitForSelector('button[aria-label="Change current value"]');
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate(theme => document.documentElement.dataset.appTheme = theme, theme);
+      for (const label of ['Current value', 'Replacement price', 'Insured value', 'Sum insured', 'Acquisition cost', 'Residual value', 'Carrying amount', 'Accumulated depreciation', 'Payment amount']) {
+        const selector = '[role=switch][aria-label="' + label + ' VAT"]';
+        await page.$eval(selector, toggle => {
+          const entry = toggle.parentElement.closest('[class*=loanRow], [class*=vatValueRow]').querySelector('input, button[aria-haspopup="dialog"]');
+          for (const focused of [false, true]) {
+            if (focused) entry.focus(); else entry.blur();
+            const inner = getComputedStyle(entry), frame = getComputedStyle(entry.parentElement);
+            if (inner.backgroundColor !== 'rgba(0, 0, 0, 0)' || inner.backgroundImage !== 'none' ||
+              frame.backgroundColor === 'rgba(0, 0, 0, 0)') {
+              throw Error(toggle.getAttribute('aria-label') + ' has an inconsistent input background: ' + inner.backgroundColor + ' on ' + frame.backgroundColor);
+            }
+          }
+        });
+      }
+    }
+    await page.evaluate(() => document.documentElement.dataset.appTheme = 'light');
     await page.screenshot({path:path.join(output,'vat-fields-'+width+'.png')});
     await page.goto(url+'/canvas-validation?page=register',{waitUntil:'networkidle2',timeout:120000});
     const card='#asset-card-normal';

@@ -8,7 +8,7 @@
 .passwordLock svg { width:1.5rem; height:1.5rem; }
 .passwordLabel { font-weight:700; }
 .passwordControl { display:flex; min-height:3.5rem; border:1px solid var(--app-line,#c8ddd1); border-radius:.9rem; overflow:hidden; background:var(--app-surface-soft,#f3f8f5); }
-.passwordControl input { flex:1; min-width:0; border:0; outline:0; background:transparent; color:inherit; padding:.85rem 1rem; font:inherit; }
+.passwordControl input { --typing-input-fill: transparent; flex:1; min-width:0; border:0; outline:0; background:transparent; color:inherit; padding:.85rem 1rem; font:inherit; }
 .passwordControl button { display:grid; place-items:center; width:3.5rem; border:0; border-left:1px solid var(--app-line,#c8ddd1); background:#fff; color:inherit; cursor:pointer; }
 .passwordControl svg { width:1.5rem; height:1.5rem; }
 .passwordBody > small { color:var(--app-muted,#62756b); }

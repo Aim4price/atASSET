@@ -1364,6 +1364,7 @@
 }
 
 .documentTypeCombobox > input {
+  --typing-input-fill: transparent;
   min-height: 3.1rem;
   padding: 0;
   border: 0;
