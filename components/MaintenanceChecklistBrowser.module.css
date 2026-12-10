@@ -57,3 +57,8 @@
 .editor { background:var(--app-surface-soft,#f6faf8); color:var(--app-text,#17362c); }
 .editor input,.editor textarea { background:#eaf7ef; color:#143e32; }
 .toolbar { display:flex; flex-wrap:wrap; gap:.5rem; }
+
+.remove,
+.danger {
+  composes: appRedAction from global;
+}

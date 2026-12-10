@@ -50,3 +50,7 @@
 .upload .remove { color: var(--app-danger, #a63432); }
 .confirm { margin-top: .6rem; flex-wrap: wrap; }
 .confirm span { flex: 1 1 12rem; }
+
+.remove {
+  composes: appRedAction from global;
+}

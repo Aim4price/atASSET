@@ -1,4 +1,5 @@
 /* Owner App access editor against synthetic APIs; no production writes. */
+const applyGlobalCompositions = require('../tests/helpers/global-css-compositions.cjs');
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const ts=require('typescript'),postcss=require('postcss'),puppeteer=require('puppeteer-core'),chromium=require('@sparticuz/chromium');
 const root=path.resolve(__dirname,'..'),modules={},sheets=[];
@@ -21,6 +22,7 @@ function cssModule(file){
   globals.forEach((value,index)=>{selector=selector.replace('GLOBALTOKEN'+index,value);});
   rule.selector=selector;
  });
+ applyGlobalCompositions(sheet, map, prefix);
  sheet.walkDecls('composes',decl=>{
   const match=decl.value.match(/^([\w ]+) from ['"](.+)['"]$/);
   assert(match,'Unsupported CSS composition: '+decl.value);

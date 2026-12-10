@@ -447,13 +447,13 @@ export default function ManagerMaintenanceClient({ publicAssetCode = '', assetId
                             {expandedRecordId === record.id ? 'Hide details' : 'View details'}
                           </button>
                           {record.status === 'upcoming' ? (<>
-                              <button type="button" disabled={!canRecord || Boolean(actionMaintenanceId)} onClick={() => openMaintenanceWork(record)}>
+                              <button className="appRedAction" type="button" disabled={!canRecord || Boolean(actionMaintenanceId)} onClick={() => openMaintenanceWork(record)}>
                                 Record work
                               </button>
-                              {canSchedule && (<button type="button" disabled={Boolean(actionMaintenanceId)} onClick={() => void updateOwnerMaintenance(record, 'maintenance-cancel')}>
+                              {canSchedule && (<button className="appRedAction" type="button" disabled={Boolean(actionMaintenanceId)} onClick={() => void updateOwnerMaintenance(record, 'maintenance-cancel')}>
                                   Cancel
                                 </button>)}
-                            </>) : record.status === 'done' && canSchedule ? (<button type="button" disabled={Boolean(actionMaintenanceId)} onClick={() => void updateOwnerMaintenance(record, 'maintenance-reopen')}>
+                            </>) : record.status === 'done' && canSchedule ? (<button className="appRedAction" type="button" disabled={Boolean(actionMaintenanceId)} onClick={() => void updateOwnerMaintenance(record, 'maintenance-reopen')}>
                               {isUpdating ? 'Updating…' : 'Reopen'}
                             </button>) : null}
                         </div>

@@ -588,3 +588,6 @@
   }
 }
 
+.deleteButton {
+  composes: appRedAction from global;
+}

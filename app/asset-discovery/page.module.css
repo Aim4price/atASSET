@@ -3305,3 +3305,8 @@
 }
 .shell .resultCard.resultCard::before { display: none; }
 .shell .resultCard.resultCard:hover { border-color: var(--app-accent, #33795a) !important; }
+
+.retractEnquiryButton,
+.discoveryDeniedAction {
+  composes: appRedAction from global;
+}

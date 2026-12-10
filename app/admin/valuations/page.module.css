@@ -1188,3 +1188,9 @@
 .tableScroller tbody tr:hover { background: #f6faf7; }
 .tableScroller td strong { font-weight: 650; }
 .tableScroller td small { font-size: 0.95rem; color: #52665d; }
+
+.bulkDeleteButton,
+.deleteButton,
+.confirmDeleteButton {
+  composes: appRedAction from global;
+}

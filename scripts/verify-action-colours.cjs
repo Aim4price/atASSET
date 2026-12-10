@@ -1,4 +1,5 @@
 /* Browser-level palette regression: real shared CSS, isolated controls, no account writes. */
+const applyGlobalCompositions = require('../tests/helpers/global-css-compositions.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
@@ -31,6 +32,7 @@ function css(file) {
     globals.forEach((value, i) => { selector = selector.replace(`GLOBALTOKEN${i}`, value); });
     rule.selector = selector;
   });
+  applyGlobalCompositions(sheet, classes, prefix);
   sheets.push(sheet.toString());
   return classes;
 }
@@ -41,9 +43,15 @@ const workspace = css('components/WorkspacePrimitives.module.css');
 const ledger = css('components/LedgerManageActions.module.css');
 const item = css('components/ItemActionButton.module.css');
 const details = css('components/AssetDetailChoiceField.module.css');
+const disposal = css('components/asset-register/AssetDisposal.module.css');
+const vault = css('app/documents/page.module.css');
+const group = css('components/asset-register/AssetGroupManagerModal.module.css');
+const redControls = `<section data-asset-outcome-dialog><button id="outcome" class="${disposal.outcomeButton}">Choose outcome</button>
+  <div class="${vault.confirmationModal}" data-move-to-bin><div class="${vault.modalFooter}"><button class="${vault.dangerButton}">Move to Recycle Bin</button></div></div>
+  <div class="${group.footer}"><button class="${group.ungroupButton}">Ungroup assets</button><button class="${group.ungroupButton}" disabled>Ungroup assets</button></div></section>`;
 const icon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12h8M12 8v8"/></svg>';
 const actions = [['details','Asset details'],['location','Asset location'],['addMaintenance','Maintenance'],['fuel','Fuel'],['budget','Costs and budgets'],['suggestValue','Pricing']];
-const fixture = `<main><h1>atASSET action colours</h1><section id="panel"><h2>Manage assets</h2><div class="${asset.managementAccountModal} ${asset.ownerCommandModal} ${account.surface}"><div class="${asset.ownerCommandGrid} ${asset.optionsGrid} ${asset.assetOptionsGrid} ${account.actions} ${manage.grid}" data-manage-actions>${actions.map(([key,label])=>`<button data-manage-action="${key}" class="${asset.optionActionButton} ${asset.ownerCommandAction}">${icon}<span><strong>${label}</strong><small>View and manage this asset.</small></span></button>`).join('')}</div></div></section><section><h2>Workspace actions</h2><div class="toolbar ${workspace.page}">${[['actionCopper','Share'],['actionBlue','Details'],['actionMint','Manage'],['actionDanger','Delete'],['actionGreen','Continue']].map(([key,label])=>`<button id="${key}" class="${workspace.actionButton} ${workspace[key]}">${label}</button>`).join('')}<button disabled id="disabled" class="${workspace.actionButton} ${workspace.actionBlue}">Unavailable</button></div></section><section><h2>Ledger management</h2><div class="${ledger.grid}"><button class="${ledger.primary}">${icon}<span class="${ledger.copy}"><span>Edit record</span><small>Update the recorded details.</small></span></button><button class="${ledger.danger}">${icon}<span class="${ledger.copy}"><span>Delete record</span><small>Remove this record.</small></span></button></div></section><section><h2>Details and row actions</h2><div class="${details.choices}"><button aria-pressed="true" class="${details.choice} ${details.selected}"><span class="${details.icon}" data-tone="amber">${icon}</span><span class="${details.copy}"><strong>Selected condition</strong><small>Selection stays clearly marked.</small></span><span class="${details.check}">✓</span></button></div><div class="toolbar"><button class="${item.iconAction}" data-action="edit" aria-label="Edit row">${icon}</button><button class="${item.iconAction}" data-action="delete" aria-label="Delete row">${icon}</button></div></section></main>`;
+const fixture = `<main><h1>atASSET action colours</h1><section id="panel"><h2>Manage assets</h2><div class="${asset.managementAccountModal} ${asset.ownerCommandModal} ${account.surface}"><div class="${asset.ownerCommandGrid} ${asset.optionsGrid} ${asset.assetOptionsGrid} ${account.actions} ${manage.grid}" data-manage-actions>${actions.map(([key,label])=>`<button data-manage-action="${key}" class="${asset.optionActionButton} ${asset.ownerCommandAction}">${icon}<span><strong>${label}</strong><small>View and manage this asset.</small></span></button>`).join('')}</div></div></section><section><h2>Workspace actions</h2><div class="toolbar ${workspace.page}">${[['actionCopper','Share'],['actionBlue','Details'],['actionMint','Manage'],['actionDanger','Delete'],['actionGreen','Continue']].map(([key,label])=>`<button id="${key}" class="${workspace.actionButton} ${workspace[key]}">${label}</button>`).join('')}<button disabled id="disabled" class="${workspace.actionButton} ${workspace.actionBlue}">Unavailable</button></div></section><section><h2>Ledger management</h2><div class="${ledger.grid}"><button class="${ledger.primary}">${icon}<span class="${ledger.copy}"><span>Edit record</span><small>Update the recorded details.</small></span></button><button class="${ledger.danger}">${icon}<span class="${ledger.copy}"><span>Delete record</span><small>Remove this record.</small></span></button></div></section><section><h2>Details and row actions</h2><div class="${details.choices}"><button aria-pressed="true" class="${details.choice} ${details.selected}"><span class="${details.icon}" data-tone="amber">${icon}</span><span class="${details.copy}"><strong>Selected condition</strong><small>Selection stays clearly marked.</small></span><span class="${details.check}">✓</span></button></div><div class="toolbar"><button class="${item.iconAction}" data-action="edit" aria-label="Edit row">${icon}</button><button class="${item.iconAction} appRedAction" data-action="delete" aria-label="Delete row">${icon}</button></div></section>${redControls}</main>`;
 (async () => {
   const browser = await puppeteer.launch({executablePath: await chromium.executablePath(), args: chromium.args, headless: true});
   try {
@@ -77,12 +85,38 @@ const fixture = `<main><h1>atASSET action colours</h1><section id="panel"><h2>Ma
       assert(Number(result.disabled)<.7,'Disabled actions remain visibly unavailable');
       assert.notEqual(result.copper,result.danger,'Sharing copper must not become deletion red');
       if(theme==='light') assert.equal(result.panel,'rgb(255, 255, 255)','Colour update does not tint dialog panels');
+      for (const width of [1440, 390]) {
+        await page.setViewport({width, height: width === 390 ? 844 : 1100});
+        await page.mouse.move(0, 0);
+        const controls = await page.$$eval(
+          '#actionDanger, [aria-label="Delete row"], [data-asset-outcome-dialog] button',
+          els => els.map(el => {
+            const style = getComputedStyle(el);
+            return [style.backgroundColor, style.backgroundImage, style.color, style.borderTopColor, style.opacity];
+          })
+        );
+        assert.equal(controls.length, 6);
+        for (const [fill, gradient, ink, border] of controls) {
+          assert.deepEqual([fill, gradient, ink, border], ['rgb(170, 48, 56)', 'none', 'rgb(255, 255, 255)', 'rgb(148, 41, 49)'], `${theme} at ${width}px`);
+        }
+        assert.equal(controls.at(-1)[4], '0.52');
+      }
+      await page.setViewport({width:1440,height:1100});
+      await page.hover('#outcome');
+      await page.waitForFunction(() => getComputedStyle(document.querySelector('#outcome')).backgroundColor === 'rgb(146, 39, 49)');
+      await page.mouse.down();
+      await page.waitForFunction(() => getComputedStyle(document.querySelector('#outcome')).backgroundColor === 'rgb(128, 34, 43)');
+      await page.mouse.up();
+      await page.mouse.move(0, 0);
       await page.screenshot({path:path.join(output,`${theme}-desktop.png`),fullPage:true});
       await page.setViewport({width:390,height:844});
       assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'No horizontal phone overflow');
       await page.screenshot({path:path.join(output,`${theme}-phone.png`),fullPage:true});
       await page.setViewport({width:1440,height:1100});
     }
+    await page.keyboard.press('Tab');
+    await page.focus('#outcome');
+    assert.equal(await page.$eval('#outcome',e=>getComputedStyle(e).outlineStyle),'solid','Red actions keep a keyboard focus ring');
     await page.focus('[data-manage-action="details"]');
     assert.notEqual(await page.$eval('[data-manage-action="details"]',e=>getComputedStyle(e).outlineStyle),'none','Keyboard focus remains visible');
     console.log('PASS shared action colours: category identity, legacy cascade, text contrast, dark mode, disabled/primary controls, keyboard focus and phone layout');

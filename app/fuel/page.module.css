@@ -8118,3 +8118,12 @@
   min-width: 5rem !important;
   padding-inline: .65rem !important;
 }
+
+.clearDipstickButton,
+.deleteUnitButton,
+.deleteConfirmButton,
+.exclusionDangerButton,
+.fuelSlipManagerDeleteButton,
+.fuelSlipConfirmDeleteButton {
+  composes: appRedAction from global;
+}

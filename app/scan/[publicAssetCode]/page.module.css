@@ -4093,3 +4093,8 @@
 
 :global([data-app-shell='field']) .fieldManagerMobileSurface .nativeActionCard { flex-direction: column; align-items: center; justify-content: center; text-align: center; }
 :global([data-app-shell='field']) .fieldManagerMobileSurface .nativeActionCard .actionTextBlock { text-align: center; }
+
+.gpsButtonError,
+.removePhotoButton {
+  composes: appRedAction from global;
+}

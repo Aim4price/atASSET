@@ -7510,3 +7510,13 @@ button[aria-expanded='true'] .invoiceDetailsChevron { transform: rotate(180deg);
   white-space: nowrap;
   cursor: pointer;
 }
+
+.costActionAlert,
+.invoiceDeleteButton,
+.deleteConfirmButton,
+.budgetCardDeleteButton,
+.budgetDeleteButton,
+.invoiceDropRevokeButton,
+.dangerButtonSmall {
+  composes: appRedAction from global;
+}

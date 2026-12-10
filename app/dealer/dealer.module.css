@@ -3829,3 +3829,7 @@
 @media (max-width: 360px) {
   .dealerLayout nav[aria-label$='bottom navigation'] span { font-size: .7rem; }
 }
+
+.signOut {
+  composes: appRedAction from global;
+}

@@ -4677,3 +4677,11 @@
 :global(:where([data-website-canvas])) .inner[data-disposed-header] > :last-child {
   grid-column: 4;
 }
+
+.notificationClearButtonNew,
+.menuDangerButton,
+.notificationSoftDangerButton,
+.notificationDenyButton,
+.mobileMenuDangerButton {
+  composes: appRedAction from global;
+}

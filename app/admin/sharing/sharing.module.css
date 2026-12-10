@@ -39,3 +39,7 @@
 .actions { flex-wrap: wrap; padding-bottom: 0; }
 .actions + .confirm, .notice, .upgrade { margin-top: 1rem; }
 .explanation { border: 1px solid #dce6e0; border-radius: .85rem; background: white; padding: 1rem 1.25rem; }
+
+.danger {
+  composes: appRedAction from global;
+}

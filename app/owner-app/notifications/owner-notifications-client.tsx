@@ -603,7 +603,7 @@ export default function OwnerNotificationsClient({ viewerId: _viewerId }: { view
         {error ? (
           <div className={`${styles.errorNotice} ${styles.notificationError}`} role="alert">
             <span>{error}</span>
-            <button type="button" onClick={() => setReloadToken((current) => current + 1)}>Try again</button>
+            <button className="appRedAction" type="button" onClick={() => setReloadToken((current) => current + 1)}>Try again</button>
           </div>
         ) : null}
 

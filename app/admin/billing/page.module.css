@@ -221,3 +221,7 @@
 .whenOpen, .signupSettings[open] .whenClosed { display: none; }
 .signupSettings[open] .whenOpen { display: inline; }
 .signupSettings .muted { white-space: normal; text-wrap: wrap; }
+
+.danger {
+  composes: appRedAction from global;
+}

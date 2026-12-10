@@ -225,3 +225,10 @@
 .routeNote > svg { flex-shrink:0; width:1.15rem; height:1.15rem; margin-top:.1rem; }
 .routeNote p { display:grid; gap:.25rem; margin:0; font-size:.78rem; line-height:1.6; }
 .routeNote strong { color:#3c5d49; font-weight:700; }
+
+.deleteAction,
+.deleteButton,
+.trackingDeleteAction,
+.deleteAllAction {
+  composes: appRedAction from global;
+}

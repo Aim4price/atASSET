@@ -33,7 +33,7 @@ export default function EstimateSavePhotos({files, onChange, usePhotos, onUsePho
       {(files.length > 0 || marketplaceSelected) ? <button type="button" aria-pressed={!usePhotos && !marketplaceSelected} onClick={() => onUsePhotos(false)}>Without photos</button> : null}
     </div>
     {usePhotos && previews.length > 0 ? <div className={styles.previews}>{previews.map((url, index) =>
-      <div key={url}><img src={url} alt={`Asset photo ${index + 1}`} /><button type="button" aria-label={`Remove photo ${index + 1}`} onClick={() => onChange(files.filter((_, i) => i !== index))}>×</button></div>
+      <div key={url}><img src={url} alt={`Asset photo ${index + 1}`} /><button className="appRedAction" type="button" aria-label={`Remove photo ${index + 1}`} onClick={() => onChange(files.filter((_, i) => i !== index))}>×</button></div>
     )}</div> : null}
     {error ? <p role="alert">{error}</p> : null}
   </section>;

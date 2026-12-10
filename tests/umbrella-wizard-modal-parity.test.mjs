@@ -302,7 +302,7 @@ test("Manage umbrella explicitly removes deselected assets before save", () => {
   );
   assert.match(
     umbrellaStyles,
-    /\.memberSelectOptionDanger\s*\{[^}]*border-color:\s*#edcbc6;[^}]*background:\s*#fff7f5;[^}]*color:\s*#963b34/,
+    /\.memberSelectOptionDanger\b[^{}]*\{\s*composes: appRedAction from global;/,
   );
 });
 

@@ -528,7 +528,7 @@ export function MiddlemanShowroomManager({
                 <strong>Delete showroom</strong>
                 <small>{listings.length ? 'Remove each live advert and record its outcome first.' : 'Advert history, valuations and assets stay saved.'}</small>
               </div>
-              <button
+              <button className="appRedAction"
                 type="button"
                 onClick={() => { setSettingsOpen(false); setDeleteConfirmation(''); setDeleteDialogOpen(true); }}
                 disabled={listings.length > 0}

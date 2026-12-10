@@ -4394,3 +4394,10 @@
   border-color: #17563f;
   color: white;
 }
+
+.deleteUnitButton,
+.deleteConfirmButton,
+.logoRemoveButton,
+.logoClearButton {
+  composes: appRedAction from global;
+}

@@ -3817,3 +3817,7 @@ button.storyHeroLogo:disabled { cursor: default; }
   .rotatingProgressFill { transition: none; }
   .heroSection button.storyHeroLogo:enabled { pointer-events: auto; }
 }
+
+.manageTileDanger {
+  composes: appRedAction from global;
+}

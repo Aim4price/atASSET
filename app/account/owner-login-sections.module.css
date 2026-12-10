@@ -323,3 +323,7 @@
 .permissionPanel summary { min-height:24px; }
 .permissionPanel p { color:var(--app-muted,#65796f); line-height:1.5; }
 .permissionPanel select { max-width:100%; min-height:44px; padding:.65rem; border:1px solid var(--app-line,#d8e5dd); border-radius:.75rem; background:var(--app-surface,#fff); color:inherit; font:inherit; }
+
+.danger {
+  composes: appRedAction from global;
+}

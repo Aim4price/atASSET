@@ -807,7 +807,7 @@ export default function AssetTransfersClient({
               />
               {claimRegistersError ? <div className={styles.registerError} role="alert">
                 <span>{claimRegistersError}</span>
-                <button type="button" onClick={() => void loadClaimRegisters()}>Try again</button>
+                <button className="appRedAction" type="button" onClick={() => void loadClaimRegisters()}>Try again</button>
               </div> : null}
             </> : null}
             <label><span>Serial / VIN or atASSET Asset ID</span><input data-modal-initial-focus value={assetIdentifier} onChange={(event) => setAssetIdentifier(event.target.value)} placeholder="Enter the asset identifier" autoComplete="off" required /></label>
