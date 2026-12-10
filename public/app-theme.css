@@ -159,15 +159,15 @@ html[data-app-theme='dark'] {
       caret-color: var(--typing-field-text) !important;
       font-weight: 650 !important;
     }
-    /* Search controls keep their original surfaces, including legacy text searches. */
+    /* Framed controls can leave their inner input clear in both resting and focused states. */
     :is(input:not([type]), input[type=''], input[type='text'], input[type='search'], input[type='email'], input[type='password'], input[type='tel'], input[type='url'], input[type='number'], input[type='date'], input[type='datetime-local'], input[type='time'], input[type='month'], input[type='week'], textarea):not(:disabled):not([readonly]):not(:is([type='search'], [role='searchbox'], [data-search-input], [placeholder*='search' i], [placeholder^='find ' i], [aria-label*='search' i], [class*='search' i], [role='search'] input)) {
-      background-color: var(--typing-field-surface) !important;
+      background-color: var(--typing-input-fill, var(--typing-field-surface)) !important;
     }
     :is(input:not([type]), input[type=''], input[type='text'], input[type='search'], input[type='email'], input[type='password'], input[type='tel'], input[type='url'], input[type='number'], input[type='date'], input[type='datetime-local'], input[type='time'], input[type='month'], input[type='week'], textarea):not(:disabled):not([readonly]):not(:is([type='search'], [role='searchbox'], [data-search-input], [placeholder*='search' i], [placeholder^='find ' i], [aria-label*='search' i], [class*='search' i], [role='search'] input)):not([type='date']) {
       background-image: none !important;
     }
     :is(input:not([type]), input[type=''], input[type='text'], input[type='search'], input[type='email'], input[type='password'], input[type='tel'], input[type='url'], input[type='number'], input[type='date'], input[type='datetime-local'], input[type='time'], input[type='month'], input[type='week'], textarea):not(:disabled):not([readonly]):not(:is([type='search'], [role='searchbox'], [data-search-input], [placeholder*='search' i], [placeholder^='find ' i], [aria-label*='search' i], [class*='search' i], [role='search'] input)):focus {
-      background-color: var(--typing-field-focus) !important;
+      background-color: var(--typing-input-fill, var(--typing-field-focus)) !important;
     }
     /* Compound value controls share one surface, including currency/unit prefixes.
        Only the control wrapper is filled; labels, search and disabled fields stay unchanged. */

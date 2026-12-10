@@ -672,6 +672,9 @@ async function click(page, text) {
             const box=bar.getBoundingClientRect(), control=vat.getBoundingClientRect();
             return control.left>=box.left-1 && control.right<=box.right+1 && control.bottom<=box.bottom+1;
           })), 'Every value has its own VAT switch inside the amount bar');
+          const fills = await page.$$eval('[data-details-section="values"] [class*=loanAmount] > :is(input,button)', entries =>
+            entries.map(entry => getComputedStyle(entry).backgroundColor));
+          assert.deepEqual(fills, cards.map(() => 'rgba(0, 0, 0, 0)'), 'The amount boxes have no separate fill behind the figure');
           if (width === 1920) await checkInsuredValueSave(page);
         }
         if(section === 'condition' && kind === 'stock') {

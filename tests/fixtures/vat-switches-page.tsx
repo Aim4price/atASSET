@@ -18,17 +18,17 @@ const registerAmounts = {current:'Current value', replacement:'Replacement price
 const bookAmounts = {acquisitionCost:'Acquisition cost', residual:'Residual value', carrying:'Carrying amount', accumulated:'Accumulated depreciation'};
 
 export default function VatFixture() {
-  const register = useSearchParams().get('page') === 'register';
+  const page = useSearchParams().get('page');
   const [values,setValues] = useState<Record<string,string>>(initial);
   const [insurance,setInsurance] = useState<Record<string,string>>({vatBasis:'Excluding VAT'});
   const changeInsurance = (key:string,value:string)=>setInsurance(current=>({...current,[key]:value}));
   const [sheet,setSheet] = useState<SheetBasis>('');
   const change = (key:string,value:string)=>setValues(current=>({...current,[key]:value}));
-  if (register) return <Register/>;
+  if (page === 'register') return <Register/>;
   return <main style={{maxWidth:1150,margin:'1rem auto',padding:12}}>
     <div className={layout.valueGrid}>{Object.entries(registerAmounts).map(([key,label])=>
       <AssetVatValueField key={key} label={label} value={values[key] ?? ''} placeholder="Optional"
-        className="" initialVatMode="excluded" onChange={value=>change(key,value)}/>)}
+        className="" initialVatMode="excluded" onOpen={page === 'edit-values' ? () => {} : undefined} onChange={value=>change(key,value)}/>)}
       <PaperworkMoneyField field={{key:'scheduledAmount', label:'Insured value',type:'money'}} answers={insurance} change={changeInsurance}/>
     </div>
     <PaperworkMoneyField field={{key:'scheduledAmount',label:'Sum insured',type:'money'}} answers={insurance} change={changeInsurance}/>

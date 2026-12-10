@@ -1362,7 +1362,7 @@
 .partEditPrice { display:flex; flex-direction:column; gap:8px; min-width:0; }
 .partEditPrice > label { display:flex; flex-wrap:wrap; align-items:baseline; gap:8px; }
 .partEditPrice > label small { color:var(--app-muted,#62766d); font-weight:600; }
-.partEditPriceControl input { border:0; background:transparent; box-shadow:none; }
+.partEditPriceControl input { --typing-input-fill: transparent; border:0; background:transparent; box-shadow:none; }
 .partEditPriceControl input:focus { box-shadow:none; }
 .partEditFooter { justify-content:flex-end; padding-top:20px; border-top:1px solid var(--app-line,#d9e5df); }
 .partEditPrice > label { flex-direction:row; }
@@ -2163,7 +2163,7 @@
 /* Continuous sheet surfaces: inputs fill the row instead of leaving baseline gaps. */
 .entryModal .stockSheet .independentRows tbody tr { background:var(--app-surface-soft,#edf5f1); }
 .entryModal .stockSheet .independentRows td { background:var(--app-surface-soft,#edf5f1); }
-.entryModal .stockSheet .independentRows td input:not([type="checkbox"]) { display:block; margin:0; min-height:48px; background:transparent; }
+.entryModal .stockSheet .independentRows td input:not([type="checkbox"]) { --typing-input-fill: transparent; display:block; margin:0; min-height:48px; background:transparent; }
 .entryModal .stockSheet .independentRows td:has(.cellError) { background:var(--app-danger-soft,#fff6f6); }
 .entryModal .stockSheet .stageBody { padding-right:20px; scrollbar-color:var(--app-border-strong,#91ada1) transparent; }
 .entryModal .stockSheet .independentRows tr[data-extra-details] { scrollbar-color:var(--app-border-strong,#91ada1) var(--app-surface-soft,#edf5f1); }

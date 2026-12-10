@@ -46,7 +46,7 @@
 .field input::placeholder, .field textarea::placeholder { opacity: 1; color: var(--value-copy); }
 .amountControl { display: flex; align-items: center; gap: .55rem; min-width: 0; min-height: 3.65rem; padding: .35rem .4rem .35rem .9rem; border: 1px solid var(--value-line); border-radius: .85rem; background: var(--app-surface, #fff); }
 .amountControl > span { font-size: 1.1rem; font-weight: 800; }
-.dialog .amountControl > input { flex: 1 1 0; width: 0; min-width: 0; min-height: 2.5rem; margin: 0; padding: .4rem 0; border: 0; border-radius: .3rem; outline: 0; font: inherit; font-size: 1.1rem; font-weight: 750; line-height: 1.4; color: var(--value-ink); background: transparent; appearance: textfield; }
+.dialog .amountControl > input { --typing-input-fill: transparent; flex: 1 1 0; width: 0; min-width: 0; min-height: 2.5rem; margin: 0; padding: .4rem 0; border: 0; border-radius: .3rem; outline: 0; font: inherit; font-size: 1.1rem; font-weight: 750; line-height: 1.4; color: var(--value-ink); background: transparent; appearance: textfield; }
 .amountControl input::-webkit-inner-spin-button, .amountControl input::-webkit-outer-spin-button { appearance: none; margin: 0; }
 .amountControl:has(input:focus-visible) { outline: 3px solid #238060; outline-offset: 3px; }
 .vatControl { margin: 0; padding: 0; border: 0; min-width: 0; flex: 0 0 auto; }
