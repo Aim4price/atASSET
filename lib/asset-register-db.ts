@@ -1,3 +1,4 @@
+import { assetDocumentColumns, assetPhotoColumns } from './asset-register-attachment-columns';
 import {insuredScheduleSpecs} from './insurance-schedule';
 import { valuationUsageMetric } from './equipment-types';
 import { valuationKind, valuedAssetTypeChange, type RegisterTypeChoice } from './valued-asset-type';
@@ -1977,8 +1978,8 @@ function buildSelectList(schema: TableSchema): string {
   const marketplaceSellerEmailColumn = resolveColumn(schema, 'marketplace_seller_email', 'listing_seller_email');
   const marketplaceProvinceColumn = resolveColumn(schema, 'marketplace_province', 'listing_province');
   const marketplaceAreaColumn = resolveColumn(schema, 'marketplace_area', 'listing_area', 'marketplace_location', 'listing_location');
-  const photosColumn = resolveColumn(schema, 'photos', 'photo_urls', 'image_urls', 'images');
-  const documentsColumn = resolveColumn(schema, 'documents', 'document_urls', 'document_files', 'attachments', 'files');
+  const photosColumn = resolveColumn(schema, ...assetPhotoColumns);
+  const documentsColumn = resolveColumn(schema, ...assetDocumentColumns);
   const publicAssetCodeColumn = resolveColumn(schema, 'public_asset_code');
   const plateLabelColumn = resolveColumn(schema, 'plate_label');
   const qrStatusColumn = resolveColumn(schema, 'qr_status');
@@ -2171,7 +2172,7 @@ function pushExactField(fields: SqlField[], schema: TableSchema, column: string,
 }
 
 function pushPhotoField(fields: SqlField[], schema: TableSchema, photos: string[]): void {
-  const meta = getColumnMeta(schema, 'photos', 'photo_urls', 'image_urls', 'images');
+  const meta = getColumnMeta(schema, ...assetPhotoColumns);
   if (!meta) {
     return;
   }
@@ -2182,7 +2183,7 @@ function pushPhotoField(fields: SqlField[], schema: TableSchema, photos: string[
 
 
 function pushDocumentField(fields: SqlField[], schema: TableSchema, documents: AssetRegisterDocument[]): void {
-  const meta = getColumnMeta(schema, 'documents', 'document_urls', 'document_files', 'attachments', 'files');
+  const meta = getColumnMeta(schema, ...assetDocumentColumns);
   if (!meta) {
     return;
   }

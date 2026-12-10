@@ -103,6 +103,11 @@ export async function POST(request:NextRequest,{params}:{params:{eventId:string}
     if (error instanceof DisposalAttachmentError) return NextResponse.json({ok:false,error:error.message},{status:409});
     if (error instanceof Error && error.message === 'Your monthly Business credits have been used.') return NextResponse.json({ok:false,error:error.message},{status:402});
     if (error instanceof ValidationError) return NextResponse.json({error:error.message},{status:409});
+    if (body.action === 'delete-preview' || body.action === 'delete') {
+      console.error('Disposed asset deletion request failed', body.action, error);
+      return NextResponse.json({ok:false,error:body.action === 'delete-preview'
+        ? 'Couldn’t load the list of records and files.' : 'Couldn’t complete the deletion.'},{status:500});
+    }
     throw error;
   }
 }
