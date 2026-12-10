@@ -1666,6 +1666,7 @@ async function click(page, text) {
     await click(page,'Save choice');
     await page.waitForSelector('[data-insurance-overview]');
     await openSectionTile(page,'Sum insured','insurance');
+    await page.select('select[aria-label="Sum insured VAT options"]','Including VAT');
     await setVat(page,'Sum insured VAT',true);
     const insuredAmount=await page.waitForSelector('[aria-label="Sum insured"] input[inputmode=decimal]');
     await insuredAmount.click({clickCount:3});
