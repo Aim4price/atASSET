@@ -205,7 +205,7 @@ export function RegisterPaperworkField({ field, value, onChange, coverProfile, a
   if (insurance && field.key==='usualLocation') return <InsuranceLocationField value={value} context={insurance.answers} allowAssetUpdate={Boolean(insurance.changeSite)} onChange={insurance.changeSite || onChange}/>;
   if (accounting && field.key === 'treatment') return <AccountingTreatmentField {...accounting} />;
   const moneyRecord = accounting || (['scheduledAmount','assetGroupAmount'].includes(field.key) ? insurance : undefined);
-  if (moneyRecord && field.type === 'money') return <PaperworkMoneyField field={field} {...moneyRecord} />;
+  if (moneyRecord && field.type === 'money') return <PaperworkMoneyField field={field} {...moneyRecord} disabled={disabled} />;
   if (accounting && field.key === 'start') return <div className={ui.field}>
     <span>{field.label}</span>
     <DateInput aria-label={field.label} value={value} onValueChange={onChange}/>

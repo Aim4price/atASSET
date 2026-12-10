@@ -1,7 +1,7 @@
 'use client';
 
 import {scheduledAmountExVat} from '../lib/insurance-schedule';
-import {useId, useState} from 'react';
+import {useId, useRef, useState} from 'react';
 import {accountingMoneyBasis, purchaseExVat, purchaseInclVat, treatmentChoices} from '../lib/accounting-paperwork';
 import type {Answers, PaperworkField} from '../lib/register-paperwork';
 import GroupedCurrencyInput, {formatCurrencyInput} from './GroupedCurrencyInput';
@@ -12,7 +12,7 @@ import ui from './AssetPaperworkFields.module.css';
 import choice from './asset-register/AssetChoiceCards.module.css';
 import fieldStyle from './AssetDetailChoiceField.module.css';
 
-import {RecordedVatBasis} from './asset-register/AssetVatPicker';
+import {RecordedVatBasis, shortVatBasis, TermsSwitch} from './asset-register/AssetVatPicker';
 import layout from '../app/asset-register/asset-update-refinements.module.css';
 type Props = {field: PaperworkField; answers: Answers; change: (key: string, value: string) => void};
 
@@ -47,14 +47,51 @@ export function accountingChoiceCaption(key: string, value: string) {
   return accountingCaptions[key]?.[value] ?? (key === 'method' ? 'Previously recorded method' : undefined);
 }
 
+const inlineMoneyFields = new Set(['acquisitionCost', 'residual', 'carrying', 'accumulated', 'scheduledAmount']);
+const documentVatChoices = ['', 'Excluding VAT', 'Including VAT', 'No VAT', 'Unknown'].map(value => ({
+  value, label: value || 'Choose VAT',
+}));
+
+function DocumentVatControl({label, basis, disabled, onChange}: {
+  label:string; basis:string; disabled?:boolean; onChange:(basis:string)=>void;
+}) {
+  const [choosing,setChoosing] = useState(false);
+  const pressedAt = useRef<number | null>(null);
+  const hint = 'Click to switch VAT. Hold, right-click or press the down arrow for all recorded VAT bases.';
+  return <>
+    <div className={ui.documentVatControl}
+      onPointerDown={event=>{pressedAt.current=event.button===0 ? event.timeStamp : null;}}
+      onPointerCancel={()=>{pressedAt.current=null;}}
+      onContextMenu={event=>{event.preventDefault(); if (!disabled) setChoosing(true);}}
+      onKeyDown={event=>{
+        if (!disabled && (event.key==='ArrowDown' || event.key==='ContextMenu' || (event.shiftKey && event.key==='F10'))) {
+          event.preventDefault(); event.stopPropagation(); setChoosing(true);
+        }
+      }}
+      onClickCapture={event=>{
+        const held=event.detail>0 && pressedAt.current!==null && event.timeStamp-pressedAt.current>=550;
+        pressedAt.current=null;
+        if (held && !disabled) { event.stopPropagation(); setChoosing(true); }
+      }}>
+      <TermsSwitch label={label+' VAT'} checked={basis==='Including VAT'} caption={shortVatBasis(basis)}
+        description={hint} disabled={disabled} onChange={included=>onChange(included ? 'Including VAT' : 'Excluding VAT')}/>
+    </div>
+    {choosing && <AssetChoiceDialog title={label+' VAT basis'} value={basis} options={documentVatChoices}
+      onBack={()=>setChoosing(false)} onClose={()=>setChoosing(false)}
+      onSelect={next=>{onChange(next);setChoosing(false);}}/>}
+  </>;
+}
+
 export function PaperworkMoneyField({field, answers, change, disabled, className = ''}: Props & {disabled?:boolean; className?:string}) {
   const id = useId();
   const purchase = field.key === 'acquisitionCost';
   const insurance = field.key === 'scheduledAmount' || field.key === 'assetGroupAmount';
   const basisKey = insurance ? 'vatBasis' : accountingMoneyBasis[field.key];
   const basis = answers[basisKey] ?? ((purchase || insurance) && answers[field.key] ? 'Excluding VAT' : '');
+  const inline = inlineMoneyFields.has(field.key);
   const gross = purchase && basis === 'Including VAT';
   const amount = answers[field.key] || '';
+  const entryBasis = inline && !basis && !amount ? 'Excluding VAT' : basis;
   const display = gross ? purchaseInclVat(amount, answers.acquisitionGross) : amount;
   const label = purchase ? 'Acquisition cost' : field.key === 'assetGroupAmount' ? 'Asset share' : field.label;
   // Retain the decimal point and trailing zeroes until the user finishes typing.
@@ -66,27 +103,27 @@ export function PaperworkMoneyField({field, answers, change, disabled, className
   function enter(text: string) {
     const entered = text.replace(/\.$/, '');
     const stored = gross ? purchaseExVat(entered) : entered;
-    setDraft({basis, amount:stored, text});
+    setDraft({basis:entryBasis, amount:stored, text});
     if (purchase) {
       change('acquisitionGross', gross ? entered : '');
-      change('vatBasis', basis);
     }
-    if (insurance) change('vatBasis', basis);
+    if (purchase || insurance || (entered && entryBasis !== basis)) change(basisKey,entryBasis);
     change(field.key, stored);
   }
   const residual=field.key==='residual';
   const amountHint = field.key === 'carrying' ? 'Net book value on the reporting date.' :
     field.key === 'accumulated' ? 'Total depreciation recorded up to that date.' : 'Amount as recorded';
-  const amountInput=<div className={layout.currencyControl}><span aria-hidden="true">R</span>
+  const amountInput=<div className={inline ? ui.loanAmount : layout.currencyControl}><span aria-hidden="true">R</span>
     <GroupedCurrencyInput disabled={disabled} id={id} maxLength={19} placeholder={residual ? 'Enter amount' : 'Optional'} aria-describedby={residual || (!purchase && !insurance) ? id+'-hint' : undefined}
       value={draft?.amount === amount && draft.basis === basis ? draft.text : display}
       onBlur={()=>setDraft(undefined)} onValueChange={enter}/>
   </div>;
-  return <div className={`${ui.field} ${layout.vatValueField} ${className}`}>
+  return <div className={`${ui.field} ${layout.vatValueField} ${inline ? ui.inlineMoneyField : ''} ${className}`}>
     <label htmlFor={id}>{label}</label>
-    <div className={layout.vatValueRow} data-residual={residual || undefined}>
+    <div className={inline ? ui.loanRow : layout.vatValueRow} data-residual={residual || undefined}>
       {amountInput}
-      <RecordedVatBasis label={label+' VAT'} value={basis} disabled={disabled} onChange={setBasis}/>
+      {inline ? <DocumentVatControl label={label} basis={entryBasis} disabled={disabled} onChange={setBasis}/> :
+        <RecordedVatBasis label={label+' VAT'} value={basis} disabled={disabled} onChange={setBasis}/>}
     </div>
     {gross && amount !== '' && <small className={ui.moneyHint}>R {formatCurrencyInput(amount)} excl. VAT</small>}
     {purchase && basis === 'Unknown' && <small className={ui.moneyHint}>Enter the VAT-exclusive amount</small>}

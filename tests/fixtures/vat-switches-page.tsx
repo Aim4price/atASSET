@@ -14,19 +14,25 @@ const initial = {
   current:'831600', replacement:'1400000', acquisitionCost:'1200000', vatBasis:'Excluding VAT',
   residual:'100000', residualVat:'Excluding VAT',
 };
-const registerAmounts = {current:'Current value', replacement:'Replacement price', insured:'Insured value'};
+const registerAmounts = {current:'Current value', replacement:'Replacement price'};
 const bookAmounts = {acquisitionCost:'Acquisition cost', residual:'Residual value', carrying:'Carrying amount', accumulated:'Accumulated depreciation'};
 
 export default function VatFixture() {
   const register = useSearchParams().get('page') === 'register';
   const [values,setValues] = useState<Record<string,string>>(initial);
+  const [insurance,setInsurance] = useState<Record<string,string>>({vatBasis:'Excluding VAT'});
+  const changeInsurance = (key:string,value:string)=>setInsurance(current=>({...current,[key]:value}));
   const [sheet,setSheet] = useState<SheetBasis>('');
   const change = (key:string,value:string)=>setValues(current=>({...current,[key]:value}));
   if (register) return <Register/>;
   return <main style={{maxWidth:1150,margin:'1rem auto',padding:12}}>
     <div className={layout.valueGrid}>{Object.entries(registerAmounts).map(([key,label])=>
       <AssetVatValueField key={key} label={label} value={values[key] ?? ''} placeholder="Optional"
-        className="" initialVatMode="excluded" onChange={value=>change(key,value)}/>)}</div>
+        className="" initialVatMode="excluded" onChange={value=>change(key,value)}/>)}
+      <PaperworkMoneyField field={{key:'scheduledAmount', label:'Insured value',type:'money'}} answers={insurance} change={changeInsurance}/>
+    </div>
+    <PaperworkMoneyField field={{key:'scheduledAmount',label:'Sum insured',type:'money'}} answers={insurance} change={changeInsurance}/>
+    <output data-insurance>{JSON.stringify(insurance)}</output>
     <div className={ui.fields}>{Object.entries(bookAmounts).map(([key,label])=>
       <PaperworkMoneyField key={key} field={{key,label,type:'money'}} answers={values} change={change}/>)}</div>
     <AssetNetAmountField label="Payment amount" className="" value={values.payment ?? ''} onChange={value=>change('payment',value)}/>

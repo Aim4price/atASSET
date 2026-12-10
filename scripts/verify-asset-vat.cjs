@@ -39,16 +39,17 @@ async function check(browser, url) {
     const initial=await record();
     for (const [label,net,gross] of [
       ['Current value','831600','956340'],['Replacement price','1400000','1610000'],
-      ['Insured value','',''],['Acquisition cost','1200000','1380000'],['Residual value','100000','100000'],
+      ['Insured value','',''],['Sum insured','',''],['Acquisition cost','1200000','1380000'],['Residual value','100000','100000'],
     ]) {
       const control='button[role=switch][aria-label="'+label+' VAT"]';
       for (const key of ['Enter','Space','Space','Enter']) {
         await page.focus(control);
         await page.keyboard.press(key);
         const [included,shown,fits]=await page.$eval(control,button=>{
-          const input=button.closest('[class*=vatValueRow]').querySelector('input');
-          const bounds=button.getBoundingClientRect();
-          return [button.getAttribute('aria-checked')==='true',input.value.replace(/\s/g,''),bounds.left>=0 && bounds.right<=innerWidth+1];
+          const bar=button.closest('[class*=loanRow]');
+          const input=bar.querySelector('input'), row=bar.getBoundingClientRect(), bounds=button.getBoundingClientRect();
+          const inside=bounds.left>=row.left && bounds.right<=row.right+1 && bounds.top>=row.top && bounds.bottom<=row.bottom+1;
+          return [button.getAttribute('aria-checked')==='true',input.value.replace(/\s/g,''),inside && !bar.querySelector('select') && bounds.right<=innerWidth+1];
         });
         assert.equal(shown,included ? gross : net,label);
         assert.ok(fits,label+' fits at '+width);
@@ -56,20 +57,27 @@ async function check(browser, url) {
     }
     assert.deepEqual(await record(),initial,'Display switches restore the original figures');
     for (const label of ['Carrying amount','Accumulated depreciation']) {
-      const selector='select[aria-label="'+label+' VAT options"]';
-      assert.equal(await page.$eval(selector,el=>el.value),'');
-      await page.select(selector,'No VAT');
-      await page.select(selector,'Unknown');
-      assert.equal(await page.$eval(selector,el=>el.value),'Unknown');
-      await page.select(selector,'Including VAT');
-      const id=await page.$eval(selector,el=>el.closest('[class*=vatValueRow]').querySelector('input').id);
-      const input='[id="'+id+'"]';
       const selectedSwitch='[role=switch][aria-label="'+label+' VAT"]';
-      await page.waitForSelector(selectedSwitch,{visible:true});
+      const choices='[role=group][aria-label="'+label+' VAT basis"]';
+      assert.equal(await page.$eval(selectedSwitch,button=>button.textContent),'Excl. VAT');
+      for(const basis of ['No VAT','Unknown','Including VAT']) {
+        await page.focus(selectedSwitch);
+        await page.keyboard.press('ArrowDown');
+        await page.click(choices+' button[title="'+basis+'"]');
+        assert.equal(await page.$eval(selectedSwitch,button=>button.textContent),
+          {'No VAT':'No VAT',Unknown:'VAT to confirm','Including VAT':'Incl. VAT'}[basis]);
+      }
+      const id=await page.$eval(selectedSwitch,button=>button.closest('[class*=loanRow]').querySelector('input').id);
+      const input='[id="'+id+'"]';
       await page.type(input,'12345.67');
       await page.click(selectedSwitch);
       assert.equal(await page.$eval(input,el=>el.value.replace(/\s/g,'')),'12345.67');
     }
+    const sum='[role=switch][aria-label="Sum insured VAT"]';
+    const insuredInput=await page.$eval(sum,button=>button.closest('[class*=loanRow]').querySelector('input').id);
+    await page.type('[id="'+insuredInput+'"]','115000.25');
+    await page.click(sum);
+    assert.deepEqual(await page.$eval('[data-insurance]',el=>JSON.parse(el.textContent)),{scheduledAmount:'115000.25',vatBasis:'Including VAT'});
     const payment='button[role=switch][aria-label="Payment amount VAT"]';
     await page.click(payment);
     const paymentId=await page.$eval(payment,button=>button.parentElement.querySelector('input').id);
@@ -109,13 +117,13 @@ async function check(browser, url) {
     await page.$$eval('[aria-label="VAT display for all asset values"]',nodes=>nodes[0].click());
     assert.equal(await page.$eval(selector,el=>el.getAttribute('aria-pressed')),'true');
     const replacement='button[aria-label="Replacement value VAT display"]';
-    assert.equal(await page.$eval(replacement,el=>el.textContent.trim()),'‹');
+    assert.equal(await page.$eval(replacement,el=>el.getAttribute('aria-checked')),'true');
     await page.$eval(replacement,el=>el.click());
     assert.equal(await arrow(),'›');
     assert.equal(await folded(),false);
     await delay(1000);
     assert.equal(writes.length,before,'VAT display changes never write to the register');
-    console.log('PASS seven amount fields, mixed sheet VAT, keyboard and folded register card at '+width);
+    console.log('PASS inline amount fields, mixed sheet VAT, keyboard and folded register card at '+width);
   }
   assert.deepEqual(errors,[]);await page.close();
 }

@@ -2514,17 +2514,17 @@ export function AssetVatValueField({ label, value, onChange, initialVatMode, cla
     );
 
   return (
-    <div className={`${styles.field} ${className} ${updateStyles.vatValueField}`} data-asset-detail-edit-target={target}>
+    <div className={`${styles.field} ${className} ${updateStyles.vatValueField} ${financeLayout.inlineMoneyField}`} data-asset-detail-edit-target={target}>
       <span>{label}</span>
-      <div className={updateStyles.vatValueRow}>
+      <div className={financeLayout.loanRow}>
 
         {onOpen ? (
-          <button type="button" className={updateStyles.priceButton} disabled={disabled}
+          <button type="button" className={financeLayout.loanAmount} disabled={disabled}
             onClick={()=>onOpen(vatMode==='included'?'Including VAT':'Excluding VAT')} aria-haspopup="dialog" aria-label={`Change ${label.replace(' *', '').toLowerCase()}`}>
             <span aria-hidden="true">R</span><span>{displayedValue || placeholder}</span>
           </button>
         ) : (
-        <div className={updateStyles.currencyControl}>
+        <div className={financeLayout.loanAmount}>
           <span aria-hidden="true">R</span>
           <input
             disabled={disabled}
@@ -16007,8 +16007,8 @@ export default function AssetRegisterClient({
                   </div>
 
                   <div className={`${styles.heroSummaryFooter} ${styles.heroVatFooter}`}>
-                    <CardVatToggle label="VAT display for all asset values" showBasis included={registerValueVatMode === 'included'}
-                      onToggle={() => handleRegisterValueVatModeChange(registerValueVatMode === 'included' ? 'excluded' : 'included')}/>
+                    <PricingVatToggle label="VAT display for all asset values" included={registerValueVatMode === 'included'}
+                      onChange={included => handleRegisterValueVatModeChange(included ? 'included' : 'excluded')}/>
                   </div>
                 </div>
 
@@ -16159,8 +16159,8 @@ export default function AssetRegisterClient({
                   </div>
 
                   <div className={`${styles.heroSummaryFooter} ${styles.heroVatFooter}`}>
-                    <CardVatToggle label="Replacement value VAT display" showBasis included={replacementValueVatMode === 'included'}
-                      onToggle={() => handleRegisterValueVatModeChange(replacementValueVatMode === 'included' ? 'excluded' : 'included')}/>
+                    <PricingVatToggle label="Replacement value VAT display" included={replacementValueVatMode === 'included'}
+                      onChange={included => handleRegisterValueVatModeChange(included ? 'included' : 'excluded')}/>
                   </div>
                 </div>
               </div>
