@@ -15,7 +15,7 @@ export const financeChoiceCopy: Record<string, {subtitle: string; captions: Reco
   securityPurpose: {
     subtitle: 'Choose the borrowing that lists this asset as security.',
     captions: {
-      [ownFinancePledge]: 'The agreement used to buy this asset, alone or with other assets.', 'An overdraft': 'This asset backs the overdraft on your bank account.',
+      [ownFinancePledge]: 'The agreement used to buy this asset.', 'An overdraft': 'This asset backs the overdraft on your bank account.',
       'Another loan or facility': 'For example, a separate loan for farm operating costs.', Unsure: 'I’ll check the agreement or ask my lender.',
     },
   },
