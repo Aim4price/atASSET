@@ -222,7 +222,7 @@ import styles from './page.module.css';
 import disposedStyles from './disposed.module.css';
 import DisposedHeader from './DisposedHeader';
 import { DisposalDialog, DisposalTiles, type DisposalAction } from './DisposedActions';
-import { disposalDate, disposalValue, outcomeLabel, type DisposalSummary } from '../../lib/disposal-summary';
+import { disposalDate, disposalShowsAmount, disposalValue, outcomeLabel, type DisposalSummary } from '../../lib/disposal-summary';
 import futureStyles from './future-value.module.css';
 import revalueStyles from './recalculate-value.module.css';
 import actionColours from '../../components/leads/ManageActionGrid.module.css';
@@ -381,7 +381,7 @@ function disposalAmountLabel(reason: DisposalDraft['reason']): string {
   if (reason === 'sold') return 'Sale amount';
   if (reason === 'traded_in') return 'Trade-in allowance';
   if (reason === 'scrapped') return 'Scrap proceeds';
-  if (reason === 'written_off') return 'Recovery amount';
+  if (reason === 'written_off') return 'How much did you recover?';
   return 'Disposal amount';
 }
 
@@ -16414,7 +16414,7 @@ export default function AssetRegisterClient({
                       const choice = assetGroupModalAssets.find(item => item.id === asset.id)!;
                       return <article key={asset.id} className={disposedStyles.record} draggable={canManageAssetGroups && !isSavingAssetGroup}
                         onDragStart={event => handleAssetDragStart(event, asset)} onDragEnd={handleAssetDragEnd}>
-                        <h2>{receipt.title}</h2><strong>{disposalValue(receipt)} {receipt.amount !== null && 'excl. VAT'}</strong>
+                        <h2>{receipt.title}</h2><strong>{disposalValue(receipt)} {disposalShowsAmount(receipt) && 'excl. VAT'}</strong>
                         <p>{disposalDate(receipt)} · Transferred to another account</p>
                         <details><summary>View details</summary><p>{receipt.serial && 'Serial number · '+receipt.serial}</p><p>{receipt.note}</p></details>
                         <div className={styles.assetHeaderActions}>
@@ -16609,7 +16609,7 @@ export default function AssetRegisterClient({
                                     <strong>{asset.disposal ? disposalValue(asset.disposal) : valuesRestricted ? hiddenValue : importPending(asset) ? 'Awaiting valuation' : money(displayedAssetValue)}</strong>
                                     {!disposedMode && !importPending(asset) && <CardVatToggle included={assetValueVatMode === 'included'} onToggle={() => handleAssetValueVatToggle(asset.id)} label={assetValueVatToggleLabel} />}
                                   </div>
-                                  <span>{asset.disposal ? (asset.disposal.amount!==null ? 'Excl. VAT' : '') : !importPending(asset) && assetValueVatLabel}{!disposedMode && estimateNeedsUpdate ? ' · Previous value' : ''}</span>
+                                  <span>{asset.disposal ? (disposalShowsAmount(asset.disposal) ? 'Excl. VAT' : '') : !importPending(asset) && assetValueVatLabel}{!disposedMode && estimateNeedsUpdate ? ' · Previous value' : ''}</span>
                                 </div>
                               </div>
                             </div>
@@ -19814,7 +19814,7 @@ export default function AssetRegisterClient({
                 <p>{activeAsset.disposal ? disposalDate(activeAsset.disposal, activeAsset.disposal.reason === 'other' ? 'Disposed' : undefined) : buildAssetMeta(activeAsset)}</p>
               </div>
 
-              {activeAsset.disposal && (activeAsset.disposal.reason !== 'other' || activeAsset.disposal.amount !== null) && <div className={disposedStyles.price}>{disposalValue(activeAsset.disposal)}{activeAsset.disposal.amount!==null && <small>Excl. VAT</small>}</div>}
+              {activeAsset.disposal && (activeAsset.disposal.reason !== 'other' || activeAsset.disposal.amount !== null) && <div className={disposedStyles.price}>{disposalValue(activeAsset.disposal)}{disposalShowsAmount(activeAsset.disposal) && <small>Excl. VAT</small>}</div>}
               <button
                 type="button"
                 className={`${accountStyles.modalCloseButton} ${accountStyles.passwordModalCloseButton} ${disposedMode ? disposedStyles.manageClose : ''}`}
@@ -20907,7 +20907,7 @@ export default function AssetRegisterClient({
                   <div className={`${disposalStyles.textField} ${disposalLayout.amountField}`}>
                     <label htmlFor="asset-disposal-amount" className={disposalLayout.amountLabel}>{disposalAmountLabel(disposalDraft.reason)} <small>Optional</small></label>
                     <div className={disposalLayout.amountControl}>
-                      <VatPriceInput id="asset-disposal-amount" valueExVat={disposalDraft.disposalAmountExVat} included={disposalDraft.amountVatIncluded} vatRate={0.15} onValueChange={(value) => setDisposalDraft((current) => ({ ...current, disposalAmountExVat: value }))} placeholder="0" aria-label={`${disposalAmountLabel(disposalDraft.reason)}, ${disposalDraft.amountVatIncluded ? 'including' : 'excluding'} VAT`} />
+                      <VatPriceInput id="asset-disposal-amount" valueExVat={disposalDraft.disposalAmountExVat} included={disposalDraft.amountVatIncluded} vatRate={0.15} onValueChange={(value) => setDisposalDraft((current) => ({ ...current, disposalAmountExVat: value }))} placeholder={disposalDraft.reason === 'written_off' ? 'Enter amount' : '0'} aria-label={`${disposalAmountLabel(disposalDraft.reason)}, ${disposalDraft.amountVatIncluded ? 'including' : 'excluding'} VAT`} />
                       <div className={disposalLayout.amountVatToggle} role="group" aria-label="Amount VAT basis">
                         <button type="button" aria-pressed={!disposalDraft.amountVatIncluded} onClick={() => setDisposalDraft(current => ({ ...current, amountVatIncluded: false }))}>Excl. VAT</button>
                         <button type="button" aria-pressed={disposalDraft.amountVatIncluded} onClick={() => setDisposalDraft(current => ({ ...current, amountVatIncluded: true }))}>Incl. VAT</button>

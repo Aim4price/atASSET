@@ -20,10 +20,22 @@ export function outcomeLabel(reason: string) {
   return label[0]?.toUpperCase() + label.slice(1);
 }
 
-export function disposalValue(details: DisposalSummary) {
-  if (details.amount === null) return details.reason === 'sold' ? 'Sale price not recorded' : outcomeLabel(details.reason);
-  const label = details.reason === 'sold' ? 'Sold for' : details.reason === 'traded_in' ? 'Trade-in value' : 'Proceeds';
-  return label + ' R ' + new Intl.NumberFormat('en-GB',{maximumFractionDigits:2}).format(details.amount).replace(/,/g,' ');
+const disposalAmountPrefixes: Record<string, string> = {
+  sold: 'Sold for',
+  traded_in: 'Traded In for',
+  scrapped: 'Scrapped for',
+  written_off: 'Recovered',
+};
+
+export function disposalShowsAmount({ reason, amount }: DisposalSummary) {
+  return amount !== null && !(reason === 'written_off' && amount === 0);
+}
+
+export function disposalValue({ reason, amount }: DisposalSummary) {
+  if (amount === null) return reason === 'sold' ? 'Sale price not recorded' : outcomeLabel(reason);
+  if (reason === 'written_off' && amount === 0) return 'No recovery';
+  const label = disposalAmountPrefixes[reason] ?? 'Proceeds';
+  return label + ' R ' + new Intl.NumberFormat('en-GB', { maximumFractionDigits: 2 }).format(amount).replace(/,/g, ' ');
 }
 
 export function disposalDate(details: DisposalSummary, label = outcomeLabel(details.reason)) {

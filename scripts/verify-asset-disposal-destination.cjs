@@ -250,6 +250,13 @@ const fixture=ts.transpileModule(source,{compilerOptions:{jsx:ts.JsxEmit.React,m
  assert.equal(await page.$eval('#asset-disposal-amount',el=>el.value),'115.23','Back navigation preserves amount and VAT basis');
  await page.focus('#asset-disposal-amount');await page.keyboard.down('Control');await page.keyboard.press('A');await page.keyboard.up('Control');await page.keyboard.press('Backspace');
  await click('Excl. VAT');assert.equal(await page.$eval('#asset-disposal-amount',el=>el.value),'');assert.equal(await page.evaluate(()=>window.disposalDraft.disposalAmountExVat),'');
+ if(reason==='written_off'){
+   assert.equal(await page.$eval('label[for="asset-disposal-amount"]',el=>el.childNodes[0].textContent.trim()),'How much did you recover?');
+   await page.focus('#asset-disposal-amount');await page.keyboard.type('0');
+   assert.equal(await page.evaluate(()=>window.disposalDraft.disposalAmountExVat),'0');
+   await page.keyboard.press('Backspace');
+   assert.equal(await page.evaluate(()=>window.disposalDraft.disposalAmountExVat),'');
+ }
  }
  for(const reason of ['sold','traded_in']){
  await page.evaluate(reason=>window.renderFixture(reason),reason);await page.waitForSelector('#asset-disposal-information-title');

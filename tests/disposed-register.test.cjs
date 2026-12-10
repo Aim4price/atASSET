@@ -5,6 +5,23 @@ const {randomUUID} = require('node:crypto');
 const {PGlite} = require('@electric-sql/pglite');
 const load = require('./helpers/load-ts.cjs');
 
+test('disposed card headings identify the outcome and only show VAT beside a displayed amount', () => {
+  const { disposalValue, disposalShowsAmount } = load('lib/disposal-summary.ts');
+  for (const [reason, amount, label, showsAmount] of [
+    ['sold', 45000, 'Sold for R 45 000', true],
+    ['traded_in', 45000, 'Traded In for R 45 000', true],
+    ['scrapped', 2570, 'Scrapped for R 2 570', true],
+    ['written_off', 45000, 'Recovered R 45 000', true],
+    ['written_off', 0, 'No recovery', false],
+    ['written_off', null, 'Written off', false],
+    ['scrapped', 0, 'Scrapped for R 0', true],
+    ['other', 12.34, 'Proceeds R 12.34', true],
+  ]) {
+    assert.equal(disposalValue({reason, amount}), label);
+    assert.equal(disposalShowsAmount({reason, amount}), showsAmount);
+  }
+});
+
 test('disposal is owner scoped, sharing is recipient scoped, and restore cancels the transfer and link together', async()=>{
   const pg=new PGlite();
   const query=(sql,params)=>pg.query(sql,params);
