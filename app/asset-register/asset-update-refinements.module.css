@@ -177,6 +177,10 @@
   grid-template-rows: 1rem 3.75rem !important;
   gap: .6rem !important;
 }
+/* A recorded VAT basis can wrap below the amount or show an additional choice. */
+.detailsStack .valueGrid.valueGrid > .vatValueField {
+  grid-template-rows: auto minmax(3.75rem, auto) !important;
+}
 .detailsStack .usageEditor.usageEditor > .usageTypeField,
 .detailsStack .usageEditor.usageEditor > .usageReading {
   grid-template-rows: 1rem 3.75rem !important;

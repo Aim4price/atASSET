@@ -112,7 +112,6 @@ export default function Page(){const [action,setAction]=useState('');return <><b
  await click('Paperwork');
  await click('Insurance');
  await choose('Insurance status','Insured');
- await page.click('button[aria-label^="Insured amount VAT —"]');
  await setVat(page,'Insured amount VAT',true);
  await fill('Insured amount','402500');
  await fill('Insurer name','Example insurer');
