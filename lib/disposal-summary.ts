@@ -1,5 +1,8 @@
+import type { DisposalGroupDetails } from './disposal-groups';
+
 export type DisposalSummary = {
   eventId: string;
+  groupDetails?: DisposalGroupDetails | null;
   groupName?: string | null;
   version?: string;
   influence?: 'yes'|'no'|'unsure'|null;

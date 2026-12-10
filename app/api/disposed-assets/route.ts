@@ -1,4 +1,6 @@
 import { attachOpenAssetAlerts } from '../../../lib/asset-register-alerts';
+import { disposalGroups } from '../../../lib/disposal-groups';
+import { writeDisposalGroup } from '../../../lib/disposal-group-store';
 import { getDb } from '../../../lib/db';
 import { ensureAssetLifecycleSchema } from '../../../lib/asset-lifecycle';
 import { NextRequest, NextResponse } from 'next/server';
@@ -16,7 +18,12 @@ export async function GET(request:NextRequest) {
   const register = registerId ? registers.find(r=>r.id===registerId) : null;
   if (registerId && !register) return new Response(null,{status:404});
   const items = await attachOpenAssetAlerts(session.user.id, await listDisposedRegister(session.user.id,registerId));
-  return NextResponse.json({ok:true,items,transferred:await transferredDisposals(session.user.id,registerId),groups:[],registers,register});
+  const transferred = await transferredDisposals(session.user.id, registerId);
+  const groups = disposalGroups(session.user.id, [
+    ...items.map(item => ({ id: item.id, disposal: item.disposal })),
+    ...transferred.map(disposal => ({ id: disposal.eventId, disposal })),
+  ]);
+  return NextResponse.json({ok:true,items,transferred,groups,registers,register});
 }
 
 export async function PATCH(request: NextRequest) {
@@ -48,11 +55,18 @@ export async function PATCH(request: NextRequest) {
         ))
       ORDER BY e.id FOR UPDATE OF e
     )
-    UPDATE asset_lifecycle_events e SET disposal_group_name=$3
+    UPDATE asset_lifecycle_events e SET disposal_group_name=$3, disposal_group_details=NULL
     FROM eligible WHERE e.id=eligible.id AND (SELECT count(DISTINCT id) FROM eligible)=$4
   `, [session.user.id, JSON.stringify(members), body.name.trim() || null, members.length]);
   if (result.rowCount !== members.length) {
     return NextResponse.json({ error: 'The selection has changed. Refresh the register and try again.' }, { status: 409 });
   }
   return NextResponse.json({ ok: true });
+}
+
+export async function PUT(request: NextRequest) {
+  const session = await getServerSession({ allowBusinessWorkspace: true, requireActive: true });
+  if (!session || !await getAssetRegisterAccountAccess(session)) return new Response(null, { status: 403 });
+  const result = await writeDisposalGroup(session.user.id, await request.json().catch(() => null));
+  return NextResponse.json(result.body, { status: result.status });
 }

@@ -65,3 +65,62 @@ test('disposal is owner scoped, sharing is recipient scoped, and restore cancels
     assert.equal((await mutate({action:'edit',version,reason:'other',day:'2026-11-23',amount:null})).status,409);
   } finally {await pg.close();}
 });
+
+test('disposed groups preserve the wizard choices on held assets and seller receipts, and reject stale or partial edits', async () => {
+  const pg = new PGlite();
+  const query = (sql, params) => pg.query(sql, params);
+  const { writeDisposalGroup } = load('lib/disposal-group-store.ts', {
+    './db': { getDb: () => ({ query: async (...args) => {
+      const result = await query(...args);
+      return { ...result, rowCount: result.affectedRows };
+    } }) },
+    './asset-lifecycle': { ensureAssetLifecycleSchema: async () => {} },
+  });
+  const { disposalGroupChange, disposalGroups } = load('lib/disposal-groups.ts');
+  const register = randomUUID();
+  const [held, receipt, restored] = [randomUUID(), randomUUID(), randomUUID()];
+  const [first, second, third] = [randomUUID(), randomUUID(), randomUUID()];
+  async function state() {
+    const {rows} = await query(`SELECT id AS "eventId", xmin::text AS version, disposal_group_name AS "groupName",
+      disposal_group_details AS "groupDetails", '2026-12-09' AS day,
+      CASE WHEN transfer_status='claimed' THEN id ELSE asset_register_item_id END AS id FROM asset_lifecycle_events`);
+    const records = new Map(rows.map(r => [r.id, r]));
+    return { records, groups: disposalGroups('seller', rows.map(disposal => ({id: disposal.id, disposal}))) };
+  }
+  try {
+    await pg.exec(`CREATE TABLE asset_register_items(id uuid primary key, user_id text, register_id uuid, lifecycle_state text);
+      CREATE TABLE asset_lifecycle_events(id uuid primary key, owner_user_id text, register_id uuid,
+        asset_register_item_id uuid, event_type text, transfer_status text, created_at timestamptz default now(), disposal_group_name text);`);
+    await pg.exec(readFileSync('database/migrations/187-disposal-group-details.sql', 'utf8'));
+    await query("INSERT INTO asset_register_items VALUES ($1,'seller',$4,'disposed'),($2,'buyer',$4,'active'),($3,'seller',$4,'active')", [held,receipt,restored,register]);
+    await query(`INSERT INTO asset_lifecycle_events(id,owner_user_id,register_id,asset_register_item_id,event_type,transfer_status,disposal_group_name)
+      VALUES ($1,'seller',$7,$4,'disposed',NULL,'Old group'),($2,'seller',$7,$5,'disposed','claimed',NULL),($3,'seller',$7,$6,'disposed',NULL,NULL)`,
+      [first,second,third,held,receipt,restored,register]);
+    let { records, groups } = await state();
+    assert.equal(groups[0].name, 'Old group');
+    const input = {name:'Fleet', memberIds:[held,second], primaryAssetId:held, countsTowardTotalByAssetId:{[held]:true,[second]:false}};
+    const edit = disposalGroupChange(records, groups[0], input, null);
+    assert.equal((await writeDisposalGroup('buyer', edit)).status, 409);
+    assert.equal((await writeDisposalGroup('seller', {...edit,registerId:randomUUID()})).status, 409);
+    const bad = disposalGroupChange(records, null, {...input, memberIds:[held,restored]}, null);
+    assert.equal((await writeDisposalGroup('seller', bad)).status, 409);
+    assert.equal((await state()).groups[0].name, 'Old group');
+    assert.equal((await writeDisposalGroup('seller', edit)).status, 200);
+    assert.equal((await writeDisposalGroup('seller', edit)).status, 409);
+    ({records, groups} = await state());
+    assert.equal(groups.length, 1);
+    assert.equal(groups[0].valueMode, 'included_in_primary');
+    assert.deepEqual(groups[0].members.map(m => [m.assetId,m.role,m.countsTowardTotal]), [[held,'primary',true],[second,'linked',false]]);
+    const partial = disposalGroupChange(records, {...groups[0],members:groups[0].members.slice(0,1)}, null, null);
+    assert.equal((await writeDisposalGroup('seller', partial)).status,409);
+    const split = disposalGroupChange(records, null, {...input, name:'Receipts', memberIds:[second], primaryAssetId:null}, null);
+    assert.equal((await writeDisposalGroup('seller', split)).status,200);
+    ({records, groups} = await state());
+    assert.equal(groups.length,2);
+    const ungroup = disposalGroupChange(records, groups.find(g => g.name === 'Fleet'), null, null);
+    assert.equal((await writeDisposalGroup('seller',ungroup)).status,200);
+    assert.deepEqual((await state()).groups.map(g=>g.name), ['Receipts']);
+    assert.deepEqual((await query('SELECT user_id,lifecycle_state FROM asset_register_items WHERE id=$1',[receipt])).rows,
+      [{user_id:'buyer',lifecycle_state:'active'}]);
+  } finally { await pg.close(); }
+});
