@@ -153,7 +153,7 @@ function disposalAmountLabel(reason: DisposalDraft['reason']): string {
   if (reason === 'sold') return 'Sale amount';
   if (reason === 'traded_in') return 'Trade-in allowance';
   if (reason === 'scrapped') return 'Scrap proceeds';
-  if (reason === 'written_off') return 'Recovery amount';
+  if (reason === 'written_off') return 'How much did you recover?';
   return 'Disposal amount';
 }
 

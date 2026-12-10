@@ -1,6 +1,6 @@
 import { notFound, redirect } from 'next/navigation';
 import { sharedDisposal } from '../../../lib/shared-disposal';
-import { disposalDate,disposalValue } from '../../../lib/disposal-summary';
+import { disposalDate,disposalShowsAmount,disposalValue } from '../../../lib/disposal-summary';
 import { getAnyServerSession } from '../../../lib/auth-session';
 import styles from '../../asset-register/disposed.module.css';
 
@@ -9,6 +9,6 @@ export default async function SharedDisposalPage({params}:{params:{token:string}
   const record=await sharedDisposal(params.token);
   if (!record) notFound();
   return <main className={styles.record}><p>atASSET · Disposal record</p><h1>{record.title}</h1>
-    <h2>{disposalValue(record)} {record.amount!==null && <small>excl. VAT</small>}</h2><p>{disposalDate(record)}</p>
+    <h2>{disposalValue(record)} {disposalShowsAmount(record) && <small>excl. VAT</small>}</h2><p>{disposalDate(record)}</p>
     {record.documentId && <a href={'/api/shared-disposal/'+params.token}>Download supporting invoice</a>}</main>;
 }
