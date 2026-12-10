@@ -1579,7 +1579,7 @@ async function click(page, text) {
       await openSectionTile(page,'Policy schedule','insurance');
       await page.click('button[aria-label^="How is it listed? —"]');
       const options='[role=group][aria-label="How is it listed?"] button';
-      assert.deepEqual(await page.$eval(options,buttons=>buttons.map(button=>button.title)),
+      assert.deepEqual(await page.$$eval(options,buttons=>buttons.map(button=>button.title)),
         ['Individually','Listed together with other assets']);
       if (insuranceAnswers.listing==='Unknown') {
         assert.equal(await page.$(options+'[aria-pressed="true"]'),null);
