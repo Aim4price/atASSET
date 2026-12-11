@@ -873,7 +873,11 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
    await option.asElement().click();
  };
  assert.equal(await page.$eval(view,button=>button.parentElement.querySelectorAll('button').length),1);
- assert.equal(await page.$$eval(view+' svg',icons=>icons.length===1 && !!icons[0].querySelector('circle')),true);
+ assert.ok(await page.$eval(view,button=>{
+   const register=require('app/asset-register/page.module.css');
+   return button.classList.contains(register.cardViewDetailsButton) && button.querySelectorAll('svg').length===1
+     && button.querySelector('svg').classList.contains(register.assetDetailsChevron);
+ }),'Uses the original register button and circled chevron');
  await page.click(view+' svg');
  await page.waitForSelector(menu,{visible:true});
  assert.equal(await page.$$eval(menu+' [role=option]',options=>options.length),2);
@@ -970,9 +974,14 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
      assert.ok(await page.$eval(menu,(el,selector)=>{
        const popup=el.parentElement.getBoundingClientRect();
        const button=document.querySelector(selector).getBoundingClientRect();
-       const width=Math.min(Math.max(button.width,152),innerWidth-24);
-       return Math.abs(popup.width-width)<3 && popup.left>=0 && popup.right<=innerWidth;
-     },view),'View menu fits the button and viewport at '+width);
+       const width=Math.min(Math.max(button.width,320),innerWidth-24);
+       const left=Math.max(12,Math.min(button.left+(button.width-width)/2,innerWidth-width-12));
+       const centered=[...el.querySelectorAll('[role=option]')].every(option=>{
+         const row=option.getBoundingClientRect(), label=option.firstElementChild.getBoundingClientRect();
+         return Math.abs((row.left+row.right-label.left-label.right)/2)<2;
+       });
+       return centered && Math.abs(popup.width-width)<3 && Math.abs(popup.left-left)<3;
+     },view),'Wide view menu and option labels are centered within the viewport at '+width);
      assert.equal(await page.$$eval(menu+' [role=option]',options=>options.length),3);
      await page.$$eval(menu+' [role=option]',(options,mode)=>options.find(option=>option.textContent.toLowerCase().startsWith(mode)).click(),mode);
      await page.waitForSelector(menu,{hidden:true});
