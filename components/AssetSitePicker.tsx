@@ -74,18 +74,34 @@ export default function AssetSitePicker({context,value,target,allowAssetUpdate,o
     subtitle={target==='insurance' ? 'Choose the usual location to record for insurance.' : undefined} value=""
     options={options.map(option=>({...option,description:captions[option.value]}))}
     onClose={onClose} onBack={onClose} onSelect={choose}/>;
-  const policyLocation = target==='insurance' && ['base','none','manual','clear'].includes(step);
+  const policyLocation = target==='insurance' && step!=='map';
   const displayedSite = step==='clear' ? value : selected;
   const noBase = isNoBase(displayedSite);
+  const pin = policyLocation && step==='pin' ? splitSite(selected) : undefined;
+  let panelLabel = 'Storage location';
+  let detail = noBase ? noUsualBase : displayedSite;
   let subtitle = target==='insurance' ? captions[step] : '';
   let saveLabel = step==='clear' ? 'Clear location' : target==='asset' ? 'Save location' : 'Use location';
   if (policyLocation) {
     if (step==='manual') {
       subtitle = 'Enter the location for this insurance record.';
       saveLabel = 'Save location';
+    } else if (pin) {
+      if (pin.latitude && pin.longitude) {
+        panelLabel = 'Saved map pin';
+        detail = pin.latitude+', '+pin.longitude;
+        subtitle = 'Use the saved pin for this insurance record.';
+        saveLabel = 'Confirm saved pin';
+      } else {
+        panelLabel = 'Saved location';
+        subtitle = 'Use the saved location for this insurance record.';
+        saveLabel = 'Confirm location';
+      }
     } else if (step==='clear') {
+      panelLabel = 'Current policy location';
       subtitle = 'Clear the location from this insurance record?';
     } else {
+      if (step==='base') panelLabel = 'From asset register';
       subtitle = 'Confirm the location for this insurance record.';
       saveLabel = noBase ? 'Confirm no usual base' : 'Confirm location';
     }
@@ -108,13 +124,14 @@ export default function AssetSitePicker({context,value,target,allowAssetUpdate,o
         <input autoFocus={step==='manual'} placeholder={policyLocation ? 'e.g. Oakridge Farm, Shed 2' : undefined} value={draft.label} maxLength={step==='map'?1900:2000}
           onChange={event=>setDraft({...draft,label:event.target.value})}/>
       </label> : policyLocation ? <div className={site.panel}>
-        <span>{step==='base' ? 'From asset register' : step==='clear' ? 'Current policy location' : 'Storage location'}</span>
-        <strong>{noBase ? noUsualBase : displayedSite}</strong>
+        <span>{panelLabel}</span>
+        <strong>{detail}</strong>
+        {pin?.latitude && pin.label && <p>{pin.label}</p>}
         {noBase && step!=='clear' && <p>This asset moves between sites.</p>}
       </div> : <p>{step==='clear' ? (target==='asset'?'Clear the saved usual location?':'Clear the confirmed policy location?') : selected}</p>}
       {target==='insurance' && allowAssetUpdate && selected && selected!==assetSite && !useExistingFixed &&
         <label className={`${ui.financeOption} ${ui.paperworkCard}`} data-state={alsoSave ? 'complete' : 'ready'}><input type="checkbox" checked={alsoSave} onChange={e=>setAlsoSave(e.target.checked)}/>
-          <span><strong>Also save to asset</strong><small>Use as its usual location</small></span></label>}
+          <span><strong>Also save to asset</strong><small>Use as its usual location.</small></span></label>}
       {error && <p role="alert">{error}</p>}
     </div>
   </LeadActionDialog>,document.body);
