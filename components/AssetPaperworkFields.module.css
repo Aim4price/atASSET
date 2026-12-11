@@ -64,7 +64,7 @@ h3:has(+ .overviewHeader > .taskHeader),
   margin: 0;
   font: inherit;
 }
-.fields > .field > :is(input, button), .fields > .field > span > input {
+:is(.fields, .groupPanel) > .field > :is(input, button), .fields > .field > span > input {
   min-height: var(--paperwork-control-height) !important;
   height: var(--paperwork-control-height) !important;
 }
