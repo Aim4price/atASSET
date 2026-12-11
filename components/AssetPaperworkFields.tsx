@@ -199,7 +199,7 @@ const taskQuestions: Partial<Record<BoardTopic,string>> = {
   'Licence details':'What are the licence details?',
 };
 
-type PaperworkGroup = { sharedFinanceTopic?:SharedFinanceTopic; licenceTopic?: LicenceSection; accountingTopic?: AccountingSection; insuranceTopic?: InsuranceSection; topic?: FinanceSection; title: string; fields: ReactNode; requiresFacility?: boolean };
+type PaperworkGroup = { sharedFinanceTopic?:SharedFinanceTopic; licenceTopic?: LicenceSection; accountingTopic?: AccountingSection; insuranceTopic?: InsuranceSection; topic?: FinanceSection; title: string; fields: ReactNode; hideHeading?: boolean; requiresFacility?: boolean };
 
 function isSecurityField(key: string) {
   return key === 'pledged' || key === 'facility' || key === 'released' || key.startsWith('security');
@@ -643,7 +643,7 @@ function PaperworkEditor(props: EditorProps) {
       if (ownerContext) {
         insuranceSection('Policy schedule','Policy schedule','listing','section','cover');
         if (insured && record.answers.listing==='Under a group' && form.insuranceAssets) groups.push({
-          insuranceTopic:'Policy schedule',title:'Grouped assets',fields:<InsuranceGroupedAssets assets={form.insuranceAssets}
+          insuranceTopic:'Policy schedule',title:'Grouped assets',hideHeading:true,fields:<InsuranceGroupedAssets assets={form.insuranceAssets}
             assetId={ownerContext.assetId} value={record.answers.groupAssetIds || ''} onChange={ids=>record.change('groupAssetIds',ids)}/>
         });
         insuranceSection('Policy schedule','Agricultural motor','agriculturalMotorLevel');
@@ -901,7 +901,7 @@ function PaperworkEditor(props: EditorProps) {
   let taskHint: string | undefined;
   if (board && groupFinance && facilitySize>1 && ['Agreement details','Agreement terms'].includes(openTopic || '')) {
     taskHint = facilitySize===2 ? 'Applies to both selected assets.' : `Applies to all ${facilitySize} selected assets.`;
-  } else if (insuranceBoard && record.answers.groupAssetIds?.includes(',') && ['Policy details','Policy schedule','Group cover'].includes(openTopic || '')) {
+  } else if (insuranceBoard && record.answers.groupAssetIds?.includes(',') && ['Policy details','Group cover'].includes(openTopic || '')) {
     taskHint = `Applies to ${record.answers.groupAssetIds.split(',').length} selected assets. Each asset keeps its own insured value, excess and individual premium.`;
   } else if (accountingBoard && openTopic) {
     taskHint = accountingSectionHelp(openTopic as AccountingSection);
@@ -1182,7 +1182,7 @@ function PaperworkEditor(props: EditorProps) {
           : groups.map(group=><fieldset key={group.title} className={section === 'finance' ? `${ui.fields} ${ui.financeFields}` : ui.fields}
               ref={group===documentsGroupData ? documentsGroup : undefined} tabIndex={group===documentsGroupData ? -1 : undefined}
               disabled={isSavingAssetStatus || savingSection || Boolean(waitingForFacility)} aria-label={group.title}>
-              {group.title!==editorTitle && group.title!==taskTitle && <legend className={ui.groupHeading}>{group.title}</legend>}
+              {!group.hideHeading && group.title!==editorTitle && group.title!==taskTitle && <legend className={ui.groupHeading}>{group.title}</legend>}
               {accounting && !accountingBoard && group.accountingTopic && <p className={ui.sectionHelp+' '+ui.wide}>{accountingSectionHelp(group.accountingTopic)}</p>}
               {group.fields}
             </fieldset>)}
