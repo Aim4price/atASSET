@@ -1041,7 +1041,7 @@ export default function AppHeader({
   const disposedDocumentsHref = '/disposed-assets/documents' + disposedQuery;
   const disposedMenuItems: AccountMenuItem[] = [
     {href:'/account',label:'Account'},
-    {href:'/disposed-assets'+disposedQuery,label:'Disposed account'},
+    {href:'/disposed-assets'+disposedQuery,label:'Disposed assets'},
     {href:disposedDocumentsHref,label:'Documents'},
   ];
   const navItems = useMemo<NavItem[]>(() => {
