@@ -24,17 +24,19 @@ export default function InsuranceGroupedAssets({assets, assetId, value, onChange
       .join(' ').toLowerCase().includes(query));
   const close = () => setSelection(null);
 
-  return <div className={ui.facilityAssets + ' ' + ui.insuranceAssets}>
+  const grouped = ids.length > 1;
+  return <div className={ui.facilityAssets + ' ' + ui.facilitySummary} data-insurance-schedule-assets
+    data-state={grouped ? 'complete' : 'partial'}>
     <div>
-      <strong>Assets on this schedule entry</strong>
+      <strong>{ids.length} {grouped ? 'assets' : 'asset'} selected</strong>
       <ul aria-label="Included assets">
         <li>{current?.title || 'This asset'}</li>
-        {ids.length > 1 && <li>+{ids.length - 1} more</li>}
+        {grouped && <li>+{ids.length - 1} more</li>}
       </ul>
-      <p>{ids.length === 1 ? 'This asset is included. Choose the other assets listed with it.' : ids.length + ' assets selected'}</p>
+      {!grouped && <p>Choose at least one more asset.</p>}
     </div>
-    <button type="button" className={controls.primaryButton} onClick={() => { setSearch(''); setSelection(ids); }}>
-      {ids.length === 1 ? 'Choose another asset' : 'Edit selection'}
+    <button type="button" className={controls.secondaryButton} onClick={() => { setSearch(''); setSelection(ids); }}>
+      {grouped ? 'Edit selection' : 'Choose another asset'}
     </button>
     {selection && visible && createPortal(<div className={controls.modalOverlay + ' ' + controls.bulkFinancePickerOverlay} data-website-overlay>
       <div className={controls.modalBackdrop + ' ' + picker.overlay} onClick={close}/>
@@ -43,7 +45,6 @@ export default function InsuranceGroupedAssets({assets, assetId, value, onChange
         searchLabel="Search assets" search={search} onSearch={setSearch} onCancel={close}
         selectionActions={<>
           <span aria-live="polite">{selection.length} selected</span>
-          <button type="button" disabled={!visible.length} onClick={() => setSelection([...new Set([...selection, ...visible.map(asset => asset.id)])])}>Select all shown</button>
           {selection.length > 1 && <button type="button" onClick={() => setSelection([assetId])}>Clear selection</button>}
         </>}
         confirmAction={<button type="button" data-asset-choice-action="primary" onClick={() => { onChange([...selection].sort().join(',')); close(); }}>Done</button>}>

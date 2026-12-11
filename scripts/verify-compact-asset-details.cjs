@@ -1618,19 +1618,43 @@ async function click(page, text) {
     await page.click('button[aria-label^="How is it listed? —"]');
     await click(page,'Listed together with other assets');
     await click(page,'Save choice');
+    const scheduleAssets='[data-insurance-schedule-assets]';
+    assert.equal(await page.$eval(scheduleAssets+' strong',el=>el.textContent),'1 asset selected');
     await click(page,'Choose another asset');
     const groupPicker='[role=dialog][aria-labelledby="insurance-schedule-assets"]';
     assert.ok(await page.$(groupPicker+' input[type=checkbox]:checked:disabled'));
     await page.type(groupPicker+' input[aria-label="Search assets"]','Vehicle 02');
     await page.click(groupPicker+' input[type=checkbox]:enabled');
     await click(page,'Done');
-    assert.match(await page.$eval('fieldset[aria-label="Grouped assets"]', el => el.textContent), /Vehicle 01\+1 more/);
+    assert.deepEqual(await page.$$eval(scheduleAssets+' li',els=>els.map(el=>el.textContent)),['Vehicle 01','+1 more']);
+    assert.equal(await page.$eval(scheduleAssets,el=>el.dataset.state),'complete');
+    assert.equal(await page.$('fieldset[aria-label="Grouped assets"] legend'),null);
     await click(page,'Edit selection');
-    await click(page,'Select all shown');
+    assert.doesNotMatch(await page.$eval(groupPicker,el=>el.textContent),/Select all shown/);
+    await click(page,'Clear selection');
     await click(page,'Cancel');
     assert.match(await page.$eval('fieldset[aria-label="Grouped assets"]', el => el.textContent), /2 assets selected/);
     await returnToOverview(page,'insurance');
     assert.equal(insuranceAnswers.groupAssetIds,'1,2');
+    await openSectionTile(page,'Policy schedule','insurance');
+    assert.equal(await page.$eval(scheduleAssets+' strong',el=>el.textContent),'2 assets selected');
+    const scheduleViewport=page.viewport();
+    for (const width of [1920,390]) {
+      await page.setViewport({width,height:width===390 ? 844 : 1080});
+      await page.waitForFunction((selector,width)=>{
+        const card=document.querySelector(selector);
+        const bounds=card.getBoundingClientRect();
+        const chips=card.querySelector('ul').getBoundingClientRect();
+        const action=card.querySelector('button').getBoundingClientRect();
+        const beside=action.left>=chips.right;
+        const below=action.top>=chips.bottom;
+        return card.scrollWidth<=card.clientWidth+1 && bounds.left>=-1 && bounds.right<=innerWidth+1 &&
+          action.left>=bounds.left && action.right<=bounds.right+1 && (beside || (width===390 && below));
+      },{},scheduleAssets,width);
+      await page.screenshot({path:path.join(output,'insurance-schedule-assets-'+width+'.png')});
+    }
+    await page.setViewport(scheduleViewport);
+    await returnToOverview(page,'insurance');
     assert.ok((await tileNames()).includes('Group cover'));
     assert.ok(!(await tileNames()).includes('Sum insured'));
     await openSectionTile(page,'Group cover','insurance');
