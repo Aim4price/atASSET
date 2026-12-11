@@ -46,7 +46,7 @@ export function insuranceTile(title: InsuranceSection, a: Answers, recorded: boo
         if (!a.insuranceInsurerName && !a.insurancePolicyNumber && !a.insuranceRenewalDate) return partial('Add insurer and policy number');
         if (!a.insuranceInsurerName) return partial('Add the insurer');
         if (!a.insurancePolicyNumber) return partial('Add the policy number');
-        return complete(a.insuranceInsurerName+' · '+a.insurancePolicyNumber);
+        return complete([a.insuranceInsurerName,a.insurancePolicyNumber,a.policyPremium && 'Policy premium '+rand(a.policyPremium)+' '+a.policyPremiumPeriod.toLowerCase()].filter(Boolean).join(' · '));
       case 'Sum insured':
         if (!a.scheduledAmount) return partial('Add this asset’s scheduled amount');
         if (a.vatBasis==='Unknown') return deferred('Sum insured VAT basis to confirm');

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import {insurancePolicyKey} from '../lib/insurance-policy-key';
 import {insuranceGroupScope} from '../lib/insurance-group-scope';
 import { depreciationMethods, bookFields, paperworkFields, visibleQuestion, includeInsurancePremiumPeriods, validateAnswers, validateDeregistrationDates, type Answers, type PaperworkSection, type PaperworkField } from '../lib/register-paperwork';
 import type { RegisterAsset } from '../app/asset-register/asset-register-client';
@@ -66,11 +67,27 @@ export function usePaperworkRecord(endpoint: string | undefined, section: Paperw
     return () => controller.abort();
   }, [endpoint, attempt]);
 
-  const answers = { ...record?.answers, ...edits };
-  const changes = Object.fromEntries(Object.entries(edits).filter(([key, value]) => value !== (record?.answers[key] ?? '')));
+  const baseline = {...record?.answers};
+  const policyChanged = section==='insurance' && insurancePolicyKey(baseline)!==insurancePolicyKey({...baseline,...edits});
+  if (policyChanged) {
+    delete baseline.policyPremium;
+    delete baseline.policyPremiumPeriod;
+  }
+  const answers = {...baseline,...edits};
+  const changes = Object.fromEntries(Object.entries(edits).filter(([key,value])=>value!==(baseline[key] ?? '')));
 
   function change(key: string, value: string) {
-    setEdits(previous => ({ ...previous, [key]: value }));
+    setEdits(previous => {
+      const next = {...previous,[key]:value};
+      if (section==='insurance' && (key==='insurancePolicyNumber' || key==='insuranceInsurerName')) {
+        const before = insurancePolicyKey({...record?.answers,...previous});
+        if (before && before!==insurancePolicyKey({...record?.answers,...next})) {
+          delete next.policyPremium;
+          delete next.policyPremiumPeriod;
+        }
+      }
+      return next;
+    });
     setError('');
   }
 
@@ -80,7 +97,7 @@ export function usePaperworkRecord(endpoint: string | undefined, section: Paperw
 
     const updates = Object.fromEntries(Object.entries({ ...changes, ...overrides })
       .filter(([key]) => !includeField || includeField(key)));
-    const next = { ...record.answers, ...updates };
+    const next = { ...baseline, ...updates };
     if (section === 'insurance' && next.insuranceStatus === 'Insured' && next.listing === 'Under a group' && next.groupLimit && !next.group?.trim() &&
         (Object.hasOwn(updates, 'groupLimit') || Object.hasOwn(updates, 'group'))) {
       throw Error('Enter the group reference from the policy schedule to save this limit.');
@@ -118,13 +135,21 @@ export function usePaperworkRecord(endpoint: string | undefined, section: Paperw
         }
       }
     }
+    if ('policyPremium' in updates && !insurancePolicyKey(next))
+      throw Error('Enter the insurer and policy number before saving a policy premium.');
     const patch = validateAnswers(section, updates);
     if (section === 'license') validateDeregistrationDates(next, patch);
+    const expected = sharedFinance || section==='insurance'
+      ? Object.fromEntries(Object.keys(patch).map(key=>[key,record.answers[key] ?? ''])) : undefined;
+    if (expected && 'policyPremium' in patch) {
+      expected.insuranceInsurerName = record.answers.insuranceInsurerName || '';
+      expected.insurancePolicyNumber = record.answers.insurancePolicyNumber || '';
+    }
     const response = await fetch(endpoint, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ version: record.version, answers: patch, membership,
-        expected:sharedFinance || section==='insurance' ? Object.fromEntries(Object.keys(patch).map(key=>[key,record.answers[key] ?? ''])) : undefined,
+        expected,
         expectedGroupLimit:section==='insurance' && Object.hasOwn(patch,'groupLimit') ?
           (JSON.stringify(insuranceGroupScope('',record.answers))===JSON.stringify(insuranceGroupScope('',next)) ? record.answers.groupLimit || '' : '') : undefined,
         expectedAssetSite:updateAssetSite ? record.answers.assetSite || '' : undefined }),
@@ -137,7 +162,22 @@ export function usePaperworkRecord(endpoint: string | undefined, section: Paperw
       const conflicting=[...Object.keys(updates),...(membership ? ['groupAssetIds'] : [])].filter(key=>(fresh.answers[key] || '')!==(record.answers[key] || '') && fresh.answers[key]!==next[key]);
       if(updateAssetSite && fresh.answers.assetSite!==record.answers.assetSite) setSaveSiteToAsset(false);
       setRecord(fresh);
-      setEdits(previous=>({...previous,...overrides}));
+      const movedPolicy = 'policyPremium' in patch && insurancePolicyKey(fresh.answers)!==insurancePolicyKey(record.answers);
+      setEdits(previous=>{
+        const remaining = {...previous,...overrides};
+        if (movedPolicy) {
+          delete remaining.policyPremium;
+          delete remaining.policyPremiumPeriod;
+        }
+        return remaining;
+      });
+      if (movedPolicy) {
+        setConflicts(conflicting.filter(key=>key!=='policyPremium' && key!=='policyPremiumPeriod'));
+        throw Error('The asset’s policy changed. Review the policy details before entering its premium.');
+      }
+      if ('policyPremium' in patch && conflicting.some(key=>key==='policyPremium' || key==='policyPremiumPeriod')) {
+        for (const key of ['policyPremium','policyPremiumPeriod']) if (!conflicting.includes(key)) conflicting.push(key);
+      }
       setConflicts(conflicting);
       throw Error(conflicting.length ? 'Another person changed the same information.' : 'Latest details loaded. Your edits are ready to save.');
     }
@@ -206,7 +246,7 @@ export function RegisterPaperworkField({ field, value, onChange, coverProfile, a
 }) {
   if (insurance && field.key==='usualLocation') return <InsuranceLocationField value={value} context={insurance.answers} allowAssetUpdate={Boolean(insurance.changeSite)} onChange={insurance.changeSite || onChange}/>;
   if (accounting && field.key === 'treatment') return <AccountingTreatmentField {...accounting} />;
-  if (insurance && (field.key==='assetPremium' || field.key==='groupPremium')) {
+  if (insurance && (field.key==='assetPremium' || field.key==='groupPremium' || field.key==='policyPremium')) {
     return <InsurancePremiumField name={field.key} label={field.label} value={value} period={insurance.answers[field.key+'Period']}
       disabled={disabled} onChange={(amount, period)=>{
         onChange(amount);
