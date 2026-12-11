@@ -19,7 +19,7 @@ export default function InsuranceValuationBasisField({value,profile,onChange}:{v
   const [editingOther,setEditingOther]=useState(false);
   const other=editingOther || Boolean(value && ![...choices,'Unsure'].includes(value));
   return <>
-    <AssetChoiceCards className={ui.field} singleLine wrapDescriptions label="How does your policy value this asset?"
+    <AssetChoiceCards className={ui.field} singleLine wrapDescriptions fieldLabel="Valuation basis" label="How does your policy value this asset?"
       subtitle="Choose the wording on your policy schedule." placeholder="Choose valuation basis"
       value={other ? 'Other' : value} confirmLabel="Use choice"
       options={[...choices,'Other','Unsure'].map(name=>({value:name,label:name,description:descriptions[name]}))}
