@@ -6,8 +6,8 @@ import type {MarketplaceListing} from '../lib/marketplace';
 import StudioIcon from './StudioIcon';
 import styles from './AdvertShareSheet.module.css';
 
-export default function AdvertShareSheet({listing,shareUrl,caption,prepareAdvert,onClose}:{
-  listing:MarketplaceListing;shareUrl:string;caption:string;prepareAdvert:()=>Promise<File>;onClose:()=>void;
+export default function AdvertShareSheet({listing,shareUrl,caption,prepareAdvert,onAdvertUsed,onClose}:{
+  listing:MarketplaceListing;shareUrl:string;caption:string;prepareAdvert:()=>Promise<File>;onAdvertUsed?:()=>void;onClose:()=>void;
 }) {
   const ref=useRef<HTMLDialogElement>(null);
   const [channel,setChannel]=useState<'whatsapp'|'facebook'|null>(null);
@@ -18,11 +18,22 @@ export default function AdvertShareSheet({listing,shareUrl,caption,prepareAdvert
     ref.current?.showModal();
     return ()=>{ref.current?.close();trigger?.focus();};
   },[]);
-  async function copy(value:string) {try {await navigator.clipboard.writeText(value);setMessage('Copied.');}catch{setMessage('Copy is unavailable in this browser.');}}
+  async function copy(value: string, onCopied?: () => void) {
+    try {
+      await navigator.clipboard.writeText(value);
+      onCopied?.();
+      setMessage('Copied.');
+    } catch {
+      setMessage('Copy is unavailable in this browser.');
+    }
+  }
   async function download() {
     setBusy(true);setMessage('');
-    try {const file=await prepareAdvert();downloadMarketplaceAd(file,file.name);}
-    catch {setMessage('Could not prepare the advert. Please try again.');}
+    try {
+      const file = await prepareAdvert();
+      downloadMarketplaceAd(file, file.name);
+      onAdvertUsed?.();
+    } catch {setMessage('Could not prepare the advert. Please try again.');}
     finally {setBusy(false);}
   }
   return <>
@@ -36,9 +47,9 @@ export default function AdvertShareSheet({listing,shareUrl,caption,prepareAdvert
         <button type="button" disabled={busy} onClick={()=>void download()}><StudioIcon name="download" />{busy?'Preparing…':'Download PNG'}</button>
       </div>
       {shareUrl ? <label>Direct link<input readOnly value={shareUrl} onFocus={event=>event.target.select()} /></label> : <p>Publish to Marketplace &amp; showroom to get a listing link. You can share the advert and photos now.</p>}
-      <button type="button" className={styles.caption} onClick={()=>void copy(caption)}>Copy advert text</button>
+      <button type="button" className={styles.caption} onClick={()=>void copy(caption, onAdvertUsed)}>Copy advert text</button>
       {message ? <p role="status">{message}</p>:null}
     </dialog>
-    {channel ? <MarketplaceShareDialog listing={listing} initialCaption={caption} prepareAdvert={prepareAdvert} whatsappUrl={channel==='whatsapp'?shareUrl:undefined} onClose={()=>setChannel(null)} />:null}
+    {channel ? <MarketplaceShareDialog listing={listing} initialCaption={caption} prepareAdvert={prepareAdvert} onAdvertUsed={onAdvertUsed} whatsappUrl={channel==='whatsapp'?shareUrl:undefined} onClose={()=>setChannel(null)} />:null}
   </>;
 }

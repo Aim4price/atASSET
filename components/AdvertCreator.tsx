@@ -10,7 +10,7 @@ import { downloadMarketplaceAd, getMarketplaceAdRating, renderMarketplaceAdCanva
 import type { AdvertSourceAsset } from '../lib/advert-source';
 import styles from './AdvertCreator.module.css';
 import studioStyles from './AdStudioClient.module.css';
-import StudioIcon, { type StudioIconName } from './StudioIcon';
+import StudioIcon from './StudioIcon';
 import marketplaceStyles from '../app/asset-register/page.module.css';
 import MarketplacePriceInput from './MarketplacePriceInput';
 import AdvertShareSheet from './AdvertShareSheet';
@@ -28,7 +28,11 @@ const TEMPLATE_CLASSES: Record<AdTemplateId, string> = {
   minimal: studioStyles.templateMinimal, 'duo-split': studioStyles.templateDuoSplit,
   'gallery-three': studioStyles.templateGalleryThree, 'catalogue-grid': studioStyles.templateCatalogueGrid,
 };
-const STEP_ICONS: StudioIconName[] = ['details', 'image', 'review'];
+const ADVERT_STEPS = [
+  { id: 1, label: 'Advert details', icon: 'details' },
+  { id: 2, label: 'Photos & contact', icon: 'image' },
+  { id: 3, label: 'Preview & share', icon: 'review' },
+] as const;
 
 export default function AdvertCreator({ kits, fallbackBrand, estimateHref, estimatesEndpoint, assetRegisterHref = '/asset-register', middlemanMode = false, initialBrandId, initialManual = false, publishEndpoint = '/api/ad-studio/publish', includeShowroom = true, marketplaceHref = '/marketplace/browse', onEditBranding }: {
   kits: AdBrandKit[]; fallbackBrand: AdBrandSnapshot; estimateHref: string; estimatesEndpoint: string; assetRegisterHref?: string; middlemanMode?: boolean; initialBrandId?: string; initialManual?: boolean; publishEndpoint?: string; includeShowroom?: boolean; marketplaceHref?: string; onEditBranding?: () => void;
@@ -94,6 +98,13 @@ export default function AdvertCreator({ kits, fallbackBrand, estimateHref, estim
     location: [area, province].filter(Boolean).join(', '), imageUrls: photos,
     brand: { ...brand, customDesign: useCustomDesign ? brand.customDesign : null, templateId: template, vatLabel: details.vatLabel, contactName: details.contactName, phone: details.phone, email: details.email, businessName: details.businessName },
   }), [details, brand, template, useCustomDesign, photos, hasEstimate, estimate, showRating, area, province]);
+  const [finishedAdvert, setFinishedAdvert] = useState<MarketplaceAdContent | null>(null);
+  const stepComplete = {
+    1: furthestStep > 1 && !Object.keys(advertStepErrors(details, 1)).length,
+    2: furthestStep > 2 && !Object.keys(advertStepErrors(details, 2, photos.length)).length
+      && (!useCustomDesign || hasEnoughPhotos),
+    3: finishedAdvert === content,
+  };
   const rating = getMarketplaceAdRating(content);
   const availableLayouts = AD_TEMPLATE_OPTIONS.filter(item => item.photoCount <= photos.length);
   const additionalLayouts = AD_TEMPLATE_OPTIONS.filter(item => item.photoCount > photos.length);
@@ -181,7 +192,7 @@ export default function AdvertCreator({ kits, fallbackBrand, estimateHref, estim
   }
   function startAdvert(asset?: AdvertSourceAsset, savedEstimate?: AdvertEstimate) {
     if (publishLock.current) return;
-    publicationId.current = ''; setPublished(null);
+    publicationId.current = ''; setPublished(null); setFinishedAdvert(null);
     setAdvertSource(asset ? 'asset' : savedEstimate ? 'estimate' : 'manual');
     const chosen = brand;
     setDetails({ title: '', year: '', usage: '', usageUnit: 'hours', condition: 'good', askingPrice: '',
@@ -261,6 +272,7 @@ export default function AdvertCreator({ kits, fallbackBrand, estimateHref, estim
       const response = await fetch(publishEndpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:publicationId.current,details,photos:stored,province,area,brand:content.brand})});
       const data = await response.json();
       if (!response.ok || !data.ok) throw new Error(data.error || 'Could not publish your advert.');
+      setFinishedAdvert(content);
       setPublished(data);setStatus(includeShowroom ? 'Advert published. Marketplace and your showroom use the same listing.' : 'Advert published to Marketplace.');
     } catch (error) {setError(error instanceof Error ? error.message : 'Could not publish your advert. Please try again.');}
     finally {publishLock.current=false;setPublishing(false);}
@@ -282,13 +294,33 @@ export default function AdvertCreator({ kits, fallbackBrand, estimateHref, estim
         downloadMarketplaceAd(blob, name);
         setStatus(share ? 'PNG downloaded. Attach it in WhatsApp, Facebook or email. You can also copy the advert text below.' : 'Your PNG has been downloaded.');
       }
+      setFinishedAdvert(content);
     } catch (e) {
       if (!(e instanceof DOMException && e.name === 'AbortError')) setError('Could not export or share the advert. Please try Download PNG.');
     } finally { setBusy(false); }
   }
 
   return <section className={`${styles.creator} ${marketplaceStyles.managementAccountModal}`} aria-label="Advert Creator">
-    {step > 0 ? <nav className={`${studioStyles.stepper} ${styles.studioStepper}`} aria-label="Create advert steps">{['Advert details', 'Photos & contact', 'Preview & share'].map((label, index) => <button type="button" key={label} className={`${studioStyles.stepButton} ${step === index + 1 ? studioStyles.stepButtonActive : ''}`} aria-current={step === index + 1 ? 'step' : undefined} disabled={index + 1 > furthestStep || uploading} onClick={() => goTo(index + 1)}><span aria-hidden="true"><StudioIcon name={index + 1 < furthestStep && index + 1 !== step ? 'check' : STEP_ICONS[index]} /></span><strong>{label}</strong><span className={studioStyles.srOnly}>Step {index + 1} of 3</span></button>)}</nav> : null}
+    {step > 0 ? (
+      <nav className={`${studioStyles.stepper} ${styles.studioStepper}`} aria-label="Create advert steps">
+        {ADVERT_STEPS.map(({ id, label, icon }) => (
+          <button
+            type="button"
+            key={id}
+            data-step={id}
+            data-complete={stepComplete[id]}
+            className={`${studioStyles.stepButton} ${step === id ? studioStyles.stepButtonActive : ''}`}
+            aria-current={step === id ? 'step' : undefined}
+            disabled={id > furthestStep || uploading}
+            onClick={() => goTo(id)}
+          >
+            <span aria-hidden="true"><StudioIcon name={stepComplete[id] ? 'check' : icon} /></span>
+            <strong>{label}</strong>
+            <span className={studioStyles.srOnly}>Step {id} of 3{stepComplete[id] ? ', complete' : ''}</span>
+          </button>
+        ))}
+      </nav>
+    ) : null}
     {error ? <p className={styles.status} role="alert">{error}</p> : null}
     {status ? <p className={styles.status} role="status">{status}</p> : null}
     {step === 0 ? <div className={`${styles.card} ${styles.sourceIntro}`}>
@@ -390,7 +422,7 @@ export default function AdvertCreator({ kits, fallbackBrand, estimateHref, estim
         <div><strong><StudioIcon name="check" />Advert published</strong><p>{!includeShowroom ? 'Live in Marketplace.' : published.showroomPublic ? 'Live in Marketplace and your showroom.' : 'Live in Marketplace. Your showroom is currently private.'}</p></div>
         <a className={styles.secondary} href={`${marketplaceHref}?listing=${published.listing.id}&preview=photo`} target="_blank" rel="noreferrer">View listing</a>
       </div> : null}
-      {shareOpen ? <AdvertShareSheet listing={shareListing} shareUrl={published ? publicSiteUrl(`/marketplace/browse?listing=${published.listing.id}&preview=photo`) : ''} caption={shareText} prepareAdvert={prepareAdvertFile} onClose={()=>setShareOpen(false)} /> : null}
+      {shareOpen ? <AdvertShareSheet listing={shareListing} shareUrl={published ? publicSiteUrl(`/marketplace/browse?listing=${published.listing.id}&preview=photo`) : ''} caption={shareText} prepareAdvert={prepareAdvertFile} onAdvertUsed={() => setFinishedAdvert(content)} onClose={()=>setShareOpen(false)} /> : null}
       <dialog ref={brandingDialogRef} className={`${styles.dialog} ${styles.brandingDialog}`} aria-labelledby="edit-branding-title" aria-describedby="edit-branding-description" onClick={event => { if (event.target === event.currentTarget) event.currentTarget.close(); }}>
         <div className={styles.dialogHeader}>
           <h2 id="edit-branding-title">Leave this advert?</h2>
