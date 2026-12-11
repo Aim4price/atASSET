@@ -1646,8 +1646,10 @@ async function click(page, text) {
         const bounds=card.getBoundingClientRect();
         const chips=card.querySelector('ul').getBoundingClientRect();
         const action=card.querySelector('button').getBoundingClientRect();
-        return card.scrollWidth<=card.clientWidth+1 && action.right<=bounds.right+1 &&
-          (width===390 ? action.top>=chips.bottom : action.left>=chips.right);
+        const beside=action.left>=chips.right;
+        const below=action.top>=chips.bottom;
+        return card.scrollWidth<=card.clientWidth+1 && bounds.left>=-1 && bounds.right<=innerWidth+1 &&
+          action.left>=bounds.left && action.right<=bounds.right+1 && (beside || (width===390 && below));
       },{},scheduleAssets,width);
       await page.screenshot({path:path.join(output,'insurance-schedule-assets-'+width+'.png')});
     }
