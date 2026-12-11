@@ -27,6 +27,8 @@ test('straight-line estimates use completed service years and actual days throug
   assert.match(estimate('2024-12-31',{life:'0',start:''}).message,/start date, useful life/);
   assert.match(estimate('2024-12-31',{disposition:'Disposed',disposalDate:'2024-07-01'}).message,/disposed/);
   assert.match(estimate('2023-01-01',{acquisitionDate:'2023-12-01'}).message,/acquisition/);
+  assert.match(estimate('2024-06-30',{available:'2024-07-01'}).message,/before the asset is available/);
+  assert.equal(estimate('2024-12-31',{available:asset.start}).carrying,'90000.00');
   assert.equal(usesStraightLine(asset),true);
   for (const changes of [{method:'Units of production'},{depreciates:'No'},{treatment:'Inventory'}]) assert.equal(usesStraightLine({...asset,...changes}),false);
 });
@@ -431,6 +433,12 @@ test('depreciation setup and method-specific terms report progress independently
   const tile=(topic,answers)=>accountingTile(topic,{...base,...answers},{documents:0,queuedDocuments:0});
   assert.equal(tile('Depreciation setup',{}).caption,'Straight-line · From 01/01/2025');
   assert.equal(tile('Depreciation terms',{residual:'0'}).state,'partial');
+  assert.equal(tile('Depreciation setup',{available:'2025-01-02'}).state,'partial');
+  for (const life of ['0','0.00']) {
+    assert.equal(tile('Depreciation terms',{life}).state,'partial');
+    assert.throws(()=>validateAnswers('accounting',{life}),/useful life greater than zero/);
+  }
+  assert.deepEqual(validateAnswers('accounting',{life:'0.25',residual:'0'}),{life:'0.25',residual:'0'});
   assert.equal(tile('Depreciation terms',{life:'8'}).caption,'Useful life · 8 years');
   assert.equal(tile('Depreciation terms',{method:'Diminishing balance',depreciationRate:'20'}).caption,'Annual rate · 20%');
   assert.equal(tile('Depreciation terms',{method:'Units of production',estimatedUnits:'8000'}).state,'partial');
@@ -512,7 +520,7 @@ test('linked insurance edits follow the selected schedule, preserve asset detail
       './db':{getDb:()=>client},'./asset-register-db':{getAssetRegisterItemsByRefs:async()=>assets},
       './register-share-documents':{eligibleShareDocuments:async()=>[]},
     });
-    const date=new Date().toISOString().slice(0,10);
+    const date=new Date().toLocaleDateString('en-CA',{timeZone:'Africa/Johannesburg'});
     const report=await reports.buildAudienceReport('owner',[hilux,tractor],'Insurer',date);
     assert.deepEqual(report.rows.map(row=>row['Shared group premium']),['650',undefined]);
     assert.equal(report.rows[1]['Premium for this asset'],'210.50');
