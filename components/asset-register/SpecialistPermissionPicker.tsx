@@ -70,20 +70,22 @@ export default function SpecialistPermissionPicker({ audience, actions, onAction
         onDownloadReportsChange(checked);
         onPhotosChange?.(checked);
       }}/>
-      <details className={styles.extraPermissions}>
-        <summary>Notes and reports</summary>
-        <div>
-          <label className={styles.notePermission}>Finance notes <select aria-label="Finance notes" value={note}
-            onChange={event=>onActionsChange([...actions.filter(key=>key!=='viewNote' && key!=='editNote'),
-              ...(event.target.value==='edit' ? ['viewNote','editNote'] : event.target.value==='view' ? ['viewNote'] : [])])}>
-            <option value="off">Off</option><option value="view">View</option><option value="edit">Edit</option></select></label>
-          <label className={styles.notePermission}>
-            <input type="checkbox" checked={download.checked} onChange={event => download.onChange(event.target.checked)} />
-            {download.label}
-          </label>
-        </div>
-      </details>
-      {!actions.includes('viewDocuments') && licenceDocuments && <LicenceDocumentSelection {...licenceDocuments} audience="Financier"/>}
+      <div className={styles.financeExtras}>
+        <details className={styles.extraPermissions}>
+          <summary>Notes and reports</summary>
+          <div>
+            <label className={styles.notePermission}>Finance notes <select aria-label="Finance notes" value={note}
+              onChange={event=>onActionsChange([...actions.filter(key=>key!=='viewNote' && key!=='editNote'),
+                ...(event.target.value==='edit' ? ['viewNote','editNote'] : event.target.value==='view' ? ['viewNote'] : [])])}>
+              <option value="off">Off</option><option value="view">View</option><option value="edit">Edit</option></select></label>
+            <label className={styles.notePermission}>
+              <input type="checkbox" checked={download.checked} onChange={event => download.onChange(event.target.checked)} />
+              {download.label}
+            </label>
+          </div>
+        </details>
+        {!actions.includes('viewDocuments') && licenceDocuments && <LicenceDocumentSelection {...licenceDocuments} audience="Financier"/>}
+      </div>
     </>;
   }
   const groups: SharePermissionGroup[] = [

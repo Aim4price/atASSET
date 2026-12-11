@@ -353,8 +353,16 @@ async function check(browser, url) {
           }
           await assertChoiceLayout();
           await clickText('Add a password');
-          await page.waitForSelector('input[autocomplete="new-password"]');
+          const passwordField = 'input[autocomplete="new-password"]';
+          await page.waitForSelector(passwordField);
           await assertChoiceLayout();
+          assert.ok(await page.$eval(passwordField, input => input === document.activeElement && input.type === 'password'));
+          await page.type(passwordField, 'short');
+          assert.ok(await page.$eval('[data-access-footer] button:last-child', button => button.disabled));
+          await page.click('[aria-label="Show password"]');
+          assert.equal(await page.$eval(passwordField, input => input.type), 'text');
+          await page.click('[aria-label="Hide password"]');
+          assert.equal(await page.$eval(passwordField, input => input.type), 'password');
           await clickText('Back');
         } else {
           await page.click('[aria-label="Choose permissions"]');

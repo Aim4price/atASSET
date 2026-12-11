@@ -473,3 +473,12 @@
 .extraPermissions { margin-top: .5rem; }
 .extraPermissions summary { width: fit-content; cursor: pointer; font-weight: 650; }
 .extraPermissions > div { display: flex; align-items: stretch; gap: .5rem; flex-wrap: wrap; }
+.financeExtras {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  align-items: start;
+  gap: .75rem;
+  padding-top: .65rem;
+  border-top: 1px solid var(--app-line, #d8e4df);
+}
+.financeExtras > details { margin: 0; padding: 0; border: 0; }

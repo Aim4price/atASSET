@@ -364,7 +364,7 @@
 
 /* Link choices use the same header and footer scale as the rest of sharing. */
 .dialog.guideDialog[data-asset-link-dialog] {
-  width: min(var(--website-dialog-reference-width, 100%), 100%, 59rem) !important;
+  width: min(var(--website-dialog-reference-width, 100%), 100%, 60rem) !important;
 }
 .dialog [data-access-choices] {
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -408,4 +408,15 @@
 }
 @container share-permissions (max-width: 38rem) {
   .dialog [data-permission-groups][data-toolbar-first] { grid-template-columns: minmax(0, 1fr); }
+}
+.dialog [data-access-choices] > [data-access-start]:first-child,
+.dialog [data-access-choices] > [data-access-start]:first-child + .signInHint {
+  grid-column: 1 / -1;
+}
+
+.dialog [data-access-choices] .choiceDescription,
+.dialog [data-link-password-choices] .choiceDescription {
+  font-size: .9375rem;
+  font-weight: 600;
+  line-height: 1.35;
 }
