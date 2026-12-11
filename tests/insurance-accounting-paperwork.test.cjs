@@ -512,7 +512,7 @@ test('linked insurance edits follow the selected schedule, preserve asset detail
       './db':{getDb:()=>client},'./asset-register-db':{getAssetRegisterItemsByRefs:async()=>assets},
       './register-share-documents':{eligibleShareDocuments:async()=>[]},
     });
-    const date=new Date().toISOString().slice(0,10);
+    const date=new Date().toLocaleDateString('en-CA',{timeZone:'Africa/Johannesburg'});
     const report=await reports.buildAudienceReport('owner',[hilux,tractor],'Insurer',date);
     assert.deepEqual(report.rows.map(row=>row['Shared group premium']),['650',undefined]);
     assert.equal(report.rows[1]['Premium for this asset'],'210.50');
