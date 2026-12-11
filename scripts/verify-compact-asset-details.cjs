@@ -1651,6 +1651,31 @@ async function click(page, text) {
     await openSectionTile(page,'Policy schedule','insurance');
     assert.equal(await page.$eval(scheduleAssets+' strong',el=>el.textContent),'2 assets selected');
     const scheduleViewport=page.viewport();
+    // Compare the two custom layouts with a regular insurance form at the same viewport.
+    async function insuranceFormSizes(fieldLabel) {
+      const sizes = [];
+      const viewport = page.viewport();
+      const field = await financeInput(fieldLabel);
+      for (const width of [1920, 390]) {
+        await page.setViewport({width, height: width === 390 ? 844 : 1080});
+        sizes.push(await field.evaluate(async input => {
+          await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+          const dialog = input.closest('[role=dialog]');
+          const label = input.labels[0].querySelector('span');
+          const header = dialog.querySelector('[data-paperwork-header] h3');
+          return {
+            width: Math.round(dialog.getBoundingClientRect().width),
+            titleSize: getComputedStyle(header).fontSize,
+            labelSize: getComputedStyle(label).fontSize,
+            inputSize: getComputedStyle(input).fontSize,
+            inputHeight: input.offsetHeight,
+          };
+        }));
+      }
+      await page.setViewport(viewport);
+      return sizes;
+    }
+    const standardInsuranceSize = await insuranceFormSizes('Schedule item');
     for (const width of [1920,390]) {
       await page.setViewport({width,height:width===390 ? 844 : 1080});
       await page.waitForFunction((selector,width)=>{
@@ -1671,6 +1696,7 @@ async function click(page, text) {
     assert.ok(!(await tileNames()).includes('Sum insured'));
     await openSectionTile(page,'Group cover','insurance');
     const groupLayout='[data-insurance-layout="Group cover"]';
+    assert.deepEqual(await insuranceFormSizes('Group reference'), standardInsuranceSize, 'Group cover matches standard insurance sizing');
     assert.equal(await page.$eval(groupLayout+' header span',el=>el.textContent),'2 assets');
     assert.match(await page.$eval('[data-group-share]',el=>el.textContent),/Vehicle 01/);
     assert.equal(await page.$('[data-group-share] select'),null);
@@ -1702,6 +1728,7 @@ async function click(page, text) {
     assert.equal(insuranceAnswers.groupPremiumPeriod,'Annual');
     await openSectionTile(page,'Policy details','insurance');
     assert.match(await page.$eval('[data-paperwork-header]',el=>el.textContent),/These assets share the same policy details/);
+    assert.deepEqual(await insuranceFormSizes('Insurer name'), standardInsuranceSize, 'Policy details matches standard insurance sizing');
     await page.screenshot({path:path.join(output,'insurance-policy-details.png')});
     const savedInsurer = insuranceAnswers.insuranceInsurerName;
     const writesBeforeClose = mutations.length;
