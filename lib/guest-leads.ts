@@ -1,5 +1,5 @@
 import {currentSourceAssets} from './received-grants';
-import {financierActions,sharesFinanceNote} from './financier-permissions';
+import {collateralPermissions,financierActions,sharesFinanceNote} from './financier-permissions';
 import { licenceShareActions, parseLicenceDocumentIds, specialistActions, audiences, type Audience } from './register-paperwork';
 import { EMPTY_EXTERNAL_PERMISSIONS } from './external-share-permissions';
 import { ensureSharingFoundation, recordDeliveredAssets, recordSharingUsage } from './sharing-foundation';
@@ -18,7 +18,7 @@ export type LeadDetails={hasOpeningMessage?:boolean;audience?:Audience;registerN
 // Recheck the original disclosure before forwarding cached finance figures or photos.
 export function financeExportVersion(details:LeadDetails, photos:string[]) {
   return createHash('sha256').update(JSON.stringify([details.includeFinanceFigures!==false,
-    details.includeGroupFigures===true,sharesFinanceNote(details),details.documentIds ?? (details.roleActions?.includes('viewDocuments') ? 'all' : []),photos])).digest('hex');
+    details.includeGroupFigures===true,sharesFinanceNote(details),details.documentIds ?? (details.roleActions?.includes('viewDocuments') ? 'all' : []),photos,...collateralPermissions.filter(key=>details.roleActions?.includes(key))])).digest('hex');
 }
 
 export type LeadReport={id:string;label:string};

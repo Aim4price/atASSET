@@ -11,6 +11,7 @@ import {sharedFactEditor,type FactEditor} from '../../lib/shared-fact-editor';
 import type {AccountantIdentityFact} from '../../lib/accountant-card';
 import AccountantAssetFacts, {AccountantAssetIdentity} from '../leads/AccountantAssetFacts';
 import type {ReportRow} from '../../lib/register-audience-report';
+import type {FinanceView} from '../../lib/finance-summary';
 import FinanceAssetFacts, {type FinanceFactSection} from "../leads/FinanceAssetFacts";
 import LicenceCardHeader from '../leads/LicenceCardHeader';
 import LicenceAssetFacts from '../leads/LicenceAssetFacts';
@@ -48,7 +49,7 @@ const cardDate = new Intl.DateTimeFormat('en-ZA', {
 export type AudienceCardDetails = {
   actions?: string[];
   accounting?: {row:ReportRow;identity:AccountantIdentityFact[];needsBooks:boolean;classification:string;status:string};
-  finance?: {classification:string;status:string;identity?:AccountantIdentityFact[]};
+  finance?: {amounts:Record<string,number>;headline?:string;classification:string;status:string;identity?:AccountantIdentityFact[]};
   photoCategory?: string;
   editorSubtitle?: string;
   licenceDocumentCount?: number;
@@ -139,6 +140,7 @@ export default function SharedAssetCards({
   }
   const [manageSuspended, setManageSuspended] = useState(false);
   const [valueAsset,setValueAsset]=useState<{id:string;title:string}|null>(null);
+  const [financeViews,setFinanceViews]=useState<Record<string,FinanceView>>({});
   const [vatIncluded,setVatIncluded]=useState<Record<string,boolean>>({});
   const [opened, setOpened] = useState<number | null>(null);
   function closeCard() {
@@ -178,6 +180,10 @@ export default function SharedAssetCards({
   const rows: WorkspaceAsset[] = share?.assets.flatMap((item,index) => {
     if (!share || (member && item.assetId!==member) || (initialAssetId && item.assetId !== initialAssetId)) return [];
     const audienceCard = audienceCards?.[index];
+    const cardKey=(shareToken || panelPrefix)+':'+(item.assetId || index);
+    const financeView=financeViews[cardKey] ?? 'finance';
+    const included=!!vatIncluded[cardKey];
+    const toggleFinanceVat=()=>setVatIncluded(current=>({...current,[cardKey]:!current[cardKey]}));
     const finance = roleAccess?.audience==='Financier' && !!audienceCard;
     const accounting=audienceCard?.accounting;
     const assetActions=audienceCard?.actions ?? roleAccess?.actions ?? [];
@@ -196,7 +202,7 @@ export default function SharedAssetCards({
         ? (label:string,value:string|number)=>sharedFactEditor(roleAccess.audience,label,audienceCard.actions ?? roleAccess.actions,value)
         : undefined;
       const onEdit = editFact;
-      return section ? <FinanceAssetFacts identity={audienceCard.finance?.identity} facts={audienceCard.facts} section={section} editorFor={editorFor} onEdit={onEdit}/>
+      return section ? <FinanceAssetFacts amounts={audienceCard.finance?.amounts ?? {}} included={included} identity={audienceCard.finance?.identity} facts={audienceCard.facts} section={section} editorFor={editorFor} onEdit={onEdit}/>
         : <LicenceAssetFacts facts={audienceCard.facts} licence={roleAccess.audience==='Licence renewal partner'} editorFor={editorFor} onEdit={onEdit}/>;
     };
     const gap = finance ? audienceCard.gap : undefined;
@@ -249,7 +255,7 @@ export default function SharedAssetCards({
       >
         <LeadAssetCard registerLayout expanded={showDetails}
             header={licensing && audienceCard ? <LicenceCardHeader title={item.title} facts={audienceCard.facts} actions={cardActions}/>
-              : audienceCard?.finance ? <FinanceCardHeader register title={item.title} {...audienceCard.finance} position={audienceCard.position}
+              : audienceCard?.finance ? <FinanceCardHeader register view={financeView} included={included} onToggle={toggleFinanceVat} title={item.title} {...audienceCard.finance} position={audienceCard.position}
                   value={item.valueExVat} followUp={gapAction || gap?.caption} actions={cardActions}/>
               : accounting && audienceCard ? <header className={styles.accountingHeader}>
                 <div className={styles.accountingOverview}>
@@ -323,6 +329,7 @@ export default function SharedAssetCards({
                   photoIndex: next,
                 });
               }}
+              view={financeView} onViewChange={view=>setFinanceViews(current=>({...current,[cardKey]:view}))}
               assetView={finance && audienceFacts("asset")}
               financeDetails={accounting && <AccountantAssetIdentity facts={accounting.identity}/>}
               detailsLabel={finance ? "Finance details" : undefined}

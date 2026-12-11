@@ -1,4 +1,5 @@
 'use client';
+import {isFinanceReadPermission} from '../../lib/financier-permissions';
 
 import { useState } from 'react';
 import AssetAccessSettingsDialog from './AssetAccessSettingsDialog';
@@ -64,7 +65,7 @@ export default function ShareLinkSettings({ token, subject, initialPermissions, 
     guideLayout={choosingPassword}
     focusSelector={choosingPassword ? '[data-link-password-choices] button' : 'input'}
     onViewOnly={choosingPassword ? undefined : specialist ? () => {
-      setRoleActions(roleActions.filter(action=>action==='viewDocuments' || action==='viewNote')); setDownloadReports(false);
+      setRoleActions(roleActions.filter(isFinanceReadPermission)); setDownloadReports(false);
     } : permissions.documents ? undefined : () => setPermissions({
       ...readOnlyAssetLinkPermissions(permissions),
       reports: permissions.reports,

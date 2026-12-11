@@ -837,11 +837,11 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
  await page.waitForFunction(()=>Boolean(window.licenceInvite));
  assert.deepEqual(await page.evaluate(()=>window.licenceInvite.documentIds),['certificate']);
  assert.deepEqual(await page.evaluate(()=>window.licenceInvite.roleActions),[]);
- // The financier views use the owner card layout and the same header.
+ // The financier views use the owner layout and switch their headline and VAT together.
  await page.evaluate(()=>{
    const row={Asset:'Landini Super 110',Status:'Financed',Financier:'Farm Bank',Agreement:'Not available',Model:'Super 110',Year:2024,Registration:'CAW 001 001',
      'Pledged as security?':'Yes','What does it secure?':'Overdraft','Finance type':'Asset-specific finance','Payment frequency':'Monthly','Term in months':48,'Monthly instalment excl. VAT':21745.7,
-     'Estimated balance excl. VAT':1000904.11,'Estimate as at':'2026-12-11',
+     'Insurance status':'Group cover','Licence status':'Expired','Insured for incl. VAT':575000,'Estimated balance excl. VAT':1000904.11,'Estimate as at':'2026-12-11',
      'Asset valuation excl. VAT':470000,'Replacement price excl. VAT':650000,'Valuation date':'2026-11-02T16:32:57.262Z',Make:'Landini','Serial / VIN':'SKB 17','Outstanding balance excl. VAT':285000,'Balance as at':'2026-11-30',
      'Settlement quote amount':280000,'Settlement quote expiry':'2026-12-15'};
    window.fixtureRoot.render(React.createElement(require('components/SharedAudienceRegister').default,{
@@ -852,17 +852,17 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
  await page.waitForFunction(()=>document.querySelector('[data-shared-register-card]')?.textContent.includes('Farm Bank'));
  assert.doesNotMatch(await page.$eval('[data-shared-register-card]',el=>el.innerText),/As at/i);
  const collapsedFinance=await page.$eval('[data-shared-register-card]',el=>el.innerText);
- assert.match(collapsedFinance,/Asset value/);assert.match(collapsedFinance,/Excl\. VAT/);assert.match(collapsedFinance,/470\s?000/);
- assert.match(collapsedFinance,/Outstanding.*285.000/);assert.doesNotMatch(collapsedFinance,/650.000|Replacement price/);
+ assert.match(collapsedFinance,/Outstanding balance/);assert.match(collapsedFinance,/Excl\. VAT/);assert.match(collapsedFinance,/285\s?000/);
+ assert.doesNotMatch(collapsedFinance,/470.000/);assert.doesNotMatch(collapsedFinance,/650.000|Replacement price/);
  assert.match(collapsedFinance,/Farm Bank · Asset-specific finance/);
  assert.doesNotMatch(collapsedFinance,/Pledged/);
  for(const width of [390,1440]) {
    await page.setViewport({width,height:950});
-   const price='[data-shared-register-card] [aria-label="Asset value"]';
+   const price='[data-shared-register-card] [aria-label="Outstanding balance"]';
    for(const basis of ['Excl. VAT','Incl. VAT']) {
      const aligned=await page.$eval(price,(el,basis)=>{
        const amount=el.querySelector('strong');
-       const label=[...el.querySelectorAll('span')].find(span=>span.textContent==='Asset value · '+basis);
+       const label=[...el.querySelectorAll('span')].find(span=>span.textContent==='Outstanding balance · '+basis);
        const textBox=node=>{const range=document.createRange();range.selectNodeContents(node);return range.getBoundingClientRect();};
        const bounds=el.closest('[data-shared-register-card]').getBoundingClientRect();
        const digits=textBox(amount),vat=textBox(label),arrow=el.querySelector('button').getBoundingClientRect();
@@ -881,7 +881,7 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
  const docsButton='button[aria-label="View documents for Landini Super 110"]';
  const expandedText=()=>page.$eval('[data-shared-register-card]',el=>el.innerText);
  assert.doesNotMatch(await expandedText(),/Valued on|Valuation date|2 Nov 2026|Current value/);
- assert.match(await expandedText(),/Outstanding balance · .*285.000/);
+ assert.match(await expandedText(),/285.000[\s›‹]+Outstanding balance · Excl. VAT/);
  assert.doesNotMatch(await expandedText(),/As at|30 Nov 2026|11 Dec 2026/i);
  const view='button[role=combobox][aria-label="View for Landini Super 110"]';
  const headingText=()=>page.$eval('[data-shared-register-card] header',el=>el.innerText);
@@ -922,7 +922,22 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
      assert.ok(layout.fits && layout.singleLine,'Rows fit at '+width+'px in '+mode);
      if(width===1440) assert.ok(layout.side);
      if(width<=390) assert.ok(layout.below);
-     assert.equal(await headingText(),headerBefore);
+     if (mode==='finance') assert.equal(await headingText(),headerBefore);
+     else assert.match(await headingText(),/470.000[\s›‹]+Asset value/);
+     const cardToggle='[data-shared-register-card] header button[aria-pressed]';
+     await page.click(cardToggle);
+     const withVat=await page.$eval(panel,el=>el.innerText);
+     if (mode==='finance') {
+       assert.match(await headingText(),/327.750[\s›‹]+Outstanding balance/);
+       assert.match(withVat,/1.151.039.73\s+Incl\. VAT/);
+       assert.match(withVat,/Insured · Group cover/);
+       assert.doesNotMatch(withVat,/Licensed|Insured for/);
+     } else {
+       assert.match(await headingText(),/540.500[\s›‹]+Asset value/);
+       assert.match(withVat,/Replacement price\s+R.747.500\s+Incl\. VAT\s+Insured for\s+R.575.000\s+Incl\. VAT/);
+       assert.match(withVat,/Licensed\s+Expired/i);
+     }
+     await page.click(cardToggle);
      assert.ok(await page.$eval(panel,el=>{
        const body=el.closest('[data-financier-view]');
        const header=body.closest('[data-shared-register-card]').querySelector('header');
@@ -934,7 +949,8 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
      if(mode==='asset') {
        const text=await page.$eval(panel,el=>el.innerText);
        assert.match(text,/SKB 17/);assert.match(text,/Replacement price/);
-       assert.doesNotMatch(text,/Reference|Pledged|Insured|Mapped|Outstanding balance/);
+       assert.doesNotMatch(text,/Reference|Pledged|Mapped|Outstanding balance/);
+       assert.match(text,/Insured for\s+R.500.000\s+Excl\. VAT/);
        assert.equal(await page.$(docsButton),null);
      }
    }
@@ -1028,7 +1044,7 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
    render(true);
  });
  await page.waitForFunction(()=>document.querySelector('h2')?.textContent==='Facility tractor');
- assert.match(await expandedText(),/Shared facility balance R 500 000/);
+ assert.match(await expandedText(),/R.500.000[\s›‹]+Shared facility balance/);
  const facilityHeader=await headingText();
  assert.doesNotMatch(await expandedText(),/12 Nov 2026/);
  await click('View details');
@@ -1047,7 +1063,7 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
    ['Accountant','Carrying amount',700],['Licence renewal partner','Expiry','2027-01-31'],
  ]) {
    await page.evaluate(({audience,label,value})=>{
-     const row={Asset:'Fixture asset',[label]:value,...(audience==='Licence renewal partner' ? {Status:'Licensed'} : {}),...(audience==='Financier' ? {Status:'Financed','Asset valuation excl. VAT':value} : {})};
+     const row={Asset:'Fixture asset',[label]:value,...(audience==='Licence renewal partner' ? {Status:'Licensed'} : {}),...(audience==='Financier' ? {Status:'Financed','Outstanding balance excl. VAT':value} : {})};
      window.fixtureRoot.render(React.createElement(require('components/SharedAudienceRegister').default,{
        key:audience,ids:['a1'],token:'fixture',report:{audience,rows:[row],date:'2026-12-01'},
        photos:[[]],actions:[],canDownload:false,showFiles:false,

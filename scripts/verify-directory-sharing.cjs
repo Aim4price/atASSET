@@ -16,7 +16,7 @@ async function check(browser, url) {
   const page=await browser.newPage(); const errors=[]; const requests=[];
   const roleActions = {
     Dealer: ['upload'], Accountant: ['accountingDetails','depreciation','bookFigures','disposal','upload','addPhotos','history'],
-    Financier: ['confirmStatus','agreement','balance','settle','assetIdentity','serialNumber','upload','addPhotos','history'], Insurer: ['cover','upload','history'],
+    Financier: ['confirmStatus','agreementDetails','agreementTerms','security','statement','settlement','release','viewNote','editNote','assetIdentity','serialNumber','upload','addPhotos','history','showInsuranceStatus','showInsuredAmount','showLicenceStatus'], Insurer: ['cover','upload','history'],
     'Licence renewal partner': ['assetIdentity','yearModel','licence','upload','history','serialNumber','addPhotos'],
   };
   let expectedAudience, expectedScope;page.on('pageerror',e=>errors.push(e.message));
@@ -279,7 +279,7 @@ async function check(browser, url) {
           await page.click(selectAll);
           if (role === 'Financier' || role === 'Insurer') {
             await page.$$eval('[data-permission-grid] label', labels => {
-              const input = labels.find(label => label.textContent.startsWith('Include ')).querySelector('input');
+              const input = labels.find(label => /^(Include |View shared facility balance)/.test(label.textContent)).querySelector('input');
               if (input.checked) throw Error('Select all disclosed group figures');
               input.click();
             });
@@ -393,7 +393,7 @@ async function check(browser, url) {
         assert(await page.$eval(selectAll, input => input.indeterminate));
         await page.click(selectAll);
         assert(await page.$$eval(grid + ' label', labels => labels.every(label =>
-          label.querySelector('input').checked === !label.textContent.startsWith('Include '))));
+          label.querySelector('input').checked === !/^(Include |View shared facility balance)/.test(label.textContent))));
         await page.click(selectAll);
         assert(await page.$$eval(grid + ' input', boxes => boxes.every(box => !box.checked)));
         await page.click('[aria-label="Close Asset link settings"]');

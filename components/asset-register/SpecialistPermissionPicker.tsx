@@ -1,4 +1,5 @@
 'use client';
+import {collateralPermissions} from '../../lib/financier-permissions';
 import styles from '../DealerMaintenanceAccessSettings.module.css';
 import {specialistActions, type Audience} from '../../lib/register-paperwork';
 import {SharePermissionGrid, type SharePermissionGroup} from '../DealerMaintenanceAccessSettings';
@@ -59,6 +60,7 @@ export default function SpecialistPermissionPicker({ audience, actions, onAction
         disclosure:{label:'View shared facility balance',checked:!!includeGroupFigures,onChange:checked=>onGroupFiguresChange?.(checked)}},
       {title:'Documents and photos',choices:[...(actions.includes('viewDocuments') ? [{...actionChoice('viewDocuments'),label:'Share all finance documents (existing link)'}] : []),actionChoice('upload'),
         {label:'Show asset photos',checked:!!includePhotos,onChange:checked=>onPhotosChange?.(checked)},actionChoice('addPhotos')]},
+      {title:'Asset cover and licensing',choices:collateralPermissions.map(actionChoice)},
       {title:'History and reports',choices:[history,download]},
     ];
     return <><p>Finance partners can see the asset values and available replacement prices. Choose what else to share below.</p>

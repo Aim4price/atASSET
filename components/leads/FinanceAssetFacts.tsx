@@ -1,7 +1,7 @@
 import {savedDetail} from '../../lib/asset-display-details';
 import type {AccountantIdentityFact} from '../../lib/accountant-card';
 import {pledgeQuestion} from '../../lib/asset-finance-status';
-import {financeSecuredPurpose} from '../../lib/finance-summary';
+import {financeCardMoney,financeSecuredPurpose} from '../../lib/finance-summary';
 import type {FactEditor} from '../../lib/shared-fact-editor';
 import AssetDetailIcon from '../asset-register/AssetDetailIcon';
 import AssetPriceRow from '../asset-register/AssetPriceRow';
@@ -32,7 +32,8 @@ function fieldIcon(key:string) {
 
 export type FinanceFactSection = 'asset' | 'finance';
 
-export default function FinanceAssetFacts({facts,identity,section,editorFor,onEdit}: {
+export default function FinanceAssetFacts({facts,identity,section,amounts,included,editorFor,onEdit}: {
+  amounts:Record<string,number>; included:boolean;
   identity?:AccountantIdentityFact[]; facts:[string,string|number][]; section:FinanceFactSection;
   editorFor?:(label:string,value:string|number)=>FactEditor|undefined;
   onEdit?:(editor:FactEditor,trigger:HTMLButtonElement)=>void;
@@ -61,11 +62,12 @@ export default function FinanceAssetFacts({facts,identity,section,editorFor,onEd
     if (!Object.hasOwn(values,key)) return null;
     const value=savedDetail(values[key]);
     const editor=editorFor?.(key,values[key]);
-    const vat=vatBasis ?? (/ excl\. VAT$/i.test(key) ? 'Excl. VAT' : / incl\. VAT$/i.test(key) ? 'Incl. VAT' : '');
+    const money=Object.hasOwn(amounts,key) ? financeCardMoney(amounts[key],key,included) : undefined;
+    const vat=money?.basis ?? vatBasis ?? (/ excl\. VAT$/i.test(key) ? 'Excl. VAT' : / incl\. VAT$/i.test(key) ? 'Incl. VAT' : '');
     return <AssetPriceRow key={key} label={label} icon={icon}
       aria-label={editor && onEdit ? (value ? 'Edit ' : 'Add ')+label.toLowerCase() : undefined}
       onClick={editor && onEdit ? e=>onEdit(editor,e.currentTarget) : undefined}>
-      <strong>{value || 'To confirm'}</strong>
+      <strong>{money?.value || value || 'To confirm'}</strong>
       {value && vat && <small>{vat}</small>}
     </AssetPriceRow>;
   }
@@ -79,10 +81,16 @@ export default function FinanceAssetFacts({facts,identity,section,editorFor,onEd
   const isPledged=values[pledged]==='Yes';
   const securityIndicator=released && !isPledged ? status('Released','yes','insurance') : isPledged || values[pledged]==='No'
     ? status('Pledged',isPledged ? 'yes' : 'no','insurance') : null;
+  const insured=values['Insurance status'];
+  const insuranceIndicator=insured && status(insured==='Liability only' || insured==='Group cover' ? 'Insured · '+insured : 'Insured',
+    insured==='Not insured' ? 'no' : insured==='Unknown' ? 'unknown' : 'yes','insurance');
+  const licensed=values['Licence status'];
+  const licenceIndicator=licensed && status('Licensed',licensed==='Unlicensed' ? 'no' : String(licensed).toLowerCase().replaceAll(' ','_'),'license');
+  const insuredAmount=facts.find(([key])=>key.startsWith('Insured for '))?.[0];
   const assetView=section==='asset';
   const facilityRows=facts.filter(([key])=>key==='Shared facility balance' || key.startsWith('Shared facility balance · '));
   const mainKeys=new Set([...identityKeys,'Asset valuation excl. VAT','Valuation date','Status','Financier','Agreement','Finance type',pledged,
-    replacement,balance,'Balance as at',estimated,'Estimate as at',...(isPledged ? purposeKeys : [])]);
+    replacement,insuredAmount,'Insurance status','Licence status',balance,'Balance as at',estimated,'Estimate as at',...(isPledged ? purposeKeys : [])]);
   const other=facts.filter(([key])=>!mainKeys.has(key) && !/^(Shared facility balance|Facility statement date|Settlement quote)/.test(key)
     && !(isPledged && /^Secured facility \d+( · Description)?$/.test(key)));
   return <>
@@ -99,11 +107,11 @@ export default function FinanceAssetFacts({facts,identity,section,editorFor,onEd
           {!financeIndicator && !securityIndicator && row('Status')}
         </>}
       </div>
-      {(financeIndicator || (!assetView && securityIndicator)) && <div className={owner.assetStatusDetails}>
-        {financeIndicator}{!assetView && securityIndicator}
+      {(financeIndicator || insuranceIndicator || (assetView ? licenceIndicator : securityIndicator)) && <div className={owner.assetStatusDetails}>
+        {financeIndicator}{!assetView && securityIndicator}{insuranceIndicator}{assetView && licenceIndicator}
       </div>}
     </div>
-    {assetView ? fullWidthFact(replacement,'Replacement price','replacement') : <>
+    {assetView ? <>{fullWidthFact(replacement,'Replacement price','replacement')}{insuredAmount && fullWidthFact(insuredAmount,'Insured for','insurance')}</> : <>
       {financeStatus==='Financed' && values['Finance type']!=='Shared facility' && fullWidthFact(balance,'Outstanding balance')}
       {fullWidthFact(estimated,'Estimated balance')}
       {facilityRows.map(([key])=>fullWidthFact(key,key,'finance','Excl. VAT'))}
