@@ -13,6 +13,9 @@ export default function ShareDocumentDialog({ title, endpoint, onClose }: {
 }) {
   const titleId = useId();
   const descriptionId = useId();
+  const messageId = useId();
+  const [message, setMessage] = useState('');
+  const [includeStandard, setIncludeStandard] = useState(true);
   const [url, setUrl] = useState('');
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
@@ -33,10 +36,22 @@ export default function ShareDocumentDialog({ title, endpoint, onClose }: {
     return () => controller.abort();
   }, [endpoint, attempt]);
 
+  const standardMessage = `I’ve shared “${title}” with you on atASSET. You can preview or download it using the link below.`;
+  const body = [message.trim(), includeStandard ? standardMessage : title, url].filter(Boolean).join('\n\n');
+
   return <ShareDisclosureDialog title="Share document" titleId={titleId} descriptionId={descriptionId}
     className={styles.shareDialog} closeLabel="Close" onClose={onClose}
     subheader={<p className={styles.shareDescription} id={descriptionId}>{title}</p>}>
-    {url ? <ShareLinkActions kind="document" url={url} copy={{ subject: title, body: `${title}\n${url}` }} />
+    <div className={styles.documentMessage}>
+      <label htmlFor={messageId}>Personal message <span>(optional)</span></label>
+      <textarea id={messageId} rows={2} value={message} onChange={event => setMessage(event.target.value)} />
+      <label className={styles.standardMessageChoice}>
+        <input type="checkbox" checked={includeStandard} onChange={event => setIncludeStandard(event.target.checked)} />
+        Include standard message
+      </label>
+      {includeStandard && <p>{standardMessage}</p>}
+    </div>
+    {url ? <ShareLinkActions kind="document" url={url} copy={{ subject: title, body }} />
       : error ? <p role="alert">{error} <button type="button" onClick={() => { setError(''); setAttempt(value => value + 1); }}>Try again</button></p>
       : <p role="status">Preparing document link…</p>}
   </ShareDisclosureDialog>;

@@ -1,26 +1,68 @@
+.page {
+  box-sizing: border-box;
+  min-height: calc(var(--website-visible-height, 100svh) * .94);
+  display: grid;
+  place-items: center;
+  padding: 2rem 1rem;
+}
 .card {
   box-sizing: border-box;
-  width: min(44rem, calc(100% - 2rem));
-  margin: 4rem auto;
-  padding: 2rem;
-  border: 1px solid var(--app-line, #c7d8cf);
-  border-radius: 1.25rem;
-  background: var(--app-surface, white);
-  color: var(--app-text, #194c3d);
-  overflow-wrap: anywhere;
+  width: min(52rem, 100%);
+  min-width: 0;
+  padding: 2.1rem 2.4rem;
+  border: 1px solid var(--app-line, #b7cfc1);
+  border-radius: 1.5rem;
+  background: var(--app-surface, #fff);
+  color: var(--app-text, #163e2e);
+  box-shadow: 0 .8rem 2rem rgba(30, 62, 46, .12);
 }
-.card h1 { margin: .5rem 0; font-size: 2rem; }
-.card p { margin: 0; color: var(--app-muted, #52695e); }
-.actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1.5rem; }
+.header, .document, .actions { display: flex; align-items: center; }
+.header {
+  gap: 1.35rem;
+  padding-bottom: 1.4rem;
+  border-bottom: 1px solid var(--app-line, #c4d5ca);
+  font-size: 1.4rem;
+  font-weight: 750;
+}
+.header img { display: block; width: 7rem; height: auto; }
+:global(html[data-app-theme='dark']) .header img { content: url('/brand/atasset-wordmark-inverse.png'); }
+.header span { padding-left: 1.35rem; border-left: 1px solid var(--app-line, #96b5a3); }
+.document { gap: 1.45rem; margin: 2.5rem 0; }
+.details { min-width: 0; overflow-wrap: anywhere; }
+.details h1 { margin: 0; font-size: 2.35rem; line-height: 1.15; letter-spacing: -.035em; }
+.details p { margin: .55rem 0 0; font-size: 1.15rem; font-weight: 550; color: var(--app-muted, #4c6159); }
+.fileTile {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 0 0 5.7rem;
+  height: 5.7rem;
+  border-radius: 1.2rem;
+  background: var(--app-success-soft, #e4efe5);
+  color: var(--app-text, #164b32);
+}
+.fileTile svg { width: 3.5rem; height: 4rem; }
+.fileTile span { position: absolute; top: 53%; font-size: .72rem; font-weight: 800; }
+.actions { flex-wrap: wrap; gap: .9rem; }
 .actions > :is(button, a) {
-  padding: .75rem 1.5rem;
-  border: 1px solid var(--app-accent, #18553f);
-  border-radius: .8rem;
-  background: var(--app-surface, white);
-  color: var(--app-text, #194c3d);
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: 1 1 9rem;
+  align-items: center;
+  justify-content: center;
+  gap: .65rem;
+  min-height: 3.65rem;
+  padding: .65rem 1rem;
+  border: 1px solid;
+  border-radius: .85rem;
   font: inherit;
-  font-weight: 700;
+  font-size: 1.15rem;
+  font-weight: 750;
   text-decoration: none;
   cursor: pointer;
 }
-.actions > button { background: #18553f; color: white; }
+.actions svg { width: 1.5rem; height: 1.5rem; }
+.actions .preview { background: var(--app-warning-soft, #fff1d5); color: var(--app-warning, #79420e); border-color: var(--app-warning-line, #ce9556); }
+.actions .download { background: var(--app-info-soft, #e7f3fc); color: var(--app-info, #16527c); border-color: var(--app-info-line, #84b4d8); }
+.actions > :is(button, a):hover { box-shadow: 0 2px 8px rgba(30, 62, 46, .13); }
+.actions > :is(button, a):focus-visible { outline: 3px solid var(--app-accent, #287352); outline-offset: 3px; }
