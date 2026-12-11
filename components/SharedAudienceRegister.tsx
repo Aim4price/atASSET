@@ -1,4 +1,5 @@
 'use client';
+import {isFinanceReadPermission} from '../lib/financier-permissions';
 import type {SharedRegisterGroups} from '../lib/shared-register-groups';
 import {accountantCard} from '../lib/accountant-card';
 import {financeAmount,financeCardDetails} from '../lib/finance-summary';
@@ -46,7 +47,7 @@ export default function SharedAudienceRegister({report,ids,token,canDownload,pho
       editorSubtitle:audience==='Licence renewal partner' && savedDetail(row.Year) ? `Year model: ${row.Year}` : undefined,
       actions:readOnly ? actions.filter(action=>action==='history') : audience==='Licence renewal partner' ? actions.filter(action=>
         (action!=='yearModel' || fieldRules?.[index]?.year!==false) && (action!=='serialNumber' || fieldRules?.[index]?.serial!==false)) : audience==='Financier' ? actions.filter(action=>{
-        if (action==='serialNumber' && fieldRules?.[index]?.serial===false || action==='viewDocuments' || action==='viewNote') return false;
+        if (action==='serialNumber' && fieldRules?.[index]?.serial===false || isFinanceReadPermission(action)) return false;
         if (action==='statement' && (row['Finance type']==='Shared facility' || !Object.hasOwn(row,'Outstanding balance excl. VAT'))) return false;
         const keys=actionFields('finance',action);
         return !keys.length || keys.some(key=>financeQuestionApplies(key,String(row.Status),row['Finance type']==='Shared facility',{pledged:pledged?'Yes':'No',released:released || ''}));
@@ -57,7 +58,7 @@ export default function SharedAudienceRegister({report,ids,token,canDownload,pho
         if(action==='depreciation')return hasDepreciation;
         return action!=='books' || hasBooks || hasDepreciation || Object.hasOwn(row,'Still in use?');
       }) : undefined,
-      finance:finance && {classification:finance.classification,status:finance.status,identity:report.cardDetails?.[ids[index]]},
+      finance:finance && {amounts:finance.amounts,headline:finance.headline,classification:finance.classification,status:finance.status,identity:report.cardDetails?.[ids[index]]},
       accounting:accounting && {row,identity:report.cardDetails?.[ids[index]] ?? [],needsBooks:accounting.needsBooks,classification:accounting.classification,status:accounting.status},
       summary:accounting?.summary ?? finance?.summary ?? summary.filter(Boolean).join(' · '), position:finance?.position,pledge:finance?.pledge,
       expandedSummary:finance?.expandedSummary,balanceAsAt:finance?.balanceAsAt,gap:finance?.gap,value:accounting?.value ?? value,valueLabel:accounting?.valueLabel ?? valueLabel,

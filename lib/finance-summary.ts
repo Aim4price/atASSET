@@ -1,3 +1,4 @@
+import {amountIncludingVat,VAT_RATE} from './pricing-vat';
 import {pledgeLabels} from './secured-facilities';
 import {savedDetail} from './asset-display-details';
 import { financeLabels, ownFinancePledge, pledgePurpose, pledgeQuestion } from './asset-finance-status';
@@ -18,8 +19,17 @@ function cardAmount(value:number) {
 const missing = 'Not available';
 const valuationDateFormat = new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'Africa/Johannesburg'});
 const currency = new Intl.NumberFormat('en-ZA',{style:'currency',currency:'ZAR',maximumFractionDigits:2});
+export type FinanceView = 'asset' | 'finance';
+export function financeCardMoney(amount:number,key:string,included:boolean) {
+  const gross=key.endsWith('incl. VAT');
+  const net=key.endsWith('excl. VAT') || key.startsWith('Shared facility balance');
+  const value=gross && !included ? amount/(1+VAT_RATE) : net && included ? amountIncludingVat(amount) : amount;
+  const basis=gross || net ? (included ? 'Incl. VAT' : 'Excl. VAT') : key.endsWith('(no VAT)') ? 'No VAT'
+    : key.endsWith('(VAT basis to confirm)') ? 'VAT basis to confirm' : '';
+  return {value:cardAmount(value),basis};
+}
 function monetaryField(field:string) {
-  return /(?:incl|excl)\. VAT$|amount as stated \(R\)$|^Settlement quote amount$|^Facility · /.test(field);
+  return field.startsWith('Insured for (') || /(?:incl|excl)\. VAT$|amount as stated \(R\)$|^Settlement quote amount$|^Facility · /.test(field);
 }
 export function financeDisplayValue(field:string,value:string|number) {
   return monetaryField(field) && String(value).trim()!=='' && Number.isFinite(Number(value)) ? currency.format(Number(value)) : value;
@@ -82,12 +92,14 @@ export function financeCardDetails(row:ReportRow, facilities:FacilityBalance[] =
   const essentials=new Set(['Make','Model','Year','Registration','Finance type','Pledged as security?','Replacement price excl. VAT','Financier','Agreement',...(status==='Paid off' ? [settlementField] : []),
     ...(status==='Financed' && !grouped ? [balanceField,'Balance as at'] : [])]);
   const facts:[string,string|number][]=[];
+  const amounts:Record<string,number>={};
   for (const key of new Set([...ordered,...Object.keys(row)])) {
     if (key==='Asset' || key==='Documents' || key.startsWith('Facility · ') || key.startsWith('Facility balance date · ')) continue;
     if (grouped && key==='Outstanding balance excl. VAT') continue;
     const cell=row[key];
-    if (cell===undefined || (key!=='Status' && !savedDetail(cell) && !essentials.has(key))) continue;
+    if (cell===undefined || (!['Status','Insurance status','Licence status'].includes(key) && !savedDetail(cell) && !essentials.has(key))) continue;
     const numeric=financeAmount(cell);
+    if (numeric!==null && monetaryField(key)) amounts[key]=numeric;
     let value=numeric!==null && monetaryField(key) ? cardAmount(numeric) : cell;
     if (key==='Valuation date' && typeof cell==='string' && /^\d{4}-\d{2}-\d{2}T/.test(cell) && Number.isFinite(Date.parse(cell))) {
       value=valuationDateFormat.format(new Date(cell));
@@ -96,11 +108,14 @@ export function financeCardDetails(row:ReportRow, facilities:FacilityBalance[] =
   }
   for (const facility of facilities) {
     const suffix=facilities.length===1 ? '' : ' · '+facility.name;
+    amounts['Shared facility balance'+suffix]=facility.balance;
     facts.push(['Shared facility balance'+suffix,cardAmount(facility.balance)]);
     if (facility.date) facts.push(['Facility statement date'+suffix,displayDate(facility.date)]);
   }
   const classification=[savedDetail(row.Financier),savedDetail(row['Finance type'])].filter(Boolean).join(' · ');
-  return {classification,status:statusLabel,summary,pledge:pledgeCaption(row),position,expandedSummary,balanceAsAt,gap,facts};
+  const headline = status==='Financed' && grouped && facilities.length===1 ? 'Shared facility balance'
+    : status==='Financed' && !grouped && Object.hasOwn(row,balanceField) ? balanceField : undefined;
+  return {amounts,headline,classification,status:statusLabel,summary,pledge:pledgeCaption(row),position,expandedSummary,balanceAsAt,gap,facts};
 }
 
 function reportedPledgePurpose(row: ReportRow) {

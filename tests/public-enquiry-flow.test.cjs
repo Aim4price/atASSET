@@ -11,6 +11,9 @@ function load(file, mocks = {}) {
     '../../../components/SharedAudienceRegister':{__esModule:true,default:()=>null,SharedReportDownload:()=>null},
     '../../../lib/register-audience-data':{},
   };
+  if (file.endsWith('BusinessListingInvite.tsx') || file.endsWith('SpecialistPermissionPicker.tsx')) {
+    roleComponents['../../lib/financier-permissions']=require('./helpers/load-ts.cjs')('lib/financier-permissions.ts');
+  }
   if (file.endsWith('BusinessListingInvite.tsx')) {
     const loadTs = require('./helpers/load-ts.cjs');
     roleComponents['../../lib/public-site-url'] = loadTs('lib/public-site-url.ts');

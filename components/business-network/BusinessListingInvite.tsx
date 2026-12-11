@@ -1,4 +1,5 @@
 'use client';
+import {isFinanceReadPermission} from '../../lib/financier-permissions';
 import { publicSiteUrl } from '../../lib/public-site-url';
 import { audienceDisplayLabel } from '../../lib/asset-partner-labels';
 import { type ExternalShareFileSource } from '../../lib/external-file-share';
@@ -123,7 +124,7 @@ function BusinessListingInviteForm({ audience, onBackToRecipients, internalRecip
 
   function viewOnly() {
     setPermissions(sendLink ? EMPTY_EXTERNAL_PERMISSIONS : readOnlyAssetLinkPermissions(permissions));
-    setRoleActions(roleActions.filter(action=>action==='viewDocuments' || action==='viewNote'));
+    setRoleActions(roleActions.filter(isFinanceReadPermission));
     setDownloadReports(false);
     setAccepted(false);
     if (specialist!=='Licence renewal partner' && specialist!=='Accountant' && specialist!=='Financier') setStep(internalRecipient?'message':'password');

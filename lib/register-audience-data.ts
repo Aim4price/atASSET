@@ -6,6 +6,7 @@ import {assetPhotoCategory} from './asset-display-details';
 import {coverTerms} from './insurance-cover-terms';
 import {liveFinanceAnswers} from './register-paperwork-live';
 import {individualBalanceEstimate} from './finance-repayments-db';
+import {financierCollateral} from './financier-collateral';
 import {sharesFinanceNote} from './financier-permissions';
 import {financialPeriod} from './register-financial-period';
 import {ensureAssetRegisterTables} from './asset-registers';
@@ -57,6 +58,9 @@ export async function buildAudienceReport(owner:string,ids:string[],audience:Aud
     finance:new Map(), accounting:new Map(), insurance:new Map(), license:new Map(),
   };
   const sections = fullOwner ? Object.keys(paperwork) : section ? [section] : [];
+  const collateralActions=audience==='Financier' ? scope?.roleActions ?? [] : [];
+  if (collateralActions.includes('showInsuranceStatus') || collateralActions.includes('showInsuredAmount')) sections.push('insurance');
+  if (historical && collateralActions.includes('showLicenceStatus')) sections.push('license');
   if (sections.length) {
     const revisions = await db.query(`SELECT DISTINCT ON (asset_id,section) asset_id,section,answers
       FROM asset_paperwork_revisions WHERE owner_id=$1 AND asset_id=ANY($2::uuid[]) AND section=ANY($3::text[])
@@ -124,6 +128,10 @@ export async function buildAudienceReport(owner:string,ids:string[],audience:Aud
     });
   }
   const rows = rowsFor(audience);
+  if (audience==='Financier' && collateralActions.length) {
+    ids.forEach((id,index)=>Object.assign(rows[index],financierCollateral(records.get(id)!,paperwork.insurance.get(id) ?? {},
+      paperwork.license.get(id) ?? {},collateralActions,date,historical)));
+  }
   if (audience==='Financier' && scope && !historical) {
     const shared = new Map(scope.sharedValues?.map(asset=>[asset.assetId,asset]));
     for (const [i,id] of ids.entries()) {

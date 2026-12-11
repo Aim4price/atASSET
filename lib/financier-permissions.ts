@@ -6,6 +6,12 @@ export type FinancierGrant = {
   financeSharingVersion?: number | null;
 };
 
+export const collateralPermissions = ['showInsuranceStatus', 'showInsuredAmount', 'showLicenceStatus'] as const;
+
+export function isFinanceReadPermission(key:string) {
+  return key==='viewDocuments' || key==='viewNote' || collateralPermissions.some(permission=>permission===key);
+}
+
 export function financierActions(details: FinancierGrant): string[] {
   const actions = new Set(details.roleActions ?? []);
   if ((details.financeSharingVersion ?? 1) < 2) {

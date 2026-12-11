@@ -1268,6 +1268,29 @@ test('existing financier grants expand only to their prior access and new grants
   }
 });
 
+test('financier cover and licence are independent read-only disclosures with asset-level amounts',()=>{
+  const {financierCollateral}=load('lib/financier-collateral.ts');
+  const asset={...item,insuredValueExVat:1000,specsJson:{insuranceStatus:'yes',licenseStatus:'yes',licenseRenewalDate:'2026-12-01'}};
+  const insurance={listing:'Under a group',assetGroupAmount:'1150',vatBasis:'Including VAT',groupLimit:'99999'};
+  const fields=(actions,answers=insurance,source=asset)=>financierCollateral(source,answers,{},actions,'2026-12-11',false);
+  assert.deepEqual(fields([]),{});
+  assert.deepEqual(fields(['showInsuranceStatus']),{'Insurance status':'Group cover'});
+  assert.deepEqual(fields(['showLicenceStatus']),{'Licence status':'Expired'});
+  assert.deepEqual(fields(['showInsuredAmount']),{'Insured for incl. VAT':1150});
+  assert.deepEqual(fields(['showInsuredAmount'],{listing:'Under a group',groupLimit:'99999'}),{});
+  const liability={...insurance,cover:'Agricultural motor',agriculturalMotorLevel:'Third party only'};
+  assert.deepEqual(fields(['showInsuredAmount','showInsuranceStatus'],liability),{'Insurance status':'Liability only'});
+  assert.deepEqual(fields(['showInsuredAmount'],{},{...asset,insuredValueExVat:0}),{'Insured for excl. VAT':0});
+  for(const action of ['showInsuranceStatus','showInsuredAmount','showLicenceStatus']) assert.deepEqual(policy.actionFields('finance',action),[]);
+  const {financeCardMoney}=load('lib/finance-summary.ts');
+  for(const included of [false,true]){
+    assert.deepEqual(financeCardMoney(420,'Insured for (no VAT)',included),{value:'R 420',basis:'No VAT'});
+    assert.deepEqual(financeCardMoney(420,'Insured for (VAT basis to confirm)',included),{value:'R 420',basis:'VAT basis to confirm'});
+  }
+  assert.deepEqual(financeCardMoney(1150,'Insured for incl. VAT',false),{value:'R 1 000',basis:'Excl. VAT'});
+  assert.deepEqual(financeCardMoney(1000904.11,'Estimated balance excl. VAT',true),{value:'R 1 151 039.73',basis:'Incl. VAT'});
+});
+
 test('the shared estimate uses the owner repayment schedule and honours a dated zero balance',()=>{
   const {individualBalanceEstimate}=load('lib/finance-repayments-db.ts');
   const answers={financeOriginalAmountExVat:'1200',financeInterestRatePercent:'0',agreementStart:'2026-01-01',
