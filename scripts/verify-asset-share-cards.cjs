@@ -1066,7 +1066,8 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
  await page.waitForSelector('[role="dialog"] [aria-label="Estimates"]');
  await page.waitForSelector('[role=switch][aria-label="Correct outstanding balance"]:enabled');
  await click('Record statement balance');
- await page.waitForSelector('[role="dialog"] input[aria-label="Statement date"]');
+ await page.waitForSelector('button[aria-label="Close statement balance"]',{visible:true});
+ assert.match(await page.$eval('button[aria-label="Close statement balance"]',button=>button.closest('[role=dialog]').textContent),/Statement date/);
  await click('Cancel');
  await page.click('[role=switch][aria-label="Correct outstanding balance"]');
  await click('Save');

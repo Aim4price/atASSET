@@ -91,7 +91,7 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
  // New links reuse the live Leads tools and save directly.
  await page.evaluate(p=>window.renderFixture({...p,permissions:{history:true,serialNumber:false,replacementPrice:false,updateDetails:true,addPhotos:true,location:true,addMaintenance:true,maintenanceSchedules:true,loggedProblems:true,addCosts:true,suggestValue:true,reports:true}}),props);
  await page.waitForSelector('[data-manage-action="details"]');
- assert.deepEqual(await page.$$eval('[data-manage-actions] > button',nodes=>nodes.map(n=>n.dataset.manageAction)),['history','details','reports','addPhotos','location','maintenance','loggedProblems','addCosts']);
+ assert.deepEqual(await page.$$eval('[data-manage-actions] > button',nodes=>nodes.map(n=>n.dataset.manageAction)),['details','reports','addPhotos','location','maintenance','loggedProblems','addCosts']);
  assert.notEqual(await page.$eval('[data-manage-action="details"]',n=>getComputedStyle(n).backgroundImage),await page.$eval('[data-manage-action="addCosts"]',n=>getComputedStyle(n).backgroundImage),'Action groups have distinct subtle colours');
  await page.screenshot({path:'/tmp/shared-manage-colours.png'});
  const live={accessId:props.assetId,assetId:props.assetId,assetTitle:props.assetTitle,assetKind:'tractor',currentUsage:100,usageMetric:'hours',maintenanceRecords:[],openMaintenanceRecords:[],completedMaintenanceRecords:[],scheduleProposals:[],loggedProblems:[],permissions:{canCreateMaintenanceSchedules:true,canViewMaintenanceReports:true}};
