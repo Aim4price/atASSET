@@ -1,15 +1,15 @@
 import {formatInsuranceExcess} from './insurance-excess';
 
 export const coverTermChoices = {
-  basis:['Full value','First loss','No separate limit shown','Other','To confirm'],
+  basis:['Full value','First loss','Specific limit','No separate limit shown','Other','To confirm'],
   scope:['This item','Group','Location'],
   period:['Per event','Per period','Other'],
 };
 
 export type CoverTerm = {cover:string; basis?:string; scope?:string; period?:string; limit?:string; percent?:string;
-  basisWording?:string; percentOf?:string; updated?:string; declared?:string; wording?:string; excess?:string; effective?:string; confirmed?:string};
+  basisWording?:string; percentOf?:string; updated?:string; declared?:string; wording?:string; excess?:string; excessMode?:string; effective?:string; confirmed?:string};
 
-const keys = new Set(['cover','basis','scope','period','limit','percent','declared','wording','excess','effective','confirmed','percentOf','basisWording','updated']);
+const keys = new Set(['cover','basis','scope','period','limit','percent','declared','wording','excess','excessMode','effective','confirmed','percentOf','basisWording','updated']);
 export function coverTerms(raw?:string): CoverTerm[] {
   if (!raw) return [];
   if (raw.length>64000) throw Error('Shorten the cover wording.');
@@ -19,6 +19,9 @@ export function coverTerms(raw?:string): CoverTerm[] {
   for (const entry of entries) {
     if (!entry || typeof entry!=='object' || Array.isArray(entry) || typeof entry.cover!=='string' || !entry.cover.trim() || seen.has(entry.cover)) throw Error('Choose a confirmed cover.');
     seen.add(entry.cover);
+    if (entry.excessMode && (!entry.excess || !['Replaces','Additional'].includes(entry.excessMode))) {
+      throw Error('Choose how this cover excess applies to the asset excess.');
+    }
     for (const [key,value] of Object.entries(entry)) {
       if (!keys.has(key) || typeof value!=='string' || value.length>(key==='cover'?2000:600)) throw Error('Check the cover wording.');
       if (!value) continue;
@@ -42,7 +45,7 @@ export function replaceCoverTerm(terms: CoverTerm[], draft: CoverTerm) {
 export function describeCoverTerm(term:CoverTerm) {
   const rand=(amount:string)=>'R '+Number(amount).toLocaleString('en-ZA',{maximumFractionDigits:2}).replace(/[,\u00a0\u202f]/g,' ');
   return [term.basis,term.basisWording,term.limit && rand(term.limit),term.percent && term.percent+'%'+(term.percentOf ? ' of '+term.percentOf : ''),term.scope,term.period,
-    term.declared && 'Declared value '+rand(term.declared),term.excess && 'Excess '+formatInsuranceExcess(term.excess),term.wording,
+    term.declared && 'Declared value '+rand(term.declared),term.excess && (term.excessMode==='Additional' ? 'Additional excess ' : term.excessMode==='Replaces' ? 'Replacement excess ' : 'Excess ')+formatInsuranceExcess(term.excess),term.wording,
     term.effective && 'Effective '+term.effective,term.confirmed && 'Confirmed '+term.confirmed].filter(Boolean).join(' · ');
 }
 

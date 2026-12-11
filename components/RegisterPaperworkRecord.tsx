@@ -2,13 +2,14 @@
 
 import { useEffect, useState } from 'react';
 import {insuranceGroupScope} from '../lib/insurance-group-scope';
-import { depreciationMethods, bookFields, paperworkFields, visibleQuestion, validateAnswers, validateDeregistrationDates, type Answers, type PaperworkSection, type PaperworkField } from '../lib/register-paperwork';
+import { depreciationMethods, bookFields, paperworkFields, visibleQuestion, includeInsurancePremiumPeriods, validateAnswers, validateDeregistrationDates, type Answers, type PaperworkSection, type PaperworkField } from '../lib/register-paperwork';
 import type { RegisterAsset } from '../app/asset-register/asset-register-client';
 import {RecordedVatBasis} from './asset-register/AssetVatPicker';
 import AssetNetAmountField from './asset-register/AssetNetAmountField';
 import AssetChoiceCards from './asset-register/AssetChoiceCards';
 import {PaperworkMoneyField, AccountingTreatmentField, accountingHints, accountingChoiceCaption} from './AccountingPaperworkField';
 import coverStyles from './InsuranceCoverTermsField.module.css';
+import InsurancePremiumField from './InsurancePremiumField';
 import InsuranceExcessInput from './InsuranceExcessInput';
 import InsuranceValuationBasisField from './InsuranceValuationBasisField';
 import InsuranceCoverTermsField, {type CoverTermSaveControls} from './InsuranceCoverTermsField';
@@ -108,6 +109,7 @@ export function usePaperworkRecord(endpoint: string | undefined, section: Paperw
       ? {ids:updates.groupAssetIds.split(',').filter(Boolean),expected:record.answers.groupAssetIds || ''} : undefined;
     delete updates.groupAssetIds;
     if (section==='insurance') {
+      includeInsurancePremiumPeriods(updates,next);
       // Compare and save the amount and its VAT basis together, including VAT-only edits.
       const amountKey=next.listing==='Under a group' ? 'assetGroupAmount' : 'scheduledAmount';
       if (Object.hasOwn(updates,amountKey) || Object.hasOwn(updates,'vatBasis')) {
@@ -204,6 +206,13 @@ export function RegisterPaperworkField({ field, value, onChange, coverProfile, a
 }) {
   if (insurance && field.key==='usualLocation') return <InsuranceLocationField value={value} context={insurance.answers} allowAssetUpdate={Boolean(insurance.changeSite)} onChange={insurance.changeSite || onChange}/>;
   if (accounting && field.key === 'treatment') return <AccountingTreatmentField {...accounting} />;
+  if (insurance && (field.key==='assetPremium' || field.key==='groupPremium')) {
+    return <InsurancePremiumField name={field.key} label={field.label} value={value} period={insurance.answers[field.key+'Period']}
+      disabled={disabled} onChange={(amount, period)=>{
+        onChange(amount);
+        insurance.change(field.key+'Period',period);
+      }}/>;
+  }
   const moneyRecord = accounting || (['scheduledAmount','assetGroupAmount'].includes(field.key) ? insurance : undefined);
   if (moneyRecord && field.type === 'money') return <PaperworkMoneyField field={field} {...moneyRecord} disabled={disabled} />;
   if (accounting && field.key === 'start') return <div className={ui.field}>

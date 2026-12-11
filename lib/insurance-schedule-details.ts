@@ -2,7 +2,7 @@ import {coverTerms, type CoverTerm} from './insurance-cover-terms';
 import type {Answers} from './register-paperwork';
 
 export const scheduleFields = ['insuranceInsurerName','insurancePolicyNumber','insuranceStartDate','insuranceRenewalDate',
-  'section','group','cover','agriculturalMotorLevel'] as const;
+  'section','group','groupPremium','groupPremiumPeriod','cover','agriculturalMotorLevel'] as const;
 
 // “Applies to” describes the limit. Special wording, excess and effective dates are entered per asset.
 const limitFields = ['basis','basisWording','scope','period','limit','percent','percentOf','declared'] as const;
@@ -47,6 +47,8 @@ export function withoutScheduleLink(answers: Answers): Answers {
   if (answers.scheduleEntryId) {
     next.coverTerms = withScheduleDetails(answers,answers,'','').coverTerms;
     next.group = '';
+    next.groupPremium = '';
+    next.groupPremiumPeriod = '';
     delete next.groupLimit;
   }
   return next;

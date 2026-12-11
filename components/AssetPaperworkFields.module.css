@@ -82,6 +82,13 @@ h3:has(+ .overviewHeader > .taskHeader),
   }
 }
 
+@container (min-width: 32rem) {
+  .fields.fields:has(> [data-premium="assetPremium"]):has(> .field:nth-child(3)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .fields > [data-premium="assetPremium"]:nth-child(n+3) { grid-area: 2 / 2; }
+}
+
 .pager { display: flex; align-items: center; justify-content: center; gap: .65rem; color: var(--app-text, #173d32); }
 .pager span { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .pager button {
@@ -307,6 +314,9 @@ h3:has(+ .overviewHeader > .taskHeader),
   white-space: nowrap;
   text-overflow: ellipsis;
   color: inherit;
+}
+.paperworkCard[data-insurance-section="Group cover"][data-state] > span > small {
+  white-space: pre-line;
 }
 .financeTiles > button:hover { box-shadow: 0 2px 7px #123c3024; }
 .financeTiles > button:focus-visible { outline: 3px solid #4285ae; outline-offset: 2px; }

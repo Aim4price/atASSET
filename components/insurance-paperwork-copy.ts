@@ -15,6 +15,9 @@ export const coverCaptions: Record<string,string> = {
   'Irrigation equipment':'Pivots, pumps or irrigation systems',
   'Storm & wind':'Storm or wind damage',
   'Electrical damage':'Electrical damage to the asset',
+  'Agricultural trailer':'The trailer listed on the farm schedule',
+  'Drone hull & equipment':'Physical damage to the drone and listed equipment',
+  'Drone liability':'Third-party liability arising from the drone',
   'Tools & equipment':'Tools listed on the policy',
   'Portable all risks':'Portable items on the all-risks schedule',
   'Hull & equipment':'The vessel and its listed equipment',
@@ -62,7 +65,7 @@ export const listingCopy = {
 
 export const termCopy = {
   basis:{subtitle:'Choose the limit wording shown for this cover.',
-    captions:{'Full value':'The full value declared for cover','First loss':'A stated first-loss limit','No separate limit shown':'I checked the schedule for this cover',Other:'Another basis in the wording','To confirm':'Check the schedule with the insurer'}},
+    captions:{'Full value':'The full value declared for cover','First loss':'A stated first-loss limit','Specific limit':'A separate amount or percentage for this cover','No separate limit shown':'I checked the schedule for this cover',Other:'Another basis in the wording','To confirm':'Check the schedule with the insurer'}},
   scope:{subtitle:'Which items share this limit?',
     captions:{'This item':'Applies to this asset alone',Group:'Shared by a group of assets',Location:'Shared at one insured site'}},
   period:{subtitle:'Over what period does the limit apply?',

@@ -73,7 +73,7 @@ export function audienceRow(asset:AssetRegisterItem,audience:Audience,answers:An
       }
       continue;
     }
-    if (['financeStatus','groupLimit','scheduledAmount','financeCurrentOutstandingExVat','insuredValueExVat','licenseStatus','insuranceStatus','licenseRenewalDate','licenseRegistrationNumber','insuranceInsurerName','insurancePolicyNumber','insuranceRenewalDate','financierName','financeReferenceNumber','acquisitionCost','acquisitionDate'].includes(field.key)) continue;
+    if (['financeStatus','groupLimit','groupPremium','groupPremiumPeriod','scheduledAmount','financeCurrentOutstandingExVat','insuredValueExVat','licenseStatus','insuranceStatus','licenseRenewalDate','licenseRegistrationNumber','insuranceInsurerName','insurancePolicyNumber','insuranceRenewalDate','financierName','financeReferenceNumber','acquisitionCost','acquisitionDate'].includes(field.key)) continue;
     // Live agreement terms and notes are read from the asset below, including older records.
     if (field.key === 'insuranceNote' || section==='finance' && field.key.startsWith('finance')) continue;
     if (section === 'finance' && !financeQuestionApplies(field.key,financeStatus,shared,answers)) continue;

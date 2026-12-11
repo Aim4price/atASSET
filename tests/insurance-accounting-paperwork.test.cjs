@@ -44,6 +44,12 @@ test('cover follows the actual type and subtype, including legacy catalogue keys
   for (const [equipmentFamilyKey,equipmentFamilyLabel,specsJson,expected] of [
     ['tractors','Tractors',{},'tractor'],['','Tractors',{},'tractor'],['','',{basic_family_key:'compact_tractor'},'tractor'],
     ['mounted_tractor_forage_harvester','Mounted Forage Harvester',{},'equipment'],
+    ['diesel_generator_set','',{basic_sector_key:'industrial'},'power'],['generators','',{},'power'],
+    ['oxygen_generator','',{},'equipment'],['milk_cooling_tank','',{},'refrigeration'],
+    ['','',{basic_catalogue:{familyKey:'blast_chiller_freezer'}},'refrigeration'],
+    ['trailers','',{sectorKey:'agricultural'},'farmTrailer'],['farm_flatbed_trailer','',{basic_sector_key:'agricultural'},'farmTrailer'],
+    ['trailers','',{basic_usage_profile:{sectorKey:'motor'}},'vehicle'],['refrigerated_truck','',{sector_key:'motor'},'vehicle'],
+    ['crop_application_drone','',{},'drone'],['agricultural_drones','',{},'drone'],
     ['centre_pivot_irrigators','Centre Pivot Irrigators',{},'irrigation'],['bakkies_ldvs','Bakkies / LDVs',{},'vehicle'],
     ['heavy_haul_truck','Heavy-haul truck',{sector_key:'motor'},'vehicle'],
   ]) {
@@ -399,7 +405,13 @@ test('paperwork overviews preserve the purchase basis and distinguish deferred, 
     assert.equal(insuredAmountCaption(amount,basis),'Insured for '+label);
     assert.equal(insuranceTile('Sum insured',{scheduledAmount:amount,vatBasis:basis},true,context).state,basis==='Unknown'?'deferred':'complete');
   }
-  assert.equal(insuranceTile('Group cover',{groupAssetIds:'1,2'},true,context).state,'complete');
+  const emptyGroup=insuranceTile('Group cover',{groupAssetIds:'1,2'},true,context);
+  assert.equal(emptyGroup.state,'optional');
+  assert.match(emptyGroup.caption,/This asset’s share · Not recorded/);
+  assert.match(emptyGroup.caption,/Group limit · Not recorded/);
+  const grouped=insuranceTile('Group cover',{assetGroupAmount:'50000',vatBasis:'Including VAT',group:'Farm',groupLimit:'200000'},true,context);
+  assert.match(grouped.caption,/This asset’s share · R 50 000 incl. VAT/);
+  assert.match(grouped.caption,/Group limit · R 200 000/);
   const acquisition={acquisitionCost:'100000',acquisitionGross:'115000',acquisitionDate:'2026-12-01'};
   for(const [vatBasis, caption] of [['Including VAT','R 115 000 incl. VAT'],['Excluding VAT','R 100 000 excl. VAT'],['No VAT','R 100 000 no VAT']]) {
     assert.ok(accountingTile('Acquisition details',{...acquisition,vatBasis},context).caption.replace(/\s/g,' ').endsWith(caption));
@@ -423,6 +435,28 @@ test('depreciation setup and method-specific terms report progress independently
   assert.equal(tile('Depreciation terms',{method:'Units of production',estimatedUnits:'8000'}).state,'partial');
   assert.match(tile('Depreciation terms',{method:'Units of production',estimatedUnits:'8000',unitName:'hours'}).caption,/hours$/);
   assert.equal(tile('Depreciation terms',{method:'Other',residual:'0'}).caption,'Residual value · R 0');
+});
+
+test('premiums save and clear as amount-period pairs, and excess wording survives a round trip',()=>{
+  const {validateAnswers,includeInsurancePremiumPeriods}=load('lib/register-paperwork.ts');
+  for (const key of ['assetPremium','groupPremium']) {
+    const period=key+'Period';
+    for (const [amount,frequency] of [['100.05','Monthly'],['0','Annual'],['','']]) {
+      const patch={[period]:frequency};
+      includeInsurancePremiumPeriods(patch,{[key]:amount,[period]:frequency});
+      assert.deepEqual(validateAnswers('insurance',patch),{[key]:amount,[period]:frequency});
+    }
+    for (const patch of [{[key]:'35'},{[period]:'Annual'},{[key]:'35',[period]:''},{[key]:'-2',[period]:'Annual'},{[key]:'',[period]:'Annual'}]) {
+      assert.throws(()=>validateAnswers('insurance',patch));
+    }
+  }
+  const {replaceCoverTerm,coverTerms,describeCoverTerm}=load('lib/insurance-cover-terms.ts');
+  const specific={cover:'Theft',basis:'Specific limit',limit:'100000',period:'Per event',excess:'5% of claim',excessMode:'Additional'};
+  const [term]=coverTerms(replaceCoverTerm([],specific));
+  assert.deepEqual(term,specific);
+  assert.match(describeCoverTerm(term),/Additional excess 5% of claim/);
+  assert.throws(()=>replaceCoverTerm([],{...term,excess:''}));
+  assert.deepEqual(coverTerms('[{"cover":"Theft","excess":"5%"}]'),[{cover:'Theft',excess:'5%'}]);
 });
 
 test('linked insurance edits follow the selected schedule, preserve asset details and stop on removal',async()=>{
@@ -451,10 +485,10 @@ test('linked insurance edits follow the selected schedule, preserve asset detail
     for (const name of ['170-register-paperwork','177-insurance-group-limit-history','179-insurance-schedule-members'])
       await db.exec(require('node:fs').readFileSync('database/migrations/'+name+'.sql','utf8'));
     for (const id of ids) await db.query("INSERT INTO asset_register_items VALUES ($1,'owner','active',$2)",[id,{insuranceStatus:'Insured'}]);
-    await edit(tractor,{cover:'Theft',listing:'Individually',scheduledAmount:'23000',vatBasis:'Including VAT',excess:'R 500',insuranceNote:'Tractor note',
+    await edit(tractor,{cover:'Theft',listing:'Individually',scheduledAmount:'23000',vatBasis:'Including VAT',excess:'R 500',assetPremium:'210.50',assetPremiumPeriod:'Monthly',insuranceNote:'Tractor note',
       coverTerms:JSON.stringify([{cover:'Theft',wording:'Tractor condition',excess:'5%'}])});
     await edit(hilux,{listing:'Under a group',insuranceInsurerName:'Santam',insurancePolicyNumber:'P1',insuranceStartDate:'2026-02-01',
-      insuranceRenewalDate:'2027-02-01',section:'Item 1',cover:'Theft',coverTerms:JSON.stringify([groupTerm]),group:'Fleet',groupLimit:'300000',assetGroupAmount:'35000',excess:'R 10 000'},[hilux,tractor]);
+      insuranceRenewalDate:'2027-02-01',section:'Item 1',cover:'Theft',coverTerms:JSON.stringify([groupTerm]),group:'Fleet',groupPremium:'7200',groupPremiumPeriod:'Annual',groupLimit:'300000',assetGroupAmount:'35000',excess:'R 10 000'},[hilux,tractor]);
     let a=(await read(tractor)).answers;
     assert.equal(a.listing,'Under a group');
     assert.equal(a.insurancePolicyNumber,'P1');
@@ -463,6 +497,27 @@ test('linked insurance edits follow the selected schedule, preserve asset detail
     assert.equal(a.insuranceStartDate,'2026-02-01');
     assert.equal(Number(a.groupLimit),300000);
     assert.equal(a.assetGroupAmount,'23000');
+    assert.equal(a.groupPremium,'7200');
+    assert.equal(a.groupPremiumPeriod,'Annual');
+    assert.equal(a.assetPremium,'210.50');
+    assert.equal(a.assetPremiumPeriod,'Monthly');
+    const staleVersion=(await read(hilux)).version;
+    await edit(tractor,{groupPremium:'650',groupPremiumPeriod:'Monthly'});
+    assert.equal((await read(hilux)).answers.groupPremium,'650');
+    assert.equal((await read(hilux)).answers.groupPremiumPeriod,'Monthly');
+    assert.equal((await read(hilux)).answers.assetPremium,undefined);
+    const assets=[hilux,tractor].map(id=>({kind:'tractor',id,title:id,specsJson:{insuranceStatus:'Insured'}}));
+    const reports=load('lib/register-audience-data.ts',{
+      './db':{getDb:()=>client},'./asset-register-db':{getAssetRegisterItemsByRefs:async()=>assets},
+      './register-share-documents':{eligibleShareDocuments:async()=>[]},
+    });
+    const date=new Date().toISOString().slice(0,10);
+    const report=await reports.buildAudienceReport('owner',[hilux,tractor],'Insurer',date);
+    assert.deepEqual(report.rows.map(row=>row['Shared group premium']),['650',undefined]);
+    assert.equal(report.rows[1]['Premium for this asset'],'210.50');
+    const restricted=await reports.buildAudienceReport('owner',[hilux,tractor],'Insurer',date,{includeGroupFigures:false,token:'test',actorId:'agent'});
+    assert.ok(restricted.rows.every(row=>!('Shared group premium' in row)));
+    await assert.rejects(store.savePaperwork('owner',hilux,'owner','insurance',{groupPremium:'9000',groupPremiumPeriod:'Annual'},staleVersion),/Another user updated/);
     assert.equal(a.scheduledAmount,'23000');
     assert.equal(a.vatBasis,'Including VAT');
     assert.equal(a.excess,'R 500');
@@ -512,6 +567,11 @@ test('linked insurance edits follow the selected schedule, preserve asset detail
     assert.equal(detached.groupAssetIds,'');
     assert.equal(detached.insurancePolicyNumber,'P2');
     assert.equal(detached.excess,'R 500');
+    assert.equal(detached.groupPremium || '','');
+    assert.equal(detached.groupPremiumPeriod || '','');
+    assert.equal(detached.assetPremium,'210.50');
+    await edit(van,{groupPremium:'',groupPremiumPeriod:''});
+    assert.equal((await read(hilux)).answers.groupPremium,'');
     assert.equal(JSON.parse(detached.coverTerms)[0].limit,undefined);
     await edit(truck,{listing:'Under a group',group:'Vehicles',insuranceInsurerName:'Santam',insurancePolicyNumber:'P4',groupLimit:'1234'},[truck,tractor]);
     assert.equal(Number((await read(tractor)).answers.groupLimit),1234);

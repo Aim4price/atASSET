@@ -1638,8 +1638,10 @@ async function click(page, text) {
     assert.equal(await (await financeInput('Group reference')).evaluate(el=>el.placeholder),'Optional');
     await returnToOverview(page,'insurance');
     assert.equal(insuranceAnswers.group || '','');
-    assert.equal(await page.$eval('[data-insurance-section="Group cover"]',el=>el.dataset.state),'complete');
+    assert.match(await page.$eval('[data-insurance-section="Group cover"]',el=>el.textContent),/Group limit · Not recorded/);
     await openSectionTile(page,'Group cover','insurance');
+    await page.click('[role=switch][aria-label="Shared group premium billed annually"]');
+    await (await financeInput('Shared group premium')).type('7200');
     await click(page,'Add a group limit');
     await (await financeInput('Group insurance limit')).type('0');
     await page.click('[data-paperwork-save]');
@@ -1649,6 +1651,8 @@ async function click(page, text) {
     await (await financeInput('Group reference')).type('Fleet A');
     await returnToOverview(page,'insurance');
     assert.equal(insuranceAnswers.groupLimit,'0');
+    assert.equal(insuranceAnswers.groupPremium,'7200');
+    assert.equal(insuranceAnswers.groupPremiumPeriod,'Annual');
     await openSectionTile(page,'Policy details','insurance');
     const savedInsurer = insuranceAnswers.insuranceInsurerName;
     const writesBeforeClose = mutations.length;
@@ -1695,7 +1699,8 @@ async function click(page, text) {
     await insuredAmount.click({clickCount:3});
     await insuredAmount.type('700000');
     await returnToOverview(page,'insurance');
-    await openSectionTile(page,'Policy terms & limits','insurance');
+    await openSectionTile(page,'Valuation, excess & premium','insurance');
+    await (await financeInput('Premium for this asset')).type('425.50');
     const valuation='How does your policy value this asset?';
     await page.type('input[name="excess"]','10000');
     assert.equal(await page.$eval('input[name="excess"]', el => el.value), '10 000');
@@ -1712,6 +1717,8 @@ async function click(page, text) {
     await returnToOverview(page,'insurance');
     assert.equal(insuranceAnswers.basis,'Market value');
     assert.equal(insuranceAnswers.excess,'R 10 000');
+    assert.equal(Number(insuranceAnswers.assetPremium),425.5);
+    assert.equal(insuranceAnswers.assetPremiumPeriod,'Monthly');
     const limitDialog='[role=dialog]:has(> footer button[data-cover-terms-save])';
     async function openCoverLimit() {
       await openSectionTile(page,'Cover terms','insurance');
@@ -1785,12 +1792,17 @@ async function click(page, text) {
     await click(page,'Clear existing limit');
     await saveCoverToOverview();
     assert.deepEqual(JSON.parse(insuranceAnswers.coverTerms),[{cover:'Agricultural motor',basis:'No separate limit shown'}]);
+    await openCoverLimit();
+    await chooseAgriculturalDetail(basis,'Specific limit');
+    await page.type(amountInput,'100000');
+    await saveCoverToOverview();
+    assert.equal(JSON.parse(insuranceAnswers.coverTerms)[0].limit,'100000');
     await openSectionTile(page,'Policy schedule','insurance');
     await chooseAgriculturalDetail(level,'Third party only');
     await click(page,'Save choice');
     await page.waitForSelector('[data-insurance-overview]');
     assert.ok(!(await tileNames()).includes('Sum insured'),'Liability-only cover omits asset value');
-    await openSectionTile(page,'Policy terms & limits','insurance');
+    await openSectionTile(page,'Valuation, excess & premium','insurance');
     await financeInput('Liability limit');
     await returnToOverview(page,'insurance');
     await openSectionTile(page,'Cover terms','insurance');
@@ -1798,8 +1810,10 @@ async function click(page, text) {
     await page.click(limitDialog+' details:has(textarea[name="wording"]) summary');
     await page.type(limitDialog+' textarea[name="wording"]','Test wording');
     await page.type(limitDialog+' input[name="excess"]','5% of the claim, minimum R 2 500');
+    assert.equal(await page.$eval(limitDialog+' input[name="excess"]',el=>el.previousElementSibling),null);
+    await page.select(limitDialog+' select:has(option[value="Additional"])','Additional');
     await saveCoverToOverview();
-    assert.deepEqual(JSON.parse(insuranceAnswers.coverTerms),[{cover:'Agricultural motor',wording:'Test wording',excess:'5% of the claim, minimum R 2 500'}]);
+    assert.deepEqual(JSON.parse(insuranceAnswers.coverTerms),[{cover:'Agricultural motor',wording:'Test wording',excess:'5% of the claim, minimum R 2 500',excessMode:'Additional'}]);
     await openPaperwork('insurance');
     assert.equal(await page.$eval('[data-insurance-section="Notes"] small',el=>el.textContent),'Review at renewal');
     await insuranceStatus('Unknown');

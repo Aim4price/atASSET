@@ -105,7 +105,7 @@ export const paperworkFields: Record<PaperworkSection, PaperworkField[][]> = {
     {insurance:'active',key:'insuranceRenewalDate',label:'Policy renewal date',type:'date'},
     {insurance:'active',key:'listing', label:'How is it listed?', options:['Individually','Under a group']},
     {insurance:'active',key:'group', label:'Group reference', when:['listing','Under a group']},
-    {insurance:'active',key:'assetGroupAmount',label:'Asset share under group cover',type:'money',when:['listing','Under a group']},
+    {insurance:'active',key:'assetGroupAmount',label:'This asset’s share',type:'money',when:['listing','Under a group']},
     {insurance:'active',key:'groupLimit',label:'Group insurance limit',type:'money',when:['listing','Under a group']},
     {insurance:'active',key:'section', label:'Policy section or schedule item'},
     {insurance:'active',key:'cover', label:'Confirmed cover type'},
@@ -114,7 +114,11 @@ export const paperworkFields: Record<PaperworkSection, PaperworkField[][]> = {
     {insurance:'active',key:'basis', label:'Valuation basis'},
     {insurance:'active',key:'vatBasis', label:'Scheduled amount VAT basis', options:['Excluding VAT','Including VAT','No VAT','Unknown']},
     {insurance:'active',key:'liabilityLimit',label:'Liability limit',type:'money'},
-    {insurance:'active',key:'excess', label:'Asset-specific excess'},
+    {insurance:'active',key:'excess', label:'Excess for this asset'},
+    {insurance:'active',key:'assetPremium',label:'Premium for this asset',type:'money'},
+    {insurance:'active',key:'assetPremiumPeriod',label:'Asset premium frequency',options:['Monthly','Annual']},
+    {insurance:'active',key:'groupPremium',label:'Shared group premium',type:'money',when:['listing','Under a group']},
+    {insurance:'active',key:'groupPremiumPeriod',label:'Group premium frequency',options:['Monthly','Annual'],when:['listing','Under a group']},
     {insurance:'active',key:'usualLocation',label:'Usual location'},
     {insurance:'active',key:'insuranceNote',label:'Insurance note'},
   ]],
@@ -185,6 +189,19 @@ export function validateDeregistrationDates(answers: Answers, changes: Answers) 
   }
 }
 
+export const insurancePremiumKeys = ['assetPremium','groupPremium'] as const;
+
+// An amount and its billing period are one edit, including during conflict checks and clearing.
+export function includeInsurancePremiumPeriods(patch: Answers, answers: Answers) {
+  for (const key of insurancePremiumKeys) {
+    const period = key+'Period';
+    if (key in patch || period in patch) {
+      patch[key] = answers[key] || '';
+      patch[period] = patch[key] ? (answers[period] || 'Monthly') : '';
+    }
+  }
+}
+
 export function validateAnswers(section: PaperworkSection, input: unknown): Answers {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw Error('Invalid answers.');
   const fields = [...paperworkFields[section].flat(), ...(section === 'accounting' ? bookFields : [])];
@@ -207,6 +224,12 @@ export function validateAnswers(section: PaperworkSection, input: unknown): Answ
     if (value && (field.type === 'money' || field.type === 'number') && !numericFormat.test(value)) throw Error('Enter a valid '+field.label+'.');
     if (key === 'financeTermMonths' && value && !/^\d+$/.test(value)) throw Error('Enter the term in whole months.');
     result[key] = value;
+  }
+  if (section==='insurance') for (const key of insurancePremiumKeys) {
+    const period = key+'Period';
+    if ((key in result || period in result) && (!(key in result) || !(period in result) || Boolean(result[key]) !== Boolean(result[period]))) {
+      throw new PaperworkValidationError('Enter the premium amount and choose Monthly or Annual.');
+    }
   }
   if (result.depreciationRate && Number(result.depreciationRate)>100) throw Error('Enter a rate of 100% or less.');
   return result;
@@ -288,7 +311,7 @@ export function actionFields(section:PaperworkSection,action:string):string[] {
     if(action==='agreement')return fields.flat().map(f=>f.key).filter(k=>!['financeStatus','financeCurrentOutstandingExVat','balanceDate','quote','quoteExpiry','settled','released'].includes(k));
   }
   if(section==='license' && action==='licence')return fields.flat().map(f=>f.key);
-  return section==='insurance' && action==='cover' ? fields.flat().map(f=>f.key).filter(key=>key!=='groupLimit') : [];
+  return section==='insurance' && action==='cover' ? fields.flat().map(f=>f.key).filter(key=>!['groupLimit','groupPremium','groupPremiumPeriod'].includes(key)) : [];
 }
 export function accountingEditFields(actions:readonly string[] = []) {
   return [...new Set(actions.flatMap(action=>actionFields('accounting',action)))];

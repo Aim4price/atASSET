@@ -55,7 +55,7 @@ function usePaperworkProgress({assetId,draft,showLicence,financeContext,insuranc
       topics.push('Policy schedule','Policy details');
       if (a.listing==='Under a group') topics.push('Group cover');
       else if (a.listing==='Individually' && !liabilityOnly(a)) topics.push('Sum insured');
-      topics.push('Policy terms & limits','Cover terms');
+      topics.push('Valuation, excess & premium','Cover terms');
     }
     const recorded = Boolean(insuranceContext?.statusRecorded || a.insuranceStatus==='Insured');
     scores.insurance = paperworkProgress(topics.map(topic=>insuranceTile(topic,a,recorded,{

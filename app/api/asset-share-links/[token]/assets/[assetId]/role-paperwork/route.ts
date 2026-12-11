@@ -45,7 +45,7 @@ async function handle(request:NextRequest,{params}:Context) {
             const field=historyFields.find(f=>f.key===key);
             if(!field || !visibleQuestion(field,answers))return false;
           }
-          if(section==='insurance' && (['requested','coverTerms','scheduleEntryId','scheduleCoverLimits'].includes(key)))return false;
+          if(section==='insurance' && (['requested','groupPremium','groupPremiumPeriod','coverTerms','scheduleEntryId','scheduleCoverLimits'].includes(key)))return false;
           if(['legacySecuredFacilities','bookDraft','groupLimit','sharedFacility','showBookFigures','showPaymentTerms','showSettlementQuote','financeStatusConfirmed'].includes(key))return false;
           if(key==='financeCurrentOutstandingExVat' && answers.sharedFacility==='Yes')return false;
           if(key==='insuredValueExVat' && answers.listing==='Under a group')return false;

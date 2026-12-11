@@ -8,7 +8,7 @@ import type {SectionSummary, SectionTile} from './PaperworkSectionOverview';
 
 const icons = {
   'Insurance status':'briefcase', 'Policy schedule':'receipt', 'Policy details':'briefcase',
-  'Sum insured':'tag', 'Group cover':'box', 'Policy terms & limits':'receipt', 'Cover terms':'receipt', 'Usual location':'place', Notes:'receipt', Documents:'box',
+  'Sum insured':'tag', 'Group cover':'box', 'Valuation, excess & premium':'receipt', 'Cover terms':'receipt', 'Usual location':'place', Notes:'receipt', Documents:'box',
 } as const;
 export type InsuranceSection = keyof typeof icons;
 export type InsuranceOverviewContext = {statusRecorded:boolean; documents:number; queuedDocuments:number; draft?:boolean};
@@ -52,19 +52,31 @@ export function insuranceTile(title: InsuranceSection, a: Answers, recorded: boo
         if (a.vatBasis==='Unknown') return deferred('Sum insured VAT basis to confirm');
         if (!a.vatBasis) return partial('Confirm the VAT basis');
         return complete(rand(a.scheduledAmount)+' '+scheduleVatLabel(a.vatBasis));
-      case 'Group cover':
+      case 'Group cover': {
         if (a.groupLimit && !a.group?.trim()) return partial('Add the reference for the group limit');
-        if (a.group) return complete(a.group+(a.groupLimit ? ' · Group limit '+rand(a.groupLimit) : ''));
-        if (a.groupAssetIds?.includes(',')) return complete(a.groupAssetIds.split(',').length+' assets listed together');
-        return ready('Add an asset share or group limit');
-      case 'Policy terms & limits':
+        const share = a.assetGroupAmount || a.scheduledAmount;
+        const members = a.groupAssetIds?.split(',').filter(Boolean).length || 0;
+        const details = [
+          [a.group, members>1 && members+' assets'].filter(Boolean).join(' · '),
+          !liabilityOnly(a) && ('This asset’s share · '+(share ? rand(share)+' '+scheduleVatLabel(a.vatBasis) : 'Not recorded')),
+          'Group limit · '+(a.groupLimit ? rand(a.groupLimit) : 'Not recorded'),
+          a.groupPremium && 'Shared premium · '+rand(a.groupPremium)+' '+a.groupPremiumPeriod.toLowerCase(),
+        ].filter(Boolean).join('\n');
+        return a.groupLimit || share || a.groupPremium ? complete(details) : ready(details);
+      }
+      case 'Valuation, excess & premium': {
         if (liabilityOnly(a) && !a.liabilityLimit) return partial('Add the liability limit from the schedule');
         if (a.basis==='Unsure') return deferred('Valuation basis to confirm');
-        return a.basis || a.excess || a.liabilityLimit ? complete([a.basis,a.excess && 'Excess '+formatInsuranceExcess(a.excess),a.liabilityLimit && 'Liability limit '+rand(a.liabilityLimit)].filter(Boolean).join(' · ')) : ready('Add valuation basis, excess or liability limit');
+        const details = [a.basis,a.excess && 'Excess '+formatInsuranceExcess(a.excess),
+          a.assetPremium && 'Premium '+rand(a.assetPremium)+' '+a.assetPremiumPeriod.toLowerCase(),
+          a.liabilityLimit && 'Liability limit '+rand(a.liabilityLimit)].filter(Boolean);
+        return details.length ? complete(details.join(' · ')) : ready('Add the terms shown on the schedule');
+      }
       case 'Cover terms': {
         const terms=coverTerms(a.coverTerms).filter(term=>covers.includes(term.cover));
         const valueTerms=terms.filter(t=>!liabilityOnly({...a,cover:t.cover}));
-        const missing=valueTerms.find(t=>t.basis==='First loss' && !t.limit && !t.percent);
+        const missing=valueTerms.find(t=>(t.basis==='First loss' || t.basis==='Specific limit') && !t.limit && !t.percent);
+        if (missing?.basis==='Specific limit') return partial(missing.cover+' · Add the limit amount or percentage');
         if (missing) return partial(covers.length===1 ? 'Add the first-loss amount or percentage' : missing.cover+' · Add first-loss limit');
         if (valueTerms.some(t=>t.basis==='To confirm')) return deferred('Cover limit basis to confirm');
         if (covers.length===1 && valueTerms[0]?.basis) {
