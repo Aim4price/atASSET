@@ -1,6 +1,6 @@
 'use client';
-import {useRef,useState} from 'react';
-import {estimateBalance,financeDay,financeMoney,statementDateIssue,resolvePayments,type PaymentEdits,isDated,localFinanceDay,rand,suggestedFirstDue,type RepaymentData,type DatedPayment} from '../lib/finance-repayments';
+import {useRef,useState,type ReactNode} from 'react';
+import {type repaymentTermsEstimate,financeDay,financeMoney,statementDateIssue,resolvePayments,type PaymentEdits,isDated,localFinanceDay,rand,suggestedFirstDue,type RepaymentData,type DatedPayment} from '../lib/finance-repayments';
 import {purchaseInclVat} from '../lib/accounting-paperwork';
 import AssetNetAmountField from './asset-register/AssetNetAmountField';
 import {VatSwitch,type AssetVatBasis} from './asset-register/AssetVatPicker';
@@ -116,13 +116,12 @@ export function StatementBalanceAction({data, balanceBasis, disabled, onSave}:{
   </>;
 }
 
-export function TermsSummary({data,issue,balloon,balanceBasis,onBalanceBasisChange}:{
+export function TermsSummary({data,estimate,issue,balloon,balanceBasis,onBalanceBasisChange,asAt,onDateChange,confirmation}:{
   data:RepaymentData; issue:string; balloon:string; balanceBasis:AssetVatBasis; onBalanceBasisChange:(basis:AssetVatBasis)=>void;
+  estimate:ReturnType<typeof repaymentTermsEstimate>; asAt:string; onDateChange:(day:string)=>void; confirmation:ReactNode;
 }) {
   const [basis,setBasis]=useState<AssetVatBasis>('Including VAT');
-  const [asAt,setAsAt]=useState(localFinanceDay);
-  const {plan,proposal}=resolvePayments(data,{});
-  const balance=estimateBalance({...data,plan,firstDueConfirmed:data.firstDueConfirmed || !!proposal},asAt);
+  const {plan,proposal,balance}=estimate;
   const show=(net:string,vat:AssetVatBasis)=>rand(vat==='Including VAT' ? purchaseInclVat(net) : net);
   const saved=data.statement;
   const futureStatement=financeDay(saved.day) && saved.day>localFinanceDay();
@@ -146,8 +145,9 @@ export function TermsSummary({data,issue,balloon,balanceBasis,onBalanceBasisChan
         {futureStatement ? <small>The saved statement is dated in the future.</small> :
           'issue' in balance && !issue && <small>{balance.issue}</small>}
       </div>
+      {confirmation}
       {balloon && <div>Final balloon · <b>{balloon}</b></div>}
-      <label className={`${ui.field} ${ui.balanceDate}`}><span>As at</span><DateInput value={asAt} onValueChange={setAsAt}/></label>
+      <label className={`${ui.field} ${ui.balanceDate}`}><span>As at</span><DateInput value={asAt} onValueChange={onDateChange}/></label>
       {data.needsFacility && <small>Save the shared agreement first.</small>}
     </section>
   </aside>;

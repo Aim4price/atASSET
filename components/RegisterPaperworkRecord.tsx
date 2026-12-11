@@ -213,7 +213,7 @@ export function usePaperworkRecord(endpoint: string | undefined, section: Paperw
     if (!endpoint) throw Error('Open a saved finance agreement.');
     const response=await fetch(endpoint,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({version,repaymentAction})});
     const result=await response.json();
-    if (response.status===409 && repaymentAction.kind==='statement') {
+    if (response.status===409 && repaymentAction.kind!=='schedule') {
       const latest=await fetch(endpoint,{cache:'no-store'});
       if (latest.ok) {
         const fresh:RecordVersion=await latest.json();
@@ -232,6 +232,7 @@ export function usePaperworkRecord(endpoint: string | undefined, section: Paperw
     if (!response.ok) throw Error('Could not load the saved agreement.');
     const result:RecordVersion=await response.json();
     if (!result.repayments) throw Error('The finance agreement has changed. Reopen it to continue.');
+    setRecord(previous=>previous && {...previous,repayments:result.repayments});
     return result.repayments;
   }
   return { version:record?.version ?? '', readRepayments, repayments:record?.repayments, saveRepaymentAction, discardEdits, discardChange, hasRevision:Boolean(record?.version), allowedFields:record?.allowedFields,conflicts,resolveConflicts,saved:record?.answers || {}, loaded: Boolean(record), answers, changeSite, dirtyKeys, dirty: dirtyKeys.length > 0 || saveSiteToAsset, error, setError, change, save, retry: () => { setRecord(null); setAttempt(n => n + 1); } };

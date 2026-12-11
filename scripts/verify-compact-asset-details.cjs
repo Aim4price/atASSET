@@ -505,6 +505,7 @@ async function click(page, text) {
           if (body.repaymentAction) {
             const action=body.repaymentAction;
             if (action.kind==='agree') repayments.agreed={day:action.day,amount:action.amount};
+            if (action.kind==='clearAgreement') repayments.agreed=null;
             if (action.kind==='statement') {
               repayments.statement=action.statement;
               if (repayments.shared) Object.assign(facilityFixture,{balance:action.statement.amount,day:action.statement.day});
@@ -1268,11 +1269,13 @@ async function click(page, text) {
       ['Annual instalment','Outstanding balance']);
     assert.doesNotMatch(await estimates.evaluate(el=>el.textContent),/First (?:monthly |annual )?payment/i);
     const statementLink='button[data-statement-editor]';
+    const confirmationSwitch='[role="switch"][aria-label="Correct outstanding balance"]';
     const statementDialog='[role="dialog"]:has([aria-label="Close statement balance"])';
     const statementAmount=()=>page.waitForSelector(statementDialog+' input[inputmode="decimal"]',{visible:true});
     assert.equal(await page.$(statementDialog),null);
     assert.equal(await page.$eval(statementLink,el=>el.textContent),'Edit statement balance');
     assert.match(await estimates.evaluate(el=>el.textContent),/saved statement is dated in the future/);
+    assert.ok(await page.$eval(confirmationSwitch,el=>el.disabled),'A missing estimate cannot be confirmed');
     assert.doesNotMatch(await estimates.evaluate(el=>el.textContent),/Estimates|Lender statement|Edit statement balance/i);
     assert.ok(await page.$eval(statementLink,button=>button.nextElementSibling?.hasAttribute('data-paperwork-save')),
       'Statement action should be immediately before Save in the repayment terms footer');
@@ -1376,12 +1379,12 @@ async function click(page, text) {
         const [amount,date]=Array.from(dialog.querySelector('[class*="balanceCorrection"]').children);
         const rect=dialog.getBoundingClientRect(), a=amount.getBoundingClientRect(), d=date.getBoundingClientRect();
         const body=amount.parentElement.parentElement;
-        return {width:rect.width, available:innerWidth, fits:body.scrollWidth<=body.clientWidth+1,
+        return {width:dialog.offsetWidth, fits:body.scrollWidth<=body.clientWidth+1,
           inline:Math.abs(a.top-d.top)<2 && d.left>a.right && a.width>d.width,
           stacked:d.top>=a.bottom, inViewport:rect.left>=-1 && rect.right<=innerWidth+1};
       });
       assert.ok(layout.fits,'Statement fields fit inside the editor');
-      if (width===1672) assert.ok(layout.width>layout.available*.7 && layout.inline,'Wide editor with aligned amount and date cards');
+      if (width===1672) assert.ok(layout.width===620 && (layout.inline || layout.stacked),'Statement editor uses the standard action dialog width');
       else assert.ok(layout.inViewport && (layout.stacked || layout.inline),'Statement fields remain accessible on a phone');
       await page.screenshot({path:path.join(output,'finance-statement-editor-'+width+'.png')});
     }
@@ -1394,6 +1397,29 @@ async function click(page, text) {
     await enterStatement('12345,67','01/01/2026');
     assert.equal(assets[0].specsJson.financeCurrentOutstandingExVat,12345.67);
     assert.equal(financeAnswers.balanceDate,'2026-01-01');
+    async function reviewStatementDay() {
+      await openSectionTile(page,'Agreement terms');
+      const date=await page.waitForSelector('[aria-label="Outstanding balance"] input[placeholder="DD/MM/YYYY"]');
+      await date.click({clickCount:3});
+      await date.type('01/01/2026');
+      await page.waitForSelector(confirmationSwitch+':enabled');
+    }
+    await reviewStatementDay();
+    await page.click(confirmationSwitch);
+    assert.equal(await page.$(statementLink),null);
+    await page.click(balanceSwitch);
+    assert.equal(await page.$eval(confirmationSwitch,el=>el.getAttribute('aria-checked')),'true');
+    assert.equal(repayments.agreed,null,'Confirmation waits for Save');
+    await returnToOverview(page);
+    assert.deepEqual(repayments.agreed,{day:'2026-01-01',amount:'12345.67'});
+    await reviewStatementDay();
+    assert.equal(await page.$(statementLink),null,'The saved confirmation reopens on for the same date and amount');
+    await page.click(confirmationSwitch);
+    assert.ok(await page.$(statementLink));
+    await returnToOverview(page);
+    assert.equal(repayments.agreed,null);
+    assert.equal(assets[0].specsJson.financeCurrentOutstandingExVat,12345.67);
+    console.log('PASS confirming and clearing the displayed balance without modifying the lender statement');
     console.log('PASS independent agreement and dated statement balances, including concurrent lender updates');
     Object.assign(financeAnswers,{pledged:'Yes',securityPurpose:'An overdraft',securityAmountBasis:'No separate amount stated',
       showPaymentTerms:'Yes',showSettlementQuote:'Yes',paymentFrequency:'Seasonal',scheduledInstalment:'4500'});
