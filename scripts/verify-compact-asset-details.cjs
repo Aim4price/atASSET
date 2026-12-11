@@ -1383,16 +1383,15 @@ async function click(page, text) {
     const editorViewport=page.viewport();
     for (const width of [1672,390]) {
       await page.setViewport({width,height:width===390 ? 844 : 941});
-      const layout=await page.$eval(statementDialog,dialog=>{
-        const [amount,date]=Array.from(dialog.querySelector('[class*="balanceCorrection"]').children);
+      // The website canvas updates its scale after the browser resizes.
+      await page.waitForFunction((selector,width)=>{
+        const dialog=document.querySelector(selector);
+        const [amount,date]=dialog.querySelector('[class*="balanceCorrection"]').children;
         const rect=dialog.getBoundingClientRect(), a=amount.getBoundingClientRect(), d=date.getBoundingClientRect();
         const body=amount.parentElement.parentElement;
-        return {width:dialog.offsetWidth, fits:body.scrollWidth<=body.clientWidth+1,
-          stacked:d.top>=a.bottom, inViewport:rect.left>=-1 && rect.right<=innerWidth+1};
-      });
-      assert.ok(layout.fits,'Statement fields fit inside the editor');
-      assert.ok(layout.inViewport && layout.stacked,'Amount and date use the full field width');
-      if (width===1672) assert.equal(layout.width,620,'Statement editor uses the standard action dialog width');
+        return innerWidth===width && body.scrollWidth<=body.clientWidth+1 && d.top>=a.bottom &&
+          rect.left>=-1 && rect.right<=innerWidth+1 && (width!==1672 || dialog.offsetWidth===620);
+      },{},statementDialog,width);
       await page.screenshot({path:path.join(output,'finance-statement-editor-'+width+'.png')});
     }
     await page.setViewport(editorViewport);
