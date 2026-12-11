@@ -13,7 +13,7 @@ import InsuranceExcessInput from './InsuranceExcessInput';
 import {formatInsuranceExcess} from '../lib/insurance-excess';
 import {scheduleVatLabel} from '../lib/insurance-schedule';
 import GroupedCurrencyInput, {formatCurrencyInput} from './GroupedCurrencyInput';
-import DateInput from './DateInput';
+import DateInput, {displayDate} from './DateInput';
 import controls from '../app/asset-register/page.module.css';
 import ui from './AssetPaperworkFields.module.css';
 import cards from '../app/my-invoices/cost-categories.module.css';
@@ -37,7 +37,7 @@ function LimitBasisPicker({term, onChange, label}:{term:CoverTerm;onChange:(valu
   }
   const captions:Record<string,string> = termCopy.basis.captions;
   return <>
-    <AssetChoiceCards className={ui.field+" "+ui.fieldBox} singleLine wrapDescriptions label={label}
+    <AssetChoiceCards className={ui.field+" "+editor.basis} singleLine wrapDescriptions label={label}
       value={term.basis || ''} placeholder="Choose the limit basis" subtitle={termCopy.basis.subtitle}
       options={coverTermChoices.basis.map(value=>({value,label:value==='To confirm' ? 'Unsure' : value,description:captions[value]}))}
       onChange={basis=>{
@@ -63,48 +63,55 @@ function figureError(key:FigureKey, value='') {
   return /^\d{1,12}(\.\d{1,2})?$/.test(value) ? '' : 'Enter a rand amount with up to 12 digits and two decimal places.';
 }
 
-function FigureField({name,label,value,onChange}:{name:FigureKey;label:string;value?:string;onChange:(value:string)=>void}) {
-  const hintId=useId();
+function FigureField({name,label,value,onChange,units}:{name:FigureKey;label:string;value?:string;onChange:(value:string)=>void;units?:ReactNode}) {
+  const id=useId();
+  const hintId=id+'-error';
   const error=figureError(name,value);
-  const props={name,'aria-label':label,'aria-invalid':Boolean(error) || undefined,'aria-describedby':error ? hintId : undefined};
-  return <label className={name==='declared' ? editor.field+" "+ui.fieldBox : editor.field}>
-    <span>{label}</span>
-    <span className={editor.figure}>
-      <span aria-hidden="true">{name==='percent' ? '%' : 'R'}</span>
+  const props={id,name,'aria-invalid':Boolean(error) || undefined,'aria-describedby':error ? hintId : undefined};
+  return <div className={editor.field}>
+    <label htmlFor={id}>{label}</label>
+    <div className={units ? editor.limitInput : editor.figure}>
+      {!units && <span aria-hidden="true">{name==='percent' ? '%' : 'R'}</span>}
       {name==='percent'
-        ? <input {...props} inputMode="decimal" value={value ?? ''} onChange={event=>onChange(event.target.value.replace(',','.'))}/>
-        : <GroupedCurrencyInput {...props} value={value} onValueChange={onChange}/>}
-    </span>
+        ? <input {...props} inputMode="decimal" placeholder="Enter percentage" value={value ?? ''} onChange={event=>onChange(event.target.value.replace(',','.'))}/>
+        : <GroupedCurrencyInput {...props} placeholder="Enter amount" value={value} onValueChange={onChange}/>}
+      {units}
+    </div>
     {error && <small id={hintId} className={ui.fieldError}>{error}</small>}
-  </label>;
+  </div>;
 }
 
 function LimitFigures({term,onChange}:{term:CoverTerm;onChange:(key:FigureKey,value:string)=>void}) {
-  const [units,setUnits]=useState<'rand'|'percent'|'both'>(()=>term.percent ? (term.limit ? 'both' : 'percent') : 'rand');
-  const fields=useRef<HTMLElement>(null);
-  const firstLoss=term.basis==='First loss';
-  const limitName=firstLoss ? 'First-loss limit' : 'Scheduled limit';
-  const showRand=units!=='percent', showPercent=units!=='rand';
-  return <section className={ui.fieldBox+" "+editor.limits} ref={fields} aria-label={limitName}>
-    <div className={editor.grid}>
-      {showRand && <FigureField name="limit" label={limitName+' amount'} value={term.limit} onChange={value=>onChange('limit',value)}/>}
-      {showPercent && <FigureField name="percent" label={limitName+' percentage'} value={term.percent} onChange={value=>onChange('percent',value)}/>}
-    </div>
-    {units!=='both' && <button className={ui.textAction} type="button" onClick={()=>{
-      if (term.limit || term.percent) setUnits('both');
-      else setUnits(showRand ? 'percent' : 'rand');
-      const nextField=showRand ? 'percent' : 'limit';
-      requestAnimationFrame(()=>fields.current?.querySelector<HTMLInputElement>('input[name='+nextField+']')?.focus());
-    }}>{showRand ? (term.limit ? 'Add a percentage too' : 'Use a percentage instead') : (term.percent ? 'Add a rand amount too' : 'Use a rand amount instead')}</button>}
-  </section>;
+  const [unit,setUnit]=useState<'limit'|'percent'>(term.percent && !term.limit ? 'percent' : 'limit');
+  const other=unit==='limit' ? 'percent' : 'limit';
+  const label=term.basis==='First loss' ? 'First-loss limit' : 'Scheduled limit';
+  return <div className={editor.limits}>
+    <FigureField name={unit} label={label} value={term[unit]} onChange={value=>onChange(unit,value)} units={
+      <div className={editor.units} role="group" aria-label="Limit unit">
+        <button type="button" aria-label="Rand" aria-pressed={unit==='limit'} onClick={()=>setUnit('limit')}>R</button>
+        <button type="button" aria-label="Percentage" aria-pressed={unit==='percent'} onClick={()=>setUnit('percent')}>%</button>
+      </div>}/>
+    {term[other] && <FigureField name={other} label={other==='limit' ? 'Additional rand limit' : 'Additional percentage'}
+      value={term[other]} onChange={value=>onChange(other,value)}/>}
+  </div>;
 }
 
-function TermGroup({title,values,children}:{title:string;values:(string|undefined)[];children:ReactNode}) {
-  const count=values.filter(Boolean).length;
-  return <details className={editor.group}>
-    <summary><strong>{title}</strong><small>{count ? count+' recorded' : 'Optional'}</small></summary>
+function TermGroup({title,summary,initiallyOpen=false,children}:{title:string;summary:string;initiallyOpen?:boolean;children:ReactNode}) {
+  return <details className={editor.group} open={initiallyOpen}>
+    <summary><strong>{title}</strong><small>{summary || 'Optional'}</small></summary>
     <div className={editor.groupBody}>{children}</div>
   </details>;
+}
+
+function OptionalCoverField({action,value,children}:{action:string;value?:string;children:ReactNode}) {
+  const [editing,setEditing]=useState(Boolean(value));
+  const field=useRef<HTMLDivElement>(null);
+  return <div ref={field}>
+    {editing || value ? children : <button type="button" className={editor.addTerm} onClick={()=>{
+      setEditing(true);
+      requestAnimationFrame(()=>field.current?.querySelector('input')?.focus());
+    }}>{action}</button>}
+  </div>;
 }
 
 export default function InsuranceCoverTermsField({covers,value,onChange,allowGroup,policy,openOnMount,onExit,coverTermSave}:{
@@ -187,6 +194,9 @@ export default function InsuranceCoverTermsField({covers,value,onChange,allowGro
   const showFigures=draft.basis!=='No separate limit shown' && (['First loss','Specific limit','Other'].includes(draft.basis || '') ||
     draft.basis==='Full value' && !sum || Boolean(draft.limit || draft.percent));
   const policyDate=policy.insuranceStartDate;
+  const limitSummary=[draft.basis==='To confirm' ? 'Unsure' : draft.basis,
+    draft.limit && 'R '+formatCurrencyInput(draft.limit),draft.percent && draft.percent+'%'].filter(Boolean).join(' · ');
+  const specialSummary=[draft.wording && 'Wording',draft.excess && 'Cover excess',draft.effective && 'Start date'].filter(Boolean).join(' · ');
   const motorLevel=draft.cover===agriculturalMotor && policy.agriculturalMotorLevel;
   if (!names.length) return <p>The owner manages these group terms.</p>;
   return <div className={ui.field}>
@@ -196,7 +206,7 @@ export default function InsuranceCoverTermsField({covers,value,onChange,allowGro
     {view==='choose' && <AssetChoiceDialog title="Cover terms" subtitle="Choose a confirmed cover to record its limits, wording or dates." singleLine wrapDescriptions value="" options={names.map(name=>({value:name,label:name,description:terms.find(t=>t.cover===name)?.basis || (terms.some(t=>t.cover===name) ? 'Review recorded terms' : 'Add terms from the schedule')}))}
       onSelect={editCover} onClose={close} onBack={close}/>}
     {view==='edit' && createPortal(<LeadActionDialog className={cards.categoryDialog+' '+editor.dialog}
-      title={draft.cover+' terms'} assetTitle="Use the terms shown for this cover on your policy schedule."
+      title={draft.cover+' terms'} assetTitle="Use the terms on your policy schedule."
       busy={saving} onClose={requestClose} footer={coverTermSave ? <>
         <button type="submit" form={formId} data-cover-terms-save className={controls.primaryButton} disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>
       </> : <><button type="button" className={controls.secondaryButton} onClick={()=>{setError('');setView(singleCover ? 'closed' : 'choose');}}>Back</button>
@@ -213,12 +223,13 @@ export default function InsuranceCoverTermsField({covers,value,onChange,allowGro
             ['Shared cover limit',sharedLimit && describeCoverTerm(sharedLimit)],
             ['Schedule group',policy.listing==='Under a group' && policy.group],
             ['Group limit',policy.listing==='Under a group' && policy.groupLimit && 'R '+formatCurrencyInput(policy.groupLimit)],
-            ['Effective from',draft.effective || (policyDate && policyDate+' (policy start date)')],
           ].map(([label,detail])=>detail ? <div key={String(label)}><dt>{label}</dt><dd>{detail}</dd></div> : null)}
+          {(draft.effective || policyDate) && <div><dt>Effective from</dt><dd>{displayDate(draft.effective || policyDate)}
+            {!draft.effective && <small>Policy start date</small>}</dd></div>}
         </dl>
         {draft.scope==='Group' && policy.groupAssetIds?.includes(',') &&
           <small>Changes to this limit apply to all {policy.groupAssetIds.split(',').length} assets on this schedule entry.</small>}
-        {!isLiability && <TermGroup title="Cover limit" values={[draft.basis,draft.limit,draft.percent]}>
+        {!isLiability && <TermGroup title="Cover limit" summary={limitSummary} initiallyOpen>
           <div className={editor.grid}>
             <LimitBasisPicker label="Limit basis" term={draft} onChange={setDraft}/>
             {showFigures && <LimitFigures key={draft.basis} term={draft} onChange={change}/>}
@@ -233,7 +244,7 @@ export default function InsuranceCoverTermsField({covers,value,onChange,allowGro
             {choice('scope','Applies to')}{choice('period','Limit period')}
           </div>}
         </TermGroup>}
-        {isLiability && (!vehicleLiability || policy.liabilityLimit || draft.scope || draft.period) && <TermGroup title="Liability limit details" values={[draft.limit,draft.percent,draft.scope,draft.period]}>
+        {isLiability && (!vehicleLiability || policy.liabilityLimit || draft.scope || draft.period) && <TermGroup title="Liability limit details" summary={[limitSummary,draft.scope,draft.period].filter(Boolean).join(' · ')}>
           {!vehicleLiability && <LimitFigures term={draft} onChange={change}/>}
           {!vehicleLiability && draft.percent && <label className={editor.field+" "+ui.fieldBox}><span>What does this percentage apply to?</span>
             <input maxLength={600} value={draft.percentOf || ''} onChange={e=>change('percentOf',e.target.value)}/></label>}
@@ -241,14 +252,16 @@ export default function InsuranceCoverTermsField({covers,value,onChange,allowGro
             {choice('scope','Applies to')}{choice('period','Limit period')}
           </div>}
         </TermGroup>}
-        <TermGroup title="Special terms" values={[draft.wording,draft.excess,draft.effective]}>
+        <TermGroup title="Special terms" summary={specialSummary}>
           <label className={editor.field+" "+ui.fieldBox}><span>Special conditions for this cover</span>
             <textarea name="wording" placeholder="Enter the wording from your schedule" maxLength={600} rows={2} value={draft.wording || ''} onChange={e=>change('wording',e.target.value)}/>
           </label>
           <div className={editor.grid}>
-            <label className={editor.field+" "+ui.fieldBox}><span>Different or additional excess</span>
-              <InsuranceExcessInput value={draft.excess || ''} maxLength={600} onChange={text=>change('excess',text)}/>
-            </label>
+            <OptionalCoverField action="Add cover excess" value={draft.excess}>
+              <label className={editor.field}><span>Cover excess</span>
+                <InsuranceExcessInput value={draft.excess || ''} maxLength={600} onChange={text=>change('excess',text)}/>
+              </label>
+            </OptionalCoverField>
             {draft.excess && <label className={editor.field+" "+ui.fieldBox}><span>How does this excess apply?</span>
               <select value={draft.excessMode || ''} onChange={event=>change('excessMode',event.target.value)}>
                 <option value="">Choose if known</option>
@@ -256,8 +269,10 @@ export default function InsuranceCoverTermsField({covers,value,onChange,allowGro
                 <option value="Additional">Adds to the asset excess</option>
               </select>
             </label>}
-            <label className={editor.field+" "+ui.fieldBox}><span>{policyDate ? 'Different cover start date' : 'Cover start date'}</span>
-              <DateInput value={draft.effective || ''} onValueChange={text=>change('effective',text)}/></label>
+            <OptionalCoverField action={policyDate ? 'Change start date' : 'Add start date'} value={draft.effective}>
+              <label className={editor.field}><span>Cover start date</span>
+                <DateInput value={draft.effective || ''} onValueChange={text=>change('effective',text)}/></label>
+            </OptionalCoverField>
           </div>
         </TermGroup>
         {draft.confirmed && <small>Last confirmed · {draft.confirmed}</small>}

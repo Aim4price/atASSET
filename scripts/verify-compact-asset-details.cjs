@@ -1383,16 +1383,15 @@ async function click(page, text) {
     const editorViewport=page.viewport();
     for (const width of [1672,390]) {
       await page.setViewport({width,height:width===390 ? 844 : 941});
-      const layout=await page.$eval(statementDialog,dialog=>{
-        const [amount,date]=Array.from(dialog.querySelector('[class*="balanceCorrection"]').children);
+      // The website canvas updates its scale after the browser resizes.
+      await page.waitForFunction((selector,width)=>{
+        const dialog=document.querySelector(selector);
+        const [amount,date]=dialog.querySelector('[class*="balanceCorrection"]').children;
         const rect=dialog.getBoundingClientRect(), a=amount.getBoundingClientRect(), d=date.getBoundingClientRect();
         const body=amount.parentElement.parentElement;
-        return {width:dialog.offsetWidth, fits:body.scrollWidth<=body.clientWidth+1,
-          stacked:d.top>=a.bottom, inViewport:rect.left>=-1 && rect.right<=innerWidth+1};
-      });
-      assert.ok(layout.fits,'Statement fields fit inside the editor');
-      assert.ok(layout.inViewport && layout.stacked,'Amount and date use the full field width');
-      if (width===1672) assert.equal(layout.width,620,'Statement editor uses the standard action dialog width');
+        return innerWidth===width && body.scrollWidth<=body.clientWidth+1 && d.top>=a.bottom &&
+          rect.left>=-1 && rect.right<=innerWidth+1 && (width!==1672 || dialog.offsetWidth===620);
+      },{},statementDialog,width);
       await page.screenshot({path:path.join(output,'finance-statement-editor-'+width+'.png')});
     }
     await page.setViewport(editorViewport);
@@ -1819,6 +1818,14 @@ async function click(page, text) {
     await click(page,'Save choice');
     await page.waitForSelector('[data-insurance-overview]');
     await openSectionTile(page,'Sum insured','insurance');
+    const insuredRow=await page.$eval('[aria-label="Sum insured"] [role=switch]',toggle=>{
+      const row=toggle.parentElement.parentElement;
+      const amount=row.querySelector('input');
+      return {fill:getComputedStyle(row).backgroundColor,amountBorder:amount && getComputedStyle(amount.parentElement).borderTopWidth,
+        sameRow:amount && Math.abs(amount.getBoundingClientRect().top+amount.getBoundingClientRect().height/2-
+          toggle.getBoundingClientRect().top-toggle.getBoundingClientRect().height/2)<3};
+    });
+    assert.deepEqual(insuredRow,{fill:'rgb(255, 255, 255)',amountBorder:'0px',sameRow:true});
     await setVat(page,'Sum insured VAT',true);
     const insuredAmount=await page.waitForSelector('[aria-label="Sum insured"] input[inputmode=decimal]');
     await insuredAmount.click({clickCount:3});
@@ -1854,7 +1861,7 @@ async function click(page, text) {
     const limitDialog='[role=dialog]:has(> footer button[data-cover-terms-save])';
     async function openCoverLimit() {
       await openSectionTile(page,'Cover terms','insurance');
-      await page.click(limitDialog+' details:first-of-type summary');
+      await page.waitForSelector(limitDialog+' details:first-of-type[open]');
     }
     async function saveCoverToOverview() {
       await page.click('[data-cover-terms-save]');
@@ -1885,7 +1892,7 @@ async function click(page, text) {
       assert.ok(await page.$eval(amountInput,el=>parseFloat(getComputedStyle(el).borderRadius)>0));
       await page.screenshot({path:path.join(output,'agricultural-motor-terms-'+width+'.png')});
     }
-    await click(page,'Use a percentage instead');
+    await page.click(limitDialog+' button[aria-label="Percentage"]');
     assert.equal(await page.$(amountInput),null);
     await page.type(percentInput,'101');
     await page.click('[data-cover-terms-save]');
@@ -1904,7 +1911,7 @@ async function click(page, text) {
     await openCoverLimit();
     assert.equal(await page.$eval(percentInput,el=>el.value),'12.5');
     assert.equal(await page.$(amountInput),null);
-    await click(page,'Add a rand amount too');
+    await page.click(limitDialog+' button[aria-label="Rand"]');
     await page.type(amountInput,'50000');
     await saveCoverToOverview();
     assert.equal(insuranceAnswers.cover,'Agricultural motor');
@@ -1912,6 +1919,7 @@ async function click(page, text) {
     assert.deepEqual(JSON.parse(insuranceAnswers.coverTerms),[{cover:'Agricultural motor',basis:'First loss',percent:'12.5',limit:'50000'}]);
     await openPaperwork('insurance');
     await openCoverLimit();
+    assert.match(await page.$eval(limitDialog+' details[open] summary',el=>el.textContent),/First loss · R 50 000 · 12.5%/);
     assert.equal(await page.$eval(amountInput,el=>el.value),'50 000');
     assert.equal(await page.$eval(percentInput,el=>el.value),'12.5');
     await page.type(limitDialog+' input[name="declared"]','60000');
@@ -1941,6 +1949,7 @@ async function click(page, text) {
     assert.equal(await page.$(limitDialog+' input[name="declared"]'),null);
     await page.click(limitDialog+' details:has(textarea[name="wording"]) summary');
     await page.type(limitDialog+' textarea[name="wording"]','Test wording');
+    await click(page,'Add cover excess');
     await page.type(limitDialog+' input[name="excess"]','5% of the claim, minimum R 2 500');
     assert.equal(await page.$eval(limitDialog+' input[name="excess"]',el=>el.previousElementSibling),null);
     await page.select(limitDialog+' select:has(option[value="Additional"])','Additional');

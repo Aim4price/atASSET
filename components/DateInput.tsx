@@ -12,7 +12,7 @@ export function CalendarIcon() {
 function dateKey(date: Date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
-function displayDate(value: string) { return value ? value.split('-').reverse().join('/') : ''; }
+export function displayDate(value: string) { return value ? value.split('-').reverse().join('/') : ''; }
 function parseDate(text: string) {
   const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(text);
   if (!match) return '';

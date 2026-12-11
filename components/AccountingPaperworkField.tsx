@@ -119,7 +119,7 @@ export function PaperworkMoneyField({field, answers, change, disabled, shareTitl
       value={draft?.amount === amount && draft.basis === basis ? draft.text : display}
       onBlur={()=>setDraft(undefined)} onValueChange={enter}/>
   </div>;
-  return <div data-group-share={groupShare || undefined} className={`${ui.field} ${groupShare ? '' : layout.vatValueField} ${inline ? ui.inlineMoneyField : ''} ${className}`}>
+  return <div data-group-share={groupShare || undefined} className={`${ui.field} ${groupShare ? '' : layout.vatValueField} ${inline ? ui.inlineMoneyField : ''} ${field.key==='scheduledAmount' ? ui.sumInsured : ''} ${className}`}>
     {groupShare && <strong className={ui.shareAssetName}>{shareTitle}</strong>}
     <label htmlFor={id}>{label}</label>
     <div className={inline ? ui.loanRow : layout.vatValueRow} data-residual={residual || undefined}>
