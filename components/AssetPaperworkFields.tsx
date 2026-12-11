@@ -658,7 +658,7 @@ function PaperworkEditor(props: EditorProps) {
           groups.push({insuranceTopic:'Group cover',title:'Group cover',fields:<>
             {questionFields('assetGroupAmount')}
             <section className={ui.groupPanel} aria-label="Group cover">
-              <header><h4>Group cover</h4><span>{groupSize} {groupSize === 1 ? 'asset' : 'assets'}</span></header>
+              <header><h4 className={ui.heading}>Group cover</h4><span>{groupSize} {groupSize === 1 ? 'asset' : 'assets'}</span></header>
               {questionFields('groupPremium','group')}
               {showLimit ? <div className={ui.groupLimit}>
                 {questionFields('groupLimit')}
