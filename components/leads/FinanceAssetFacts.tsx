@@ -82,7 +82,7 @@ export default function FinanceAssetFacts({facts,identity,section,amounts,includ
   const securityIndicator=released && !isPledged ? status('Released','yes','insurance') : isPledged || values[pledged]==='No'
     ? status('Pledged',isPledged ? 'yes' : 'no','insurance') : null;
   const insured=values['Insurance status'];
-  const insuranceIndicator=insured && status(insured==='Liability only' || insured==='Group cover' ? 'Insured · '+insured : 'Insured',
+  const insuranceIndicator=insured && status('Insured',
     insured==='Not insured' ? 'no' : insured==='Unknown' ? 'unknown' : 'yes','insurance');
   const licensed=values['Licence status'];
   const licenceIndicator=licensed && status('Licensed',licensed==='Unlicensed' ? 'no' : String(licensed).toLowerCase().replaceAll(' ','_'),'license');

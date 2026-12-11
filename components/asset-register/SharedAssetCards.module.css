@@ -134,11 +134,13 @@
 }
 .accountingOverview h2 { margin: 0; overflow-wrap: anywhere; }
 .accountingOverview > * { min-width: 0; }
-.accountingActions {
+.accountingActions, .financeActions {
   display: flex;
   justify-content: flex-end;
   margin-block-start: .85rem;
   padding-block-start: .8rem;
+}
+.accountingActions {
   border-block-start: 1px solid var(--app-line, #d6e0da);
 }
 .accountingValue { display: grid; justify-items: end; gap: .15rem; text-align: end; }
@@ -148,7 +150,7 @@
   .accountingOverview { grid-template-columns: minmax(0, 1fr); }
   .accountingHeader .accountingValue { justify-self: start; justify-items: start; text-align: start; }
   .accountingOverview .accountingValue > span { text-align: start !important; }
-  .accountingActions { justify-content: flex-start; margin-block-start: 0; }
+  .accountingActions, .financeActions { justify-content: flex-start; margin-block-start: 0; }
 }
 
 .accountingIdentity, .accountingIdentity > span {

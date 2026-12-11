@@ -497,9 +497,13 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
  await page.evaluate(()=>{
    const {default:Card,savedPaperwork}=require('app/leads/SharedPaperworkCard');
    const lead={leadType:'finance',assetRegisterItemId:'legacy',includedSections:{},
-     assetSnapshot:{isFinanced:true,documents:[{url:'/saved/agreement.pdf',fileName:'Agreement.pdf'}]}};
+     assetSnapshot:{isFinanced:true,financeCurrentOutstandingExVat:10000,documents:[{url:'/saved/agreement.pdf',fileName:'Agreement.pdf'}]}};
    ReactDOM.flushSync(()=>window.fixtureRoot.render(React.createElement(Card,{key:'legacy',id:'legacy',title:'Saved tractor',details:savedPaperwork(lead,'legacy','')})));
  });
+ const savedHeader='#asset-legacy header';
+ assert.match(await page.$eval(savedHeader,el=>el.innerText),/11.500[\s›‹]+Outstanding balance · Incl\. VAT/);
+ await page.click(savedHeader+' button[aria-pressed="true"]');
+ assert.match(await page.$eval(savedHeader,el=>el.innerText),/10.000[\s›‹]+Outstanding balance · Excl\. VAT/);
  await click('View details');
  const savedDocs='button[aria-label="View documents for Saved tractor"]';
  assert.equal(await page.$eval(savedDocs,el=>el.lastElementChild.textContent),'1');
@@ -852,10 +856,11 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
  await page.waitForFunction(()=>document.querySelector('[data-shared-register-card]')?.textContent.includes('Farm Bank'));
  assert.doesNotMatch(await page.$eval('[data-shared-register-card]',el=>el.innerText),/As at/i);
  const collapsedFinance=await page.$eval('[data-shared-register-card]',el=>el.innerText);
- assert.match(collapsedFinance,/Outstanding balance/);assert.match(collapsedFinance,/Excl\. VAT/);assert.match(collapsedFinance,/285\s?000/);
+ assert.match(collapsedFinance,/Outstanding balance/);assert.match(collapsedFinance,/Incl\. VAT/);assert.match(collapsedFinance,/327\s?750/);
  assert.doesNotMatch(collapsedFinance,/470.000/);assert.doesNotMatch(collapsedFinance,/650.000|Replacement price/);
  assert.match(collapsedFinance,/Farm Bank · Asset-specific finance/);
  assert.doesNotMatch(collapsedFinance,/Pledged/);
+ await page.click('[data-shared-register-card] header button[aria-pressed="true"]');
  for(const width of [390,1440]) {
    await page.setViewport({width,height:950});
    const price='[data-shared-register-card] [aria-label="Outstanding balance"]';
@@ -927,10 +932,11 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
      const cardToggle='[data-shared-register-card] header button[aria-pressed]';
      await page.click(cardToggle);
      const withVat=await page.$eval(panel,el=>el.innerText);
+     assert.match(withVat,/(?:^|\n)Insured(?:$|\n)/);
+     assert.doesNotMatch(withVat,/Group cover|Liability only/);
      if (mode==='finance') {
        assert.match(await headingText(),/327.750[\s›‹]+Outstanding balance/);
        assert.match(withVat,/1.151.039.73\s+Incl\. VAT/);
-       assert.match(withVat,/Insured · Group cover/);
        assert.doesNotMatch(withVat,/Licensed|Insured for/);
      } else {
        assert.match(await headingText(),/540.500[\s›‹]+Asset value/);
@@ -943,9 +949,9 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
        const header=body.closest('[data-shared-register-card]').querySelector('header');
        const pill=[...header.querySelectorAll('strong')].find(node=>node.textContent==='Financed');
        return getComputedStyle(body).borderTopWidth==='0px'
-         && parseFloat(getComputedStyle(header.lastElementChild).borderBlockStartWidth)>0
+         && getComputedStyle(header.lastElementChild).borderBlockStartWidth==='0px'
          && getComputedStyle(pill).borderRadius==='999px' && parseFloat(getComputedStyle(pill,'::before').width)>0;
-     }),'Both views retain the header divider and Financed pill without a divider at the gallery');
+     }),'Both financier views keep the Financed pill and omit the dividers above the actions and gallery');
      if(mode==='asset') {
        const text=await page.$eval(panel,el=>el.innerText);
        assert.match(text,/SKB 17/);assert.match(text,/Replacement price/);
@@ -976,6 +982,8 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
  await page.waitForSelector(licenceGrid);
  assert.deepEqual(await page.$$eval(licenceGrid+' button strong',els=>els.map(e=>e.textContent).sort()),
    ['Record statement balance','Update agreement details','Update serial / VIN','View finance history']);
+ assert.deepEqual(await page.$$eval(licenceGrid+' button small',els=>els.map(e=>e.textContent).sort()),
+   ['Balance and date','Lender and reference','Who changed what']);
  await page.evaluate(()=>{
    const originalFetch=window.fetch;
    window.fetch=async(url,options)=>{
@@ -1044,7 +1052,7 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
    render(true);
  });
  await page.waitForFunction(()=>document.querySelector('h2')?.textContent==='Facility tractor');
- assert.match(await expandedText(),/R.500.000[\s›‹]+Shared facility balance/);
+ assert.match(await expandedText(),/R.575.000[\s›‹]+Shared facility balance · Incl\. VAT/);
  const facilityHeader=await headingText();
  assert.doesNotMatch(await expandedText(),/12 Nov 2026/);
  await click('View details');
@@ -1052,14 +1060,14 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
  assert.match(await expandedText(),/Secures\s+To confirm/);
  assert.equal((await headingText()).replace('Hide details','View details'),facilityHeader);
  assert.doesNotMatch(await expandedText(),/As at|12 Nov 2026/i);
- assert.match(await page.$eval(financePanel,el=>el.innerText),/500 000/);
+ assert.match(await page.$eval(financePanel,el=>el.innerText),/575 000/);
  await page.evaluate(()=>ReactDOM.flushSync(()=>window.renderFacility(false)));
  await click('View details');
  await page.waitForSelector(financePanel);
- assert.doesNotMatch(await expandedText(),/500 000|Facility statement date|12 Nov 2026/);
+ assert.doesNotMatch(await expandedText(),/(?:500|575) 000|Facility statement date|12 Nov 2026/);
  // Each specialist amount or expiry must retain its visible meaning on the collapsed card.
  for (const [audience,label,value] of [
-   ['Insurer','Individual sum insured excl. VAT',0],['Financier','Excl. VAT',400],
+   ['Insurer','Individual sum insured excl. VAT',0],['Financier','Incl. VAT',400],
    ['Accountant','Carrying amount',700],['Licence renewal partner','Expiry','2027-01-31'],
  ]) {
    await page.evaluate(({audience,label,value})=>{
@@ -1103,6 +1111,8 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
  });
  await page.waitForFunction(()=>document.querySelector('[data-shared-register-group]')?.innerText.includes('Combined value'));
  const groupText=()=>page.$eval('[data-shared-register-group]',el=>el.innerText);
+ assert.match(await groupText(),/575\s?000/);
+ await page.click('[data-shared-register-group] button[aria-pressed="true"]');
  assert.match(await groupText(),/500\s?000/);
  await page.type('input[type=search]','Tractor');assert.match(await groupText(),/500\s?000/);
  await click('Open');
@@ -1115,7 +1125,8 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
  const statement='[role=dialog]:has([aria-label="Close statement balance"])';
  await page.waitForSelector(statement+' input[inputmode=decimal]',{visible:true});
  assert.doesNotMatch(await page.$eval(statement,el=>el.innerText),/Settlement quote/);
- await page.type(statement+' input[inputmode=decimal]','125000');
+ // The member card starts inclusive independently of the group's display choice.
+ await page.type(statement+' input[inputmode=decimal]','143750');
  await click('Save balance');
  await page.waitForFunction(()=>Number(window.savedFinanceBalance?.financeCurrentOutstandingExVat)===125000
    && window.savedFinanceBalance.balanceDate==='2026-12-01');

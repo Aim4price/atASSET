@@ -19,7 +19,7 @@ function OwnerFinance(){
   } as React.ComponentProps<typeof OwnerPaperwork>}/>;
 }
 export default function Page(){const [action,setAction]=useState('');return <><button onClick={()=>setAction('statement')}>Partner balance</button>
-  {action==='statement' && <SharedStatement title="Sample tractor" endpoint="/api/asset-share-links/example/assets/sample" onSaved={()=>{}} onClose={()=>setAction('')}/>}
+  {action==='statement' && <SharedStatement vatIncluded title="Sample tractor" endpoint="/api/asset-share-links/example/assets/sample" onSaved={()=>{}} onClose={()=>setAction('')}/>}
   <button onClick={()=>setAction('release')}>Record security release</button>
   <button onClick={()=>setAction('settlement')}>Record settlement</button>
   <button onClick={()=>setAction('insurer')}>Partner insurance</button>
@@ -218,7 +218,8 @@ export default function Page(){const [action,setAction]=useState('');return <><b
  const dayField=statement+' input[placeholder="DD/MM/YYYY"]';
  await page.waitForSelector(balanceField,{visible:true});
  assert.doesNotMatch(await page.$eval(statement,el=>el.innerText),/Settlement quote/);
- await page.type(balanceField,'12500');
+ assert.equal(await page.$eval(statement+' [aria-label="Balance on statement VAT"]',el=>el.getAttribute('aria-checked')),'true');
+ await page.type(balanceField,'14375');
  await page.type(dayField,'01/12/2026');
  await click('Save balance');
  await page.waitForSelector(statement,{hidden:true});
@@ -227,6 +228,8 @@ export default function Page(){const [action,setAction]=useState('');return <><b
  assert.deepEqual(writes[6].body.expected,{financeCurrentOutstandingExVat:'',balanceDate:''});
  await click('Partner balance');
  await page.waitForSelector(balanceField,{visible:true});
+ assert.equal(await page.$eval(balanceField,el=>el.value),'14 375');
+ await setVat(page,'Balance on statement VAT',false);
  assert.equal(await page.$eval(balanceField,el=>el.value),'12 500');
  assert.equal(await page.$eval(dayField,el=>el.value),'01/12/2026');
  await click('Cancel');

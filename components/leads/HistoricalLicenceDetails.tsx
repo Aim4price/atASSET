@@ -22,7 +22,7 @@ export default function HistoricalLicenceDetails({title,photos,facts,finance,chi
 }) {
   const id=useId();
   const [view,setView]=useState<FinanceView>('finance');
-  const [included,setIncluded]=useState(false);
+  const [included,setIncluded]=useState(true);
   const [expanded,setExpanded]=useState(false);
   const [index,setIndex]=useState(0);
   const [opened,setOpened]=useState<number|null>(null);

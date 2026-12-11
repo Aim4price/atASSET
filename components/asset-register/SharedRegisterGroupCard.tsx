@@ -17,7 +17,7 @@ export default function SharedRegisterGroupCard({members, messages, specialistGr
   members:WorkspaceAsset[]; messages:SharedRegisterMessage[]; specialistGroup?:WorkspaceAsset[]; finance?:boolean; guestReturnTo?:string;
 }) {
   const [expanded, setExpanded] = useState(false);
-  const [vatIncluded, setVatIncluded] = useState(false);
+  const [vatIncluded, setVatIncluded] = useState(finance);
   const [picker, setPicker] = useState<'share' | 'manage' | null>(null);
   const panelId = useId();
   const group = members[0].group!;
