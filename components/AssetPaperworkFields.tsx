@@ -388,7 +388,7 @@ function PaperworkEditor(props: EditorProps) {
     partner && (key==='financeStatus' || key==='financeUseReason') ? record.saved.financeStatus : financeStatus, groupFinance,partner ? record.answers : undefined);
   const groupedInsurance = insuranceBoard && ownerContext && record.answers.listing === 'Under a group';
   const groupSize = groupedInsurance ? insuranceSelectionIds(ownerContext.assetId, record.answers.groupAssetIds).length : 0;
-  const insuredAssetTitle = groupedInsurance ? form?.insuranceAssets?.find(asset => asset.id === ownerContext.assetId)?.title || '' : undefined;
+  const insuredAssetTitle = insuranceBoard && ownerContext ? form?.insuranceAssets?.find(asset => asset.id === ownerContext.assetId)?.title : undefined;
 
   function questionFields(...keys: string[]) {
     if (!ownerPaperwork) return [];
@@ -419,7 +419,7 @@ function PaperworkEditor(props: EditorProps) {
             {value:'new',label:'Record a new pledge',description:'Enter the details of a new agreement'}]}
           confirmLabel="Save choice" onChange={choice=>{if (choice==='new') void saveChoice({pledged:'Yes'},false);}}/>;
       }
-      return <RegisterPaperworkField finance={section==='finance'} disabled={section==='finance' && Boolean(field.options) && (isSavingAssetStatus || (ownerContext?.assetSavePending && !isSecurityField(key)) || Boolean(partner && key==='pledged' && record.saved.pledged==='Yes'))} insurance={section==='insurance' ? {...record,groupSize,assetTitle:insuredAssetTitle,openCoverTerms:openTopic==='Cover terms',onCloseTerms:returnToOverview,coverTermSave: insuranceBoard && ownerContext ? {
+      return <RegisterPaperworkField finance={section==='finance'} disabled={section==='finance' && Boolean(field.options) && (isSavingAssetStatus || (ownerContext?.assetSavePending && !isSecurityField(key)) || Boolean(partner && key==='pledged' && record.saved.pledged==='Yes'))} insurance={section==='insurance' ? {...record,assetTitle:groupedInsurance ? insuredAssetTitle || 'This asset' : undefined,openCoverTerms:openTopic==='Cover terms',onCloseTerms:returnToOverview,coverTermSave: insuranceBoard && ownerContext ? {
         save:raw=>navigate(returnToOverview,{coverTerms:raw},false,openTopic),error:record.error,
       } : undefined} : undefined} accounting={section==='accounting' ? record : undefined} coverProfile={record.answers.coverProfile} pagedChoices={section !== 'license' || Boolean(licenceBoard)} key={key} field={key === 'securityPurpose'
         ? {...field, options: field.options?.filter(option => option !== ownFinancePledge || ['yes','paid'].includes(statusChoice))} : field} value={record.answers[key] || (key==='disposition' && (record.answers.disposalDate || record.answers.proceeds || record.answers.disposalReference) ? 'Disposed' : '')}
@@ -666,12 +666,12 @@ function PaperworkEditor(props: EditorProps) {
                 {questionFields('groupLimit')}
                 <p>Use the group reference from the policy schedule to identify which assets share this limit.</p>
               </div> : <button type="button" className={ui.addGroupLimit} onClick={()=>setAddingGroupLimit(true)}>
-                <span aria-hidden="true">+ </span>Add a group limit
+                <span aria-hidden="true">+ </span>Add group limit
               </button>}
             </section>
           </>});
         }
-        insuranceSection('Valuation, excess & premium','Valuation, excess & premium','basis','excess','assetPremium','liabilityLimit');
+        insuranceSection('Valuation, excess & premium','Valuation, excess & premium','basis','excess','liabilityLimit','assetPremium');
         insuranceSection('Cover terms','Cover terms','coverTerms');
         insuranceSection('Usual location','Usual location','usualLocation');
         if (insuranceRecorded || record.answers.insuranceNote) insuranceSection('Notes','Notes','insuranceNote');
@@ -707,7 +707,7 @@ function PaperworkEditor(props: EditorProps) {
         questions('Group cover','group','assetGroupAmount','groupPremium');
         questions('Group limit','groupLimit');
         questions('Scheduled value','scheduledAmount');
-        questions('Policy terms','basis','excess','assetPremium','liabilityLimit');
+        questions('Policy terms','basis','excess','liabilityLimit','assetPremium');
         if (insured) questions('Insurance notes','insuranceNote');
       } else if (insured) groups.push({title:'Policy details',fields:<>
         {field('insurancePolicyNumber','Policy number')}{date('insuranceRenewalDate','Renewal / expiry date')}
@@ -916,6 +916,8 @@ function PaperworkEditor(props: EditorProps) {
   let taskHint: string | undefined;
   if (board && groupFinance && facilitySize>1 && ['Agreement details','Agreement terms'].includes(openTopic || '')) {
     taskHint = facilitySize===2 ? 'Applies to both selected assets.' : `Applies to all ${facilitySize} selected assets.`;
+  } else if (openTopic === 'Valuation, excess & premium') {
+    taskHint = insuredAssetTitle;
   } else if (openTopic === 'Policy details' && groupSize > 1) {
     taskHint = 'These assets share the same policy details.';
   } else if (accountingBoard && openTopic) {
@@ -1203,7 +1205,7 @@ function PaperworkEditor(props: EditorProps) {
               insuranceNote:draft.insuranceNote, scheduledAmount:draft.insuredScheduleAmount ?? draft.insuredValueExVat, vatBasis:draft.insuredScheduleVatBasis || 'Excluding VAT', insuranceStatus:insuranceStatus || '',
             }, insuranceRecorded, insuranceBoard))}/>
           : groups.map(group=><fieldset key={group.title}
-              data-insurance-layout={ownerContext && (group.insuranceTopic==='Policy details' || group.insuranceTopic==='Group cover') ? group.insuranceTopic : undefined} className={section === 'finance' ? `${ui.fields} ${ui.financeFields}` : ui.fields}
+              data-insurance-layout={ownerContext && (group.insuranceTopic==='Policy details' || group.insuranceTopic==='Group cover' || group.insuranceTopic==='Valuation, excess & premium') ? group.insuranceTopic : undefined} className={section === 'finance' ? `${ui.fields} ${ui.financeFields}` : ui.fields}
               ref={group===documentsGroupData ? documentsGroup : undefined} tabIndex={group===documentsGroupData ? -1 : undefined}
               disabled={isSavingAssetStatus || savingSection || Boolean(waitingForFacility)} aria-label={group.title}>
               {!group.hideHeading && group.title!==editorTitle && group.title!==taskTitle && <legend className={ui.groupHeading}>{group.title}</legend>}
