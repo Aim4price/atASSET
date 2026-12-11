@@ -45,28 +45,28 @@ export default function FinanceAssetFacts({facts,identity,section,editorFor,onEd
     values[key]=fact.value || values[key] || '';
   }
 
-  function row(key:string,label=key.replace(/ excl\. VAT$/,''),display?:string,icon=fieldIcon(key)) {
+  function row(key:string,label=key,display?:string,icon=fieldIcon(key)) {
     if (!Object.hasOwn(values,key)) return null;
     const value=key==='Status' && values[key]==='Not applicable' ? 'Not applicable' : savedDetail(display ?? values[key]);
     const editor=editorFor?.(key,values[key]);
     const action=value ? 'Edit '+label : key==='Serial / VIN' ? 'Add serial / VIN' : 'Add '+label.toLowerCase();
     const cells=<><span className={card.detailLabel} data-short-label={label==='Reference' || label==='Type' || undefined}><AssetDetailIcon kind={icon}/>{label}</span>
-      <strong>{value || (editor && onEdit ? '+ '+action : 'To confirm')}{value && key.endsWith(' excl. VAT') && <small> Excl. VAT</small>}</strong></>;
+      <strong>{value || (editor && onEdit ? '+ '+action : 'To confirm')}</strong></>;
     return editor && onEdit
       ? <button key={key} type="button" className={[owner.assetDetailRow,owner.assetDetailRowButton,styles.supportRow].join(' ')}
           aria-label={action} onClick={e=>onEdit(editor,e.currentTarget)}>{cells}</button>
       : <div key={key} className={owner.assetDetailRow+' '+styles.supportRow}>{cells}</div>;
   }
-  function price(key:string,label:string,dateKey?:string) {
+  function fullWidthFact(key:string,label=key.replace(/ (incl|excl)\. VAT$/i,''),icon=fieldIcon(key),vatBasis?:string) {
     if (!Object.hasOwn(values,key)) return null;
-    const amount=savedDetail(values[key]), date=dateKey && savedDetail(values[dateKey]);
+    const value=savedDetail(values[key]);
     const editor=editorFor?.(key,values[key]);
-    return <AssetPriceRow key={key} label={label} icon={key===replacement ? 'replacement' : 'finance'}
-      aria-label={editor && onEdit ? (amount ? "Edit " : "Add ")+label.toLowerCase() : undefined}
+    const vat=vatBasis ?? (/ excl\. VAT$/i.test(key) ? 'Excl. VAT' : / incl\. VAT$/i.test(key) ? 'Incl. VAT' : '');
+    return <AssetPriceRow key={key} label={label} icon={icon}
+      aria-label={editor && onEdit ? (value ? 'Edit ' : 'Add ')+label.toLowerCase() : undefined}
       onClick={editor && onEdit ? e=>onEdit(editor,e.currentTarget) : undefined}>
-      <strong>{amount || 'To confirm'}</strong>
-      {amount && key.endsWith(' excl. VAT') && <small>Excl. VAT</small>}
-      {date && <small>As at {date}</small>}
+      <strong>{value || 'To confirm'}</strong>
+      {value && vat && <small>{vat}</small>}
     </AssetPriceRow>;
   }
   function status(label:string,mark:string,icon:string) {
@@ -103,13 +103,13 @@ export default function FinanceAssetFacts({facts,identity,section,editorFor,onEd
         {financeIndicator}{!assetView && securityIndicator}
       </div>}
     </div>
-    {assetView ? price(replacement,'Replacement price') : <>
-      {financeStatus==='Financed' && values['Finance type']!=='Shared facility' && price(balance,'Outstanding balance','Balance as at')}
-      {price(estimated,'Estimated balance','Estimate as at')}
-      {facilityRows.map(([key])=>price(key,key,key.replace('Shared facility balance','Facility statement date')))}
+    {assetView ? fullWidthFact(replacement,'Replacement price','replacement') : <>
+      {financeStatus==='Financed' && values['Finance type']!=='Shared facility' && fullWidthFact(balance,'Outstanding balance')}
+      {fullWidthFact(estimated,'Estimated balance')}
+      {facilityRows.map(([key])=>fullWidthFact(key,key,'finance','Excl. VAT'))}
       {other.length>0 && <details className={styles.disclosure}>
         <DisclosureHeading label="See more finance details" icon="finance" pulse/>
-        <div className={styles.supportingFacts}>{other.map(([key])=>row(key))}</div>
+        <div className={styles.supportingFacts}>{other.map(([key])=>fullWidthFact(key))}</div>
       </details>}
     </>}
   </>;

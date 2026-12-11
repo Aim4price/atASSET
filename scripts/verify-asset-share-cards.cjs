@@ -825,7 +825,8 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
  // The financier views use the owner card layout and the same header.
  await page.evaluate(()=>{
    const row={Asset:'Landini Super 110',Status:'Financed',Financier:'Farm Bank',Agreement:'Not available',Model:'Super 110',Year:2024,Registration:'CAW 001 001',
-     'Pledged as security?':'Yes','What does it secure?':'Overdraft','Finance type':'Asset-specific finance','Payment frequency':'Monthly','Term in months':48,
+     'Pledged as security?':'Yes','What does it secure?':'Overdraft','Finance type':'Asset-specific finance','Payment frequency':'Monthly','Term in months':48,'Monthly instalment excl. VAT':21745.7,
+     'Estimated balance excl. VAT':1000904.11,'Estimate as at':'2026-12-11',
      'Asset valuation excl. VAT':470000,'Replacement price excl. VAT':650000,'Valuation date':'2026-11-02T16:32:57.262Z',Make:'Landini','Serial / VIN':'SKB 17','Outstanding balance excl. VAT':285000,'Balance as at':'2026-11-30',
      'Settlement quote amount':280000,'Settlement quote expiry':'2026-12-15'};
    window.fixtureRoot.render(React.createElement(require('components/SharedAudienceRegister').default,{
@@ -834,7 +835,7 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
    }));
  });
  await page.waitForFunction(()=>document.querySelector('[data-shared-register-card]')?.textContent.includes('Farm Bank'));
- assert.match(await page.$eval('[data-shared-register-card]',el=>el.innerText),/As at.*2026/);
+ assert.doesNotMatch(await page.$eval('[data-shared-register-card]',el=>el.innerText),/As at/i);
  const collapsedFinance=await page.$eval('[data-shared-register-card]',el=>el.innerText);
  assert.match(collapsedFinance,/Asset value/);assert.match(collapsedFinance,/Excl\. VAT/);assert.match(collapsedFinance,/470\s?000/);
  assert.match(collapsedFinance,/Outstanding.*285.000/);assert.doesNotMatch(collapsedFinance,/650.000|Replacement price/);
@@ -865,11 +866,17 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
  const docsButton='button[aria-label="View documents for Landini Super 110"]';
  const expandedText=()=>page.$eval('[data-shared-register-card]',el=>el.innerText);
  assert.doesNotMatch(await expandedText(),/Valued on|Valuation date|2 Nov 2026|Current value/);
- assert.match(await expandedText(),/Outstanding balance · .*285.000.*As at 30 Nov 2026/);
- const view='select[aria-label="View for Landini Super 110"]';
+ assert.match(await expandedText(),/Outstanding balance · .*285.000/);
+ assert.doesNotMatch(await expandedText(),/As at|30 Nov 2026|11 Dec 2026/i);
+ const view='button[role=combobox][aria-label="View for Landini Super 110"]';
  const headingText=()=>page.$eval('[data-shared-register-card] header',el=>el.innerText);
  const headerBefore=await headingText();
- assert.equal(await page.$eval(view,el=>el.value),'finance');
+ assert.equal(await page.$eval(view,el=>el.textContent),'Finance view');
+ await page.focus(view);
+ await page.keyboard.press('ArrowDown');
+ await page.waitForSelector('[role=listbox] [role=option][aria-selected=true]');
+ await page.keyboard.press('Escape');
+ assert.equal(await page.$eval(view,el=>el===document.activeElement),true);
  assert.equal(await page.$(assetPanel),null);
  assert.match(await page.$eval(financePanel,el=>el.innerText),/Reference/);
  assert.ok(await page.$(docsButton));
@@ -880,7 +887,12 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
  for (const width of [1440,820,390,320]) {
    await page.setViewport({width,height:950});
    for (const mode of ['asset','finance']) {
-     await page.select(view,mode);
+     await page.click(view);
+     const menu='[role=listbox][aria-label="View for Landini Super 110"]';
+     await page.waitForSelector(menu,{visible:true});
+     assert.equal(await page.$$eval(menu+' [role=option]',options=>options.length),2);
+     await page.$$eval(menu+' [role=option]',(options,mode)=>options.find(option=>option.textContent.toLowerCase().startsWith(mode)).click(),mode);
+     await page.waitForSelector(menu,{hidden:true});
      const panel=mode==='asset' ? assetPanel : financePanel;
      await page.waitForSelector(panel,{visible:true});
      const layout=await page.$eval(panel,el=>{
@@ -905,6 +917,19 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
  await page.setViewport({width:1440,height:1100});
  await page.click(positionPanel+' summary');
  assert.match(await expandedText(),/Payment frequency/);
+ const detailLayout=await page.$eval(positionPanel,detail=>{
+   const rows=[...detail.querySelector('summary + div').children];
+   const row=rows.find(el=>el.firstElementChild.textContent==='Monthly instalment');
+   const [label,value]=row.children;
+   const amount=value.querySelector('strong'),vat=value.querySelector('small');
+   return {width:label.getBoundingClientRect().width/row.getBoundingClientRect().width,
+     right:getComputedStyle(value).alignItems,caption:vat.textContent,
+     under:vat.getBoundingClientRect().top>=amount.getBoundingClientRect().bottom-1};
+ });
+ assert.ok(Math.abs(detailLayout.width-.5)<.01);
+ assert.equal(detailLayout.right,'flex-end');
+ assert.equal(detailLayout.caption,'Excl. VAT');
+ assert.ok(detailLayout.under);
  assert.doesNotMatch(await expandedText(),/Settlement quote expiry/);
  await click('Manage');
  await page.waitForSelector(licenceGrid);
@@ -964,7 +989,7 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
  await page.setViewport({width:1440,height:1100});
  await page.click('[data-finance-photo] button');
  await page.waitForSelector('input[aria-label="Choose asset photos"]');
- // A scoped facility amount belongs on the main card. Its statement date stays in the disclosure.
+ // A scoped facility amount belongs on the main card. Its statement date is omitted from the card.
  await page.evaluate(()=>{
    const render=permitted=>window.fixtureRoot.render(React.createElement(require('components/SharedAudienceRegister').default,{
      key:'group-finance-'+permitted,ids:['group'],token:'fixture',photos:[[]],actions:[],readOnly:true,
@@ -983,7 +1008,7 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
  await page.waitForSelector(financePanel);
  assert.match(await expandedText(),/Secures\s+To confirm/);
  assert.equal((await headingText()).replace('Hide details','View details'),facilityHeader);
- assert.match(await expandedText(),/As at 12 Nov 2026/);
+ assert.doesNotMatch(await expandedText(),/As at|12 Nov 2026/i);
  assert.match(await page.$eval(financePanel,el=>el.innerText),/500 000/);
  await page.evaluate(()=>ReactDOM.flushSync(()=>window.renderFacility(false)));
  await click('View details');
