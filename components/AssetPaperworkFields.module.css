@@ -663,3 +663,124 @@ h3:has(+ .overviewHeader > .taskHeader),
 .inlineMoneyField .amountAction { appearance:none; text-align:start; cursor:pointer; }
 .inlineMoneyField .amountAction::after { content:''; position:absolute; inset:0; }
 .documentVatControl { display:flex; max-width:100%; }
+
+/* Policy details and the schedule entry share the same form spacing. */
+.fields[data-insurance-layout] {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.4rem 1.65rem;
+}
+.fields[data-insurance-layout] > .field,
+.groupPanel > .field {
+  display: grid;
+  gap: .55rem;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.fields[data-insurance-layout] .field > :is(span, label):first-child {
+  font-size: clamp(1.1rem, 1.9cqi, 1.45rem) !important;
+  font-weight: 750 !important;
+  letter-spacing: normal !important;
+  text-transform: none;
+}
+.fields[data-insurance-layout] .field input:not([type=checkbox]) {
+  font-size: clamp(1.1rem, 1.9cqi, 1.45rem) !important;
+  font-weight: 650 !important;
+}
+.fields[data-insurance-layout] .groupPanel > .field > input {
+  background: var(--app-surface, #fff) !important;
+}
+.fields[data-insurance-layout] .termsSwitch[role=switch] {
+  font-size: clamp(1rem, 1.75cqi, 1.3rem);
+}
+.fields[data-insurance-layout] .loanRow {
+  background: var(--app-surface, #fff);
+  flex-wrap: nowrap;
+  padding: .4rem .9rem;
+  border: 1px solid var(--app-line, #b8c9c0);
+}
+.fields[data-insurance-layout] .loanAmount {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.fields[data-insurance-layout] .loanRow:has(input:focus-visible) {
+  outline: 2px solid var(--app-accent, #195e47);
+  outline-offset: 1px;
+}
+.fields[data-insurance-layout] .loanAmount:focus-within { outline: none; }
+
+.fields[data-insurance-layout] > [data-premium="policyPremium"],
+.fields[data-insurance-layout] > [data-group-share],
+.groupPanel {
+  grid-column: 1 / -1;
+  padding: 1.1rem;
+  border-radius: 1rem;
+}
+.fields[data-insurance-layout] > [data-premium="policyPremium"],
+.groupPanel { background: var(--app-success-soft, #e5f2eb); }
+.fields[data-insurance-layout] > [data-group-share] {
+  border: 1px solid var(--app-line, #b8c9c0);
+  background: var(--app-surface, #fff);
+}
+.fields[data-insurance-layout] > :is([data-premium="policyPremium"], [data-group-share]) > label {
+  font-size: clamp(1.2rem, 2.2cqi, 1.65rem) !important;
+}
+.fields[data-insurance-layout] > [data-premium="policyPremium"] > small,
+.shareAssetName,
+.groupLimit p {
+  color: var(--app-text, #173d32);
+  font-size: clamp(.95rem, 1.55cqi, 1.15rem);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.groupPanel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .85rem 1.1rem;
+}
+.groupPanel > header {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.groupPanel > header h4 { margin: 0; font-size: clamp(1.35rem, 2.4cqi, 1.85rem); }
+.groupPanel > header span {
+  padding: .2rem .7rem;
+  border: 1px solid var(--app-accent, #195e47);
+  border-radius: 999px;
+  color: var(--app-text, #173d32);
+  font-weight: 700;
+}
+.addGroupLimit {
+  grid-column: 1 / -1;
+  justify-self: start;
+  padding: .55rem .9rem;
+  border: 1px solid var(--app-accent, #195e47);
+  border-radius: .7rem;
+  color: var(--app-text, #173d32);
+  background: transparent;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.addGroupLimit:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.groupLimit { grid-column: 1 / -1; }
+.groupLimit p { margin: .45rem 0 0; }
+@container (min-width: 38rem) {
+  .fields[data-insurance-layout="Policy details"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .groupPanel { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
+  .fields[data-insurance-layout] > :is([data-premium="policyPremium"], [data-group-share]) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .2rem 1.4rem;
+    align-content: center;
+    align-items: center;
+  }
+  .fields[data-insurance-layout] > :is([data-premium="policyPremium"], [data-group-share]) > .loanRow {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+}

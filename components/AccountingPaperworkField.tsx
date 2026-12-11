@@ -82,13 +82,14 @@ function DocumentVatControl({label, basis, disabled, onChange}: {
   </>;
 }
 
-export function PaperworkMoneyField({field, answers, change, disabled, className = ''}: Props & {disabled?:boolean; className?:string}) {
+export function PaperworkMoneyField({field, answers, change, disabled, shareTitle, className = ''}: Props & {disabled?:boolean; shareTitle?:string; className?:string}) {
   const id = useId();
   const purchase = field.key === 'acquisitionCost';
   const insurance = field.key === 'scheduledAmount' || field.key === 'assetGroupAmount';
   const basisKey = insurance ? 'vatBasis' : accountingMoneyBasis[field.key];
   const basis = answers[basisKey] ?? ((purchase || insurance) && answers[field.key] ? 'Excluding VAT' : '');
-  const inline = inlineMoneyFields.has(field.key);
+  const groupShare = shareTitle !== undefined;
+  const inline = groupShare || inlineMoneyFields.has(field.key);
   const gross = purchase && basis === 'Including VAT';
   const amount = answers[field.key] || '';
   const entryBasis = inline && !basis && !amount ? 'Excluding VAT' : basis;
@@ -118,16 +119,19 @@ export function PaperworkMoneyField({field, answers, change, disabled, className
       value={draft?.amount === amount && draft.basis === basis ? draft.text : display}
       onBlur={()=>setDraft(undefined)} onValueChange={enter}/>
   </div>;
-  return <div className={`${ui.field} ${layout.vatValueField} ${inline ? ui.inlineMoneyField : ''} ${className}`}>
+  return <div data-group-share={groupShare || undefined} className={`${ui.field} ${groupShare ? '' : layout.vatValueField} ${inline ? ui.inlineMoneyField : ''} ${className}`}>
     <label htmlFor={id}>{label}</label>
+    {shareTitle && <small className={ui.shareAssetName}>{shareTitle}</small>}
     <div className={inline ? ui.loanRow : layout.vatValueRow} data-residual={residual || undefined}>
       {amountInput}
-      {inline ? <DocumentVatControl label={label} basis={entryBasis} disabled={disabled} onChange={setBasis}/> :
+      {groupShare ? <TermsSwitch label={label+' VAT'} checked={entryBasis==='Including VAT'}
+        caption={shortVatBasis(entryBasis)} disabled={disabled}
+        onChange={included=>setBasis(included ? 'Including VAT' : 'Excluding VAT')}/> : inline ? <DocumentVatControl label={label} basis={entryBasis} disabled={disabled} onChange={setBasis}/> :
         <RecordedVatBasis label={label+' VAT'} value={basis} disabled={disabled} onChange={setBasis}/>}
     </div>
     {gross && amount !== '' && <small className={ui.moneyHint}>R {formatCurrencyInput(amount)} excl. VAT</small>}
     {purchase && basis === 'Unknown' && <small className={ui.moneyHint}>Enter the VAT-exclusive amount</small>}
-    {insurance && basis === 'Including VAT' && amount && <small className={ui.moneyHint}>R {formatCurrencyInput(scheduledAmountExVat(amount,basis))} excl. VAT at 15%</small>}
+    {insurance && !groupShare && basis === 'Including VAT' && amount && <small className={ui.moneyHint}>R {formatCurrencyInput(scheduledAmountExVat(amount,basis))} excl. VAT at 15%</small>}
     {insurance && basis === 'Unknown' && <small className={ui.moneyHint}>Excluded from VAT-exclusive totals</small>}
     {residual ? <small id={id+'-hint'} className={ui.fieldHelp}>Enter the estimated value at the end of the asset’s useful life, if recorded.</small> :
       !purchase && !insurance && <small id={id+'-hint'} className={ui.moneyHint}>{amountHint}</small>}

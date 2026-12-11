@@ -33777,7 +33777,7 @@ button.documentOpenLink {
   background: var(--app-surface-soft, #6d9e8a);
 }
 
-.assetUpdateModal:has([data-facility-assets], [data-insurance-schedule-assets]) .assetUpdateSaveText:empty::before {
+.assetUpdateModal:has([data-facility-assets], [data-insurance-schedule-assets], [data-insurance-layout]) .assetUpdateSaveText:empty::before {
   content: none;
 }
 
