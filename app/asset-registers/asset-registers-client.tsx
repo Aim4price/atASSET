@@ -42,6 +42,7 @@ type ExportFlowStep = "closed" | "choice" | "single-picker" | "combined-picker" 
 type QrLabelLayout = "full-labels-10-per-page" | "small-qr-25mm";
 
 const COMBINED_REGISTER_ID = "__combined_asset_registers__";
+const DISPOSED_REGISTER_NAME = "Disposed Asset Register";
 
 type AssetRegisterSummary = {
   id: string;
@@ -1100,11 +1101,13 @@ export default function AssetRegistersClient({
   showAppHeader = true,
   registerBaseHref = '/asset-register',
   showCombinedRegister = true,
+  disposedAssetCount,
 }: {
 
   showAppHeader?: boolean;
   registerBaseHref?: string;
   showCombinedRegister?: boolean;
+  disposedAssetCount?: number | null;
 } = {}) {
   const router = useRouter();
   const registersApiUrl = "/api/asset-registers";
@@ -1114,6 +1117,9 @@ export default function AssetRegistersClient({
     useState<RegisterDraft>(emptyRegisterDraft);
   const [editDraft, setEditDraft] = useState<RegisterDraft>(emptyRegisterDraft);
   const [registerSearchTerm, setRegisterSearchTerm] = useState("");
+  const hasDisposedRegister = disposedAssetCount !== undefined;
+  const showDisposedCard = hasDisposedRegister
+    && DISPOSED_REGISTER_NAME.toLowerCase().includes(registerSearchTerm.trim().toLowerCase());
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [managedRegisterId, setManagedRegisterId] = useState("");
   const [managedAssets, setManagedAssets] = useState<RegisterAsset[]>([]);
@@ -1352,6 +1358,18 @@ export default function AssetRegistersClient({
   useEffect(() => {
     void refreshRegisters(true);
   }, []);
+
+  useEffect(() => {
+    if (!hasDisposedRegister) return;
+    function refreshOnReturn() {
+      if (document.visibilityState === "visible") {
+        router.refresh();
+        void refreshRegisters();
+      }
+    }
+    document.addEventListener("visibilitychange", refreshOnReturn);
+    return () => document.removeEventListener("visibilitychange", refreshOnReturn);
+  }, [hasDisposedRegister, router]);
 
   useEffect(() => {
     if (isLoading || manageIntentHandledRef.current || typeof window === "undefined") {
@@ -2741,7 +2759,37 @@ export default function AssetRegistersClient({
                   );
                 })}
 
-                {!visibleRegisters.length ? (
+                {showDisposedCard ? (
+                  <article className={`${styles.registerCard} ${styles.disposedRegisterCard}`}>
+                    <div className={`${styles.combinedRegisterGraphic} ${styles.disposedRegisterGraphic}`} aria-hidden="true">
+                      <IconBase>
+                        <rect x="3" y="3" width="18" height="5" rx="1.5" />
+                        <path d="M5 8v12a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4" />
+                      </IconBase>
+                    </div>
+                    <div className={styles.registerInfo}>
+                      <div className={styles.registerTitleBlock}>
+                        <h2>{DISPOSED_REGISTER_NAME}</h2>
+                        <div className={styles.registerDetails}>Assets disposed of across this account’s registers.</div>
+                      </div>
+                      <div className={styles.statGrid}>
+                        <div><span>Disposed assets</span><strong>{disposedAssetCount ?? "Unavailable"}</strong></div>
+                      </div>
+                    </div>
+                    <a
+                      className={`${styles.unitButton} ${styles.openRegisterButton} ${styles.disposedRegisterOpen}`}
+                      href="/disposed-assets"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label="Open Disposed Asset Register in a new tab"
+                    >
+                      <OpenIcon className={styles.buttonIcon} />
+                      <span>Open</span>
+                    </a>
+                  </article>
+                ) : null}
+
+                {!visibleRegisters.length && !showDisposedCard ? (
                   <div className={styles.emptyState}>
                     <strong>No individual asset register matches the search.</strong>
                     <button

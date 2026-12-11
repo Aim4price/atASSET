@@ -1494,6 +1494,26 @@
   stroke-width: 1.65;
 }
 
+.registerCard.disposedRegisterCard {
+  min-height: auto;
+}
+
+.combinedRegisterGraphic.disposedRegisterGraphic {
+  aspect-ratio: 1.5;
+}
+
+.disposedRegisterOpen {
+  max-width: 18rem;
+  justify-self: end;
+}
+
+@media (max-width: 980px) {
+  :global(:where(html:not(:has([data-website-canvas])))) .disposedRegisterOpen {
+    grid-column: 1 / -1;
+    max-width: none;
+  }
+}
+
 .combinedBadge {
   display: inline-flex;
   align-items: center;
@@ -1712,6 +1732,10 @@
     width: 100%;
     max-width: none;
     min-height: 7rem;
+    aspect-ratio: auto;
+  }
+
+  :global(:where(html:not(:has([data-website-canvas])))) .combinedRegisterGraphic.disposedRegisterGraphic {
     aspect-ratio: auto;
   }
 
