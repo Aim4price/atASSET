@@ -4,7 +4,7 @@ import { licenceExpiryNotice } from '../lib/licence-summary';
 import { licenceLabels, licenceCanRenew, licenceShowsRegistration, parseLicenceStatus } from '../lib/licence-share-readiness';
 import { Fragment, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import {TermsSwitch,type AssetVatBasis} from './asset-register/AssetVatPicker';
-import {type BalloonBasis, percentageBalloon, agreementEndFromTerm, resolvePayments,type RepaymentData,type PaymentEdits,type FacilityStatementRevision, scheduleIssue, balloonSummary, financeMoney, formatFinanceDate, rand} from '../lib/finance-repayments';
+import {type BalloonBasis, percentageBalloon, agreementEndFromTerm, resolvePayments, repaymentTermsEstimate, sameDatedBalance, localFinanceDay, type DatedPayment, type RepaymentData,type PaymentEdits,type FacilityStatementRevision, scheduleIssue, balloonSummary, financeMoney, formatFinanceDate, rand} from '../lib/finance-repayments';
 import {depreciationStatus, depreciationStatusChoices} from '../lib/accounting-paperwork';
 import {financeAnswerText} from '../lib/secured-facilities';
 import PaperworkTaskHeader from './PaperworkTaskHeader';
@@ -341,6 +341,8 @@ function PaperworkEditor(props: EditorProps) {
   const payments = record.repayments?.shared===groupFinance ? record.repayments : groupFinance ? facilityTerms?.repayments : undefined;
   const termMonths = groupFinance ? paymentEdits.term ?? payments?.plan.term ?? '' : draft?.financeTermMonths || '';
   const [balanceVat,setBalanceVat]=useState<AssetVatBasis>('Including VAT');
+  const [balanceDay,setBalanceDay]=useState(localFinanceDay);
+  const [balanceEdit,setBalanceEdit]=useState<DatedPayment & {kind:'agree'|'clearAgreement'}>();
   const [loanVat,setLoanVat]=useState<AssetVatBasis>('Excluding VAT');
   const [loanGross,setLoanGross]=useState('');
   const loanVatProps={inlineVat:true,basis:loanVat,onBasisChange:(next:AssetVatBasis)=>{setLoanVat(next);setLoanGross('');},onGrossEntry:setLoanGross};
@@ -358,6 +360,17 @@ function PaperworkEditor(props: EditorProps) {
   const originalLoan=groupFinance ? facilityTerms?.original : draft?.financeOriginalAmountExVat;
   const purchasePrice=entryMode==='percent' ? basis?.purchasePrice ?? '' : basis?.purchasePrice || originalLoan || acquisitionPrice || '';
   const balloonHint=percentMode ? 'Enter the purchase price and a balloon percentage up to 100%.' : 'Enter the final balloon amount.';
+  const termsPlan=payments && openTopic==='Agreement terms' ? {
+    ...payments.plan,balloon,balloonBasis:undefined,balloonDate:Number(balloon)>0 ? payments.plan.balloonDate : '',
+    original:originalLoan || '',rate:(groupFinance ? facilityTerms?.rate : draft?.financeInterestRatePercent) || '',
+    start:record.answers.agreementStart || '',end:record.answers.agreementEnd || '',term:termMonths,
+  } : undefined;
+  const estimate=payments && termsPlan && repaymentTermsEstimate({...payments,plan:termsPlan},balanceDay);
+  const displayedBalance=estimate && 'amount' in estimate.balance && !incompleteBalloon &&
+    !payments?.needsFacility && balanceDay<=localFinanceDay() ? {day:balanceDay,amount:estimate.balance.amount} : undefined;
+  const previouslyConfirmed=!!displayedBalance && sameDatedBalance(displayedBalance,payments?.agreed);
+  const pendingConfirmation=balanceEdit && sameDatedBalance(balanceEdit,displayedBalance) ? balanceEdit : undefined;
+  const balanceConfirmed=pendingConfirmation ? pendingConfirmation.kind==='agree' : previouslyConfirmed;
   function changePercentage(price:string,rate:string) {
     setEntryMode('percent');
     const next={purchasePrice:price,percent:rate};
@@ -561,18 +574,14 @@ function PaperworkEditor(props: EditorProps) {
         </div>;
         case 'agreementPayments': return payments && <AgreementPayments data={payments} edits={paymentEdits}
           change={patch=>setPaymentEdits(current=>({...current,...patch}))}/>;
-        case 'monthlyEstimate': {
-          if (!payments) return null;
-          const saved=payments.plan;
-          const plan={...saved,balloon,balloonBasis:undefined,balloonDate:Number(balloon)>0 ? saved.balloonDate : '',
-            original:(groupFinance ? facilityTerms?.original : draft?.financeOriginalAmountExVat) || '',
-            rate:(groupFinance ? facilityTerms?.rate : draft?.financeInterestRatePercent) || '',
-            start:record.answers.agreementStart || '',end:record.answers.agreementEnd || '',
-            term:termMonths,
-          };
-          return <TermsSummary data={{...payments,plan}} issue={incompleteBalloon ? balloonHint : ''}
-            balloon={Number(balloon)>0 ? balloonSummary(plan) : ''} balanceBasis={balanceVat} onBalanceBasisChange={setBalanceVat}/>;
-        }
+        case 'monthlyEstimate': return payments && estimate && <TermsSummary data={payments} estimate={estimate}
+          issue={incompleteBalloon ? balloonHint : ''} balloon={Number(balloon)>0 ? balloonSummary(estimate.plan) : ''}
+          balanceBasis={balanceVat} onBalanceBasisChange={setBalanceVat} asAt={balanceDay} onDateChange={setBalanceDay}
+          confirmation={<TermsSwitch label="Correct outstanding balance" caption="Correct outstanding balance"
+            checked={balanceConfirmed} disabled={!displayedBalance} onChange={checked=>{
+              setBalanceEdit(displayedBalance && checked!==previouslyConfirmed
+                ? {...displayedBalance,kind:checked ? 'agree' : 'clearAgreement'} : undefined);
+            }}/>}/>;
         case 'agreementEnd': if (!ownerPaperwork) return date('financeSettlementDate','Agreement end'); break;
       }
       const [question] = questionFields(key);
@@ -862,6 +871,7 @@ function PaperworkEditor(props: EditorProps) {
   const atOverview = hasBoard && !openTopic;
   function returnToOverview() {
     setPaymentEdits({});
+    setBalanceEdit(undefined);
     setAddingGroupLimit(false);
     if ((financeSections && sharedTopics.length<=1) || accountingFlow?.length===1) { finish(); return; }
     setChooseTreatment(false);
@@ -869,7 +879,10 @@ function PaperworkEditor(props: EditorProps) {
     setOpenTopic(undefined);
   }
   function openBoardTopic(topic: BoardTopic) {
-    if (topic==='Agreement terms') setBalanceVat('Including VAT');
+    if (topic==='Agreement terms') {
+      setBalanceVat('Including VAT');
+      setBalanceDay(localFinanceDay());
+    }
     setEnteringBalloon(false);
     setEntryMode(undefined);
     lastTopic.current = topic;
@@ -945,7 +958,7 @@ function PaperworkEditor(props: EditorProps) {
       }
       const prior=payments;
       if (ownerContext && section==='finance' && prior && (saveTopic==='Agreement terms' || saveTopic==='Agreement details')) {
-        const fresh=await record.readRepayments();
+        let fresh=await record.readRepayments();
         if (fresh.needsFacility || fresh.shared!==groupFinance) throw Error('The agreement coverage changed. Reopen the agreement to review its payments.');
         for (const key of Object.keys(paymentEdits) as (keyof PaymentEdits)[]) {
           if (JSON.stringify(fresh.plan[key])!==JSON.stringify(prior.plan[key]) && JSON.stringify(fresh.plan[key])!==JSON.stringify(paymentEdits[key])) {
@@ -957,7 +970,18 @@ function PaperworkEditor(props: EditorProps) {
           const issue=scheduleIssue(plan);
           if (issue) throw Error(issue);
           const result=await record.saveRepaymentAction(fresh.version,{kind:'schedule',plan,automaticInstalment:automatic});
+          fresh=result.repayments;
           ownerContext.onSaved(result.item);
+        }
+        if (saveTopic==='Agreement terms' && pendingConfirmation) {
+          const requested=pendingConfirmation.kind==='agree' ? pendingConfirmation : null;
+          if (!sameDatedBalance(fresh.agreed,requested)) {
+            if (!sameDatedBalance(fresh.agreed,prior.agreed)) {
+              setBalanceEdit(undefined);
+              throw Error('The balance confirmation changed. Review the latest balance before saving.');
+            }
+            await record.saveRepaymentAction(fresh.version,pendingConfirmation);
+          }
         }
         if (groupFinance && (paymentDirty || proposal)) ownerContext.refreshFacility?.();
       }
@@ -993,7 +1017,7 @@ function PaperworkEditor(props: EditorProps) {
   }
 
   function leaveOwnerEditor(destination:()=>void) {
-    if (paymentDirty || record.dirty || (section==='finance' && ownerContext?.financeDirty) || bookEditor.current?.hasEdits()) {
+    if (pendingConfirmation || paymentDirty || record.dirty || (section==='finance' && ownerContext?.financeDirty) || bookEditor.current?.hasEdits()) {
       setDiscardDestination(()=>destination);
     } else destination();
   }
@@ -1041,7 +1065,7 @@ function PaperworkEditor(props: EditorProps) {
         disabled={sectionBlocked} onClick={exitSection}>Back to sections</button>}
       {((!hasBoard && exitRef) || (hasBoard && loading)) && <button type="button" className={styles.secondaryButton} disabled={busy || ownerContext?.assetSavePending} onClick={exitSection}>Exit</button>}
       {!hasBoard && !sharedEditor && onReturn && <button type="button" className={styles.secondaryButton} disabled={busy} onClick={()=>void navigate(onReturn)}>Back to paperwork</button>}
-      {board && ownerContext && payments && openTopic==='Agreement terms' && groups.some(group=>group.topic===openTopic) &&
+      {board && ownerContext && payments && openTopic==='Agreement terms' && !balanceConfirmed && groups.some(group=>group.topic===openTopic) &&
         <StatementBalanceAction data={payments} balanceBasis={balanceVat} disabled={sectionBlocked} onSave={async (version,statement)=>{
           const result=await record.saveRepaymentAction(version,{kind:'statement',statement});
           ownerContext.onSaved(result.item,false,false,result);

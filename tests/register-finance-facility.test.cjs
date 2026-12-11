@@ -156,8 +156,13 @@ test('owners agree to a dated estimate independently of lender statements; a fac
       const agreed=await read(id);
       assert.deepEqual(agreed.agreed,{day:'2024-05-01',amount:'11000.00'});
       assert.equal(agreed.statement.amount,'');
+      await assert.rejects(store.saveRepayment('owner',id,agreed.version,{kind:'clearAgreement',day:'2024-05-01',amount:'42.00'}),/latest balance confirmation/);
+      await store.saveRepayment('owner',id,agreed.version,{kind:'clearAgreement',...agreed.agreed});
+      const cleared=await read(id);
+      assert.equal(cleared.agreed,null);
+      assert.deepEqual(cleared.statement,agreed.statement);
       await assert.rejects(store.saveRepayment('owner',id,saved.version,{kind:'statement',statement:{day:'2024-05-02',amount:'8500'}}),/Another user/);
-      await store.saveRepayment('owner',id,agreed.version,{kind:'statement',statement:{day:'2024-05-02',amount:'8500'}});
+      await store.saveRepayment('owner',id,cleared.version,{kind:'statement',statement:{day:'2024-05-02',amount:'8500'}});
       const latest=await read(id);
       assert.equal(Number(latest.statement.amount),8500);
       assert.equal(estimateBalance(latest,'2025-01-31').amount,'7500.00');

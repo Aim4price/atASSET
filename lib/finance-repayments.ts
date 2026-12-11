@@ -1,5 +1,8 @@
 export const repaymentFrequencies = ['Monthly','Weekly','Quarterly','Twice yearly','Annually','Seasonal','Other'] as const;
 export type DatedPayment = {day:string; amount:string};
+export function sameDatedBalance(a?:DatedPayment|null,b?:DatedPayment|null) {
+  return a?.day===b?.day && a?.amount===b?.amount;
+}
 export type BalloonBasis = {purchasePrice:string; percent:string};
 export function percentageBalloon({purchasePrice,percent}:BalloonBasis) {
   if (!financeMoney(purchasePrice) || !/^\d{1,3}(\.\d{1,2})?$/.test(percent) ||
@@ -29,7 +32,8 @@ export type RepaymentData = {
 export type RepaymentAction =
   | {kind:'schedule'; plan:RepaymentPlan; automaticInstalment?:boolean}
   | {kind:'statement'; statement:DatedPayment}
-  | {kind:'agree'; day:string; amount:string};
+  | ({kind:'agree'} & DatedPayment)
+  | ({kind:'clearAgreement'} & DatedPayment);
 
 export function localFinanceDay(now=new Date()) {
   return new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Johannesburg',year:'numeric',month:'2-digit',day:'2-digit'}).format(now);
@@ -247,4 +251,10 @@ export function resolvePayments(data:Pick<RepaymentData,'plan'|'automaticInstalm
   if (automatic) plan.instalment=proposal?.instalment || '';
   if (proposal) plan.due=proposal.due;
   return {plan,automatic,proposal};
+}
+
+export function repaymentTermsEstimate(data:Pick<RepaymentData,'plan'|'automaticInstalment'|'statement'|'firstDueConfirmed'>,day:string) {
+  const {plan,proposal}=resolvePayments(data,{});
+  const balance=estimateBalance({...data,plan,firstDueConfirmed:data.firstDueConfirmed || !!proposal},day);
+  return {plan,proposal,balance};
 }

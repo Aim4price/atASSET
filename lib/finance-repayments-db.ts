@@ -4,7 +4,7 @@ import {getDb} from './db';
 import {readFinanceFacility} from './register-finance-facility';
 import {lockLinkedPaperwork, readPaperwork, writePaperwork} from './register-paperwork-db';
 import {PaperworkValidationError, validateAnswers, type Answers} from './register-paperwork';
-import {resolvePayments,matchingBalloonBasis, estimateBalance, financeDay, financeMoney, statementDateIssue, type FacilityStatementRevision, localFinanceDay, nextScheduledDay, scheduleIssue, type RepaymentAction, type RepaymentData, type RepaymentPlan} from './finance-repayments';
+import {repaymentTermsEstimate,sameDatedBalance,matchingBalloonBasis, financeDay, financeMoney, statementDateIssue, type FacilityStatementRevision, localFinanceDay, nextScheduledDay, scheduleIssue, type RepaymentAction, type RepaymentData, type RepaymentPlan} from './finance-repayments';
 
 type Db=Pick<PoolClient,'query'>;
 const frequencyCodes:Record<string,string>={Monthly:'monthly',Weekly:'weekly',Quarterly:'quarterly','Twice yearly':'six_monthly',Annually:'annual',Seasonal:'seasonal',Other:'other'};
@@ -39,8 +39,7 @@ function repaymentInputs(answers:Answers,extra:StoredSchedule,savedBasis:unknown
 
 export function individualBalanceEstimate(answers:Answers,extra:StoredSchedule,savedBasis:unknown,date:string) {
   const data=repaymentInputs(answers,extra,savedBasis);
-  const {plan,proposal}=resolvePayments(data,{});
-  return estimateBalance({...data,plan,firstDueConfirmed:data.firstDueConfirmed || !!proposal},date);
+  return repaymentTermsEstimate(data,date).balance;
 }
 
 async function repaymentState(db:Db,owner:string,assetId:string,answers:Answers,knownFacility?:Awaited<ReturnType<typeof readFinanceFacility>>) {
@@ -72,7 +71,7 @@ export async function ownerRepayments(owner:string,assetId:string,answers:Answer
 }
 
 export async function saveRepayment(owner:string,assetId:string,version:string,action:RepaymentAction) {
-  if (!action || !['agree','statement','schedule'].includes(action.kind)) fail('Choose a repayment action.');
+  if (!action || !['agree','clearAgreement','statement','schedule'].includes(action.kind)) fail('Choose a repayment action.');
   const db=await getDb().connect();
   try {
     await db.query('BEGIN');
@@ -108,10 +107,13 @@ export async function saveRepayment(owner:string,assetId:string,version:string,a
       } else patch={financeCurrentOutstandingExVat:entry.amount,balanceDate:entry.day};
     } else if (action.kind==='agree') {
       if (!financeDay(action.day) || action.day>localFinanceDay()) fail('Choose a balance date up to today.');
-      const estimate=estimateBalance(data,action.day);
+      const estimate=repaymentTermsEstimate(data,action.day).balance;
       if ('issue' in estimate) fail(estimate.issue);
       if (estimate.amount!==action.amount) fail('Review the recalculated balance before agreeing.');
       agreed={amount:estimate.amount,day:action.day};
+    } else if (action.kind==='clearAgreement') {
+      if (!agreed || !sameDatedBalance(agreed,action)) fail('Review the latest balance confirmation before changing it.');
+      agreed=null;
     } else {
       const p=action.plan;
       const issue=scheduleIssue(p);
