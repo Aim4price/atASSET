@@ -11,7 +11,7 @@ import {sharedFactEditor,type FactEditor} from '../../lib/shared-fact-editor';
 import type {AccountantIdentityFact} from '../../lib/accountant-card';
 import AccountantAssetFacts, {AccountantAssetIdentity} from '../leads/AccountantAssetFacts';
 import type {ReportRow} from '../../lib/register-audience-report';
-import type {FinanceView} from '../../lib/finance-summary';
+import {hasSharedAssetView, type FinanceView} from '../../lib/finance-summary';
 import FinanceAssetFacts, {type FinanceFactSection} from "../leads/FinanceAssetFacts";
 import LicenceCardHeader from '../leads/LicenceCardHeader';
 import LicenceAssetFacts from '../leads/LicenceAssetFacts';
@@ -20,6 +20,7 @@ import RoleAssetActions from '../RoleAssetActions';
 import SharedAssetValueDialog from "../leads/SharedAssetValueDialog";
 import AssetDetailIcon from "./AssetDetailIcon";
 import FinanceCardHeader from '../leads/FinanceCardHeader';
+import FinanceViewButton from '../leads/FinanceViewButton';
 import SharedCardValue from "../leads/SharedCardValue";
 import SharedProblems from "../leads/SharedProblems";
 import ExternalLeadActions, { type ExternalLeadActionData } from "./ExternalLeadActions";
@@ -103,14 +104,17 @@ export default function SharedAssetCards({
     }
     return `/api/asset-share-links/${shareToken}/activity?${query}`;
   }
-  async function openAsset(index: number, assetId?: string) {
+  async function openAsset(index: number, assetId?: string, onOpen?:()=>void) {
     const attempt = ++openAttempt.current;
     const url = availabilityUrl(assetId);
     if (url && !await fetch(url, {method:'HEAD', cache:'no-store'}).then(r => r.ok).catch(() => false)) {
       router.refresh();
       return;
     }
-    if (attempt === openAttempt.current) setOpened(index);
+    if (attempt === openAttempt.current) {
+      onOpen?.();
+      setOpened(index);
+    }
   }
   const [creditError,setCreditError]=useState('');
   const manageBusy=useRef(false);
@@ -181,7 +185,6 @@ export default function SharedAssetCards({
     if (!share || (member && item.assetId!==member) || (initialAssetId && item.assetId !== initialAssetId)) return [];
     const audienceCard = audienceCards?.[index];
     const cardKey=(shareToken || panelPrefix)+':'+(item.assetId || index);
-    const financeView=financeViews[cardKey] ?? 'finance';
     const included=vatIncluded[cardKey] ?? true;
     const toggleFinanceVat=()=>setVatIncluded(current=>({...current,[cardKey]:!(current[cardKey] ?? true)}));
     const finance = roleAccess?.audience==='Financier' && !!audienceCard;
@@ -191,6 +194,9 @@ export default function SharedAssetCards({
     const canManage=(!accounting && !licensing && !finance) || assetActions.length>0;
     const canEdit=Boolean(shareToken && item.assetId && !roleAccess?.readOnly);
     const canUploadPhotos = canEdit && assetActions.includes('addPhotos');
+    const assetViewAvailable=Boolean(audienceCard?.finance && hasSharedAssetView(audienceCard.facts,
+      Boolean(audienceCard.finance.identity?.length || share.includesPhotos || item.photoUrls.length || canUploadPhotos || item.valueExVat!=null)));
+    const financeView=assetViewAvailable ? financeViews[cardKey] ?? 'finance' : 'finance';
     const specialistPhotoPanel = (finance || licensing || Boolean(accounting)) && canUploadPhotos;
     const editFact=(editor:FactEditor,button:HTMLButtonElement)=>{trigger.current=button;void openManage(index,editor);};
     const accountingFacts=(purchase:boolean)=>accounting && <AccountantAssetFacts row={accounting.row} purchase={purchase}
@@ -221,23 +227,31 @@ export default function SharedAssetCards({
     const photoIndex = Math.min(photoIndexes[index] ?? 0, Math.max(0,item.photoUrls.length - 1));
     const shareControl = <SharedAssetExport disabled={Boolean(roleAccess && !roleAccess.canDownload && !guestReturnTo)}
                     details={audienceCard?.facts.map(([label,value]) => `${label}: ${value}`).join('\n')} availabilityUrl={availabilityUrl(item.assetId, true)} creditTarget={creditToken?{token:creditToken,assetKey:item.assetId||String(index)}:undefined} signInReturnTo={guestReturnTo} title={item.title} photos={item.photoUrls} asset={item} attachments={enquiry && enquiry.permissions.reports && ['owner','active','read-only'].includes(enquiry.access) ? enquiry.reports.map(report => ({name:report.label, url:`/api/asset-share-links/${enquiry.token}/reports/${report.id}`})) : []}/>;
+    function toggleDetails() {
+      if (showDetails) closeCard();
+      else void openAsset(index,item.assetId);
+    }
+    function chooseView(view:FinanceView) {
+      const select=()=>setFinanceViews(current=>({...current,[cardKey]:view}));
+      if (showDetails) {
+        ++openAttempt.current;
+        select();
+      } else void openAsset(index,item.assetId,select);
+    }
     const cardActions = <div className={`${assetStyles.assetHeaderActions} ${sharedStyles.registerActions}`}>
       {shareControl}
-      <button type="button"
+      {finance ? <FinanceViewButton title={item.title} panelId={`${panelPrefix}-${index}`} expanded={showDetails}
+        view={financeView} onToggle={toggleDetails} onChoose={assetViewAvailable ? chooseView : undefined}/>
+        : <button type="button"
         className={`${assetStyles.expandButton} ${assetStyles.cardViewDetailsButton} ${leadStyles.leadQuickActionButton}`}
         aria-expanded={showDetails} aria-controls={`${panelPrefix}-${index}`}
-        onClick={() => {
-          if (showDetails) {
-            ++openAttempt.current;
-            setOpened(null);
-          } else void openAsset(index, item.assetId);
-        }}>
+        onClick={toggleDetails}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"
           className={`${assetStyles.buttonIcon} ${assetStyles.assetDetailsChevron}`}>
           <path d={showDetails ? 'm6 15 6-6 6 6' : 'm6 9 6 6 6-6'}/>
         </svg>
         <span>{showDetails ? 'Hide details' : 'View details'}</span>
-      </button>
+      </button>}
       {canManage && <LeadManageButton
         label={`Manage ${item.title}`}
         onClick={(event) => {
@@ -329,7 +343,7 @@ export default function SharedAssetCards({
                   photoIndex: next,
                 });
               }}
-              view={financeView} onViewChange={view=>setFinanceViews(current=>({...current,[cardKey]:view}))}
+              view={financeView}
               assetView={finance && audienceFacts("asset")}
               financeDetails={accounting && <AccountantAssetIdentity facts={accounting.identity}/>}
               detailsLabel={finance ? "Finance details" : undefined}

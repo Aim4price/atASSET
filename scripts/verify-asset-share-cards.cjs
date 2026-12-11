@@ -501,6 +501,7 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
    ReactDOM.flushSync(()=>window.fixtureRoot.render(React.createElement(Card,{key:'legacy',id:'legacy',title:'Saved tractor',details:savedPaperwork(lead,'legacy','')})));
  });
  const savedHeader='#asset-legacy header';
+ assert.equal(await page.$(savedHeader+' [role=combobox]'),null,'A saved finance-only share omits the view menu');
  assert.match(await page.$eval(savedHeader,el=>el.innerText),/11.500[\s›‹]+Outstanding balance · Incl\. VAT/);
  await page.click(savedHeader+' button[aria-pressed="true"]');
  assert.match(await page.$eval(savedHeader,el=>el.innerText),/10.000[\s›‹]+Outstanding balance · Excl\. VAT/);
@@ -860,6 +861,51 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
  assert.doesNotMatch(collapsedFinance,/470.000/);assert.doesNotMatch(collapsedFinance,/650.000|Replacement price/);
  assert.match(collapsedFinance,/Farm Bank · Asset-specific finance/);
  assert.doesNotMatch(collapsedFinance,/Pledged/);
+ const view='header button[role=combobox][aria-label="View for Landini Super 110"]';
+ const menu='[role=listbox][aria-label="View for Landini Super 110"]';
+ const assetPanel='section[aria-label="Asset details"]', financePanel='section[aria-label="Finance details"]';
+ const selectView=async name=>{
+   await page.click(view);
+   await page.waitForSelector(menu,{visible:true});
+   const option=await page.waitForFunction((list,label)=>[...document.querySelector(list).querySelectorAll('[role=option]')].find(el=>el.textContent.startsWith(label)),{},menu,name);
+   await option.asElement().click();
+ };
+ await page.click(view);
+ await page.waitForSelector(menu,{visible:true});
+ assert.equal(await page.$(financePanel),null,'Opening the menu keeps the card folded');
+ assert.match(await page.$eval(menu+' [aria-selected=true]',el=>el.textContent),/Finance view/);
+ await page.keyboard.press('Escape');
+ assert.equal(await page.$eval(view,el=>el===document.activeElement),true);
+ // Choosing from a folded card follows the same availability check as View details.
+ await page.evaluate(()=>{
+   const originalFetch=window.fetch;
+   window.fetch=async(url,options)=>{
+     if (options?.method==='HEAD' && String(url).includes('/activity?asset=a1')) {
+       window.fetch=originalFetch;
+       window.deniedViewRequest=true;
+       return new Response(null,{status:403});
+     }
+     return originalFetch(url,options);
+   };
+ });
+ await selectView('Asset view');
+ await page.waitForFunction(()=>window.deniedViewRequest);
+ assert.equal(await page.$(assetPanel),null);
+ assert.ok(await page.$('header [aria-label="Outstanding balance"]'));
+ await page.focus(view);
+ await page.keyboard.press('ArrowDown');
+ await page.waitForSelector(menu,{visible:true});
+ await page.keyboard.press('End');
+ await page.keyboard.press('Enter');
+ await page.waitForSelector(assetPanel,{visible:true});
+ assert.match(await page.$eval('header [aria-label="Asset value"]',el=>el.innerText),/540.500[\s›‹]+Asset value · Incl\. VAT/);
+ await click('Hide details');
+ await selectView('Asset view');
+ await page.waitForSelector(assetPanel,{visible:true});
+ await click('Hide details');
+ await selectView('Finance view');
+ await page.waitForSelector(financePanel,{visible:true});
+ await click('Hide details');
  await page.click('[data-shared-register-card] header button[aria-pressed="true"]');
  for(const width of [390,1440]) {
    await page.setViewport({width,height:950});
@@ -881,14 +927,13 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
  await page.setViewport({width:1440,height:1100});
  await click('View details');
  await page.waitForSelector('section[aria-label="Finance details"]');
- const assetPanel='section[aria-label="Asset details"]', financePanel='section[aria-label="Finance details"]';
+
  const positionPanel=financePanel+' details';
  const docsButton='button[aria-label="View documents for Landini Super 110"]';
  const expandedText=()=>page.$eval('[data-shared-register-card]',el=>el.innerText);
  assert.doesNotMatch(await expandedText(),/Valued on|Valuation date|2 Nov 2026|Current value/);
  assert.match(await expandedText(),/285.000[\s›‹]+Outstanding balance · Excl. VAT/);
  assert.doesNotMatch(await expandedText(),/As at|30 Nov 2026|11 Dec 2026/i);
- const view='button[role=combobox][aria-label="View for Landini Super 110"]';
  const headingText=()=>page.$eval('[data-shared-register-card] header',el=>el.innerText);
  const headerBefore=await headingText();
  assert.equal(await page.$eval(view,el=>el.textContent),'Finance view');
@@ -910,7 +955,14 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
    await page.setViewport({width,height:950});
    for (const mode of ['asset','finance']) {
      await page.click(view);
-     const menu='[role=listbox][aria-label="View for Landini Super 110"]';
+     await page.waitForSelector(menu,{visible:true});
+     assert.ok(await page.$eval(menu,el=>{
+       const popup=el.parentElement.getBoundingClientRect();
+       const split=document.querySelector('header [data-split-select]').getBoundingClientRect();
+       const text=document.querySelector('header [data-split-select] button[aria-controls] span').getBoundingClientRect();
+       const arrow=document.querySelector('header [data-split-select] [role=combobox]').getBoundingClientRect();
+       return text.right<=arrow.left && Math.abs(popup.width-split.width)<3 && popup.left>=0 && popup.right<=innerWidth;
+     }),'View menu fits the split button and viewport at '+width);
      await page.waitForSelector(menu,{visible:true});
      assert.equal(await page.$$eval(menu+' [role=option]',options=>options.length),2);
      await page.$$eval(menu+' [role=option]',(options,mode)=>options.find(option=>option.textContent.toLowerCase().startsWith(mode)).click(),mode);
@@ -925,7 +977,10 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
          singleLine:shortLabels.every(s=>getComputedStyle(s).whiteSpace==='nowrap'),side:body.left>=photo.right-1,below:body.top>=photo.bottom-1};
      });
      assert.ok(layout.fits && layout.singleLine,'Rows fit at '+width+'px in '+mode);
-     if(width===1440) assert.ok(layout.side);
+     if(width===1440) {
+       assert.ok(layout.side);
+       assert.ok(await page.$eval(panel,el=>Math.abs(el.getBoundingClientRect().top-document.querySelector('[data-finance-photo]').getBoundingClientRect().top)<2));
+     }
      if(width<=390) assert.ok(layout.below);
      if (mode==='finance') assert.equal(await headingText(),headerBefore);
      else assert.match(await headingText(),/470.000[\s›‹]+Asset value/);
@@ -1052,6 +1107,7 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
    render(true);
  });
  await page.waitForFunction(()=>document.querySelector('h2')?.textContent==='Facility tractor');
+ assert.equal(await page.$('[data-shared-register-card] header [role=combobox]'),null,'A finance-only share has a single details button');
  assert.match(await expandedText(),/R.575.000[\s›‹]+Shared facility balance · Incl\. VAT/);
  const facilityHeader=await headingText();
  assert.doesNotMatch(await expandedText(),/12 Nov 2026/);

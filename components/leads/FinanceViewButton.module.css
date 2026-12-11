@@ -1,0 +1,47 @@
+.detailsButton, .split[data-split-select] {
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 100%;
+  min-height: 3.2rem;
+  border: 1px solid var(--app-info-line, #94b4d1);
+  border-radius: .95rem;
+  background: linear-gradient(var(--app-surface, #fff), var(--app-info-soft, #e8f1fb));
+  color: var(--app-info, #193e64);
+  box-shadow: 0 6px 16px var(--app-shadow-colour, rgb(18 61 102 / 7%));
+}
+.split[data-split-select] { display: inline-flex; align-items: stretch; }
+.detailsButton, .split button[role="combobox"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font: inherit;
+  font-weight: 750;
+  cursor: pointer;
+}
+.detailsButton { gap: .5rem; padding: .55rem 1rem; white-space: nowrap; }
+.detailsButton svg { width: 1.15rem; height: 1.15rem; flex: none; }
+.split .detailsButton, .split button[role="combobox"] {
+  min-height: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  box-shadow: none;
+}
+.split .detailsButton { flex: 1 1 auto; border-radius: .9rem 0 0 .9rem; }
+.split button[role="combobox"] {
+  flex: none;
+  width: 2.75rem;
+  border-inline-start: 1px solid var(--app-info-line, #94b4d1);
+  border-radius: 0 .9rem .9rem 0;
+  padding: 0;
+}
+.split button[role="combobox"] svg { stroke: currentColor; }
+.split button:hover, .split button[aria-haspopup][aria-expanded="true"] { background: var(--app-info-soft, #e0ecf9); }
+.detailsButton:focus-visible, .split button[role="combobox"]:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
+
+@media (max-width: 900px) {
+  :global(:where(html:not(:has([data-website-canvas])))) .detailsButton,
+  :global(:where(html:not(:has([data-website-canvas])))) .split[data-split-select] {
+    min-height: 2.75rem;
+  }
+}

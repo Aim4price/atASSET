@@ -1,6 +1,5 @@
 import { type ReactNode } from "react";
 import type {FinanceView} from '../../lib/finance-summary';
-import AdminSelect from '../AdminSelect';
 import AssetDetailIcon from '../asset-register/AssetDetailIcon';
 import cardLayout from '../asset-register/AssetCardDetails.module.css';
 import financeLayout from "./FinanceDetails.module.css";
@@ -50,7 +49,7 @@ export default function LeadAssetDetails({
   onOpenPhoto,
   details,
   financeDetails,
-  assetView, view="finance", onViewChange,
+  assetView, view="finance",
   showGallery = true,
   detailsLabel,
   accountingLayout=false, photoDetailsLabel="Finance details",
@@ -68,7 +67,7 @@ export default function LeadAssetDetails({
   onOpenPhoto: (index: number) => void;
   details: ReactNode;
   financeDetails?: ReactNode;
-  assetView?: ReactNode; view?:FinanceView; onViewChange?:(view:FinanceView)=>void;
+  assetView?: ReactNode; view?:FinanceView;
   showGallery?: boolean;
   detailsLabel?: string;
   accountingLayout?: boolean; photoDetailsLabel?: string;
@@ -190,19 +189,9 @@ export default function LeadAssetDetails({
   if (assetView) return <div id={id} className={financeLayout.container}>
     <div className={`${assetStyles.assetBody} ${cardLayout.body} ${financeLayout.ownerBody}`} data-gallery={showGallery} data-financier-view={view}>
       {showGallery && <div className={financeLayout.ownerGallery} data-finance-photo>{gallery}</div>}
-      <div className={financeLayout.viewColumn}>
-        <AdminSelect compact className={financeLayout.viewSelect} aria-label={`View for ${title}`}
-          value={view} onChange={event=>onViewChange?.(event.target.value==="asset" ? "asset" : "finance")}
-          leadingIcon={<svg aria-hidden="true" className={financeLayout.viewIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>
-          </svg>}>
-          <option value="asset">Asset view</option>
-          <option value="finance">Finance view</option>
-        </AdminSelect>
-        <section aria-label={view==='asset' ? 'Asset details' : 'Finance details'} className={`${assetStyles.assetDetailsPanel} ${cardLayout.details}`}>
-          {view==='asset' ? assetView : <>{details}{children}</>}
-        </section>
-      </div>
+      <section aria-label={view==='asset' ? 'Asset details' : 'Finance details'} className={`${assetStyles.assetDetailsPanel} ${cardLayout.details} ${financeLayout.viewPanel}`}>
+        {view==='asset' ? assetView : <>{details}{children}</>}
+      </section>
     </div>
   </div>;
   if (financeDetails) return <div id={id} className={financeLayout.container}>

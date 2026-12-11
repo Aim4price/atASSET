@@ -20,6 +20,14 @@ const missing = 'Not available';
 const valuationDateFormat = new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'Africa/Johannesburg'});
 const currency = new Intl.NumberFormat('en-ZA',{style:'currency',currency:'ZAR',maximumFractionDigits:2});
 export type FinanceView = 'asset' | 'finance';
+// Financier shares always have a finance summary. Offer the asset view when the
+// projected record also contains asset details, valuations or shared photos.
+export function hasSharedAssetView(facts:readonly [string,string|number][], hasIdentityOrPhotos:boolean) {
+  return hasIdentityOrPhotos || facts.some(([key])=>
+    ['Year','Registration','Serial / VIN','Usage','Condition','Asset valuation excl. VAT',
+      'Replacement price excl. VAT','Insurance status','Licence status'].includes(key) || key.startsWith('Insured for '));
+}
+
 export function financeCardMoney(amount:number,key:string,included:boolean) {
   const gross=key.endsWith('incl. VAT');
   const net=key.endsWith('excl. VAT') || key.startsWith('Shared facility balance');
