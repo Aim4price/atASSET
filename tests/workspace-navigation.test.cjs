@@ -15,6 +15,22 @@ const nav = load('lib/workspace-navigation.ts', {
   './middleman-account':load('lib/middleman-account.ts'),
 });
 
+test('Manage highlights only the current disposed page, including within a selected register', () => {
+  for (const query of ['', '?registerId=Farm%202']) {
+    const links = ['/account', '/disposed-assets' + query, '/disposed-assets/documents' + query];
+    for (const href of links) {
+      const current = new URL(href, 'https://atasset.test');
+      current.searchParams.set('filter', 'insurance');
+      assert.deepEqual(links.filter(link => nav.isCurrentManagePage(link, current.pathname, current.searchParams)), [href]);
+    }
+  }
+});
+
+test('Manage distinguishes destinations that use the same path for different views', () => {
+  const links = ['/fuel?view=slips', '/fuel?view=storage'];
+  assert.deepEqual(links.filter(link => nav.isCurrentManagePage(link, '/fuel', new URLSearchParams('view=storage'))), [links[1]]);
+});
+
 test('each personal workspace has four ordered header links and role-specific cards', () => {
   for (const [role, second, third] of [
     ['owner', 'Asset Register', 'Workspace'],

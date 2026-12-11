@@ -2,6 +2,15 @@ import { isMiddlemanAccountSubtype } from './middleman-account';
 
 export type WorkspaceRole = 'owner' | 'business' | 'middleman';
 
+export function isCurrentManagePage(href: string, pathname: string, searchParams: Pick<URLSearchParams, 'get'>) {
+  const destination = new URL(href, 'https://atasset.invalid');
+  if (destination.pathname.replace(/\/$/, '') !== pathname.replace(/\/$/, '')) return false;
+  for (const [key, value] of destination.searchParams) {
+    if (searchParams.get(key) !== value) return false;
+  }
+  return true;
+}
+
 export function workspaceRole(accountType?: string | null, subtype?: string | null, plan?: string | null): WorkspaceRole | null {
   if (accountType === 'owner') return 'owner';
   if (plan === 'free' || accountType === 'business') return 'business';
