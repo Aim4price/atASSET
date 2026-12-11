@@ -1,7 +1,7 @@
 import {disposedDocumentPredicate, disposedAssetsSql} from './disposed-document-scope';
 import { registerAssetDetailLine } from './asset-display-details';
 import {installAssetHistoryTriggers} from './asset-history-schema';
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type { PoolClient, QueryResult, QueryResultRow } from 'pg';
 import {
   ACCOUNT_DOCUMENT_CATEGORIES,
@@ -317,6 +317,11 @@ async function ensureAccountDocumentTablesOnce(): Promise<void> {
       add column if not exists document_type text,
       add column if not exists disposal_reason text,
       add column if not exists disposal_event_id uuid;
+
+    CREATE TABLE IF NOT EXISTS public.document_share_links (
+      document_id uuid PRIMARY KEY REFERENCES public.account_documents(id) ON DELETE CASCADE,
+      token text NOT NULL UNIQUE
+    );
 
     create table if not exists public.account_document_asset_links (
       document_id uuid not null references public.account_documents(id) on delete cascade,
@@ -848,19 +853,26 @@ export async function updateAccountDocument(
 
 export async function moveAccountDocumentToRecycleBin(userId: string, documentId: string, disposedRegisterId?: string): Promise<void> {
   await ensureAccountDocumentTables();
-  const result = await getDb().query(
-    `
-      update public.account_documents
-      set deleted_at = now(), updated_at = now()
-      where user_id = $1
-        and id::text = $2
-          and ${disposedRegisterId !== undefined ? disposedDocumentPredicate('$3', true) : 'true'}
-        and deleted_at is null
-      returning id
-    `,
-    [userId, cleanText(documentId, 80), ...(disposedRegisterId === undefined ? [] : [disposedRegisterId])],
-  );
-  if (result.rowCount !== 1) throw new Error('DOCUMENT_NOT_FOUND');
+  const client = await getDb().connect();
+  try {
+    await client.query('BEGIN');
+    const result = await client.query<{ id: string }>(
+      `update public.account_documents
+       set deleted_at = now(), updated_at = now()
+       where user_id = $1 and id::text = $2 and deleted_at is null
+         and ${disposedRegisterId !== undefined ? disposedDocumentPredicate('$3', true) : 'true'}
+       returning id`,
+      [userId, cleanText(documentId, 80), ...(disposedRegisterId === undefined ? [] : [disposedRegisterId])],
+    );
+    if (!result.rowCount) throw new Error('DOCUMENT_NOT_FOUND');
+    await client.query('DELETE FROM public.document_share_links WHERE document_id = $1', [result.rows[0].id]);
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 export async function permanentlyDeleteAccountDocument(userId: string, documentId: string, disposedRegisterId?: string): Promise<void> {
@@ -935,6 +947,34 @@ export async function restoreAccountDocument(userId: string, documentId: string,
   const document = await getAccountDocument(userId, normalizedId);
   if (!document) throw new Error('DOCUMENT_NOT_FOUND');
   return document;
+}
+
+export async function shareAccountDocument(userId: string, documentId: string, disposedRegisterId?: string) {
+  await ensureAccountDocumentTables();
+  // Lock the document before issuing its link so recycling and sharing are serialized.
+  const result = await getDb().query<{ token: string }>(
+    `INSERT INTO public.document_share_links AS link (document_id, token)
+     SELECT id, $3 FROM public.account_documents
+     WHERE user_id = $1 AND id::text = $2 AND deleted_at IS NULL
+       AND ${disposedRegisterId === undefined ? 'true' : disposedDocumentPredicate('$4', true)}
+     FOR UPDATE
+     ON CONFLICT (document_id) DO UPDATE SET token = link.token
+     RETURNING token`,
+    [userId, documentId, randomBytes(32).toString('base64url'), ...(disposedRegisterId === undefined ? [] : [disposedRegisterId])],
+  );
+  return result.rows[0]?.token ?? null;
+}
+
+export async function getSharedDocument(token: string) {
+  if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
+  await ensureAccountDocumentTables();
+  const result = await getDb().query<{ title: string; fileName: string; uploadId: string }>(
+    `SELECT d.title, d.file_name AS "fileName", d.upload_id AS "uploadId"
+     FROM public.document_share_links s JOIN public.account_documents d ON d.id = s.document_id
+     WHERE s.token = $1 AND d.deleted_at IS NULL`,
+    [token],
+  );
+  return result.rows[0] ?? null;
 }
 
 export async function getAccountDocumentUploadReference(

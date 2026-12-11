@@ -75,7 +75,7 @@ export function middleware(request: NextRequest) {
     response.headers.set('X-Frame-Options', 'DENY');
   }
 
-  if (request.nextUrl.pathname.startsWith('/asset-share/')) {
+  if (path.startsWith('/asset-share/') || path.startsWith('/document-share/')) {
     response.headers.set('Cache-Control', 'private, no-store, max-age=0');
     response.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
     response.headers.set('Referrer-Policy', 'no-referrer');

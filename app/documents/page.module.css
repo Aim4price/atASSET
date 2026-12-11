@@ -4276,15 +4276,16 @@
 .documentCard .linkedAssetNames { padding-left: 1.25rem; font-size: .9rem; }
 .documentCard .documentActions {
   grid-column: 1 / -1;
-  grid-template-columns: 10rem 11rem minmax(0, 1fr) 8rem 8rem;
+  grid-template-columns: minmax(0, 10rem) minmax(0, 11rem) minmax(0, 10rem) minmax(0, 1fr) minmax(0, 8rem) minmax(0, 8rem);
   align-self: stretch;
   gap: .7rem;
   padding: 1rem 0 0;
   border-left: 0;
   border-top: 1px solid var(--app-border, #e4ece9);
 }
-.documentCard .documentActions > :nth-child(3) { grid-column: 4; }
-.documentCard .documentActions > :nth-child(4) { grid-column: 5; }
+.documentCard .documentActions :is(.editButton, .restoreButton) { grid-column: 5; }
+.documentCard .documentActions .trashButton { grid-column: 6; }
+.documentCard .documentActions .sharedDocumentNote { grid-column: 3 / -1; }
 .documentCard .documentActions :is(.actionButton, .restoreButton, .trashButton) { min-height: 3.1rem; }
 @media (max-width: 620px) {
   :global(:where(html:not(:has([data-website-canvas])))) .documentCard .documentTitleRow { flex-wrap: wrap; }
