@@ -9,6 +9,8 @@ import AssetChooseIcon from '../../components/AssetChooseIcon';
 import AssetPickerDetail from '../../components/AssetPickerDetail';
 
 import PendingDocumentPreviewButton from '../../components/documents/PendingDocumentPreviewButton';
+import RegisterShareButton from '../../components/asset-register/RegisterShareButton';
+import ShareDocumentDialog from '../../components/documents/ShareDocumentDialog';
 import SavedDocumentPreviewButton from '../../components/documents/SavedDocumentPreviewButton';
 import {stagedDocumentFormData, type StagedAssetDocument} from '../../lib/staged-asset-document';
 export type {StagedAssetDocument} from '../../lib/staged-asset-document';
@@ -462,6 +464,7 @@ export default function DocumentsClient({ disposedRegisterId, businessVault = fa
   const [modalMode, setModalMode] = useState<ModalMode | null>(uploadContext ? 'upload' : null);
   const [uploadStep, setUploadStep] = useState<DocumentSlide>('assets');
   const [editingDocument, setEditingDocument] = useState<VaultDocument | null>(null);
+  const [sharingDocument, setSharingDocument] = useState<VaultDocument | null>(null);
   const [documentPendingDelete, setDocumentPendingDelete] = useState<VaultDocument | null>(null);
   const [draft, setDraft] = useState<DocumentDraft>(() => ({ ...createEmptyDraft(), documentType: uploadContext?.defaultType ?? '',
     category: getAccountDocumentType(uploadContext?.defaultType)?.category ?? '', title: uploadContext?.initialFiles?.length === 1 ? titleFromFileName(uploadContext.initialFiles[0].name) : '', assetIds: uploadContext?.asset.id ? [uploadContext.asset.id] : [] }));
@@ -1338,7 +1341,11 @@ export default function DocumentsClient({ disposedRegisterId, businessVault = fa
             <DocumentFileLink href={`${downloadUrl}${downloadUrl.includes("?") ? "&" : "?"}download=1`} className={`${styles.actionButton} ${styles.downloadButton}`} download>
               <Icon name="download" /> Download
             </DocumentFileLink>
-            {document.sharedOutsideRegister ? <span>Manage this shared document in the main Document Vault.</span> : isDeleted ? (
+            {!isDeleted && !desktop.workspace && !document.sharedOutsideRegister && (
+              <RegisterShareButton className={styles.actionButton} aria-haspopup="dialog"
+                aria-label={`Share ${document.title}`} onClick={() => setSharingDocument(document)} />
+            )}
+            {document.sharedOutsideRegister ? <span className={styles.sharedDocumentNote}>Manage this shared document in the main Document Vault.</span> : isDeleted ? (
               <>
                 <button type="button" className={styles.restoreButton} disabled={busy} onClick={() => void restoreDocument(document)}>
                   <Icon name="restore" /> Restore
@@ -1365,6 +1372,9 @@ export default function DocumentsClient({ disposedRegisterId, businessVault = fa
 
   const content = (
     <>
+      {sharingDocument && <ShareDocumentDialog key={sharingDocument.id} title={sharingDocument.title}
+        endpoint={vaultUrl(`/api/documents/${encodeURIComponent(sharingDocument.id)}/share`)}
+        onClose={() => setSharingDocument(null)} />}
       {!uploadContext && <div ref={pageContentRef} className={styles.pageContent}>
         <>{desktop.dialog}{!desktop.workspace?.native && <AppHeader active={disposed ? 'disposed-documents' : 'documents'} brandAlignment={disposed ? 'working-column' : undefined} />}</>
 

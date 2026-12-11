@@ -420,3 +420,87 @@ test('vault downloads authorize owner or approved desktop document before readin
   desktop = null; session = null;
   assert.equal((await get('known')).status,401); assert.equal(byteReads,2);
 });
+
+test('document shares resolve one active file and recycling invalidates the issued link', async () => {
+  const { PGlite } = await import('@electric-sql/pglite');
+  const { default: load } = await import('./helpers/load-ts.cjs');
+  const { randomUUID } = await import('node:crypto');
+  const db = new PGlite();
+  async function query(sql, values) {
+    const result = values ? await db.query(sql, values) : (await db.exec(sql)).at(-1);
+    return { ...result, rowCount: result.affectedRows };
+  }
+  const client = { query, release() {} };
+  const vault = load('lib/account-documents.ts', {
+    './db': { getDb: () => ({ query, connect: async () => client }) },
+    './asset-register-db': {},
+    './asset-history-schema': { installAssetHistoryTriggers: async () => {} },
+  });
+  let actor = 'owner';
+  let desktop = null;
+  let allowed = true;
+  const prefix = '../../../../../lib/';
+  const { POST } = load('app/api/documents/[documentId]/share/route.ts', {
+    [prefix + 'account-documents']: vault,
+    [prefix + 'auth-session']: { getServerSession: async () => actor && { user: { id: actor } } },
+    [prefix + 'asset-register-account-access']: { getAssetRegisterAccountAccess: async () => allowed },
+    [prefix + 'desktop-workspace']: { getDesktopScope: async () => desktop },
+  });
+  const { GET } = load('app/document-share/[token]/file/route.ts', {
+    '../../../../lib/account-documents': vault,
+    '../../../../lib/asset-register-uploads': {
+      resolveAssetRegisterUploadBytes: async id => ({ status: 'ready', upload: {
+        data: Buffer.from(id), sizeBytes: id.length, mimeType: 'text/plain',
+      } }),
+    },
+  });
+  const origin = 'https://www.atasset.co.za';
+  const share = (id, search = '', source = origin) => POST({
+    nextUrl: new URL('/api/documents/' + id + '/share' + search, origin),
+    headers: new Headers({ origin: source }),
+  }, { params: { documentId: id } });
+  const file = (token, search = '') => GET(new Request(origin + '/document-share/' + token + '/file' + search), { params: { token } });
+  const first = randomUUID(), second = randomUUID(), foreign = randomUUID();
+  try {
+    await vault.ensureAccountDocumentTables();
+    for (const [id, owner, name] of [[first,'owner','Policy'], [second,'owner','Licence'], [foreign,'other','Lease']]) {
+      await db.query(`INSERT INTO account_documents (id,user_id,upload_id,title,file_name,content_type,byte_size)
+        VALUES ($1,$2,$3,$3,$4,'text/plain',6)`, [id, owner, name, name + '.txt']);
+    }
+    assert.equal((await share(foreign)).status, 404);
+    assert.equal((await share(first, '?desktopMembershipId=one')).status, 403);
+    assert.equal((await share(first, '', 'https://example.org')).status, 403);
+    desktop = {};
+    assert.equal((await share(first)).status, 403);
+    desktop = null;
+    allowed = false;
+    assert.equal((await share(first)).status, 403);
+    allowed = true;
+    actor = null;
+    assert.equal((await share(first)).status, 401);
+    actor = 'owner';
+    const { path } = await (await share(first)).json();
+    assert.match(path, /^\/document-share\/[\w-]{43}$/);
+    assert.equal((await (await share(first)).json()).path, path);
+    const token = path.split('/').pop();
+    const otherPath = (await (await share(second)).json()).path;
+    assert.notEqual(path, otherPath);
+    assert.equal(await (await file(otherPath.split('/').pop())).text(), 'Licence');
+    const response = await file(token, '?documentId=' + second + '&uploadId=Licence');
+    assert.equal(response.status, 200);
+    assert.equal(await response.text(), 'Policy');
+    assert.match(response.headers.get('content-disposition'), /attachment;.*Policy.txt/);
+    assert.equal((await file(first)).status, 404);
+    await vault.moveAccountDocumentToRecycleBin('owner', first);
+    assert.equal((await share(first)).status, 404);
+    assert.equal((await file(token)).status, 404);
+    await db.query('UPDATE account_documents SET deleted_at = NULL WHERE id = $1', [first]);
+    assert.equal((await file(token)).status, 404);
+    const newToken = await vault.shareAccountDocument('owner', first);
+    assert.notEqual(token, newToken);
+    await db.query('DELETE FROM account_documents WHERE id = $1', [first]);
+    assert.equal((await file(newToken)).status, 404);
+  } finally {
+    await db.close();
+  }
+});

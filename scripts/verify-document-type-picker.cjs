@@ -61,6 +61,8 @@ export default function Page({searchParams}:{searchParams?:{readOnly?:string}}){
     const inBin=u.searchParams.get('view')==='recycle-bin';
     return r.respond({contentType:'application/json',body:JSON.stringify({ok:true,documents:inBin?[]:[doc],assets:[assets[0]],summary:{totalDocuments:1,linkedDocuments:1,storageBytes:100,expiringSoon:0}})});
    }
+   if(u.pathname==='/api/documents/standalone/share' && r.method()==='POST')
+    return r.respond({contentType:'application/json',body:JSON.stringify({path:'/document-share/standalone-fixture'})});
    if(u.pathname==='/api/documents/client-assets')return r.respond({contentType:'application/json',body:JSON.stringify({assets:[{id:'client-tractor',client:'Client Farm',title:'Tractor X',endpoint:'/api/asset-leads/fixture/documents'}]})});
    if(u.pathname==='/api/asset-share-links/fixture/assets/fixture-tractor/documents'){
     if(r.method()==='GET'&&u.searchParams.get('id')==='new'){
@@ -115,6 +117,24 @@ export default function Page({searchParams}:{searchParams?:{readOnly?:string}}){
   assert.equal(await page.$eval('[aria-label="Open Second policy"]',button=>button.closest('article').hasAttribute('data-expiry-attention')),false);
   await click('Open Standalone');
   assert.match(await page.$eval('#document-details-standalone',el=>el.innerText),/Expires today/);
+  const standaloneShare = await page.$('[aria-label="Share Standalone"]');
+  assert.equal(await standaloneShare.evaluate(button => button.previousElementSibling.textContent.trim()), 'Download');
+  await standaloneShare.click();
+  const shareField = await page.waitForSelector('dialog[open] input[readonly]');
+  const link = await shareField.evaluate(input => input.value);
+  assert.equal(link, 'http://127.0.0.1:3049/document-share/standalone-fixture');
+  assert.equal(await page.$eval('dialog[open] h2', el => el.textContent), 'Share document');
+  for (const [selector, field] of [['a[href^="https://wa.me/"]','text'], ['a[href^="mailto:"]','body']]) {
+    const href = await page.$eval('dialog[open] ' + selector, el => el.href);
+    assert.equal(new URL(href).searchParams.get(field), 'Standalone\n' + link);
+  }
+  await browser.defaultBrowserContext().overridePermissions('http://127.0.0.1:3049', ['clipboard-read','clipboard-write','clipboard-sanitized-write']);
+  await page.bringToFront();
+  await page.click('dialog[open] [aria-label="Copy document link"]');
+  await page.waitForFunction(() => document.querySelector('dialog[open] [role="status"]')?.textContent.includes('Copied'));
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), link);
+  await page.click('dialog[open] button[aria-label="Close"]');
+  await page.waitForFunction(() => !document.querySelector('dialog[open]'));
   await click('Delete Standalone');
   await page.waitForSelector('[data-move-to-bin]');
   assert.match(await page.$eval('[data-move-to-bin]', el=>el.innerText), /Account-level document/);

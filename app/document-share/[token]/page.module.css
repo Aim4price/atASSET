@@ -1,0 +1,26 @@
+.card {
+  box-sizing: border-box;
+  width: min(44rem, calc(100% - 2rem));
+  margin: 4rem auto;
+  padding: 2rem;
+  border: 1px solid var(--app-line, #c7d8cf);
+  border-radius: 1.25rem;
+  background: var(--app-surface, white);
+  color: var(--app-text, #194c3d);
+  overflow-wrap: anywhere;
+}
+.card h1 { margin: .5rem 0; font-size: 2rem; }
+.card p { margin: 0; color: var(--app-muted, #52695e); }
+.actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1.5rem; }
+.actions > :is(button, a) {
+  padding: .75rem 1.5rem;
+  border: 1px solid var(--app-accent, #18553f);
+  border-radius: .8rem;
+  background: var(--app-surface, white);
+  color: var(--app-text, #194c3d);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+.actions > button { background: #18553f; color: white; }

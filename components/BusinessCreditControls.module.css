@@ -92,6 +92,7 @@ dialog.shareDialog {
   font-size: 1rem;
   line-height: 1.5;
   text-wrap: pretty;
+  overflow-wrap: anywhere;
 }
 
 .shareChoices {
@@ -101,6 +102,7 @@ dialog.shareDialog {
   gap: 1.25rem .75rem;
   margin-top: 1.35rem;
 }
+.manualCopy { grid-column: 1 / -1; }
 .shareLinkSection {
   grid-column: 1 / -1;
   display: grid;

@@ -1,4 +1,5 @@
 'use client';
+import RegisterShareButton, { ShareIcon } from '../../components/asset-register/RegisterShareButton';
 import AssetNetAmountField from '../../components/asset-register/AssetNetAmountField';
 import PricingVatToggle from '../../components/PricingVatToggle';
 import DisposalConfirmation from '../../components/asset-register/DisposalConfirmation';
@@ -2140,18 +2141,6 @@ function QuoteMachineIcon({ className }: IconProps) {
       <path d="M10 10V7h4v3" />
       <path d="M19 6v4" />
       <path d="M17 8h4" />
-    </svg>
-  );
-}
-
-function ShareIcon({ className }: IconProps) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
-      <circle cx="18" cy="5" r="3" />
-      <circle cx="6" cy="12" r="3" />
-      <circle cx="18" cy="19" r="3" />
-      <path d="m8.6 10.6 6.8-4.2" />
-      <path d="m8.6 13.4 6.8 4.2" />
     </svg>
   );
 }
@@ -16621,15 +16610,12 @@ export default function AssetRegisterClient({
                               ) : null}
 
                               {canUseOwnerOnlyAssetActions ? (
-                                <button
-                                  type="button"
+                                <RegisterShareButton
                                   className={`${styles.optionsButton} ${styles.cardOptionsButton}`}
+                                  iconClassName={styles.buttonIcon}
                                   onClick={() => openAssetQuoteOptions(asset)}
-                                      data-tooltip="Share asset"
-                                >
-                                  <ShareIcon className={styles.buttonIcon} />
-                                  <span>Share</span>
-                                </button>
+                                  data-tooltip="Share asset"
+                                />
                               ) : null}
 
                               {desktopAccess && <button type="button" data-access-restricted="true" disabled className={`${styles.optionsButton} ${styles.cardOptionsButton}`} title="Sharing is managed by the account holder."><ShareIcon className={styles.buttonIcon}/><span>Share</span></button>}
