@@ -116,14 +116,15 @@ export function StatementBalanceAction({data, balanceBasis, disabled, onSave}:{
   </>;
 }
 
-export function TermsSummary({data,estimate,issue,balloon,balanceBasis,onBalanceBasisChange,asAt,onDateChange,confirmation}:{
+export function TermsSummary({data,estimate,issue,balloon,balanceBasis,onBalanceBasisChange,asAt,onDateChange,confirmed,confirmation}:{
   data:RepaymentData; issue:string; balloon:string; balanceBasis:AssetVatBasis; onBalanceBasisChange:(basis:AssetVatBasis)=>void;
-  estimate:ReturnType<typeof repaymentTermsEstimate>; asAt:string; onDateChange:(day:string)=>void; confirmation:ReactNode;
+  estimate:ReturnType<typeof repaymentTermsEstimate>; asAt:string; onDateChange:(day:string)=>void; confirmed:boolean; confirmation:ReactNode;
 }) {
   const [basis,setBasis]=useState<AssetVatBasis>('Including VAT');
   const {plan,proposal,balance}=estimate;
   const show=(net:string,vat:AssetVatBasis)=>rand(vat==='Including VAT' ? purchaseInclVat(net) : net);
   const saved=data.statement;
+  const balanceLabel=confirmed ? 'Balance on statement' : 'Outstanding balance';
   const futureStatement=financeDay(saved.day) && saved.day>localFinanceDay();
   return <aside aria-label="Estimates" className={ui.termsEstimate}>
     {!plan.revolving && !isDated(plan.frequency) && <section aria-label="Instalment estimate" className={ui.estimateCard}>
@@ -135,19 +136,19 @@ export function TermsSummary({data,estimate,issue,balloon,balanceBasis,onBalance
       {(issue || !proposal) && <small>{issue || 'Check the loan amount, annual rate and agreement dates.'}</small>}
       {!data.automaticInstalment && data.plan.instalment && proposal && Number(data.plan.instalment)!==Number(proposal.instalment) && <small>Recorded instalment · {show(data.plan.instalment,basis)}</small>}
     </section>}
-    <section aria-label="Outstanding balance" className={`${ui.estimateCard} ${ui.balanceCard}`}>
+    <section aria-label={balanceLabel} className={`${ui.estimateCard} ${ui.balanceCard}`}>
       <div>
-        <h4>Outstanding balance</h4>
+        <h4>{balanceLabel}</h4>
         <div className={ui.estimateRow}>
           <output aria-live="polite">{!issue && 'amount' in balance ? show(balance.amount,balanceBasis) : '—'}</output>
-          <VatSwitch label="Estimated outstanding balance VAT" value={balanceBasis} onChange={onBalanceBasisChange}/>
+          <VatSwitch label={confirmed ? 'Balance on statement VAT' : 'Estimated outstanding balance VAT'} value={balanceBasis} onChange={onBalanceBasisChange}/>
         </div>
         {futureStatement ? <small>The saved statement is dated in the future.</small> :
           'issue' in balance && !issue && <small>{balance.issue}</small>}
       </div>
       {confirmation}
       {balloon && <div>Final balloon · <b>{balloon}</b></div>}
-      <label className={`${ui.field} ${ui.balanceDate}`}><span>As at</span><DateInput value={asAt} onValueChange={onDateChange}/></label>
+      <label className={`${ui.field} ${ui.balanceDate}`}><span>{confirmed ? 'Statement date' : 'As at'}</span><DateInput value={asAt} onValueChange={onDateChange}/></label>
       {data.needsFacility && <small>Save the shared agreement first.</small>}
     </section>
   </aside>;

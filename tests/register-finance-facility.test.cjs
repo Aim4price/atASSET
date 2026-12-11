@@ -113,7 +113,7 @@ test('seasonal payments and balloons are applied once, with a floor of zero',()=
   assert.match(estimate('2024-04-01',{end:'2024-03-31'}).issue,/end date/);
 });
 
-test('owners agree to a dated estimate independently of lender statements; a facility has one schedule for all members',async()=>{
+test('confirming a dated estimate records the statement for the individual asset or shared facility',async()=>{
   const pg=new PGlite();
   const client={release(){},async query(sql,params){const r=await pg.query(sql,params);return {...r,rowCount:r.rows.length};}};
   const db={getDb:()=>({...client,connect:async()=>client})};
@@ -155,7 +155,10 @@ test('owners agree to a dated estimate independently of lender statements; a fac
       await store.saveRepayment('owner',id,saved.version,{kind:'agree',day:'2024-05-01',amount:figure.amount});
       const agreed=await read(id);
       assert.deepEqual(agreed.agreed,{day:'2024-05-01',amount:'11000.00'});
-      assert.equal(agreed.statement.amount,'');
+      assert.equal(Number(agreed.statement.amount),11000);
+      assert.equal(agreed.statement.day,'2024-05-01');
+      await store.saveRepayment('owner',id,agreed.version,{kind:'agree',...agreed.agreed});
+      assert.deepEqual(await read(id),agreed,'Repeated confirmation preserves the same statement and revision');
       await assert.rejects(store.saveRepayment('owner',id,agreed.version,{kind:'clearAgreement',day:'2024-05-01',amount:'42.00'}),/latest balance confirmation/);
       await store.saveRepayment('owner',id,agreed.version,{kind:'clearAgreement',...agreed.agreed});
       const cleared=await read(id);
@@ -178,7 +181,7 @@ test('owners agree to a dated estimate independently of lender statements; a fac
         assert.deepEqual(peer,await read(id));
         assert.deepEqual(peer.plan,latest.plan);
         assert.deepEqual(peer.statement,latest.statement);
-        assert.equal((await client.query('SELECT count(*)::int AS n FROM asset_finance_agreement_snapshots')).rows[0].n,1);
+        assert.equal((await client.query('SELECT count(*)::int AS n FROM asset_finance_agreement_snapshots')).rows[0].n,2);
       }
     }
     // Reproduce old future-dated records without going through current validation.
@@ -205,7 +208,7 @@ test('owners agree to a dated estimate independently of lender statements; a fac
         const current=await facilities.readFinanceFacility('owner',ids[1]);
         assert.equal(current.version,revision.after);
         assert.notEqual(revision.before,revision.after);
-        assert.equal((await client.query('SELECT count(*)::int AS n FROM asset_finance_agreement_snapshots')).rows[0].n,2);
+        assert.equal((await client.query('SELECT count(*)::int AS n FROM asset_finance_agreement_snapshots')).rows[0].n,3);
         await assert.rejects(facilities.saveFinanceFacility('owner',input,{members:current.members,version:current.version,balance:'12',day:future}),/up to today/);
       }
     }

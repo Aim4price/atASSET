@@ -371,6 +371,9 @@ function PaperworkEditor(props: EditorProps) {
   const previouslyConfirmed=!!displayedBalance && sameDatedBalance(displayedBalance,payments?.agreed);
   const pendingConfirmation=balanceEdit && sameDatedBalance(balanceEdit,displayedBalance) ? balanceEdit : undefined;
   const balanceConfirmed=pendingConfirmation ? pendingConfirmation.kind==='agree' : previouslyConfirmed;
+  // Older confirmations may predate the corresponding statement entry.
+  const confirmationToSave=pendingConfirmation ?? (previouslyConfirmed && displayedBalance && !sameDatedBalance(displayedBalance,payments?.statement)
+    ? {...displayedBalance,kind:'agree' as const} : undefined);
   function changePercentage(price:string,rate:string) {
     setEntryMode('percent');
     const next={purchasePrice:price,percent:rate};
@@ -576,7 +579,7 @@ function PaperworkEditor(props: EditorProps) {
           change={patch=>setPaymentEdits(current=>({...current,...patch}))}/>;
         case 'monthlyEstimate': return payments && estimate && <TermsSummary data={payments} estimate={estimate}
           issue={incompleteBalloon ? balloonHint : ''} balloon={Number(balloon)>0 ? balloonSummary(estimate.plan) : ''}
-          balanceBasis={balanceVat} onBalanceBasisChange={setBalanceVat} asAt={balanceDay} onDateChange={setBalanceDay}
+          balanceBasis={balanceVat} onBalanceBasisChange={setBalanceVat} asAt={balanceDay} onDateChange={setBalanceDay} confirmed={balanceConfirmed}
           confirmation={<TermsSwitch label="Correct outstanding balance" caption="Correct outstanding balance"
             checked={balanceConfirmed} disabled={!displayedBalance} onChange={checked=>{
               setBalanceEdit(displayedBalance && checked!==previouslyConfirmed
@@ -973,14 +976,15 @@ function PaperworkEditor(props: EditorProps) {
           fresh=result.repayments;
           ownerContext.onSaved(result.item);
         }
-        if (saveTopic==='Agreement terms' && pendingConfirmation) {
-          const requested=pendingConfirmation.kind==='agree' ? pendingConfirmation : null;
-          if (!sameDatedBalance(fresh.agreed,requested)) {
-            if (!sameDatedBalance(fresh.agreed,prior.agreed)) {
+        if (saveTopic==='Agreement terms' && confirmationToSave) {
+          const requested=confirmationToSave.kind==='agree' ? confirmationToSave : null;
+          if (!sameDatedBalance(fresh.agreed,requested) || (requested && !sameDatedBalance(fresh.statement,requested))) {
+            if (!sameDatedBalance(fresh.agreed,prior.agreed) || (requested && !sameDatedBalance(fresh.statement,prior.statement))) {
               setBalanceEdit(undefined);
               throw Error('The balance confirmation changed. Review the latest balance before saving.');
             }
-            await record.saveRepaymentAction(fresh.version,pendingConfirmation);
+            const result=await record.saveRepaymentAction(fresh.version,confirmationToSave);
+            if (requested) ownerContext.onSaved(result.item,false,false,result);
           }
         }
         if (groupFinance && (paymentDirty || proposal)) ownerContext.refreshFacility?.();

@@ -506,12 +506,13 @@ async function click(page, text) {
             const action=body.repaymentAction;
             if (action.kind==='agree') repayments.agreed={day:action.day,amount:action.amount};
             if (action.kind==='clearAgreement') repayments.agreed=null;
-            if (action.kind==='statement') {
-              repayments.statement=action.statement;
-              if (repayments.shared) Object.assign(facilityFixture,{balance:action.statement.amount,day:action.statement.day});
+            if (action.kind==='statement' || action.kind==='agree') {
+              const entry=action.kind==='agree' ? repayments.agreed : action.statement;
+              repayments.statement=entry;
+              if (repayments.shared) Object.assign(facilityFixture,{balance:entry.amount,day:entry.day});
               else {
-                assets[0].specsJson.financeCurrentOutstandingExVat=Number(action.statement.amount);
-                financeAnswers.balanceDate=action.statement.day;
+                assets[0].specsJson.financeCurrentOutstandingExVat=Number(entry.amount);
+                financeAnswers.balanceDate=entry.day;
               }
             }
             if (action.kind==='schedule') repayments.plan=action.plan;
@@ -1398,15 +1399,20 @@ async function click(page, text) {
     assert.equal(financeAnswers.balanceDate,'2026-01-01');
     async function reviewStatementDay() {
       await openSectionTile(page,'Agreement terms');
-      const date=await page.waitForSelector('[aria-label="Outstanding balance"] input[placeholder="DD/MM/YYYY"]');
+      const date=await page.waitForSelector('[aria-label="Estimates"] input[placeholder="DD/MM/YYYY"]');
       await date.click({clickCount:3});
       await date.type('01/01/2026');
       await page.waitForSelector(confirmationSwitch+':enabled');
     }
     await reviewStatementDay();
+    const displayedAmount=await page.$eval('[aria-label="Outstanding balance"] output',el=>el.textContent);
     await page.click(confirmationSwitch);
     assert.equal(await page.$(statementLink),null);
-    await page.click(balanceSwitch);
+    const statementSummary='section[aria-label="Balance on statement"]';
+    assert.equal(await page.$eval(statementSummary+' output',el=>el.textContent),displayedAmount);
+    assert.equal(await page.$eval(statementSummary+' label > span:first-child',el=>el.textContent),'Statement date');
+    assert.equal(await page.$eval(statementSummary+' input',el=>el.value),'01/01/2026');
+    await page.click(statementSummary+' [aria-label="Balance on statement VAT"]');
     assert.equal(await page.$eval(confirmationSwitch,el=>el.getAttribute('aria-checked')),'true');
     assert.equal(repayments.agreed,null,'Confirmation waits for Save');
     await returnToOverview(page);
@@ -1418,7 +1424,7 @@ async function click(page, text) {
     await returnToOverview(page);
     assert.equal(repayments.agreed,null);
     assert.equal(assets[0].specsJson.financeCurrentOutstandingExVat,12345.67);
-    console.log('PASS confirming and clearing the displayed balance without modifying the lender statement');
+    console.log('PASS carrying the displayed balance and date into the statement and reopening the confirmation');
     console.log('PASS independent agreement and dated statement balances, including concurrent lender updates');
     Object.assign(financeAnswers,{pledged:'Yes',securityPurpose:'An overdraft',securityAmountBasis:'No separate amount stated',
       showPaymentTerms:'Yes',showSettlementQuote:'Yes',paymentFrequency:'Seasonal',scheduledInstalment:'4500'});
