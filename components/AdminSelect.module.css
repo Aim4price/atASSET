@@ -24,7 +24,17 @@
   padding: .5rem;
   --action-hover-shadow: 0 0 0 2px rgb(22 163 74 / 24%), 0 0 5px 1px rgb(6 95 70 / 26%);
 }
-.compactMenu .option { width: 100%; min-width: 0; gap: .4rem; min-height: 2.75rem; padding: .5rem .7rem; border-radius: .6rem; }
+.compactMenu .option {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: .5rem 2.8rem;
+  justify-content: center;
+  text-align: center;
+  border-radius: .6rem;
+}
+.compactMenu .option > [aria-hidden="true"] { position: absolute; inset-inline-end: .7rem; }
 .compactMenu .option[aria-selected='true'] {
   color: var(--app-text, #173c31);
   background: var(--app-success-soft, #e6f3eb);

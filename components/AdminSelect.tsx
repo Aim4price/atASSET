@@ -20,8 +20,17 @@ function readOptions(children: ReactNode, groupDisabled = false): Option[] {
   });
 }
 
+type AdminSelectProps = SelectHTMLAttributes<HTMLSelectElement> & {
+  compact?: boolean;
+  leadingIcon?: ReactNode;
+  triggerLabel?: string;
+  triggerClassName?: string;
+};
+
 /** Owner account styling with native form/change semantics and a keyboard-accessible popup. */
-export default function AdminSelect({ children, className, compact = false, leadingIcon, triggerLabel, ...props }: SelectHTMLAttributes<HTMLSelectElement> & {compact?: boolean; leadingIcon?: ReactNode; triggerLabel?: string}) {
+export default function AdminSelect({
+  children, className, compact = false, leadingIcon, triggerLabel, triggerClassName, ...props
+}: AdminSelectProps) {
   const native = useRef<HTMLSelectElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const root = useRef<HTMLSpanElement>(null);
@@ -111,12 +120,13 @@ export default function AdminSelect({ children, className, compact = false, lead
       if (!anchor) return;
       const rect = websiteLogicalRect(anchor.getBoundingClientRect());
       const viewport = websiteVisibleViewport();
-      const width = Math.min(Math.max(rect.width, compact ? 152 : 280), viewport.width - 24);
+      const width = Math.min(Math.max(rect.width, compact ? 320 : 280), viewport.width - 24);
       const below = viewport.top + viewport.height - rect.bottom - 20;
       const above = rect.top - viewport.top - 20;
       const aboveTrigger = below < (compact ? 112 : 220) && above > below;
       const height = Math.min(400, options.length * 55 + (searchable ? 70 : 16), Math.max(64, aboveTrigger ? above : below));
-      setPosition({ width, maxHeight: height, left: Math.max(viewport.left + 12, Math.min(compact ? rect.right - width : rect.left, viewport.left + viewport.width - width - 12)), top: aboveTrigger ? Math.max(viewport.top + 12, rect.top - height - 8) : rect.bottom + 8 });
+      const anchorLeft = compact ? rect.left + (rect.width - width) / 2 : rect.left;
+      setPosition({ width, maxHeight: height, left: Math.max(viewport.left + 12, Math.min(anchorLeft, viewport.left + viewport.width - width - 12)), top: aboveTrigger ? Math.max(viewport.top + 12, rect.top - height - 8) : rect.bottom + 8 });
     }
     function queue(event?: Event) {
       if (event?.target instanceof Node && popup.current?.contains(event.target)) return;
@@ -151,7 +161,7 @@ export default function AdminSelect({ children, className, compact = false, lead
   return <span ref={root} className={`${owner.ownerSelect} ${styles.root} ${className ?? ""}`} data-admin-select>
     <select {...props} ref={native} className={styles.native} hidden aria-hidden="true" tabIndex={-1} onChange={event => { setUncontrolled(event.target.value); props.onChange?.(event); }}>{children}</select>
     <span id={`${id}-label`} className={styles.srOnly}>{label}</span>
-    <button ref={trigger} type="button" className={`${owner.button} ${styles.trigger} ${open ? owner.buttonOpen : ""}`} disabled={props.disabled}
+    <button ref={trigger} type="button" className={triggerClassName ?? `${owner.button} ${styles.trigger} ${open ? owner.buttonOpen : ""}`} disabled={props.disabled}
       role="combobox" aria-label={label} aria-labelledby={`${id}-label ${id}-value`} aria-expanded={open} aria-haspopup="listbox" aria-controls={open ? id : undefined} aria-describedby={props["aria-describedby"]}
       onClick={() => open ? close() : show()} onKeyDown={event => { if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) { event.preventDefault(); show(); } }}>
       {leadingIcon}
