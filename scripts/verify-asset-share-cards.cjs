@@ -493,6 +493,21 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
  await page.$eval('#asset-tractor [aria-label="Show next photo"]',button=>button.click());
  assert.equal(await page.$eval('#asset-tractor img',img=>img.getAttribute('src')),'/api/asset-register/uploads/second');
  assert.equal(await page.$eval('#asset-hilux',e=>e.querySelectorAll('img,button').length),0);
+ // Historical finance documents use the owner row and retain only the saved links.
+ await page.evaluate(()=>{
+   const {default:Card,savedPaperwork}=require('app/leads/SharedPaperworkCard');
+   const lead={leadType:'finance',assetRegisterItemId:'legacy',includedSections:{},
+     assetSnapshot:{isFinanced:true,documents:[{url:'/saved/agreement.pdf',fileName:'Agreement.pdf'}]}};
+   ReactDOM.flushSync(()=>window.fixtureRoot.render(React.createElement(Card,{key:'legacy',id:'legacy',title:'Saved tractor',details:savedPaperwork(lead,'legacy','')})));
+ });
+ await click('View details');
+ const savedDocs='button[aria-label="View documents for Saved tractor"]';
+ assert.equal(await page.$eval(savedDocs,el=>el.lastElementChild.textContent),'1');
+ assert.equal(await page.$('[data-tooltip="Add document"]'),null);
+ await page.click(savedDocs);
+ await page.waitForSelector('[role=dialog] a[href="/saved/agreement.pdf"]');
+ await page.click('[aria-label="Close Documents"]');
+
  await page.evaluate(()=>{
    // The browser fixture uses about:blank. Production serves these controls over HTTPS.
    if (!crypto.randomUUID) crypto.randomUUID=()=> '00000000-0000-4000-8000-000000000001';
@@ -879,7 +894,9 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
  assert.equal(await page.$eval(view,el=>el===document.activeElement),true);
  assert.equal(await page.$(assetPanel),null);
  assert.match(await page.$eval(financePanel,el=>el.innerText),/Reference/);
- assert.ok(await page.$(docsButton));
+ await page.waitForFunction(selector=>document.querySelector(selector)?.lastElementChild?.textContent==='1',{},docsButton);
+ assert.ok(await page.$eval(docsButton,el=>el.parentElement.classList.contains(require('components/asset-register/AssetCardDetails.module.css').documents)));
+ assert.equal(await page.$(financePanel+' [data-tooltip="Add document"]'),null);
  assert.ok(await page.$(financePanel+' button[aria-label="Add reference"]'));
  assert.match(await page.$eval(financePanel,el=>el.innerText),/A bank overdraft/i);
  await page.click('button[aria-label="Show next photo"]');
@@ -906,6 +923,14 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
      if(width===1440) assert.ok(layout.side);
      if(width<=390) assert.ok(layout.below);
      assert.equal(await headingText(),headerBefore);
+     assert.ok(await page.$eval(panel,el=>{
+       const body=el.closest('[data-financier-view]');
+       const header=body.closest('[data-shared-register-card]').querySelector('header');
+       const pill=[...header.querySelectorAll('strong')].find(node=>node.textContent==='Financed');
+       return getComputedStyle(body).borderTopWidth==='0px'
+         && parseFloat(getComputedStyle(header.lastElementChild).borderBlockStartWidth)>0
+         && getComputedStyle(pill).borderRadius==='999px' && parseFloat(getComputedStyle(pill,'::before').width)>0;
+     }),'Both views retain the header divider and Financed pill without a divider at the gallery');
      if(mode==='asset') {
        const text=await page.$eval(panel,el=>el.innerText);
        assert.match(text,/SKB 17/);assert.match(text,/Replacement price/);
@@ -970,6 +995,8 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
  assert.equal(await page.$(financePanel+' button[aria-label^="Edit"]'),null);
  assert.equal(await page.$('button[aria-label="Manage Settled tractor"]'),null);
  await page.evaluate(()=>ReactDOM.flushSync(()=>window.renderEmptyFinance(false,['upload'])));
+ const canUpload=await page.waitForSelector(financePanel+' [data-tooltip="Add document"]');
+ assert.ok(await canUpload.evaluate(el=>el.parentElement.classList.contains(require('components/asset-register/AssetCardDetails.module.css').documents)));
  assert.equal(await page.$('[data-finance-photo] button'),null,'Document upload does not grant photo upload');
  await page.evaluate(()=>ReactDOM.flushSync(()=>window.renderEmptyFinance(false,['addPhotos'])));
  await page.waitForSelector('[data-finance-photo] button');

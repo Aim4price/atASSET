@@ -40,7 +40,7 @@ export default function SharedAssetDocuments({assetId,title,endpoint,audience,ca
   const open=(next:'list'|'upload')=>setPanel(guestReturnTo?'sign-in':next);
   return <>
     {renderUploadAction ? canAdd && renderUploadAction(()=>open('upload')) :
-      <AssetDocumentsRow finance={audience==='Accountant' || audience==='Financier'} assetTitle={title} count={readFiles ? error ? '!' : files?.length ?? '…' : undefined}
+      <AssetDocumentsRow finance={audience==='Accountant'} assetTitle={title} count={readFiles ? error ? '!' : files?.length ?? '…' : undefined}
       onView={canView ? ()=>open('list') : undefined} onAdd={canAdd ? ()=>open('upload') : undefined}/>}
     {panel==='sign-in' && guestReturnTo && createPortal(<LeadActionDialog title="Sign in to access asset documents" assetTitle={title} onClose={close}>
       <SharedEnquiryAccess embedded access="sign-in" returnTo={guestReturnTo}/>
@@ -57,5 +57,21 @@ export default function SharedAssetDocuments({assetId,title,endpoint,audience,ca
     {panel==='upload' && canAdd && !guestReturnTo && createPortal(<DocumentUpload assetId={assetId} assetTitle={title} endpoint={endpoint}
       allowedTypes={audience && ACCOUNT_DOCUMENT_TYPES.filter(type=>type.scope!=='general' && documentForAudience(audience,type.category,type.value)).map(type=>type.value)}
       onClose={close} onUploaded={(_,result)=>{setRevision(n=>n+1);if(result.complete){close();onSaved?.();}}}/>,document.body)}
+  </>;
+}
+
+export function SavedFinanceDocuments({title,files}: {
+  title:string; files:{url:string;label:string}[];
+}) {
+  const [open,setOpen]=useState(false);
+  if (!files.length) return null;
+  return <>
+    <AssetDocumentsRow assetTitle={title} count={files.length} onView={()=>setOpen(true)}/>
+    {open && <AssetAccessSettingsDialog title="Documents" assetTitle={title} documentsLayout onClose={()=>setOpen(false)}>
+      <div className={layout.documentList}>{files.map((file,index)=>
+        <a className={layout.documentLink} key={index} href={file.url} target="_blank" rel="noreferrer">
+          <DocumentIcon/><strong>{file.label}</strong>
+        </a>)}</div>
+    </AssetAccessSettingsDialog>}
   </>;
 }

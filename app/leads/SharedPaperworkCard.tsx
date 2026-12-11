@@ -1,3 +1,4 @@
+import {SavedFinanceDocuments} from '../../components/leads/SharedAssetDocuments';
 import HistoricalLicenceDetails from '../../components/leads/HistoricalLicenceDetails';
 import {assetPhotoCategory} from '../../lib/asset-display-details';
 import {sharedAssetPhotoUrls} from '../../lib/asset-share-snapshot';
@@ -95,7 +96,7 @@ export default function SharedPaperworkCard({id,title,unavailable,details}:{
   </details>;
   return <article id={'asset-'+id} className={owner.assetCardRow+' '+shared.registerRow}>
     {details?.finance ? <HistoricalLicenceDetails title={title} photos={details.finance.photos} facts={details.finance.facts} finance={details.finance}>
-      {documents}
+      <SavedFinanceDocuments title={title} files={details.files}/>
     </HistoricalLicenceDetails> : details?.licence ? <HistoricalLicenceDetails title={title} {...details.licence}>
       {documents}
     </HistoricalLicenceDetails> : <LeadAssetCard registerLayout expanded={false} identity={<><h2>{title}</h2><p>{unavailable || details?.summary}</p></>}>
