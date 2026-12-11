@@ -2,7 +2,6 @@
 import PricingVatToggle from '../../components/PricingVatToggle';
 import { publicSiteUrl } from '../../lib/public-site-url';
 import { marketplaceListingFacts } from '../../lib/marketplace-listing-facts';
-import PageHelp from '../../components/PageHelp';
 import StudioIcon from '../../components/StudioIcon';
 import { marketplaceDealComparison } from '../../lib/selling-price';
 
@@ -2909,6 +2908,7 @@ export default function MarketplaceClient({
 
   return (
     <main
+      aria-label={showroomMode ? undefined : 'Marketplace'}
       className={`${styles.page} ${showroomMode ? styles.showroomPage : ''} ${compactAppMode ? dealerStyles.dealerMarketplaceSurface : ''}`}
     >
       {!compactAppMode && !embeddedMode ? (
@@ -3032,7 +3032,6 @@ export default function MarketplaceClient({
           ) : null}
           {!compactAppMode ? (
             <>
-              {!showroomMode ? <div className={styles.pageHelpTitle}><h1>Marketplace</h1><PageHelp topic="marketplace" /></div> : null}
               <label className={styles.searchBox}>
                 <span className={styles.searchIcon} aria-hidden="true">
                   <IconSearch />
