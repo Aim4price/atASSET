@@ -306,6 +306,16 @@
 .pagedDialog.pagedDialog:has([data-finance-slide]) {
   width: min(var(--website-dialog-reference-width, 100%), 78rem) !important;
 }
+.pagedDialog.pagedDialog:has([data-insurance-layout]) {
+  width: min(var(--website-dialog-reference-width, 100%), 86rem) !important;
+}
+.pagedDialog:has([data-insurance-layout]) [data-paperwork-header] h3 {
+  font-size: clamp(1.65rem, calc(var(--website-design-vw, 1vw) * 3.2), 2.9rem) !important;
+  white-space: normal !important;
+}
+.pagedDialog:has([data-insurance-layout]) [data-paperwork-header] p {
+  font-size: clamp(1rem, calc(var(--website-design-vw, 1vw) * 1.5), 1.35rem);
+}
 .pagedDialog:has([data-finance-slide]) .pagedBody.pagedBody {
   flex: 1 1 auto !important; min-height: 0 !important; max-height: none !important;
   overflow: hidden auto !important; overscroll-behavior: contain; scrollbar-gutter: stable !important;
