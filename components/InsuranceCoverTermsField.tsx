@@ -104,7 +104,7 @@ function TermGroup({title,summary,initiallyOpen=false,children}:{title:string;su
 }
 
 function OptionalCoverField({action,value,children}:{action:string;value?:string;children:ReactNode}) {
-  const [editing,setEditing]=useState(false);
+  const [editing,setEditing]=useState(Boolean(value));
   const field=useRef<HTMLDivElement>(null);
   return <div ref={field}>
     {editing || value ? children : <button type="button" className={editor.addTerm} onClick={()=>{
