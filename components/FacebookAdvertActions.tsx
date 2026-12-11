@@ -26,7 +26,7 @@ function Icon({ kind }: { kind: 'download' | 'copy' | 'marketplace' | 'groups' |
   return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[kind]} /></svg>;
 }
 
-export function MarketplaceShareDialog({ listing, onClose, whatsappUrl, prepareAdvert, initialCaption }: { listing: MarketplaceListing; onClose: () => void; whatsappUrl?: string; prepareAdvert?: () => Promise<File>; initialCaption?: string }) {
+export function MarketplaceShareDialog({ listing, onClose, whatsappUrl, prepareAdvert, initialCaption, onAdvertUsed }: { listing: MarketplaceListing; onClose: () => void; whatsappUrl?: string; prepareAdvert?: () => Promise<File>; initialCaption?: string; onAdvertUsed?: () => void }) {
   const [step, setStep] = useState(1);
   const [mode, setMode] = useState<'ad' | 'details' | null>(null);
   const [files, setFiles] = useState<File[]>([]);
@@ -57,7 +57,7 @@ export function MarketplaceShareDialog({ listing, onClose, whatsappUrl, prepareA
   }, []);
 
   async function copyCaption() {
-    try { await navigator.clipboard.writeText(caption); setFeedback('Caption copied. Paste it into your post.'); }
+    try { await navigator.clipboard.writeText(caption); onAdvertUsed?.(); setFeedback('Caption copied. Paste it into your post.'); }
     catch { ref.current?.querySelector('textarea')?.select(); setFeedback('Select and copy the caption below.'); }
   }
   async function downloadPhotos() {
@@ -77,6 +77,7 @@ export function MarketplaceShareDialog({ listing, onClose, whatsappUrl, prepareA
         downloaded++;
       } catch { /* Keep remaining photos available if one download fails. */ }
     }
+    if (downloaded && downloaded === photos.length) onAdvertUsed?.();
     setFeedback(downloaded === photos.length ? 'Photo downloads started. Allow multiple downloads if your browser asks.' : 'Some photos could not download. Open the photos below and save them manually.');
     setBusy(false);
   }
@@ -103,6 +104,7 @@ export function MarketplaceShareDialog({ listing, onClose, whatsappUrl, prepareA
   async function shareFiles() {
     try {
       await navigator.share({ files, ...(mode === 'details' ? { text: caption } : {}) });
+      onAdvertUsed?.();
       setFeedback('Share menu closed.');
     } catch (error) {
       if (error instanceof Error && error.name === 'AbortError') return;
@@ -137,7 +139,7 @@ export function MarketplaceShareDialog({ listing, onClose, whatsappUrl, prepareA
           {mode === 'ad' && <AdPreview file={files[0]} />}
           <div className={styles.fileActions}>
           {canShareFiles && <button type="button" className={styles.primary} onClick={() => void shareFiles()}><Icon kind="share" />Share files</button>}
-          <button type="button" className={mode === 'details' ? styles.download : undefined} onClick={() => files.forEach(file => downloadMarketplaceAd(file, file.name))}><Icon kind="download" />Download {mode === 'ad' ? 'ad' : 'photos'}</button>
+          <button type="button" className={mode === 'details' ? styles.download : undefined} onClick={() => { files.forEach(file => downloadMarketplaceAd(file, file.name)); onAdvertUsed?.(); }}><Icon kind="download" />Download {mode === 'ad' ? 'ad' : 'photos'}</button>
           <a href={`https://wa.me/?text=${encodeURIComponent(mode === 'details' ? caption : '')}`} target="_blank" rel="noopener noreferrer"><Icon kind="chat" />Open WhatsApp</a></div>
           <small>{canShareFiles ? 'Choose WhatsApp in the share menu. If the caption is omitted, copy and paste it into your message.' : 'Download the files, open WhatsApp and attach them to your message. The caption is included for Marketplace Ad Details.'}</small>
         </> : <button type="button" onClick={() => void prepareFiles(mode)}>Try again</button>}
