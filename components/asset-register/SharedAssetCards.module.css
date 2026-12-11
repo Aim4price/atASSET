@@ -143,6 +143,19 @@
 .accountingActions {
   border-block-start: 1px solid var(--app-line, #d6e0da);
 }
+/* Give the two-part control its own space between Share and Manage. */
+@container dealer-lead (min-width: 44rem) {
+  :global([data-website-canvas]) .financeActions > div:has([data-split-select]) {
+    width: 36rem !important;
+    grid-template-columns: 1fr max-content 1fr !important;
+  }
+  @media (min-width: 901px) {
+    :global(:where(html:not(:has([data-website-canvas])))) :global([data-shared-register-card]) .financeActions > div:has([data-split-select]) {
+      width: 36rem !important;
+      grid-template-columns: 1fr max-content 1fr !important;
+    }
+  }
+}
 .accountingValue { display: grid; justify-items: end; gap: .15rem; text-align: end; }
 .accountingOverview .accountingValue > span { white-space: normal !important; font-weight: 650; color: var(--app-muted, #52645c); }
 .bookEdit { display: grid; justify-items: inherit; border: 0; padding: 0; background: transparent; color: var(--app-accent, #146443); font: inherit; font-weight: 650; cursor: pointer; }

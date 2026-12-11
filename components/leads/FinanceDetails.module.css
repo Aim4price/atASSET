@@ -164,9 +164,6 @@ details[open] > .disclosureHeading .chevron { transform: rotate(-45deg); }
 
 .compactFacts:empty { display: none; }
 
-.viewColumn .viewSelect { justify-self: end; width: max-content; max-width: 100%; }
-.viewSelect button[role="combobox"] { min-height: 2.75rem; padding: .5rem .8rem; gap: .5rem; }
-.viewIcon { width: 1.15rem; height: 1.15rem; flex: none; }
 .ownerBody.ownerBody { padding: 0; border-top: 0; }
 .ownerBody.ownerBody[data-gallery="false"] { grid-template-columns: minmax(0, 1fr); }
 .ownerGallery { display: grid; min-width: 0; }
@@ -178,7 +175,7 @@ details[open] > .disclosureHeading .chevron { transform: rotate(-45deg); }
   .ownerBody.ownerBody { grid-template-columns: minmax(0, 1fr); }
 }
 .ownerBody .supportRow > [data-short-label] { white-space: nowrap; overflow-wrap: normal; }
-.ownerBody .viewColumn section > div > :only-child { grid-column: 1 / -1; }
-.viewColumn { display: grid; min-width: 0; align-content: start; gap: .65rem; }
+.ownerBody .viewPanel > div > :only-child { grid-column: 1 / -1; }
+.ownerBody .viewPanel { min-width: 0; align-self: start; }
 .ownerGallery > div { display: grid; grid-template-rows: minmax(0,1fr); }
 .ownerGallery .emptyStage:has(button) .ownerPlaceholder { padding-block: 3.5rem 1rem; }
