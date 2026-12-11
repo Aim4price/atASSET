@@ -48,6 +48,7 @@ import {
   marketplaceAdFilename,
 } from '../../lib/marketplace-ad-renderer';
 import { money } from '../../lib/tractor-logic';
+import { formatAssetCardPrice } from '../../lib/pricing-vat';
 
 type MarketplaceFilters = {
   brand: string;
@@ -300,6 +301,15 @@ function IconChevronRight() {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
       <path d="m9 6 6 6-6 6" />
+    </svg>
+  );
+}
+
+function IconLocation() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0Z" />
+      <circle cx="12" cy="10" r="2.5" />
     </svg>
   );
 }
@@ -566,9 +576,12 @@ function formatPublishedDate(value: string): string {
   }).format(parsed);
 }
 
-function formatLocation(listing: MarketplaceListing): string {
-  const area = String(listing.area ?? '').trim();
-  const province = String(listing.province ?? '').trim();
+function formatLocation(listing: MarketplaceListing, omitCountry = false): string {
+  const clean = (value: string) => omitCountry
+    ? value.trim().replace(/(?:^|[,\s]+)(?:za|south africa)$/i, '')
+    : value.trim();
+  const area = clean(listing.area ?? '');
+  const province = clean(listing.province ?? '');
 
   if (area && province) {
     const locationParts = area.split(',').map(part => part.trim());
@@ -3295,7 +3308,7 @@ export default function MarketplaceClient({
                       <div className={styles.listingVatRow}><strong className={styles.cardPrice}>{money(listing.askingPriceExVat * (vatIncluded ? 1.15 : 1))}</strong>
                         <PricingVatToggle label="Include VAT in prices" included={vatIncluded} onChange={setVatIncluded}/></div>
                       <h3>{listingDisplayTitle(listing)}</h3>
-                      <p className={styles.cardLocation}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="2.5" /></svg><span>{formatLocation(listing)}</span></p>
+                      <p className={styles.cardLocation}><IconLocation /><span>{formatLocation(listing)}</span></p>
                       {facts.length > 0 && <p className={styles.cardMeta}>{facts.map(fact => fact.value).join(' · ')}</p>}
                     </div>
                     <div className={styles.cardComparisonFooter} aria-hidden={listing.showDealRating === false ? true : undefined}>
@@ -3679,9 +3692,14 @@ export default function MarketplaceClient({
             </div>
 
             <div className={styles.marketplaceManageSummary}>
-              <span>Selected listing</span>
-              <strong>{listingDisplayTitle(manageListingTarget)}</strong>
-              <small>{money(manageListingTarget.askingPriceExVat)} excl. VAT · {formatLocation(manageListingTarget)}</small>
+              <div className={styles.manageListingIdentity}>
+                <strong>{listingDisplayTitle(manageListingTarget)}</strong>
+                <small><IconLocation />{formatLocation(manageListingTarget, true)}</small>
+              </div>
+              <div className={styles.manageListingPrice}>
+                <strong>{formatAssetCardPrice(manageListingTarget.askingPriceExVat, false)}</strong>
+                <small>Excl. VAT</small>
+              </div>
             </div>
 
             <div className={styles.marketplaceManageChoiceGrid}>
@@ -3699,6 +3717,7 @@ export default function MarketplaceClient({
                   <strong>Edit advert</strong>
                   <small>Update the price, description and seller details.</small>
                 </span>
+                <IconChevronRight />
               </button>
 
               <button
@@ -3712,8 +3731,9 @@ export default function MarketplaceClient({
                 </span>
                 <span className={styles.marketplaceManageChoiceCopy}>
                   <strong>Download JPEG</strong>
-                  <small>{isDealerAccount && manageListingTarget.adBrand ? 'Save an advert using its Brand Kit.' : 'Save an advert using the standard atASSET Marketplace design.'}</small>
+                  <small>Save a branded image of this advert.</small>
                 </span>
+                <IconChevronRight />
               </button>
 
               <button
@@ -3728,6 +3748,7 @@ export default function MarketplaceClient({
                   <strong>Remove advert</strong>
                   <small>Remove from Marketplace and your showroom.</small>
                 </span>
+                <IconChevronRight />
               </button>
             </div>
 
