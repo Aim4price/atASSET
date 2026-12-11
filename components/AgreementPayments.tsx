@@ -23,9 +23,9 @@ const frequencyOptions = [
   {value:'Other',label:'Other',description:'Enter your own dates'},
 ];
 
-export function AgreementPayments({data,edits,change}:{data:RepaymentData;edits:PaymentEdits;change:(patch:PaymentEdits)=>void}) {
+export function AgreementPayments({data,edits,change,initialBasis='Including VAT'}:{data:RepaymentData;edits:PaymentEdits;initialBasis?:AssetVatBasis;change:(patch:PaymentEdits)=>void}) {
   const {plan,automatic,proposal}=resolvePayments(data,edits);
-  const [basis,setBasis]=useState<AssetVatBasis>('Including VAT');
+  const [basis,setBasis]=useState<AssetVatBasis>(initialBasis);
   function updateRow(index:number,patch:Partial<DatedPayment>) {
     change({dated:plan.dated.map((row,i)=>i===index ? {...row,...patch} : row)});
   }
@@ -116,11 +116,11 @@ export function StatementBalanceAction({data, balanceBasis, disabled, onSave}:{
   </>;
 }
 
-export function TermsSummary({data,estimate,issue,balloon,balanceBasis,onBalanceBasisChange,asAt,onDateChange,confirmed,confirmation}:{
-  data:RepaymentData; issue:string; balloon:string; balanceBasis:AssetVatBasis; onBalanceBasisChange:(basis:AssetVatBasis)=>void;
+export function TermsSummary({data,estimate,issue,balloon,balanceBasis,onBalanceBasisChange,asAt,onDateChange,confirmed,confirmation,initialBasis='Including VAT'}:{
+  data:RepaymentData; initialBasis?:AssetVatBasis; issue:string; balloon:string; balanceBasis:AssetVatBasis; onBalanceBasisChange:(basis:AssetVatBasis)=>void;
   estimate:ReturnType<typeof repaymentTermsEstimate>; asAt:string; onDateChange:(day:string)=>void; confirmed:boolean; confirmation:ReactNode;
 }) {
-  const [basis,setBasis]=useState<AssetVatBasis>('Including VAT');
+  const [basis,setBasis]=useState<AssetVatBasis>(initialBasis);
   const {plan,proposal,balance}=estimate;
   const show=(net:string,vat:AssetVatBasis)=>rand(vat==='Including VAT' ? purchaseInclVat(net) : net);
   const saved=data.statement;

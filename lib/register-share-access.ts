@@ -7,12 +7,13 @@ import {actionFields,licenceShareActions,unsharedBusinessDetails} from './regist
 import {specialistSection} from './register-audience-report';
 
 export async function registerShareAccess(token:string,id:string,action:string) {
+  if (action==='history') throw new ExternalLeadAccessError('History is available to the asset owner.',403);
   const lead=await readLeadPage(token);
   const audience=lead?.details?.audience;
   if(!lead || !audience || !lead.share.assets.some(asset=>asset.assetId===id))throw new ExternalLeadAccessError('Share unavailable.',404);
   const {user,access,recipientProfile}=await externalLeadAccess(lead);
   if (['Licence renewal partner','Financier','Accountant'].includes(audience) && unsharedBusinessDetails(recipientProfile,audience)) throw new ExternalLeadAccessError('These asset details were not shared.',403);
-  if(!user || !['active','owner','read-only'].includes(access) || (access==='read-only' && !['history','files'].includes(action)))throw new ExternalLeadAccessError('Sign in to use this action.',403);
+  if(!user || !['active','owner','read-only'].includes(access) || (access==='read-only' && action!=='files'))throw new ExternalLeadAccessError('Sign in to use this action.',403);
   const granted = audience==='Licence renewal partner' ? licenceShareActions(lead.details?.roleActions) : lead.details?.roleActions ?? [];
   const board = action==='accountingPaperwork';
   const required = board ? granted.filter(key=>actionFields('accounting',key).length>0)

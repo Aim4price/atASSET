@@ -212,6 +212,22 @@ test('confirming a dated estimate records the statement for the individual asset
         await assert.rejects(facilities.saveFinanceFacility('owner',input,{members:current.members,version:current.version,balance:'12',day:future}),/up to today/);
       }
     }
+    const access={actor:'financier',lock:async()=>{}};
+    const sharedRead=()=>store.readSharedRepayments('owner',ids[0],access);
+    const sharedSave=(version,edits,grant=access)=>store.saveRepayment('owner',ids[0],version,{kind:'editSchedule',edits},grant);
+    const partner=await sharedRead();
+    assert.equal(partner.version,(await read(ids[0])).version);
+    await assert.rejects(store.readSharedRepayments('owner',ids[1],access),/individual financed asset/);
+    await assert.rejects(sharedSave(partner.version,{original:'90000'}),/repayment fields/);
+    await assert.rejects(sharedSave(partner.version,{instalment:'2000'},{...access,lock:async()=>{throw Error('Access revoked');}}),/revoked/);
+    await sharedSave(partner.version,{frequency:'Quarterly',instalment:'2000'});
+    const ownerRecord=await read(ids[0]);
+    assert.equal(ownerRecord.plan.frequency,'Quarterly');
+    assert.equal(ownerRecord.plan.instalment,'2000');
+    assert.equal(ownerRecord.plan.original,partner.plan.original);
+    assert.equal((await sharedRead()).version,ownerRecord.version);
+    assert.equal((await client.query("SELECT actor_id FROM asset_paperwork_revisions WHERE asset_id=$1 ORDER BY id DESC LIMIT 1",[ids[0]])).rows[0].actor_id,'financier');
+    await assert.rejects(sharedSave(partner.version,{instalment:'3000'}),/Another user/);
     await assert.rejects(store.saveRepayment('other',ids[0],'',{kind:'schedule',plan}),/unavailable/);
   } finally {await pg.close();}
 });

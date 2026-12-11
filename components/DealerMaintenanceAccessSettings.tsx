@@ -53,7 +53,6 @@ export const dealerMaintenancePermissionOptions: Array<{
   {key:'canAddParts', title:'Manage parts', description:'Add, edit or delete parts.'},
   {key:'canAddMaintenance', title:'Add maintenance', description:'Record completed work.'},
   {key:'canCreateMaintenanceSchedules', title:'Schedule maintenance', description:'Plan upcoming work.'},
-  {key:'canViewHistory', title:'View history', description:'Read permitted asset activity.'},
   {key:'canSuggestCurrentValue', title:'Update current value', description:'Update or suggest a value.'},
   {key:'canUpdateReplacementPrice', title:'Update replacement price', description:'Update or suggest a price.'},
   {key:'canViewMaintenanceReports', title:'View maintenance reports', description:'View and download reports.'},
@@ -65,7 +64,7 @@ export const dealerMaintenancePermissionGroups: Array<{ title: string; keys: Arr
   { title: 'Asset details', keys: ['canUpdateDetails', 'canUpdateSerial', 'canAccessLocation', 'canAddPhotos', 'canAddDocuments'] },
   { title: 'Costs and values', keys: ['canAddCosts', 'canSuggestCurrentValue', 'canUpdateReplacementPrice'], note: 'Manual values can be updated. atASSET values require owner approval. Upload invoices through Add costs.' },
   { title: 'Maintenance and parts', keys: ['canAddMaintenance', 'canCreateMaintenanceSchedules', 'canViewLoggedProblems', 'canViewParts', 'canAddParts'] },
-  { title: 'History and reports', keys: ['canViewHistory', 'canViewMaintenanceReports', 'canViewCostOfOwnership'] },
+  { title: 'Reports', keys: ['canViewMaintenanceReports', 'canViewCostOfOwnership'] },
 ];
 
 function copyPermissions(value: DealerMaintenancePermissions): DealerMaintenancePermissions {
@@ -147,7 +146,7 @@ export function DealerMaintenancePermissionPicker({
     if (group.title === 'Costs and values' && marketPrice) {
       choices.push({label: 'Update market price', checked: marketPrice.enabled, onChange: marketPrice.onChange});
     }
-    if (group.title === 'History and reports' && reportDownloads) {
+    if (group.title === 'Reports' && reportDownloads) {
       choices.push({label: 'Download reports', checked: reportDownloads.enabled, onChange: reportDownloads.onChange});
     }
     return {title: group.title, note: group.note, choices};

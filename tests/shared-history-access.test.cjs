@@ -5,10 +5,10 @@ const ts=require('typescript');
 function load(file,mocks={}){const exports={};new Function('require','exports',ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(n=>{if(n in mocks)return mocks[n];throw Error(`Unexpected dependency: ${n}`);},exports);return exports;}
 class Denied extends Error{constructor(message,status=403){super(message);this.status=status;}}
 const permissions=load('lib/external-share-permissions.ts');
-test('history is opt-in, including legacy and read-only links',()=>{
- for(const value of [undefined,{}, {allReports:true,updateDetails:true}, {history:'true'}]) assert.equal(permissions.assetLinkPermissions(value).history,false);
+test('history stays owner-only, including legacy and read-only links',()=>{
+ for(const value of [undefined,{}, {allReports:true,updateDetails:true}, {history:'true'}, {history:true}]) assert.equal(permissions.assetLinkPermissions(value).history,false);
  const selected=permissions.readOnlyAssetLinkPermissions({history:true,maintenanceReports:true,costOfOwnership:false,updateDetails:true,addCosts:true,suggestValue:true});
- assert.equal(selected.history,true);assert.equal(selected.maintenanceReports,true);assert.equal(selected.costOfOwnership,false);
+ assert.equal(selected.history,false);assert.equal(selected.maintenanceReports,true);assert.equal(selected.costOfOwnership,false);
  for(const key of ['updateDetails','addCosts','suggestValue','serialNumber','maintenanceSchedules'])assert.equal(selected[key],false);
  assert.equal(permissions.readOnlyAssetLinkPermissions().history,false);
 });
@@ -29,15 +29,16 @@ function fixture(){
  const {sharedAssetWork}=load('lib/shared-asset-work.ts',{...mocks,'./guest-leads':{readLeadPage:async()=>null}});
  return {state,call:(target,method='GET',query='')=>sharedAssetWork({method,nextUrl:new URL('https://example.test/history'+query),json:async()=>({eventId:'10000000-0000-4000-8000-000000000001',confirmed:true})},target,'history')};
 }
-for(const target of [{leadId:'lead'},{token:'token',assetId:'asset'}])test(`history API requires explicit permission and rejects recipient restores (${Object.keys(target)[0]})`,async()=>{
+for(const target of [{leadId:'lead'},{token:'token',assetId:'asset'}])test(`history API rejects recipient reads, downloads and restores (${Object.keys(target)[0]})`,async()=>{
  const x=fixture();x.state.allowed.add('updateDetails');
  for(const query of ['', '?format=pdf'])assert.equal((await x.call(target,'GET',query)).status,403);
  assert.equal(x.state.reads,0);
  x.state.allowed=new Set(['history']);
- const response=await x.call(target);assert.equal(response.status,200);assert.equal(response.data.owner,false);assert.deepEqual(response.data.categories,['details']);assert.ok(!response.data.detailFields.includes('insurance_policy_number'));
+ assert.equal((await x.call(target)).status,403);
  assert.equal((await x.call(target,'POST')).status,403);assert.equal(x.state.restores,0);
  x.state.allowed.add('maintenanceReports');x.state.allowed.add('costOfOwnership');
- const pdf=await x.call(target,'GET','?format=pdf');assert.equal(pdf.status,200);assert.equal(pdf.pdf.owner,false);assert.deepEqual(pdf.pdf.categories,['details','maintenance','costs']);
+ assert.equal((await x.call(target,'GET','?format=pdf')).status,403);
+ assert.equal(x.state.reads,0);
  x.state.allowed.clear();assert.equal((await x.call(target)).status,403);
  x.state.owner=true;assert.equal((await x.call(target)).data.owner,true);assert.equal((await x.call(target,'POST')).status,200);assert.equal(x.state.restores,1);
 });

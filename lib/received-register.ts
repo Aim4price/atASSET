@@ -9,7 +9,6 @@ import {receivedGrants,latestGrants,type Grant,type ShareViewer} from './receive
 import {sharedRegisterActivity,type SharedRegisterMessage} from './shared-register-messages';
 import {ensureDealerMaintenanceTrackerTables} from './dealer-maintenance-tracker';
 import {ensureAssetMaintenanceTables} from './asset-maintenance';
-import {ensureAssetHistorySchema} from './asset-history-schema';
 
 export type RegisterAsset = {id:string;title:string;source:string;lead:boolean;serial:string;unavailable?:string;licenceExportToken?:string;financeExportToken?:string};
 export type ReceivedRegister = {licensing?:boolean;financing?:boolean;owner:string;sender:string;date:string;assets:RegisterAsset[];viewed:boolean;unread:number;messages:SharedRegisterMessage[]};
@@ -103,7 +102,7 @@ async function loadRegisterUpdates(viewer:ShareViewer, {registers,current,histor
   const available = current.filter(g => availableIds.has(g.asset_id));
   const visibleIds = available.map(grant => grant.asset_id);
   const db=getDb();
-  await Promise.all([ensureDealerMaintenanceTrackerTables(),ensureAssetMaintenanceTables(),ensureAssetHistorySchema()]);
+  await Promise.all([ensureDealerMaintenanceTrackerTables(),ensureAssetMaintenanceTables()]);
   const linkGrants = new Map(history.filter(grant => !grant.lead).map(grant => [grant.source,grant]));
   const [tracking,notes,reads,followUps]=await Promise.all([
     db.query('SELECT * FROM dealer_maintenance_access WHERE dealer_user_id=$1 AND asset_register_item_id=ANY($2::uuid[]) AND is_active',[viewer.id,visibleIds]),
@@ -133,8 +132,7 @@ async function loadRegisterUpdates(viewer:ShareViewer, {registers,current,histor
     const tracked=regular && g.lead && settings?.maintenanceTrackingEnabled!==false;
     return {id:g.asset_id,title:g.title,problems:tracked ? !!t?.can_view_logged_problems : regular && !!p?.loggedProblems,
       maintenance:tracked ? !!t?.can_view_maintenance_reports : regular && !!p?.maintenanceReports,
-      schedules:tracked ? !!t?.can_create_maintenance_schedules : regular && !!p?.maintenanceSchedules,
-      history:tracked ? !!t?.can_view_history : regular && !!p?.history};
+      schedules:tracked ? !!t?.can_create_maintenance_schedules : regular && !!p?.maintenanceSchedules};
   });
   const deliveries=new Map<string,Map<string,Grant>>();
   for(const g of history){
@@ -153,16 +151,12 @@ async function loadRegisterUpdates(viewer:ShareViewer, {registers,current,histor
         sharedAssets:members.map(member=>member.title),
       }),author:g.sender,date:new Date(g.sent_at).toISOString()});
   }
-  const [activity,schedules,changes]=await Promise.all([
+  const [activity,schedules]=await Promise.all([
     sharedRegisterActivity(permissions),
     db.query(`SELECT id,user_id,asset_register_item_id,title,status,due_date::text AS due,due_usage,usage_metric,source_scan_event_id,
         CASE WHEN status='done' THEN coalesce(completed_at,updated_at) ELSE created_at END AS event_date
       FROM asset_maintenance_records WHERE (status='upcoming' AND asset_register_item_id=ANY($1::uuid[]))
         OR (status='done' AND asset_register_item_id=ANY($2::uuid[]))`,[permissions.filter(a=>a.schedules).map(a=>a.id),permissions.filter(a=>a.maintenance).map(a=>a.id)]),
-    db.query(`SELECT id,owner_id,asset_id,actor_name,created_at FROM asset_history_events h
-      WHERE category='details' AND operation='UPDATE' AND record_table='asset_register_items' AND asset_id=ANY($1::uuid[])
-      AND EXISTS(SELECT 1 FROM unnest(ARRAY['title','brand_name','model_name','year_model','hours','condition','serial_number']) field
-        WHERE h.before_data->field IS DISTINCT FROM h.after_data->field)`,[permissions.filter(a=>a.history).map(a=>a.id)]),
   ]);
   const linkedCompletions=new Set(schedules.rows.filter(r=>r.status==='done' && r.source_scan_event_id).map(r=>'maintenance:'+r.source_scan_event_id));
   const events:SharedRegisterMessage[]=activity.filter(event=>!linkedCompletions.has(event.id));
@@ -173,10 +167,6 @@ async function loadRegisterUpdates(viewer:ShareViewer, {registers,current,histor
     events.push({kind:planned?'schedule':'maintenance',id:(planned?'schedule:':'service:')+row.id,assetId:row.asset_register_item_id,assetTitle:'',
       title:planned?'Maintenance scheduled':'Maintenance completed',text:[row.title || 'Maintenance',due].filter(Boolean).join(' · '),
       author:'',date:new Date(row.event_date).toISOString()});
-  }
-  for(const row of changes.rows){
-    if(byAsset.get(row.asset_id)?.owner_id===row.owner_id)events.push({kind:'update',id:'activity:'+row.id,assetId:row.asset_id,assetTitle:'',
-      title:'Asset update',text:'Asset details updated',author:row.actor_name || '',date:new Date(row.created_at).toISOString()});
   }
   for(const n of notes.rows){
     const g=byAsset.get(n.asset_register_item_id);

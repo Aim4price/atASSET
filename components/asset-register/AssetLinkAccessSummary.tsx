@@ -1,7 +1,7 @@
 import { EXTERNAL_SHARE_OPTIONS, type ExternalSharePermissions } from '../../lib/external-share-permissions';
 import styles from './AssetRegisterGuide.module.css';
 
-const viewing = new Set(['viewParts', 'history', 'maintenanceReports', 'costOfOwnership']);
+const viewing = new Set(['viewParts', 'maintenanceReports', 'costOfOwnership']);
 const detailFields = new Set(['yearModel', 'usage', 'condition']);
 
 export default function AssetLinkAccessSummary({ permissions }: { permissions: ExternalSharePermissions }) {
@@ -18,7 +18,7 @@ export default function AssetLinkAccessSummary({ permissions }: { permissions: E
     <div className={styles.body}>
       <p>The recipient can view the shared asset information{permissions.reports || permissions.allReports ? ' and included asset reports' : ''}.</p>
       <p>{updates.length ? `Allowed actions: ${updates.map(option => option.key === 'documents' ? 'Submit invoices and quotes for review' : option.label).join(', ')}.` : 'No changes to the asset are allowed.'}</p>
-      <p>{extraViews.length ? `Additional viewing access: ${extraViews.map(option => option.label).join(', ')}.` : 'Maintenance reports, ownership costs, history and parts are not included.'}</p>
+      <p>{extraViews.length ? `Additional viewing access: ${extraViews.map(option => option.label).join(', ')}.` : 'Maintenance reports, ownership costs and parts are not included.'}</p>
       <p>Recipients sign in with a business account to open the link. You can change permissions or revoke the link in History.</p>
     </div>
   </details>;

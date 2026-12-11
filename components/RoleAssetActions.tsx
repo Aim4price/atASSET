@@ -1,12 +1,14 @@
 'use client';
-import {financeAnswerText} from '../lib/secured-facilities';
+import SharedRepaymentsDialog from './leads/SharedRepaymentsDialog';
+import type {FacilityBalance} from '../lib/finance-summary';
+import {purchaseInclVat} from '../lib/accounting-paperwork';
+import {rand,formatFinanceDate} from '../lib/finance-repayments';
 import {useEffect,useState,type ComponentProps} from 'react';
 import {useRouter} from 'next/navigation';
 import AssetActionIcon from './asset-register/AssetActionIcon';
 import ManageActionGrid from './leads/ManageActionGrid';
 import registerActions from './asset-register/RegisterActionButton.module.css';
 import SharedAssetContributionDialog from './leads/SharedAssetContributionDialog';
-import LicenceHistoryDialog from './leads/LicenceHistoryDialog';
 import SharedStatementDialog from './leads/SharedStatementDialog';
 import SharedIdentityDialog from './leads/SharedIdentityDialog';
 import type {FactEditor} from '../lib/shared-fact-editor';
@@ -17,7 +19,7 @@ import {createPortal} from './WebsitePortal';
 import SharedEnquiryAccess from './SharedEnquiryAccess';
 import RegisterPaperworkDialog from './RegisterPaperworkDialog';
 import type {AccountingSection} from './accounting-paperwork-overview';
-import {accountingEditFields,specialistActions,paperworkFields,bookFields,type Audience} from '../lib/register-paperwork';
+import {accountingEditFields,specialistActions,type Audience} from '../lib/register-paperwork';
 import {specialistSection} from '../lib/register-audience-report';
 import styles from '../app/asset-register/page.module.css';
 
@@ -25,27 +27,22 @@ const licenceCards = {
   assetIdentity: {icon:'updateDetails', description:'Edit asset identity.'},
   yearModel: {icon:'yearModel', description:'Edit the model year.'},
   licence: {icon:'details', description:'Edit licence paperwork.'},
-  history: {icon:'history', description:'See past changes.'},
   upload: {icon:'documents', description:'Attach licence files.'},
   serialNumber: {icon:'serialNumber', description:'Edit the identifier.'},
   addPhotos: {icon:'addPhotos', description:'Add asset photos.'},
 } as const;
 
-const financeCards = {
-  assetIdentity:{icon:'updateDetails',description:'Make and model'},
-  serialNumber:{icon:'serialNumber'},
-  addPhotos:{icon:'addPhotos'},
-  confirmStatus:{icon:'status'},
-  agreementDetails:{icon:'details',description:'Lender and reference'},
-  agreementTerms:{icon:'finance',description:'Dates and repayments'},
-  security:{icon:'details',description:'Pledge and holder'},
-  statement:{icon:'finance',description:'Balance and date'},
-  settlement:{icon:'release',description:'Paid-off date'},
-  release:{icon:'release',description:'Release date'},
-  editNote:{icon:'details'},
-  history:{icon:'history',description:'Who changed what'},
-  upload:{icon:'documents'},
-} as const;
+const financeGroups = [
+  {label:'Update asset',icon:'updateDetails',actions:['assetIdentity','serialNumber','addPhotos']},
+  {label:'Finance status',icon:'status',actions:['confirmStatus','settlement']},
+  {label:'Agreement details',icon:'details',actions:['agreementDetails']},
+  {label:'Agreement terms',icon:'finance',actions:['agreementTerms']},
+  {label:'Repayments',icon:'calculator',actions:['repayments','statement']},
+  {label:'Security',icon:'release',actions:['security','release']},
+  {label:'Shared facility',icon:'finance',actions:['facilityBalance']},
+  {label:'Notes',icon:'details',actions:['editNote','viewNote']},
+  {label:'Documents',icon:'documents',actions:['viewDocuments','upload']},
+] as const;
 
 const acquisitionCard = {label:'Update acquisition and classification', icon:'details', description:'Edit the purchase and classification.'} as const;
 const bookCard = {label:'Update value in accounts', icon:'finance', description:'Record the date and net book value.'} as const;
@@ -68,7 +65,6 @@ const accountingCards = {
   bookFigures:bookCard, books:bookCard,
   disposal:disposalCard, dispose:disposalCard,
   upload:{icon:'documents',description:'Attach accounting files.'},
-  history:licenceCards.history,
 } as const;
 
 function SpecialistActionCard({card,label,onClick}: {
@@ -81,39 +77,24 @@ function SpecialistActionCard({card,label,onClick}: {
   </button>;
 }
 
-export default function RoleAssetActions({token,id,title,assetSubtitle,financeVatIncluded,onDialogChange,direct,onDirectClose,audience,actions,contact,guestReturnTo,licenceDocumentCount,canUploadDocuments=false,canDownload=false}:{
-  financeVatIncluded:boolean;direct?:FactEditor;onDirectClose?:()=>void;token:string;id:string;title:string;assetSubtitle?:string;onDialogChange?:(open:boolean)=>void;audience:Audience;actions:string[];licenceDocumentCount?:number;canUploadDocuments?:boolean;canDownload?:boolean;contact?:string;guestReturnTo?:string;
+export default function RoleAssetActions({token,id,title,assetSubtitle,financeVatIncluded,financeNote,facilities,onDialogChange,direct,onDirectClose,audience,actions,contact,guestReturnTo,licenceDocumentCount,canUploadDocuments=false,canDownload=false}:{
+  financeNote?:string;facilities?:FacilityBalance[];financeVatIncluded:boolean;direct?:FactEditor;onDirectClose?:()=>void;token:string;id:string;title:string;assetSubtitle?:string;onDialogChange?:(open:boolean)=>void;audience:Audience;actions:string[];licenceDocumentCount?:number;canUploadDocuments?:boolean;canDownload?:boolean;contact?:string;guestReturnTo?:string;
 }) {
   const initialView = direct?.action ?? '';
   const [view,setView]=useState(initialView && guestReturnTo ? 'sign-in' : initialView);
-  const [history,setHistory]=useState<{id:string;recorded_at:string;name:string;answers:Record<string,string>}[]>([]);
-  const [loadingHistory,setLoadingHistory]=useState(false);
-  const [error,setError]=useState('');
   const router=useRouter();
   const section=specialistSection[audience];
   const options=specialistActions[audience] || {};
   const endpoint='/api/asset-share-links/'+token+'/assets/'+id;
-  useEffect(()=>{
-    if(view!=='history')return;
-    const c=new AbortController();
-    setError('');setHistory([]);setLoadingHistory(true);
-    fetch(endpoint+'/role-paperwork?action=history',{signal:c.signal,cache:'no-store'})
-      .then(async r=>{if(!r.ok)throw Error('Could not load history.');return r.json();})
-      .then(data=>{if(!c.signal.aborted)setHistory(data.history);})
-      .catch(e=>{if(!c.signal.aborted)setError(e.message);})
-      .finally(()=>{if(!c.signal.aborted)setLoadingHistory(false);});
-    return ()=>c.abort();
-  },[view,endpoint]);
   const open = (action:string) => setView(guestReturnTo ? 'sign-in' : action);
   const close = () => {
     setView('');
     onDirectClose?.();
   };
-  const fieldLabels=section ? [...paperworkFields[section].flat(),...bookFields] : [];
   const isLicence = audience==='Licence renewal partner';
   const isFinance = audience==='Financier';
   const isAccounting = audience==='Accountant';
-  const cards = isAccounting ? accountingCards : isFinance ? financeCards : licenceCards;
+  const cards = isAccounting ? accountingCards : licenceCards;
   const accountingFlow = isAccounting && actions.includes(view) ? accountingFlows[view] : undefined;
   const hasAccountingEditor = isAccounting && (accountingFlow || (view==='accountingPaperwork' && accountingEditFields(actions).length>0));
   const menuActions=Object.entries(cards).filter(([key])=>actions.includes(key) && !(isAccounting && (
@@ -122,18 +103,32 @@ export default function RoleAssetActions({token,id,title,assetSubtitle,financeVa
     (key==='disposal' && actions.includes('dispose'))
   )));
   useEffect(()=>{
-    if (!(isFinance || isAccounting || (isLicence && view==='history')) || !view || !onDialogChange) return;
+    if (!(isFinance || isAccounting) || !view || !onDialogChange) return;
     onDialogChange(true);
     return ()=>onDialogChange(false);
-  },[isFinance,isAccounting,isLicence,view,onDialogChange]);
+  },[isFinance,isAccounting,view,onDialogChange]);
   const identityScope = !isFinance && view==='serialNumber' && actions.includes('assetIdentity') ? 'assetIdentity' : view;
   const identityField = view==='serialNumber' || view==='yearModel' ? view : direct?.field;
   const contactOwner = contact && (guestReturnTo
     ? <button type="button" className={styles.optionActionButton} onClick={()=>open('sign-in')}>Contact owner</button>
     : <a className={styles.optionActionButton} href={'mailto:'+encodeURIComponent(contact)}>Contact owner</a>);
+  const financeMenu=financeGroups.map(group=>{
+    const permitted=group.actions.filter(key=>actions.includes(key)).filter(key=>
+      !(key==='serialNumber' && actions.includes('assetIdentity')) &&
+      !(key==='viewNote' && actions.includes('editNote')) &&
+      !(key==='statement' && actions.includes('repayments')));
+    return {...group,permitted};
+  }).filter(group=>group.permitted.length);
+  const subMenu=financeMenu.find(group=>'group:'+group.label===view);
   return <>{!direct && (isLicence || isFinance || isAccounting ? <div className={styles.optionsContent}>
     <ManageActionGrid className={`${styles.optionsGrid} ${styles.assetOptionsGrid} ${styles.ownerCommandGrid} ${registerActions.menu}`}>
-      {menuActions.map(([action,card])=>action==='upload'
+      {isFinance && financeMenu.map(group=>group.label==='Documents'
+        ? <SharedAssetDocuments key={group.label} assetId={id} title={title} endpoint={endpoint+'/documents'} audience={audience}
+            canView={actions.includes('viewDocuments')} canAdd={canUploadDocuments} canDownload={canDownload} guestReturnTo={guestReturnTo}
+            renderManageAction={onClick=><SpecialistActionCard card={group} label={group.label} onClick={onClick}/>} onSaved={()=>router.refresh()}/>
+        : <SpecialistActionCard key={group.label} card={group} label={group.label}
+            onClick={()=>open(group.permitted.length===1 ? group.permitted[0] : 'group:'+group.label)}/>)}
+      {!isFinance && menuActions.map(([action,card])=>action==='upload'
         ? canUploadDocuments && <SharedAssetDocuments key={action} assetId={id} title={title}
           endpoint={endpoint+'/documents'} audience={audience} canAdd guestReturnTo={guestReturnTo}
           renderUploadAction={onClick=><SpecialistActionCard card={card} label={options.upload} onClick={onClick}/>}
@@ -147,20 +142,23 @@ export default function RoleAssetActions({token,id,title,assetSubtitle,financeVa
   </div>)}
   {view && createPortal(<>
     {view==='sign-in' && guestReturnTo && <LeadActionDialog title="Oops, we need you to sign in..." assetTitle={title} onClose={close}><SharedEnquiryAccess embedded access="sign-in" returnTo={guestReturnTo}/></LeadActionDialog>}
-    {view==='history' && (isLicence || isAccounting || isFinance) && <LicenceHistoryDialog accounting={isFinance ? 'finance' : isAccounting} title={title} subtitle={assetSubtitle} history={history} loading={loadingHistory}
-      endpoint={endpoint} error={error} canDownload={canDownload} onClose={close}/>}
-    {view==='history' && !isLicence && !isAccounting && !isFinance && <LeadActionDialog title="Paperwork history" assetTitle={title} onClose={close}>
-      {loadingHistory && <p role="status">Loading history…</p>}
-      {!loadingHistory && !error && !history.length && <p>No changes recorded yet.</p>}
-      {history.map(entry=><details key={entry.id}><summary>{new Date(entry.recorded_at).toLocaleString('en-ZA')} · {entry.name}</summary>
-        {fieldLabels.filter(f=>Object.hasOwn(entry.answers,f.key)).map(f=><p key={f.key}>{f.label} · {financeAnswerText(f.key, entry.answers[f.key]) || 'Cleared'}</p>)}</details>)}
-      {error && <p role="alert">{error}</p>}
+    {subMenu && <LeadActionDialog title={subMenu.label} assetTitle={title} onClose={close}>
+      <ManageActionGrid className={styles.optionsGrid}>{subMenu.permitted.map(key=>
+        <SpecialistActionCard key={key} label={key==='assetIdentity' ? 'Asset details' : options[key]} card={subMenu} onClick={()=>open(key)}/>)}</ManageActionGrid>
     </LeadActionDialog>}
+    {isFinance && view==='viewNote' && actions.includes(view) && <LeadActionDialog title="Notes" assetTitle={title} onClose={close}>
+      <p>{financeNote || 'No finance note recorded.'}</p></LeadActionDialog>}
+    {isFinance && view==='facilityBalance' && actions.includes(view) && <LeadActionDialog title="Shared facility" assetTitle={title} onClose={close}>
+      {facilities?.map(facility=><section key={facility.id || facility.name}><h3>{facility.name}</h3>
+        <p>Shared facility balance · {rand(financeVatIncluded ? purchaseInclVat(String(facility.balance)) : String(facility.balance))} · {financeVatIncluded ? 'Incl. VAT' : 'Excl. VAT'}</p>
+        {facility.date && <p>Statement date · {formatFinanceDate(facility.date)}</p>}</section>)}</LeadActionDialog>}
+    {isFinance && view==='repayments' && actions.includes(view) && <SharedRepaymentsDialog endpoint={endpoint+'/repayments'} title={title}
+      vatIncluded={financeVatIncluded} canRecordBalance={actions.includes('statement')} onClose={close} onSaved={()=>{close();router.refresh();}}/>}
     {(isLicence || isFinance) && ['assetIdentity','yearModel','serialNumber'].includes(view) && actions.includes(view) && <SharedIdentityDialog title={title} compactActions
-      endpoint={endpoint+'/identity'+(identityScope==='assetIdentity' && actions.includes('yearModel') ? '' : '?scope='+identityScope)}
+      endpoint={endpoint+'/identity'+(identityScope==='assetIdentity' && actions.includes('yearModel') ? '' : '?scope='+identityScope+(isFinance && view==='assetIdentity' && actions.includes('serialNumber') ? '&serial=1' : ''))}
       initialField={identityField} onDialogChange={onDialogChange} onClose={close} onSaved={()=>{close();router.refresh();}}/>}
     {(isLicence || isFinance || isAccounting) && view==='addPhotos' && actions.includes(view) && <SharedAssetContributionDialog
-      kind="photos" manageUploads endpoint={endpoint+(!isLicence ? '/photos?specialist=1' : '/photos?licence=1')} assetTitle={title} onClose={close}/>}
+      kind="photos" manageUploads endpoint={endpoint+(!isLicence ? '/photos?specialist=1' : '/photos?licence=1')} assetTitle={title} onClose={()=>{close();router.refresh();}}/>}
     {section==='license' && view==='licence' && actions.includes(view) && <SharedPaperworkDialog title={title} subtitle={assetSubtitle}
       assetId={id} endpoint={endpoint} licenceDocumentCount={licenceDocumentCount} canUploadDocuments={canUploadDocuments} canDownload={canDownload} onDialogChange={onDialogChange}
       onClose={saved=>{close();if(saved)router.refresh();}}/>}
@@ -169,7 +167,7 @@ export default function RoleAssetActions({token,id,title,assetSubtitle,financeVa
       licenceDocumentCount={licenceDocumentCount} canUploadDocuments={canUploadDocuments} canDownload={canDownload}
       onClose={saved=>{close();if(saved)router.refresh();}}/>}
     {isFinance && view==='statement' && actions.includes('statement') && <SharedStatementDialog vatIncluded={financeVatIncluded} title={title} endpoint={endpoint} onClose={close} onSaved={()=>router.refresh()}/>}
-    {section && view!=='statement' && section!=='accounting' && section!=='license' && actions.includes(view) && !['files','history','upload','assetIdentity','yearModel','serialNumber','addPhotos','viewDocuments'].includes(view) && <RegisterPaperworkDialog asset={{id,title}} subtitle={assetSubtitle} section={section}
+    {section && view!=='statement' && section!=='accounting' && section!=='license' && actions.includes(view) && !['files','history','upload','assetIdentity','yearModel','serialNumber','addPhotos','viewDocuments','viewNote','facilityBalance','repayments'].includes(view) && <RegisterPaperworkDialog asset={{id,title}} subtitle={assetSubtitle} section={section}
       share={{token,action:view,field:direct?.paperworkKey}} canUploadDocuments={canUploadDocuments} canDownload={canDownload} onClose={close} onSaved={()=>{close();router.refresh();}}/>}
   </>, document.body)}
   </>;

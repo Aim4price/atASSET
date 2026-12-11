@@ -12,11 +12,12 @@ import type {AudienceReport} from '../lib/register-audience-report';
 import SharedAssetCards from './asset-register/SharedAssetCards';
 
 /** Construct the specialist view exclusively from the rows approved for this audience. */
-export default function SharedAudienceRegister({report,ids,token,canDownload,photos,includesPhotos,businessName,umbrellaName,groups,messages,readOwner,actions,showFiles,guestReturnTo,readOnly,fieldRules,financeExportVersions}:{
+export default function SharedAudienceRegister({report,ids,token,canDownload,photos,includesPhotos,businessName,umbrellaName,groups,messages,readOwner,actions:suppliedActions,showFiles,guestReturnTo,readOnly,fieldRules,financeExportVersions}:{
   groups?:SharedRegisterGroups; businessName?:string; umbrellaName?:string; messages?:SharedRegisterMessage[];
   report:AudienceReport; ids:string[]; token:string; canDownload:boolean; photos:string[][]; includesPhotos?:boolean;
   financeExportVersions?:Record<string,string>;fieldRules?:({serial:boolean;year:boolean}|undefined)[]; readOwner?:string; actions:string[]; showFiles:boolean; guestReturnTo?:string; readOnly?:boolean;
 }) {
+  const actions=suppliedActions.filter(key=>key!=='history');
   const {audience}=report;
   const valueLabel = audience==='Insurer' ? 'Individual sum insured excl. VAT' : audience==='Accountant' ? 'Carrying amount'
     : audience==='Financier' ? 'Asset valuation excl. VAT' : 'Expiry';
@@ -45,20 +46,25 @@ export default function SharedAudienceRegister({report,ids,token,canDownload,pho
       photoCategory:report.photoCategories?.[ids[index]],
       licenceDocumentCount:(audience==='Licence renewal partner' || audience==='Accountant' || audience==='Financier') ? (report.documents ?? []).filter(doc=>doc.assetId===ids[index]).length : undefined,
       editorSubtitle:audience==='Licence renewal partner' && savedDetail(row.Year) ? `Year model: ${row.Year}` : undefined,
-      actions:readOnly ? actions.filter(action=>action==='history') : audience==='Licence renewal partner' ? actions.filter(action=>
-        (action!=='yearModel' || fieldRules?.[index]?.year!==false) && (action!=='serialNumber' || fieldRules?.[index]?.serial!==false)) : audience==='Financier' ? actions.filter(action=>{
+      actions:audience==='Licence renewal partner' && readOnly ? [] : audience==='Licence renewal partner' ? actions.filter(action=>
+        (action!=='yearModel' || fieldRules?.[index]?.year!==false) && (action!=='serialNumber' || fieldRules?.[index]?.serial!==false)) : audience==='Financier' ? [...actions.filter(action=>{
+        if (action==='viewNote') return Object.hasOwn(row,'Finance note');
+        if (readOnly) return false;
         if (action==='serialNumber' && fieldRules?.[index]?.serial===false || isFinanceReadPermission(action)) return false;
         if (action==='statement' && (row['Finance type']==='Shared facility' || !Object.hasOwn(row,'Outstanding balance excl. VAT'))) return false;
         const keys=actionFields('finance',action);
         return !keys.length || keys.some(key=>financeQuestionApplies(key,String(row.Status),row['Finance type']==='Shared facility',{pledged:pledged?'Yes':'No',released:released || ''}));
-      }) : audience==='Accountant' ? actions.filter(action=>{
+      }), ...(!readOnly && actions.includes('agreementTerms') && row.Status==='Financed' && row['Finance type']!=='Shared facility' && Object.hasOwn(row,'Outstanding balance excl. VAT') ? ['repayments'] : []),
+        ...(actions.includes('viewDocuments') || report.documents?.some(doc=>doc.assetId===ids[index]) ? ['viewDocuments'] : []),
+        ...(row['Finance type']==='Shared facility' && report.facilitiesByAsset?.[ids[index]]?.length ? ['facilityBalance'] : [])]
+        : readOnly ? [] : audience==='Accountant' ? actions.filter(action=>{
         const hasBooks=Object.hasOwn(row,'Carrying amount');
         const hasDepreciation=Object.hasOwn(row,'Does depreciation apply?');
         if(action==='bookFigures')return hasBooks;
         if(action==='depreciation')return hasDepreciation;
         return action!=='books' || hasBooks || hasDepreciation || Object.hasOwn(row,'Still in use?');
       }) : undefined,
-      finance:finance && {amounts:finance.amounts,headline:finance.headline,classification:finance.classification,status:finance.status,identity:report.cardDetails?.[ids[index]]},
+      finance:finance && {note:savedDetail(row['Finance note']),facilities:report.facilitiesByAsset?.[ids[index]],amounts:finance.amounts,headline:finance.headline,classification:finance.classification,status:finance.status,identity:report.cardDetails?.[ids[index]]},
       accounting:accounting && {row,identity:report.cardDetails?.[ids[index]] ?? [],needsBooks:accounting.needsBooks,classification:accounting.classification,status:accounting.status},
       summary:accounting?.summary ?? finance?.summary ?? summary.filter(Boolean).join(' · '), position:finance?.position,pledge:finance?.pledge,
       expandedSummary:finance?.expandedSummary,balanceAsAt:finance?.balanceAsAt,gap:finance?.gap,value:accounting?.value ?? value,valueLabel:accounting?.valueLabel ?? valueLabel,

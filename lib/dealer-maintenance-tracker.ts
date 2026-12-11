@@ -449,7 +449,7 @@ function rowPermissions(row: DealerMaintenanceAccessRow): DealerMaintenancePermi
     canUpdateDetails: row.can_update_details === true,
     canAccessLocation: row.can_access_location === true,
     canSuggestCurrentValue: row.can_suggest_current_value === true,
-    canViewHistory: row.can_view_history === true,
+    canViewHistory: false,
     canUpdateYear: row.can_update_year === true,
     canUpdateUsage: row.can_update_usage === true,
     canUpdateCondition: row.can_update_condition === true,

@@ -587,7 +587,7 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
      text.selectNodeContents(button.querySelector('small'));
      return text.getClientRects().length===1 && text.getBoundingClientRect().right<=button.getBoundingClientRect().right;
    }));
-   assert.deepEqual(captions,Array(allLicenceActions.length).fill(true),'All licence captions fit at '+width);
+   assert.deepEqual(captions,Array(allLicenceActions.filter(key=>key!=='history').length).fill(true),'All licence captions fit at '+width);
    await page.click(licenceGrid+' [data-manage-action="updateDetails"]');
    const titleInput='[role="dialog"] input[name="title"]';
    await page.waitForSelector(titleInput,{visible:true});
@@ -720,7 +720,7 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
  await openLicenceMenu(licenceActions);
  assert.equal(await page.$eval('[role="dialog"] header p',p=>p.innerText),'Licence status not available');
  assert.deepEqual(await page.$$eval(licenceGrid+' > button strong',nodes=>nodes.map(n=>n.innerText)),
-   ['Update licence details','View licence history','Upload licence documents']);
+   ['Update licence details','Upload licence documents']);
  for (const width of [1440,390]) {
    await page.setViewport({width,height:820});
    await page.mouse.move(0,0);
@@ -781,17 +781,7 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
  assert.match(await page.$eval(licenceTile('Licence details'),tile=>tile.textContent),/CAW 001 002/);
  assert.match(await page.$eval(licenceTile('Notes'),tile=>tile.textContent),/Disc renewed/);
  await click('Done');
- await page.click(licenceGrid+' [data-manage-action="history"]');
- await page.waitForSelector('input[aria-label="Search licence history"]');
- await page.waitForSelector('[role="dialog"] summary time');
- assert.match(await page.$eval('[role="dialog"] summary time',el=>el.textContent),/06 Dec 2026.*01:45/);
- assert.equal(await page.$$eval('[role="dialog"] footer button',els=>els.length),0);
- await click('Licence details');
- await page.click('[role="dialog"] details summary');
- assert.match(await page.$eval('[role="dialog"] details[open] dl',el=>el.innerText),/17 Dec 2027/);
- await page.type('input[aria-label="Search licence history"]','does not match');
- await page.waitForFunction(()=>document.body.innerText.includes('No matching licence changes.'));
- await page.click('button[aria-label="Close action form"]');
+ assert.equal(await page.$(licenceGrid+' [data-manage-action="history"]'),null);
  await openLicenceMenu(['licence'],false,false,true,false,true);
  await page.click(licenceGrid+' [data-manage-action="details"]');
  await page.waitForSelector(licenceTile('Documents'),{visible:true});
@@ -805,8 +795,8 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
  await page.click('#asset-tractor button[aria-expanded]');
  await page.waitForSelector('#asset-tractor [aria-label*="document" i]');
  assert.doesNotMatch(await page.$eval('#asset-tractor',el=>el.innerText),/Add document/i);
- await openLicenceMenu(licenceActions,true);
- assert.deepEqual(await page.$$eval(licenceGrid+' > button strong',nodes=>nodes.map(n=>n.innerText)),['View licence history']);
+ await openLicenceMenu(licenceActions,true,false,false);
+ assert.equal(await page.$('button[aria-label="Manage John Deere 5075E"]'),null);
  await openLicenceMenu(['upload'],false,true);
  assert.equal(await page.$$eval(licenceGrid+' > button',nodes=>nodes.length),1);
  await page.click(licenceGrid+' [data-manage-action="documents"]');
@@ -851,7 +841,7 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
      'Settlement quote amount':280000,'Settlement quote expiry':'2026-12-15'};
    window.fixtureRoot.render(React.createElement(require('components/SharedAudienceRegister').default,{
      key:'finance-menu',ids:['a1'],token:'fixture',report:{audience:'Financier',rows:[row],date:'2026-12-01'},
-     photos:[['https://photo.test/red.png','https://photo.test/blue.png']],actions:['agreementDetails','statement','history','serialNumber','viewDocuments'],canDownload:true,showFiles:true,
+     photos:[['https://photo.test/red.png','https://photo.test/blue.png']],actions:['agreementDetails','agreementTerms','statement','history','serialNumber','viewDocuments'],canDownload:true,showFiles:true,
    }));
  });
  await page.waitForFunction(()=>document.querySelector('[data-shared-register-card]')?.textContent.includes('Farm Bank'));
@@ -1054,19 +1044,35 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
  await click('Manage');
  await page.waitForSelector(licenceGrid);
  assert.deepEqual(await page.$$eval(licenceGrid+' button strong',els=>els.map(e=>e.textContent).sort()),
-   ['Record statement balance','Update agreement details','Update serial / VIN','View finance history']);
+   ['Agreement details','Agreement terms','Documents','Repayments','Update asset']);
  assert.deepEqual(await page.$$eval(licenceGrid+' button small',els=>els.map(e=>e.textContent).sort()),
-   ['Balance and date','Lender and reference','Who changed what']);
+   []);
  await page.evaluate(()=>{
    const originalFetch=window.fetch;
    window.fetch=async(url,options)=>{
+     if (String(url).endsWith('/assets/a1/repayments')) {
+       if(options?.method==='PUT') {window.savedRepayment=JSON.parse(options.body);return Response.json({saved:true});}
+       return Response.json({version:'partner-v1',shared:false,needsFacility:false,agreed:null,firstDueConfirmed:true,
+         statement:{amount:'',day:''},plan:{revolving:false,original:'12000',rate:'0',term:'12',balloon:'',balloonDate:'',
+           start:'2026-01-01',end:'2027-01-01',frequency:'Monthly',due:'2026-02-01',instalment:'1000',dated:[],description:''}});
+     }
      if (String(url).endsWith('/role-paperwork?action=agreementDetails')) return Response.json({
        version:'1',answers:{financeStatus:'Financed',sharedFacility:'No',financierName:'Farm Bank'},
        allowedFields:['financierName','financeReferenceNumber','acquired']});
      return originalFetch(url,options);
    };
  });
- await click('Update agreement details');
+ await click('Repayments');
+ await page.waitForSelector('[role="dialog"] [aria-label="Estimates"]');
+ await page.waitForSelector('[role=switch][aria-label="Correct outstanding balance"]:enabled');
+ await click('Record statement balance');
+ await page.waitForSelector('[role="dialog"] input[aria-label="Statement date"]');
+ await click('Cancel');
+ await page.click('[role=switch][aria-label="Correct outstanding balance"]');
+ await click('Save');
+ await page.waitForFunction(()=>window.savedRepayment?.action.kind==='agree' && window.savedRepayment.version==='partner-v1');
+ await page.waitForSelector(licenceGrid,{visible:true});
+ await click('Agreement details');
  await page.waitForSelector('fieldset[aria-label="Agreement"]',{visible:true});
  assert.equal(await page.$('fieldset[aria-label="Security"]'),null);
  // Empty finance galleries keep the landscape frame and honour photo permissions.
@@ -1338,7 +1344,7 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
    const menu='[data-manage-actions]';
    await page.waitForSelector(menu,{visible:true});
    assert.equal(await page.$('[data-accounting-overview]'),null);
-   for (const name of ['Update acquisition and classification','Update value in accounts','Record disposal details','View accounting history','Upload accounting documents'])
+   for (const name of ['Update acquisition and classification','Update value in accounts','Record disposal details','Upload accounting documents'])
      assert.match(await page.$eval(menu,el=>el.innerText),new RegExp(name));
    await click('Update acquisition and classification');
    await page.waitForSelector(purchase+' input',{visible:true});
@@ -1403,11 +1409,7 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
    await page.waitForFunction(()=>!document.querySelector('[aria-label="Add net book value"]'));
    assert.doesNotMatch(await body('disposed'),/Add reference|Add document|Edit net book value/);
    assert.ok(await page.$eval(card('disposed')+' [data-finance-photo]',el=>el.clientHeight<100));
-   await page.click(card('disposed')+' button[aria-label^="Manage"]');
-   await page.waitForSelector('[role=dialog]');
-   assert.match(await page.$eval('[role=dialog]',el=>el.innerText),/View accounting history/);
-   assert.doesNotMatch(await page.$eval('[role=dialog]',el=>el.innerText),/Record disposal|Upload accounting|Update acquisition|Update value in accounts/);
-   await page.keyboard.press('Escape');
+   assert.equal(await page.$(card('disposed')+' button[aria-label^="Manage"]'),null);
    await page.evaluate(()=>window.readOnlyAccountant([]));
    await page.waitForFunction(()=>!document.querySelector('#asset-disposed button[aria-label^="Manage"]'));
    assert.ok(await page.$(card('disposed')+' [aria-label="Acquisition details"]'));

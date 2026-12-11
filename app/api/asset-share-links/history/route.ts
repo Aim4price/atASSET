@@ -77,7 +77,7 @@ export async function PATCH(request: NextRequest) {
         if (documentIds && !editsSpecialist) return NextResponse.json({error:'Choose a specialist share.'},{status:400});
         const validSelection = Array.isArray(body.roleActions)
             && new Set(body.roleActions).size === body.roleActions.length
-            && body.roleActions.every(action => (audience==='Licence renewal partner' && action==='updateAsset') || roleActions.includes(action));
+            && body.roleActions.every(action => action==='history' || (audience==='Licence renewal partner' && action==='updateAsset') || roleActions.includes(action));
         if (editsSpecialist && (permissions || (Object.hasOwn(body,'includePhotos') && typeof body.includePhotos!=='boolean') || !validSelection || typeof body.downloadReports !== 'boolean'))
             return NextResponse.json({ error: 'Choose valid share permissions.' }, { status: 400 });
         const changesPassword = Object.prototype.hasOwnProperty.call(body, 'password');

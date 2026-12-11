@@ -136,14 +136,14 @@ test('licence corrections authorise the asset and return only serial information
 
 test('share access checks the current asset, action, account and revocation',async()=>{
   for(const audience of policy.audiences){
-    let lead={ownerId:'owner',share:{assets:[{assetId:id}]},details:{audience,roleActions:['history']}};
+    let lead={ownerId:'owner',share:{assets:[{assetId:id}]},details:{audience,roleActions:['upload','history']}};
     let access='active';
     const store=load('lib/register-share-access.ts',{'./guest-leads':{readLeadPage:async()=>lead},'./external-lead-access':{externalLeadAccess:async()=>({access,user:{id:'recipient'}}),ExternalLeadAccessError:Error}});
-    assert.equal((await store.registerShareAccess('token',id,'history')).audience,audience);
-    await assert.rejects(store.registerShareAccess('token',id,'upload'));
-    await assert.rejects(store.registerShareAccess('token','another','history'));
-    access='wrong-recipient';await assert.rejects(store.registerShareAccess('token',id,'history'));
-    lead=null;await assert.rejects(store.registerShareAccess('token',id,'history'));
+    assert.equal((await store.registerShareAccess('token',id,'upload')).audience,audience);
+    await assert.rejects(store.registerShareAccess('token',id,'history'));
+    await assert.rejects(store.registerShareAccess('token','another','upload'));
+    access='wrong-recipient';await assert.rejects(store.registerShareAccess('token',id,'upload'));
+    lead=null;await assert.rejects(store.registerShareAccess('token',id,'upload'));
   }
 });
 
@@ -1115,7 +1115,7 @@ test('finance disclosure filters report rows, summaries, editable fields and rev
   assert.equal(editor.answers.financierName,'Farm Bank');
   assert.ok(!editor.allowedFields.includes('financeOriginalAmountExVat'));
   assert.ok(!JSON.stringify(editor).includes('987654'));
-  assert.ok(!JSON.stringify(await (await call('history')).json()).includes('987654'));
+  assert.equal((await call('history')).status,403);
   assert.equal((await call('balance')).status,403);
   assert.equal((await call('agreementDetails',{financeOriginalAmountExVat:'1'})).status,403);
   const saved=await (await call('agreementDetails',{financierName:'Updated bank'})).json();
@@ -1134,7 +1134,8 @@ test('accounting grants follow the selected asset, recipient and action on reads
   for(const action of ['dispose','books','upload']) await assert.rejects(access(action));
   await assert.rejects(access('classify','other'));
   viewer.access='read-only';
-  assert.equal((await access('history')).section,'accounting');
+  await assert.rejects(access('history'));
+  assert.equal((await access('files')).section,'accounting');
   await assert.rejects(access('classify'));
   viewer.recipientProfile.accountSubtype='licensing-services';
   await assert.rejects(access('history'));
@@ -1209,40 +1210,17 @@ test('accounting card uses the applicable dated record and keeps draft VAT separ
   }
 });
 
-test('licence history and its PDF use only the visible licence changes and current download permission',async()=>{
+test('legacy licence history grants cannot open shared history or its PDF',async()=>{
   const root='../../../../../../../lib/';
-  const {licenceHistoryEntries}=load('lib/licence-history.ts');
-  const rows=[{id:'1',recorded_at:'2026-12-06T22:15:00Z',name:'Renewal expert',
-    answers:{licenseStatus:'Licensed',licenseRenewalDate:'2027-12-17',licenseNote:'Disc posted',financeNote:'private'},
-    previous:{licenseStatus:'Unknown',licenseNote:'Hidden note',licenseRenewalDate:'2025-03-01'}}];
-  let download=false, revokeDuringRender=false, exported;
   const handler=load('app/api/asset-share-links/[token]/assets/[assetId]/role-paperwork/route.ts',{
     [root+'register-share-access']:{registerShareAccess:async()=>({owner:'owner',user:{id:'expert'},section:'license',
-      lead:{share:{assets:[{assetId:id,title:'Tractor'}]},details:{downloadReports:download}}})},
-    [root+'db']:{getDb:()=>({query:async()=>({rows})})},
-    [root+'licence-history-report']:{licenceHistoryPdf:async(title,history,params)=>{
-      exported=licenceHistoryEntries(history,params.get('category'),params.get('search'));
-      if(revokeDuringRender)download=false;
-      return new Response('pdf',{headers:{'Content-Type':'application/pdf'}});
-    }},
+      lead:{details:{roleActions:['history'],downloadReports:true}}})},
   });
-  async function get(params=''){
-    const request=new Request('https://example.test/paperwork?action=history'+params);
+  for (const format of ['','&format=pdf']) {
+    const request=new Request('https://example.test/paperwork?action=history'+format);
     request.nextUrl=new URL(request.url);
-    return handler.GET(request,{params:{token:'token',assetId:id}});
+    assert.equal((await handler.GET(request,{params:{token:'token',assetId:id}})).status,403);
   }
-  const {history}=await (await get()).json();
-  assert.deepEqual(history[0].before,{licenseStatus:'Unknown'});
-  assert.equal(history[0].answers.financeNote,undefined);
-  const pdf='&format=pdf&category=Licence+details&search=17+Dec';
-  assert.equal((await get(pdf)).status,403);
-  download=true;
-  assert.equal((await get(pdf)).headers.get('content-type'),'application/pdf');
-  assert.equal(exported.length,1);
-  assert.deepEqual(exported[0].changes,[{group:'Licence details',label:'Licence disc expiry date',value:'17 Dec 2027',before:undefined}]);
-  assert.match(exported[0].time,/07 Dec 2026.*00:15/);
-  revokeDuringRender=true;
-  assert.equal((await get(pdf)).status,403);
 });
 
 test('existing financier grants expand only to their prior access and new grants stay independent',()=>{
@@ -1298,4 +1276,50 @@ test('the shared estimate uses the owner repayment schedule and honours a dated 
   assert.equal(individualBalanceEstimate(answers,{},undefined,'2026-03-01').amount,'1000.00');
   assert.equal(individualBalanceEstimate({...answers,balanceDate:'2026-03-02',financeCurrentOutstandingExVat:'0'},{},undefined,'2026-03-04').amount,'0.00');
   assert.ok('issue' in individualBalanceEstimate({}, {},undefined,'2026-03-01'));
+});
+
+test('the shared repayment endpoint checks figure access and the separate balance grant at commit',async()=>{
+  const root='../../../../../../../lib/';
+  class AccessError extends Error { constructor(message,status){super(message);this.status=status;} }
+  const permissions=new Set(['agreementTerms']);
+  let includeFinanceFigures=true;
+  const locks=[];
+  const saved=[];
+  const handler=load('app/api/asset-share-links/[token]/assets/[assetId]/repayments/route.ts',{
+    [root+'register-share-access']:{registerShareAccess:async(token,asset,key)=>{
+      assert.equal(token,'share');assert.equal(asset,id);
+      if(!permissions.has(key))throw new AccessError('Permission required.',403);
+      return {owner:'owner',user:{id:'partner'},audience:'Financier',lead:{details:{includeFinanceFigures}},
+        lock:async()=>{locks.push(key);}};
+    }},
+    [root+'external-lead-access']:{ExternalLeadAccessError:AccessError},
+    [root+'finance-repayments-db']:{
+      readSharedRepayments:async(owner,asset,access)=>{await access.lock({});return {version:'v1'};},
+      saveRepayment:async(owner,asset,version,action,access)=>{
+        await access.lock({});saved.push([owner,asset,version,action,access.actor]);
+      },
+    },
+  });
+  async function call(action) {
+    const method=action ? 'PUT' : 'GET';
+    const r=new Request('https://example.test/repayments',{method,headers:{origin:'https://example.test'},...(action && {body:JSON.stringify({version:'v1',action})})});
+    return handler[method](r,{params:{token:'share',assetId:id}});
+  }
+  assert.equal((await call()).status,200);
+  assert.deepEqual(locks.splice(0),['agreementTerms']);
+  const schedule={kind:'editSchedule',edits:{instalment:'1600'}};
+  assert.equal((await call(schedule)).status,200);
+  assert.deepEqual(saved.pop(),['owner',id,'v1',schedule,'partner']);
+  assert.deepEqual(locks.splice(0),['agreementTerms']);
+  const agree={kind:'agree',amount:'8000.00',day:'2026-01-01'};
+  assert.equal((await call(agree)).status,403);
+  assert.equal((await call({kind:'schedule',plan:{}})).status,400);
+  permissions.add('statement');
+  assert.equal((await call(agree)).status,200);
+  assert.deepEqual(locks.splice(0),['agreementTerms','statement']);
+  includeFinanceFigures=false;
+  assert.equal((await call()).status,403);
+  assert.equal((await call(schedule)).status,403);
+  permissions.delete('agreementTerms');
+  assert.equal((await call()).status,403);
 });

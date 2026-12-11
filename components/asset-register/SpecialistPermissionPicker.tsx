@@ -37,14 +37,13 @@ export default function SpecialistPermissionPicker({ audience, actions, onAction
   const section = specialistSections[audience];
   const individualFiles = audience==='Licence renewal partner' || audience==='Accountant';
   const actionKeys = Object.keys(labels).filter(key=>audience!=='Accountant' || !['classify','books','dispose'].includes(key) || actions.includes(key));
-  const detailKeys = actionKeys.filter(key => key !== 'upload' && key !== 'history' && key !== 'addPhotos' && !section.secondaryActions.includes(key));
+  const detailKeys = actionKeys.filter(key => key !== 'upload' && key !== 'addPhotos' && !section.secondaryActions.includes(key));
   function actionChoice(key: string) {
     return {
       label: labels[key], checked: actions.includes(key),
       onChange: (checked: boolean) => onActionsChange(checked ? [...actions, key] : actions.filter(action => action !== key)),
     };
   }
-  const history = actionChoice('history');
   const download = {label: 'Download reports', checked: downloadReports, onChange: onDownloadReportsChange};
   if (audience==='Financier') {
     const balance=actionChoice('statement');
@@ -61,7 +60,7 @@ export default function SpecialistPermissionPicker({ audience, actions, onAction
       {title:'Documents and photos',choices:[...(actions.includes('viewDocuments') ? [{...actionChoice('viewDocuments'),label:'Share all finance documents (existing link)'}] : []),actionChoice('upload'),
         {label:'Show asset photos',checked:!!includePhotos,onChange:checked=>onPhotosChange?.(checked)},actionChoice('addPhotos')]},
       {title:'Asset cover and licensing',choices:collateralPermissions.map(actionChoice)},
-      {title:'History and reports',choices:[history,download]},
+      {title:'Reports',choices:[download]},
     ];
     return <><p>Finance partners can see the asset values and available replacement prices. Choose what else to share below.</p>
       <SharePermissionGrid groups={groups} extraSelection={note==='edit' ? 'all' : note==='view' ? 'some' : 'none'} onSelectAll={checked=>{
@@ -86,9 +85,7 @@ export default function SpecialistPermissionPicker({ audience, actions, onAction
         actionChoice('addPhotos'),
       ] : []),
     ]},
-    ...(audience === 'Licence renewal partner'
-      ? [{title: 'History', choices: [history]}, {title: 'Reports', choices: [download]}]
-      : [{title: 'History and reports', choices: [history, download]}]),
+    {title:'Reports', choices:[download]},
   ];
   return <><SharePermissionGrid groups={groups} onSelectAll={checked => {
     onActionsChange(checked ? actionKeys : []);

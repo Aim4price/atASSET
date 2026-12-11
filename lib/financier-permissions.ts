@@ -14,6 +14,7 @@ export function isFinanceReadPermission(key:string) {
 
 export function financierActions(details: FinancierGrant): string[] {
   const actions = new Set(details.roleActions ?? []);
+  actions.delete('history');
   if ((details.financeSharingVersion ?? 1) < 2) {
     if (actions.delete('agreement')) {
       for (const key of ['agreementDetails','agreementTerms','security']) actions.add(key);
