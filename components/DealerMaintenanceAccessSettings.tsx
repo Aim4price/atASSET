@@ -95,15 +95,27 @@ export type SharePermissionGroup = {
   disclosure?: SharePermissionChoice;
 };
 
-export function SharePermissionGrid({ groups, onSelectAll, disabled = false, extraSelection }: {
+export function SharePermissionGrid({ groups, onSelectAll, disabled = false, extraSelection, introduction }: {
   groups: SharePermissionGroup[];
   extraSelection?: 'none' | 'some' | 'all';
+  introduction?: string;
   onSelectAll: (checked: boolean) => void;
   disabled?: boolean;
 }) {
   const editable = groups.flatMap(group => group.choices).filter(choice => !choice.disabled);
   const allSelected = (!extraSelection || extraSelection==='all') && editable.length > 0 && editable.every(choice => choice.checked);
-  return <div className={styles.permissionGroups} data-permission-groups>
+  const partiallySelected = editable.some(choice => choice.checked) || extraSelection === 'some' || extraSelection === 'all';
+  const toolbar = <div className={styles.permissionToolbar} data-permission-toolbar>
+    {introduction && <p>{introduction}</p>}
+    <label className={styles.selectAll}>
+      <input type="checkbox" disabled={disabled || !editable.length} checked={allSelected}
+        ref={input => { if (input) input.indeterminate = !allSelected && partiallySelected; }}
+        onChange={event => onSelectAll(event.target.checked)} />
+      <span>{introduction && allSelected ? 'Clear all permissions' : 'Select all permissions'}</span>
+    </label>
+  </div>;
+  return <div className={styles.permissionGroups} data-permission-groups data-toolbar-first={introduction ? true : undefined}>
+    {introduction && toolbar}
     {groups.map((group, index) => (
       <fieldset key={group.title} className={styles.permissionGroup}>
         <legend>{group.title}</legend>
@@ -116,14 +128,7 @@ export function SharePermissionGrid({ groups, onSelectAll, disabled = false, ext
             </label>
           ))}
         </div>
-        {index === groups.length - 1 && <div className={styles.permissionToolbar} data-permission-toolbar>
-          <label className={styles.selectAll}>
-            <input type="checkbox" disabled={disabled || !editable.length} checked={allSelected}
-              ref={input => { if (input) input.indeterminate = !allSelected && (editable.some(choice => choice.checked) || extraSelection==='some' || extraSelection==='all'); }}
-              onChange={event => onSelectAll(event.target.checked)} />
-            <span>Select all permissions</span>
-          </label>
-        </div>}
+        {!introduction && index === groups.length - 1 && toolbar}
         {group.note && <p className={styles.permissionNote} data-permission-note>{group.note}</p>}
       </fieldset>
     ))}

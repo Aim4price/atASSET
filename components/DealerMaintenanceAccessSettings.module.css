@@ -453,3 +453,32 @@
 
 .notePermission { display: inline-flex; align-items: center; gap: .8rem; padding: .5rem .8rem; margin-block: .5rem; border: 1px solid var(--app-line, #c5d6cd); border-radius: .85rem; font-weight: 700; }
 .notePermission select { padding: .35rem .6rem; border: 1px solid var(--app-line, #c5d6cd); border-radius: .5rem; background: var(--app-surface, #fff); color: inherit; font: inherit; }
+
+.permissionGroups[data-toolbar-first] > .permissionToolbar {
+  grid-column: 1 / -1;
+  justify-content: space-between;
+  align-items: center;
+}
+.permissionGroups[data-toolbar-first] > .permissionToolbar p {
+  flex: 1 1 30rem;
+  margin: 0;
+  line-height: 1.45;
+}
+.permissionGroups[data-toolbar-first] .selectAll {
+  min-height: 2.5rem;
+  padding-inline: .85rem;
+  border-color: var(--app-accent, #197454);
+  background: var(--app-surface-soft, #edf8f2);
+}
+.extraPermissions { margin-top: .5rem; }
+.extraPermissions summary { width: fit-content; cursor: pointer; font-weight: 650; }
+.extraPermissions > div { display: flex; align-items: stretch; gap: .5rem; flex-wrap: wrap; }
+.financeExtras {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  align-items: start;
+  gap: .75rem;
+  padding-top: .65rem;
+  border-top: 1px solid var(--app-line, #d8e4df);
+}
+.financeExtras > details { margin: 0; padding: 0; border: 0; }

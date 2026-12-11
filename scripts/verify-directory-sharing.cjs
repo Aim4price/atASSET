@@ -160,7 +160,9 @@ async function check(browser, url) {
         Math.abs(bounds(el).right - bounds(header).right) <= scale;
       const last = field?.parentElement || grid;
       return {
-        aligned: [grid, field, footer].filter(Boolean).every(aligned),
+        aligned: [grid, footer].filter(Boolean).every(aligned),
+        fieldAligned: !field || ['left', 'right'].every(edge =>
+          Math.abs(bounds(field)[edge] - bounds(grid.querySelector('button[aria-pressed="true"]'))[edge]) <= scale),
         balancedInset: Math.abs((bounds(header).left - bounds(dialog).left) -
           (bounds(dialog).right - bounds(header).right)) <= scale,
         actionAligned: !footer || Math.abs(bounds(footer.querySelector('button:last-child')).right - bounds(grid).right) <= scale,
@@ -172,7 +174,8 @@ async function check(browser, url) {
         footerGap: footer ? Math.round((bounds(footer).top - bounds(last).bottom) / scale) : null,
       };
     });
-    assert.ok(layout.aligned, 'Choice cards, input and footer should align with the header');
+    assert.ok(layout.aligned, 'Choice cards and footer should align with the header');
+    assert.ok(layout.fieldAligned, 'The link password field should align with its choice card');
     assert.ok(layout.balancedInset, 'The dialog should use equal side insets');
     assert.ok(layout.actionAligned, 'The primary action should align with the final card');
     assert.equal(layout.scrollbar, 'none');
@@ -191,10 +194,10 @@ async function check(browser, url) {
         Math.round((below.getBoundingClientRect().top - above.getBoundingClientRect().bottom) / scale);
       return {
         titleToSubject: gap(header.querySelector('h3'), header.querySelector('p')),
-        dividerToBody: groups.previousElementSibling
+        dividerToBody: groups.previousElementSibling || groups.hasAttribute('data-toolbar-first')
           ? Math.round(parseFloat(getComputedStyle(groups.parentElement).paddingTop))
           : gap(header, groups.querySelector('legend')),
-        selectAllToFooter: gap(groups.nextElementSibling || groups.querySelector('[data-permission-toolbar] label'), dialog.querySelector('[data-access-footer]')),
+        selectAllToFooter: gap(groups.parentElement.lastElementChild, dialog.querySelector('[data-access-footer]')),
       };
     });
     assert.deepEqual(spacing, {titleToSubject: 8, dividerToBody: 16, selectAllToFooter: 16},
@@ -350,8 +353,16 @@ async function check(browser, url) {
           }
           await assertChoiceLayout();
           await clickText('Add a password');
-          await page.waitForSelector('input[autocomplete="new-password"]');
+          const passwordField = 'input[autocomplete="new-password"]';
+          await page.waitForSelector(passwordField);
           await assertChoiceLayout();
+          assert.ok(await page.$eval(passwordField, input => input === document.activeElement && input.type === 'password'));
+          await page.type(passwordField, 'short');
+          assert.ok(await page.$eval('[data-access-footer] button:last-child', button => button.disabled));
+          await page.click('[aria-label="Show password"]');
+          assert.equal(await page.$eval(passwordField, input => input.type), 'text');
+          await page.click('[aria-label="Hide password"]');
+          assert.equal(await page.$eval(passwordField, input => input.type), 'password');
           await clickText('Back');
         } else {
           await page.click('[aria-label="Choose permissions"]');
@@ -359,7 +370,12 @@ async function check(browser, url) {
         const grid = '[data-permission-groups]';
         const selectAll = grid + ' [data-permission-toolbar] input';
         await page.waitForSelector(selectAll);
-        assert.equal(await page.$$eval(grid + ' fieldset', groups => groups.length), 4);
+        const groupCount = role === 'Licence renewal partner' ? 3 : 4;
+        assert.equal(await page.$$eval(grid + ' > fieldset', groups => groups.length), groupCount);
+        if (role === 'Financier') {
+          const toolbarFirst = await page.$eval(grid, el => el.firstElementChild.hasAttribute('data-permission-toolbar'));
+          assert.ok(toolbarFirst, 'Finance bulk selection belongs above all four groups');
+        }
         assert.deepEqual(await page.$$eval('[data-access-footer] button', buttons => buttons.map(b => b.textContent)), ['Continue']);
         assert.equal(await page.$(grid + ' button'), null);
         if (width === 1440 && scope === 'asset') {
@@ -370,14 +386,14 @@ async function check(browser, url) {
           }, {}, grid);
           await assertSingleLineOptions(role);
           await assertPermissionSpacing(role);
-          if (role === 'Licence renewal partner') {
+          if (role === 'Financier') {
             const fillsRow = await page.$eval(grid, element => {
               const cards = [...element.querySelectorAll('fieldset')]
                 .map(card => card.getBoundingClientRect());
               return cards.length === 4 && cards.every(card => Math.abs(card.top - cards[0].top) <= 1)
                 && Math.abs(cards[3].right - element.getBoundingClientRect().right) <= 1;
             });
-            assert.ok(fillsRow, 'All four Licence permission groups fill the desktop row');
+            assert.ok(fillsRow, 'All four finance permission groups fill the desktop row');
           }
           await page.screenshot({path:path.join(output, role.replaceAll(' ', '-') + '.png')});
           const dialog = await page.$('[data-asset-link-dialog]');
@@ -389,7 +405,7 @@ async function check(browser, url) {
           await page.setViewport({width,height:900});
         }
         await assertSingleLineOptions(role);
-        await page.click(grid + ' input');
+        await page.click(grid + ' fieldset input');
         assert(await page.$eval(selectAll, input => input.indeterminate));
         await page.click(selectAll);
         assert(await page.$$eval(grid + ' label', labels => labels.every(label =>
