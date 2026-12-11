@@ -40,16 +40,24 @@ export default function ShareDocumentDialog({ title, endpoint, onClose }: {
   const body = [message.trim(), includeStandard ? standardMessage : title, url].filter(Boolean).join('\n\n');
 
   return <ShareDisclosureDialog title="Share document" titleId={titleId} descriptionId={descriptionId}
-    className={styles.shareDialog} closeLabel="Close" onClose={onClose}
-    subheader={<p className={styles.shareDescription} id={descriptionId}>{title}</p>}>
+    className={`${styles.shareDialog} ${styles.documentDialog}`} closeLabel="Close" onClose={onClose}
+    subheader={<p className={styles.documentTitle} id={descriptionId}>
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round">
+        <path d="M14 2H5a1 1 0 0 0-1 1v18a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V8z"/><path d="M14 2v6h6"/>
+      </svg>
+      <span>{title}</span>
+    </p>}>
     <div className={styles.documentMessage}>
       <label htmlFor={messageId}>Personal message <span>(optional)</span></label>
-      <textarea id={messageId} rows={2} value={message} onChange={event => setMessage(event.target.value)} />
+      <textarea id={messageId} rows={2} placeholder="Add a note for the recipient…" value={message} onChange={event => setMessage(event.target.value)} />
+    </div>
+    <div className={styles.standardMessage}>
       <label className={styles.standardMessageChoice}>
-        <input type="checkbox" checked={includeStandard} onChange={event => setIncludeStandard(event.target.checked)} />
         Include standard message
+        <input type="checkbox" role="switch" checked={includeStandard} aria-describedby={includeStandard ? messageId + '-preview' : undefined}
+          onChange={event => setIncludeStandard(event.target.checked)} />
       </label>
-      {includeStandard && <p>{standardMessage}</p>}
+      {includeStandard && <p id={messageId + '-preview'}>{standardMessage}</p>}
     </div>
     {url ? <ShareLinkActions kind="document" url={url} copy={{ subject: title, body }} />
       : error ? <p role="alert">{error} <button type="button" onClick={() => { setError(''); setAttempt(value => value + 1); }}>Try again</button></p>
