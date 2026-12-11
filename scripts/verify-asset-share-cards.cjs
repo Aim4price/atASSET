@@ -861,16 +861,24 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
  assert.doesNotMatch(collapsedFinance,/470.000/);assert.doesNotMatch(collapsedFinance,/650.000|Replacement price/);
  assert.match(collapsedFinance,/Farm Bank · Asset-specific finance/);
  assert.doesNotMatch(collapsedFinance,/Pledged/);
- const view='header button[role=combobox][aria-label="View for Landini Super 110"]';
- const menu='[role=listbox][aria-label="View for Landini Super 110"]';
+ const triggerFor=title=>'header button[role=combobox][aria-label="View details for '+title+'"]';
+ const menuFor=title=>'[role=listbox][aria-label="View details for '+title+'"]';
+ const landini='Landini Super 110', view=triggerFor(landini), menu=menuFor(landini);
  const assetPanel='section[aria-label="Asset details"]', financePanel='section[aria-label="Finance details"]';
- const selectView=async name=>{
-   await page.click(view);
-   await page.waitForSelector(menu,{visible:true});
-   const option=await page.waitForFunction((list,label)=>[...document.querySelector(list).querySelectorAll('[role=option]')].find(el=>el.textContent.startsWith(label)),{},menu,name);
+ const selectView=async (name,title=landini)=>{
+   const list=menuFor(title);
+   await page.click(triggerFor(title));
+   await page.waitForSelector(list,{visible:true});
+   const option=await page.waitForFunction((selector,label)=>[...document.querySelector(selector).querySelectorAll('[role=option]')].find(el=>el.textContent.startsWith(label)),{},list,name);
    await option.asElement().click();
  };
- await page.click(view);
+ assert.equal(await page.$eval(view,button=>button.parentElement.querySelectorAll('button').length),1);
+ assert.equal(await page.$$eval(view+' svg',icons=>icons.length===1 && !!icons[0].querySelector('circle')),true);
+ await page.click(view+' svg');
+ await page.waitForSelector(menu,{visible:true});
+ assert.equal(await page.$$eval(menu+' [role=option]',options=>options.length),2);
+ await page.keyboard.press('Escape');
+ await page.click(view+' span[aria-hidden=true]');
  await page.waitForSelector(menu,{visible:true});
  assert.equal(await page.$(financePanel),null,'Opening the menu keeps the card folded');
  assert.match(await page.$eval(menu+' [aria-selected=true]',el=>el.textContent),/Finance view/);
@@ -899,13 +907,13 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
  await page.keyboard.press('Enter');
  await page.waitForSelector(assetPanel,{visible:true});
  assert.match(await page.$eval('header [aria-label="Asset value"]',el=>el.innerText),/540.500[\s›‹]+Asset value · Incl\. VAT/);
- await click('Hide details');
+ await selectView('Hide details');
  await selectView('Asset view');
  await page.waitForSelector(assetPanel,{visible:true});
- await click('Hide details');
+ await selectView('Hide details');
  await selectView('Finance view');
  await page.waitForSelector(financePanel,{visible:true});
- await click('Hide details');
+ await selectView('Hide details');
  await page.click('[data-shared-register-card] header button[aria-pressed="true"]');
  for(const width of [390,1440]) {
    await page.setViewport({width,height:950});
@@ -925,7 +933,7 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
    }
  }
  await page.setViewport({width:1440,height:1100});
- await click('View details');
+ await selectView('Finance view');
  await page.waitForSelector('section[aria-label="Finance details"]');
 
  const positionPanel=financePanel+' details';
@@ -936,7 +944,7 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
  assert.doesNotMatch(await expandedText(),/As at|30 Nov 2026|11 Dec 2026/i);
  const headingText=()=>page.$eval('[data-shared-register-card] header',el=>el.innerText);
  const headerBefore=await headingText();
- assert.equal(await page.$eval(view,el=>el.textContent),'Finance view');
+ assert.equal(await page.$eval(view+' span[aria-hidden=true]',el=>el.textContent),'View details');
  await page.focus(view);
  await page.keyboard.press('ArrowDown');
  await page.waitForSelector('[role=listbox] [role=option][aria-selected=true]');
@@ -954,17 +962,18 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
  for (const width of [1440,820,390,320]) {
    await page.setViewport({width,height:950});
    for (const mode of ['asset','finance']) {
-     await page.click(view);
+     const trigger=await page.$(view);
+     await trigger.evaluate(el=>el.scrollIntoView({block:'center'}));
+     const box=await trigger.boundingBox();
+     await page.mouse.click(box.x+box.width-6,box.y+box.height/2);
      await page.waitForSelector(menu,{visible:true});
-     assert.ok(await page.$eval(menu,el=>{
+     assert.ok(await page.$eval(menu,(el,selector)=>{
        const popup=el.parentElement.getBoundingClientRect();
-       const split=document.querySelector('header [data-split-select]').getBoundingClientRect();
-       const text=document.querySelector('header [data-split-select] button[aria-controls] span').getBoundingClientRect();
-       const arrow=document.querySelector('header [data-split-select] [role=combobox]').getBoundingClientRect();
-       return text.right<=arrow.left && Math.abs(popup.width-split.width)<3 && popup.left>=0 && popup.right<=innerWidth;
-     }),'View menu fits the split button and viewport at '+width);
-     await page.waitForSelector(menu,{visible:true});
-     assert.equal(await page.$$eval(menu+' [role=option]',options=>options.length),2);
+       const button=document.querySelector(selector).getBoundingClientRect();
+       const width=Math.min(Math.max(button.width,152),innerWidth-24);
+       return Math.abs(popup.width-width)<3 && popup.left>=0 && popup.right<=innerWidth;
+     },view),'View menu fits the button and viewport at '+width);
+     assert.equal(await page.$$eval(menu+' [role=option]',options=>options.length),3);
      await page.$$eval(menu+' [role=option]',(options,mode)=>options.find(option=>option.textContent.toLowerCase().startsWith(mode)).click(),mode);
      await page.waitForSelector(menu,{hidden:true});
      const panel=mode==='asset' ? assetPanel : financePanel;
@@ -1062,7 +1071,7 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
    window.renderEmptyFinance(true,['agreementDetails','statement','addPhotos']);
  });
  await page.waitForFunction(()=>document.querySelector('h2')?.textContent==='Settled tractor');
- await click('View details');
+ await selectView('Finance view','Settled tractor');
  await page.waitForSelector(financePanel);
  assert.match(await expandedText(),/Paid off on 31 Oct 2026/);
  assert.doesNotMatch(await expandedText(),/outstanding|Add reference|Add document/i);
@@ -1174,7 +1183,7 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
  await click('Open');
  const gapButton=await page.waitForSelector('button[aria-label="Outstanding balance to confirm. Add outstanding balance"]');
  assert.equal(await gapButton.evaluate(el=>el.textContent),'Outstanding balance to confirm');
- await click('View details');
+ await selectView('Finance view','Tractor');
  const balanceRow=await page.waitForSelector(financePanel+' button[aria-label="Add outstanding balance"]');
  assert.equal(await balanceRow.$eval('span:last-child > strong',el=>el.innerText),'To confirm');
  await balanceRow.click();

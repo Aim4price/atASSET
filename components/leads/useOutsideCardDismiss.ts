@@ -18,7 +18,7 @@ export function useOutsideCardDismiss(open: boolean, onClose: () => void) {
       if (!(target instanceof Element) || !cardRef.current) return;
       if (cardRef.current.contains(target)) return;
       // Keep the next card's control under the pointer until its click opens the card.
-      if (target.closest('[data-shared-register-card] button[aria-expanded][aria-controls], [data-split-select]')) return;
+      if (target.closest('[data-shared-register-card] button[aria-expanded]')) return;
       if (target.closest('[role="dialog"], dialog[open], [data-website-overlay], [role="listbox"]')) return;
       // A portal can sit outside the card. Keep its parent expanded until it closes.
       const overlays = document.querySelectorAll<HTMLElement>('[role="dialog"], dialog[open], [data-website-overlay]');
