@@ -4,7 +4,7 @@ import {getDb} from './db';
 import {readFinanceFacility} from './register-finance-facility';
 import {lockLinkedPaperwork, readPaperwork, writePaperwork} from './register-paperwork-db';
 import {PaperworkValidationError, validateAnswers, type Answers} from './register-paperwork';
-import {repaymentTermsEstimate,sameDatedBalance,matchingBalloonBasis, financeDay, financeMoney, statementDateIssue, type FacilityStatementRevision, localFinanceDay, nextScheduledDay, scheduleIssue, type RepaymentAction, type RepaymentData, type RepaymentPlan} from './finance-repayments';
+import {repaymentTermsEstimate,sameDatedBalance,matchingBalloonBasis, financeMoney, statementDateIssue, type FacilityStatementRevision, localFinanceDay, nextScheduledDay, scheduleIssue, type RepaymentAction, type RepaymentData, type RepaymentPlan} from './finance-repayments';
 
 type Db=Pick<PoolClient,'query'>;
 const frequencyCodes:Record<string,string>={Monthly:'monthly',Weekly:'weekly',Quarterly:'quarterly','Twice yearly':'six_monthly',Annually:'annual',Seasonal:'seasonal',Other:'other'};
@@ -86,31 +86,28 @@ export async function saveRepayment(owner:string,assetId:string,version:string,a
     let details=extra, agreed=data.agreed;
     let patch:Answers={};
     let facilityRevision:FacilityStatementRevision | undefined;
-    if (action.kind==='statement') {
-      const entry=action.statement;
+    if (action.kind==='statement' || action.kind==='agree') {
+      const entry=action.kind==='statement' ? action.statement : action;
       if (!entry || !financeMoney(entry.amount)) fail('Enter a valid statement balance.');
       const issue=statementDateIssue(entry.day,data.statement.day);
       if (issue) fail(issue);
-      const unchanged=entry.day===data.statement.day && financeMoney(data.statement.amount) && Number(entry.amount)===Number(data.statement.amount);
-      if (unchanged) {
-        await db.query('COMMIT');
-        return;
+      if (action.kind==='agree') {
+        const estimate=repaymentTermsEstimate(data,entry.day).balance;
+        if ('issue' in estimate) fail(estimate.issue);
+        if (estimate.amount!==entry.amount) fail('Review the recalculated balance before agreeing.');
+        agreed={amount:estimate.amount,day:entry.day};
       }
-      if (facilityId) {
-        await db.query(`INSERT INTO asset_finance_agreement_snapshots(owner_user_id,finance_agreement_id,outstanding_balance,
-          outstanding_balance_date,recorded_by_user_id,settlement_amount,settlement_valid_date)
-          SELECT $1,$2,$3,$4,$1,s.settlement_amount,s.settlement_valid_date FROM (SELECT 1) anchor
-          LEFT JOIN LATERAL (SELECT settlement_amount,settlement_valid_date FROM asset_finance_agreement_snapshots
-            WHERE owner_user_id=$1 AND finance_agreement_id=$2 ORDER BY created_at DESC,id DESC LIMIT 1) s ON true`,
-          [owner,facilityId,entry.amount,entry.day]);
-        facilityRevision={before:facilityVersion,after:(await readFinanceFacility(owner,assetId,db)).version};
-      } else patch={financeCurrentOutstandingExVat:entry.amount,balanceDate:entry.day};
-    } else if (action.kind==='agree') {
-      if (!financeDay(action.day) || action.day>localFinanceDay()) fail('Choose a balance date up to today.');
-      const estimate=repaymentTermsEstimate(data,action.day).balance;
-      if ('issue' in estimate) fail(estimate.issue);
-      if (estimate.amount!==action.amount) fail('Review the recalculated balance before agreeing.');
-      agreed={amount:estimate.amount,day:action.day};
+      if (!sameDatedBalance(entry,data.statement)) {
+        if (facilityId) {
+          await db.query(`INSERT INTO asset_finance_agreement_snapshots(owner_user_id,finance_agreement_id,outstanding_balance,
+            outstanding_balance_date,recorded_by_user_id,settlement_amount,settlement_valid_date)
+            SELECT $1,$2,$3,$4,$1,s.settlement_amount,s.settlement_valid_date FROM (SELECT 1) anchor
+            LEFT JOIN LATERAL (SELECT settlement_amount,settlement_valid_date FROM asset_finance_agreement_snapshots
+              WHERE owner_user_id=$1 AND finance_agreement_id=$2 ORDER BY created_at DESC,id DESC LIMIT 1) s ON true`,
+            [owner,facilityId,entry.amount,entry.day]);
+          facilityRevision={before:facilityVersion,after:(await readFinanceFacility(owner,assetId,db)).version};
+        } else patch={financeCurrentOutstandingExVat:entry.amount,balanceDate:entry.day};
+      }
     } else if (action.kind==='clearAgreement') {
       if (!agreed || !sameDatedBalance(agreed,action)) fail('Review the latest balance confirmation before changing it.');
       agreed=null;
@@ -137,7 +134,7 @@ export async function saveRepayment(owner:string,assetId:string,version:string,a
     }
     const changes=Object.fromEntries(Object.entries(patch).filter(([key,value])=>value!==(record.answers[key] || '')));
     if (Object.keys(changes).length) await writePaperwork(db,owner,assetId,owner,'finance',validateAnswers('finance',changes),record.version,{});
-    if (action.kind!=='statement') await db.query(`INSERT INTO asset_finance_repayment_history(owner_id,asset_id,facility_id,details,agreed)
+    if (action.kind==='schedule' || !sameDatedBalance(agreed,data.agreed)) await db.query(`INSERT INTO asset_finance_repayment_history(owner_id,asset_id,facility_id,details,agreed)
       VALUES($1,$2,$3,$4,$5)`,[owner,facilityId ? null : assetId,facilityId,JSON.stringify(details),agreed ? JSON.stringify(agreed) : null]);
     await db.query('COMMIT');
     return facilityRevision;

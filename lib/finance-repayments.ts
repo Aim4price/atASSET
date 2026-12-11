@@ -1,7 +1,9 @@
 export const repaymentFrequencies = ['Monthly','Weekly','Quarterly','Twice yearly','Annually','Seasonal','Other'] as const;
 export type DatedPayment = {day:string; amount:string};
 export function sameDatedBalance(a?:DatedPayment|null,b?:DatedPayment|null) {
-  return a?.day===b?.day && a?.amount===b?.amount;
+  if (!a || !b) return !a && !b;
+  return a.day===b.day && (a.amount===b.amount ||
+    (financeMoney(a.amount) && financeMoney(b.amount) && Number(a.amount)===Number(b.amount)));
 }
 export type BalloonBasis = {purchasePrice:string; percent:string};
 export function percentageBalloon({purchasePrice,percent}:BalloonBasis) {
