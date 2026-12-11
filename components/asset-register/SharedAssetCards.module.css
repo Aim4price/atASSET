@@ -150,7 +150,7 @@
     grid-template-columns: 1fr max-content 1fr !important;
   }
   @media (min-width: 901px) {
-    :global([data-shared-register-card]) .financeActions > div:has([data-split-select]) {
+    :global(:where(html:not(:has([data-website-canvas])))) :global([data-shared-register-card]) .financeActions > div:has([data-split-select]) {
       width: 36rem !important;
       grid-template-columns: 1fr max-content 1fr !important;
     }
