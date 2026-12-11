@@ -84,7 +84,7 @@ export function StatementEditor({data,initialBasis,onSave,onClose,assetTitle}:{
       setBusy(false);
     }
   }
-  return createPortal(<LeadActionDialog title="Statement balance" className={ui.statementDialog}
+  return createPortal(<LeadActionDialog title="Statement balance"
     assetTitle={assetTitle || (data.shared ? 'Applies to every asset on this agreement.' : '')}
     busy={busy} onClose={onClose} closeLabel="Close statement balance" footer={<>
       <button type="button" className={styles.secondaryButton} disabled={busy} onClick={onClose}>Cancel</button>

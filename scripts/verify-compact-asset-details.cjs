@@ -1380,12 +1380,11 @@ async function click(page, text) {
         const rect=dialog.getBoundingClientRect(), a=amount.getBoundingClientRect(), d=date.getBoundingClientRect();
         const body=amount.parentElement.parentElement;
         return {width:dialog.offsetWidth, fits:body.scrollWidth<=body.clientWidth+1,
-          inline:Math.abs(a.top-d.top)<2 && d.left>a.right && a.width>d.width,
           stacked:d.top>=a.bottom, inViewport:rect.left>=-1 && rect.right<=innerWidth+1};
       });
       assert.ok(layout.fits,'Statement fields fit inside the editor');
-      if (width===1672) assert.ok(layout.width===620 && (layout.inline || layout.stacked),'Statement editor uses the standard action dialog width');
-      else assert.ok(layout.inViewport && (layout.stacked || layout.inline),'Statement fields remain accessible on a phone');
+      assert.ok(layout.inViewport && layout.stacked,'Amount and date use the full field width');
+      if (width===1672) assert.equal(layout.width,620,'Statement editor uses the standard action dialog width');
       await page.screenshot({path:path.join(output,'finance-statement-editor-'+width+'.png')});
     }
     await page.setViewport(editorViewport);

@@ -475,7 +475,6 @@ h3:has(+ .overviewHeader > .taskHeader),
 .balanceCard > .termsSwitch { justify-self:start; max-width:100%; text-align:start; }
 .balanceCard > .termsSwitch[role=switch] { white-space:normal; }
 .balanceCard > .termsSwitch:disabled { opacity:.55; cursor:default; }
-.statementDialog { container:statement-editor / inline-size; }
 .fields > :is(.balloonAmount, .termsEstimate) { grid-column:1 / -1; }
 @container (min-width:54rem) {
   .fields > .termsEstimate {
@@ -550,9 +549,7 @@ h3:has(+ .overviewHeader > .taskHeader),
 .balanceCorrection {
   display:grid; grid-template-columns:minmax(0,1fr); gap:1rem;
 }
-@container statement-editor (min-width:34rem) {
-  .balanceCorrection { grid-template-columns:minmax(0,1.45fr) minmax(0,1fr); }
-}
+.balanceCorrection .loanRow { min-height:var(--paperwork-control-height); box-sizing:border-box; }
 .balanceCorrection > [role=alert] { grid-column:1 / -1; margin:0; color:var(--app-danger,#a12828); }
 @container (min-width: 54rem) {
   .fields > .agreementPayments { grid-template-columns:subgrid; }
