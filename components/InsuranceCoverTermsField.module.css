@@ -39,7 +39,7 @@
 .primary dt { font-weight: 750; text-transform: uppercase; font-size: .7rem; letter-spacing: .045em; }
 .primary dd { margin: 0; font-weight: 750; }
 .field { align-content: start; gap: .45rem; }
-.field > span:first-child {
+.field > :is(span,label):first-child {
   color: var(--app-text, #183e31);
   font-size: .7rem;
   font-weight: 850;
@@ -102,11 +102,12 @@
   border-width: 0 2px 2px 0;
   transform: rotate(45deg);
 }
+.group[open] > summary { border-bottom: 1px solid var(--app-line, #c9d8d0); border-radius: .9rem .9rem 0 0; }
 .group[open] > summary::after { transform: rotate(225deg); }
-.group > summary small { font-weight: 650; white-space: nowrap; }
+.group > summary small { font-weight: 650; text-align: end; overflow-wrap: anywhere; }
 .groupBody {
   --paperwork-control-height: 3.75rem;
-  padding: .6rem 1rem 1.1rem;
+  padding: 1rem;
   gap: 1rem;
 }
 .groupBody .grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: .75rem; align-items: stretch; }
@@ -132,3 +133,33 @@
 @container (max-width: 32rem) {
   .dialog > footer > button { flex: 1 1 0; min-width: 0; }
 }
+
+.primary dd small { display: block; font-size: .9rem; font-weight: 550; }
+.basis { display: grid; align-content: start; gap: .5rem; min-width: 0; }
+.basis > button[aria-haspopup]::after {
+  content: ''; flex: none; width: .5rem; height: .5rem;
+  border: solid currentColor; border-width: 0 2px 2px 0;
+  transform: translateY(-.15rem) rotate(45deg);
+}
+.limitInput {
+  --typing-input-fill: transparent;
+  display: flex; align-items: center; min-width: 0; box-sizing: border-box;
+  min-height: var(--paperwork-control-height); padding: .2rem;
+  background: var(--app-surface, #fff); border: 1px solid var(--app-line, #afc4b9); border-radius: .8rem;
+}
+.groupBody .field .limitInput input {
+  flex: 1 1 0; width: 0; min-width: 0; min-height: 2.5rem; box-sizing: border-box;
+  border: 0; border-radius: .5rem; padding: .45rem .7rem; margin: 0;
+  background: transparent; font: inherit; font-variant-numeric: tabular-nums;
+}
+.limitInput:has(input:focus-visible) { outline: 2px solid var(--app-accent, #237454); }
+.limitInput:has(input[aria-invalid=true]) { border-color: var(--app-danger, #a12828); }
+.form .limitInput input:focus-visible { outline: none; }
+.units { display: flex; align-self: stretch; flex: none; }
+.units button, .addTerm {
+  color: var(--app-text, #173d32); background: transparent; font: inherit; font-weight: 750; cursor: pointer;
+}
+.units button { min-width: 2.75rem; padding: .3rem; border: 0; border-radius: .5rem; }
+.units button[aria-pressed=true] { color: white; background: #195e47; }
+.units button:focus-visible, .addTerm:focus-visible { outline: 2px solid var(--app-accent, #237454); outline-offset: 1px; }
+.addTerm { padding: .55rem .8rem; border-radius: .65rem; border: 1px solid currentColor; }
