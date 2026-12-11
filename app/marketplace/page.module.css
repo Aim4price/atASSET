@@ -1090,7 +1090,7 @@
 }
 
 .accountManageModal .marketplaceSquareClose.marketplaceSquareClose {
-  border-radius: 0.35rem;
+  border-radius: 0.85rem;
 }
 
 .modalCloseButton:focus-visible,
@@ -2108,58 +2108,61 @@
 
 .marketplaceManageSummary {
   display: grid;
-  gap: 0.28rem;
-  margin-top: 1.25rem;
-  padding: 1rem 1.1rem;
-  border: 1px solid var(--app-line, rgba(198, 222, 211, 0.96));
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 1rem 1.5rem;
+  margin-top: 1.35rem;
+  padding: 1.25rem 1.45rem;
   border-radius: 1.05rem;
-  background: linear-gradient(180deg, var(--app-surface-soft, rgba(237, 248, 242, 0.92)) 0%, var(--app-surface, rgba(255, 255, 255, 0.96)) 100%);
+  background: color-mix(in srgb, var(--app-success, #238056) 10%, var(--app-surface, #fff));
+  color: var(--app-text, #14392e);
 }
 
-.marketplaceManageSummary span {
-  color: var(--app-muted, #68798b);
-  font-size: 0.76rem;
-  font-weight: 820;
-  letter-spacing: 0;
+.manageListingIdentity, .manageListingPrice {
+  display: grid;
+  gap: 0.35rem;
+  overflow-wrap: anywhere;
 }
 
+.manageListingPrice { text-align: end; font-variant-numeric: tabular-nums; }
 .marketplaceManageSummary strong {
-  color: var(--app-text, #0c3f33);
-  font-size: 1.08rem;
+  font-size: 1.75rem;
   font-weight: 800;
-  line-height: 1.22;
+  letter-spacing: -0.035em;
+  line-height: 1.2;
 }
 
 .marketplaceManageSummary small {
-  color: var(--app-info, #5d7283);
-  font-size: 0.94rem;
-  font-weight: 620;
+  font-size: 1.19rem;
+  font-weight: 650;
   line-height: 1.35;
 }
+.manageListingIdentity small { display: flex; align-items: baseline; gap: 0.45rem; }
+.manageListingIdentity svg { flex: none; align-self: flex-start; width: 1.12em; height: 1.12em; margin-top: 0.1em; }
 
 .marketplaceManageChoiceGrid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 0.68rem;
-  margin-top: 1.35rem;
+  margin-top: 1.1rem;
 }
 
 .marketplaceManageChoiceCard {
   position: relative;
-  display: flex;
-  min-height: 5.25rem;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  min-height: 5.75rem;
   align-items: center;
-  justify-content: flex-start;
-  gap: 1rem;
-  padding: 1rem 1.15rem;
+  gap: 1.05rem;
+  padding: 0.85rem 1.25rem;
   border: 1px solid var(--app-info-line, rgba(190, 211, 224, 0.92));
   border-radius: 1rem;
-  background: linear-gradient(180deg, var(--app-surface, #ffffff) 0%, var(--app-surface, #f7fbf9) 100%);
+  background: var(--app-surface, #fff);
   color: var(--app-text, #143d34);
   font: inherit;
   text-align: left;
   cursor: pointer;
-  box-shadow: 0 10px 24px var(--app-shadow-colour, rgba(16, 45, 57, 0.035));
+  box-shadow: none;
   transition: transform 170ms ease, border-color 170ms ease, box-shadow 170ms ease, background 170ms ease;
 }
 
@@ -2178,36 +2181,35 @@
   min-width: 0;
 }
 
+.marketplaceManageChoiceCard > svg { width: 1.3rem; height: 1.3rem; color: var(--app-text, #14392e); }
 .marketplaceManageChoiceCopy strong {
   color: var(--app-text, #0c3f33);
-  font-size: 1rem;
+  font-size: 1.45rem;
   font-weight: 820;
   letter-spacing: -0.015em;
   line-height: 1.2;
 }
 
 .marketplaceManageChoiceCopy small {
-  color: var(--app-muted, #63776f);
-  font-size: 0.76rem;
-  font-weight: 580;
+  color: var(--app-text, #24483c);
+  font-size: 1.15rem;
+  font-weight: 600;
   line-height: 1.45;
 }
 
-/* Match the cost ledger's leading icon tiles without trailing arrows. */
 .marketplaceManageChoiceIcon {
   display: grid;
   place-items: center;
-  flex: 0 0 3rem;
-  width: 3rem;
-  height: 3rem;
+  width: 3.75rem;
+  height: 3.75rem;
   border: 1px solid;
   border-radius: 0.9rem;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75);
 }
 
 .marketplaceManageChoiceIcon svg {
-  width: 1.6rem;
-  height: 1.6rem;
+  width: 1.8rem;
+  height: 1.8rem;
 }
 
 .marketplaceManageEditIcon {
@@ -3183,7 +3185,6 @@
 .showroomPage .detailItem span,
 .showroomPage .contactRow span,
 .showroomPage .shareLinkField span,
-.showroomPage .marketplaceManageSummary span,
 .showroomPage .marketplaceDeleteSelected span {
   letter-spacing: 0;
   text-transform: none;
@@ -3745,15 +3746,16 @@
 }
 
 .marketplaceManageModal.accountManageModal {
-  width: min(var(--website-dialog-reference-width, 100%), 46rem);
+  width: min(var(--website-dialog-reference-width, 100%), 64rem);
+  container: advert-manager / inline-size;
   max-width: 100%;
   max-height: calc(var(--website-visible-height, 100dvh) - 3rem);
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: clamp(1.25rem, calc(var(--website-design-vw, 1vw) * 2.2), 2rem);
+  padding: clamp(1.1rem, calc(var(--website-design-vw, 1vw) * 2.2), 1.9rem);
   border: 1px solid var(--app-line, rgba(18, 45, 37, 0.12));
   border-radius: 1.55rem;
-  background: linear-gradient(180deg, var(--app-surface, #fff), var(--app-surface, #f7faf8));
+  background: var(--app-surface, #fff);
   box-shadow: 0 32px 90px var(--app-shadow-colour, rgba(7, 25, 20, 0.28)), 0 8px 24px var(--app-shadow-colour, rgba(7, 25, 20, 0.12));
 }
 
@@ -3761,31 +3763,25 @@
 .accountManageModal .marketplaceManageHeader {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 2.75rem;
-  align-items: start;
+  align-items: center;
   gap: 1.25rem;
   max-width: none;
-  padding: 0 0 1.15rem;
-  border-bottom: 1px solid var(--app-line, rgba(18, 45, 37, 0.1));
+  padding: 0;
+  border: 0;
 }
 .accountManageModal .marketplaceManageHeader h3 {
   color: var(--app-text, #12352d);
-  font-size: clamp(1.55rem, calc(var(--website-design-vw, 1vw) * 2.3), 2rem);
+  font-size: clamp(1.7rem, calc(var(--website-design-vw, 1vw) * 2.8), 2.45rem);
   font-weight: 800;
   letter-spacing: -0.04em;
   line-height: 1.08;
 }
-.accountManageModal .marketplaceManageSummary {
-  padding: 0.9rem;
-  border-color: var(--app-info-line, rgba(62, 110, 213, 0.12));
-  border-radius: 1rem;
-  background: linear-gradient(135deg, var(--app-info-soft, rgba(62, 110, 213, 0.075)), var(--app-surface-soft, rgba(31, 138, 102, 0.06)));
-  overflow-wrap: anywhere;
+@container advert-manager (max-width: 34rem) {
+  .marketplaceManageSummary { grid-template-columns: minmax(0, 1fr); gap: 0.85rem; }
+  .manageListingPrice { text-align: start; }
+  .marketplaceManageChoiceCard { padding: 0.85rem; gap: 0.7rem; }
+  .marketplaceManageChoiceIcon { width: 2.75rem; height: 2.75rem; }
 }
-.accountManageModal .marketplaceManageSummary strong,
-.accountManageModal .marketplaceManageChoiceCopy strong { font-size: 0.95rem; font-weight: 800; line-height: 1.35; }
-.accountManageModal .marketplaceManageSummary small,
-.accountManageModal .marketplaceManageChoiceCopy small { color: var(--app-muted, #64746a); font-size: 0.88rem; font-weight: 650; line-height: 1.5; }
-.accountManageModal .marketplaceManageChoiceCard { min-height: 5rem; padding: 1rem 1.1rem; border-radius: 1rem; }
 
 /* Create listing follows the shared Change Password modal design. */
 .accountCreateListingDialog.accountCreateListingDialog {
