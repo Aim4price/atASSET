@@ -292,7 +292,8 @@ function PaperworkEditor(props: EditorProps) {
     const update = form?.updateAssetStatusDraftField ?? record.change;
     if (kind === 'amount') {
       const sumInsured = key==='insuredValueExVat';
-      return <AssetNetAmountField inlineVat={sumInsured} {...(key==='financeOriginalAmountExVat' && board && ownerContext ? loanVatProps : {})} explainBasis={section === 'finance' || Boolean(insuranceBoard)} wholeRand={section === 'insurance'} key={key} label={label.replace(/ (excl\.|excluding) VAT$/i,'')} value={value} className={sumInsured ? [ui.field,ui.inlineMoneyField,ui.sumInsured].join(' ') : ui.field}
+      const vatProps = key==='financeOriginalAmountExVat' && board && ownerContext ? loanVatProps : {inlineVat:sumInsured};
+      return <AssetNetAmountField {...vatProps} explainBasis={section === 'finance' || Boolean(insuranceBoard)} wholeRand={section === 'insurance'} key={key} label={label.replace(/ (excl\.|excluding) VAT$/i,'')} value={value} className={sumInsured ? [ui.field,ui.inlineMoneyField,ui.sumInsured].join(' ') : ui.field}
         onChange={value=>{
           if (key==='insuredValueExVat') form?.handleInsuredValueChange(value);
           else {
