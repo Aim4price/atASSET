@@ -52,11 +52,11 @@ export default function ShareLinkActions({ kind, url, copy, showLabels = true }:
           </div>
         </div>
       ) : copyButton}
-      <a href={buildWhatsAppShareUrl(copy)} target="_blank" rel="noopener noreferrer" aria-label={`Share ${kind} on WhatsApp`} title="Share on WhatsApp">
+      <a className={creditStyles.whatsAppAction} href={buildWhatsAppShareUrl(copy)} target="_blank" rel="noopener noreferrer" aria-label={`Share ${kind} on WhatsApp`} title="Share on WhatsApp">
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20.8 11.8a8.8 8.8 0 0 1-13 7.7L3 21l1.4-4.7a8.8 8.8 0 1 1 16.4-4.5Z"/><path d="M8 7.7c-.8 1.1.3 3.4 2.2 5.4 2 2 4.2 3.1 5.5 2.2l.8-1.5-2.5-1.2-.9 1c-1.6-.8-2.5-1.8-3.2-3.2l.9-.9-1.1-2.4Z" fill="currentColor" stroke="none"/></svg>
         {showLabels && <span>WhatsApp</span>}
       </a>
-      <a href={buildEmailShareUrl(copy)} aria-label={`Share ${kind} by email`} title="Share by email">
+      <a className={creditStyles.emailAction} href={buildEmailShareUrl(copy)} aria-label={`Share ${kind} by email`} title="Share by email">
         <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m4 7 8 6 8-6"/></svg>
         {showLabels && <span>Email</span>}
       </a>

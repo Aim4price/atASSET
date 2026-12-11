@@ -124,6 +124,17 @@ export default function Page({searchParams}:{searchParams?:{readOnly?:string}}){
   const link = await shareField.evaluate(input => input.value);
   assert.equal(link, 'http://127.0.0.1:3049/document-share/standalone-fixture');
   assert.equal(await page.$eval('dialog[open] h2', el => el.textContent), 'Share document');
+  for (const viewport of [{width:390,height:844}, {width:1440,height:900}]) {
+    await page.setViewport(viewport);
+    await page.waitForFunction(() => {
+      const dialog = document.querySelector('dialog[open]');
+      const bounds = dialog.getBoundingClientRect();
+      const [whatsApp, email] = [...dialog.querySelectorAll('a')].map(link => link.getBoundingClientRect());
+      return bounds.width >= innerWidth * .8 && bounds.left >= 0 && bounds.right <= innerWidth + 1
+        && dialog.scrollWidth <= dialog.clientWidth + 1 && dialog.scrollHeight <= dialog.clientHeight + 1
+        && Math.abs(whatsApp.top - email.top) < 1 && Math.abs(whatsApp.width - email.width) < 1;
+    });
+  }
   async function verifyDraft(body) {
     for (const [selector, field] of [['a[href^="https://wa.me/"]','text'], ['a[href^="mailto:"]','body']]) {
       const href = await page.$eval('dialog[open] ' + selector, el => el.href);
@@ -135,7 +146,10 @@ export default function Page({searchParams}:{searchParams?:{readOnly?:string}}){
   const message = 'Hi Kylie,\nPlease check pages 2 & 3.';
   await page.type('dialog[open] textarea', message);
   await verifyDraft(message + '\n\n' + standard + '\n\n' + link);
-  await page.click('dialog[open] input[type="checkbox"]');
+  const standardSwitch = await page.$('dialog[open] input[role="switch"]');
+  await standardSwitch.focus();
+  await page.keyboard.press('Space');
+  assert.equal(await standardSwitch.evaluate(input => input.checked), false);
   await verifyDraft(message + '\n\nStandalone\n\n' + link);
   await browser.defaultBrowserContext().overridePermissions('http://127.0.0.1:3049', ['clipboard-read','clipboard-write','clipboard-sanitized-write']);
   await page.bringToFront();
