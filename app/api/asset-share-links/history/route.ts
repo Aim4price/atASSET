@@ -29,7 +29,7 @@ export async function GET(request: NextRequest) {
     lead_details->'downloadReports' AS download_reports,lead_details->'permissions' AS permissions,lead_details->>'recipientName' AS recipient_name,lead_details->>'recipientEmail' AS recipient_email
     FROM asset_share_links WHERE user_id=$1 AND history_deleted_at IS NULL AND (asset_ids && $2::uuid[] OR ($3::uuid IS NOT NULL AND umbrella_id=$3::uuid))
     ORDER BY created_at DESC,token LIMIT 6 OFFSET $4`, [session.user.id, ids, umbrella, Math.floor(offset)])).rows;
-        return NextResponse.json({ shares: rows.slice(0, 5).map(row=>row.audience==='Financier' ? {...row,role_actions:financierActions({roleActions:row.role_actions,includeFinanceFigures:row.include_finance_figures,financeSharingVersion:row.finance_sharing_version})} : row), hasMore: rows.length > 5 }, { headers: { 'Cache-Control': 'private, no-store' } });
+        return NextResponse.json({ shares: rows.slice(0, 5).map(row=>row.audience==='Financier' ? {...row,role_actions:financierActions({roleActions:row.role_actions,documentIds:row.document_ids,includeFinanceFigures:row.include_finance_figures,financeSharingVersion:row.finance_sharing_version})} : row), hasMore: rows.length > 5 }, { headers: { 'Cache-Control': 'private, no-store' } });
     }
     catch {
         return NextResponse.json({ error: 'Select saved assets to view sharing history.' }, { status: 400 });
@@ -106,7 +106,7 @@ export async function PATCH(request: NextRequest) {
                 password_hash=CASE WHEN $5::boolean THEN $6 ELSE password_hash END
             WHERE token=$1 AND user_id=$2 AND revoked_at IS NULL AND history_deleted_at IS NULL
               AND (NOT $7::boolean OR lead_details->>'audience'=$10)
-              AND (NOT $11::boolean OR (lead_details->'roleActions' ? 'viewDocuments' AND NOT lead_details ? 'documentIds'))
+              AND (NOT $11::boolean OR (lead_details->'roleActions' ? 'viewDocuments' AND NOT (lead_details ? 'documentIds')))
               AND (NOT $3::boolean OR coalesce(lead_details->>'audience','Dealer') NOT IN ('Licence renewal partner','Financier','Accountant'))
             RETURNING lead_details->'roleActions' AS role_actions,lead_details->'downloadReports' AS download_reports,lead_details->'permissions' AS permissions,(password_hash IS NOT NULL) AS protected`, [token, session.user.id, !!normalized, JSON.stringify(editable), changesPassword, passwordHash||null, editsSpecialist, JSON.stringify({roleActions,downloadReports:body.downloadReports,...(documentIds ? {documentIds} : {}),...(finance ? {financeSharingVersion:2,includeFinanceFigures:body.includeFinanceFigures,includeGroupFigures:body.includeGroupFigures} : {})}),editsSpecialist ? body.includePhotos ?? null : null,audience,finance && roleActions.includes('viewDocuments')]);
         if (!result.rows.length)

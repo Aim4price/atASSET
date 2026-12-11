@@ -780,7 +780,18 @@ test('pledges survive reopening, release independently, and start fresh when ple
       './asset-history-schema':{setAssetHistoryActor:async()=>{}},'./register-paperwork-live':live});
     const save=(patch,version,action,expected)=>store.savePaperwork('owner',id,action?'partner':'owner','finance',patch,version,undefined,action,expected);
     const read=async()=>(await store.readPaperwork('owner',id,'finance',client)).answers;
-    let version=await save({pledged:'Yes'},'');
+    asset={...asset,specsJson:{...asset.specsJson,financeStatus:'unknown'}};
+    await assert.rejects(save({financeStatus:'Not applicable'},'','confirmStatus'),/reason/);
+    const confirmed=await save({financeStatus:'Not applicable',financeUseReason:'Borrowed'},'','confirmStatus');
+    assert.equal(asset.specsJson.financeUseReason,'borrowed');
+    await assert.rejects(save({financeStatus:'Financed'},confirmed,'confirmStatus'),/owner must change/);
+    asset={...asset,specsJson:{...asset.specsJson,financeStatus:'yes'}};
+    await assert.rejects(save({financeCurrentOutstandingExVat:'200'},confirmed,'statement'),/statement date/);
+    const statement=await save({financeCurrentOutstandingExVat:'0',balanceDate:'2025-01-02'},confirmed,'statement',
+      {financeCurrentOutstandingExVat:'',balanceDate:''});
+    assert.equal(asset.specsJson.financeCurrentOutstandingExVat,0);
+    await assert.rejects(save({financeCurrentOutstandingExVat:'1',balanceDate:'2025-01-01'},statement,'statement'),/on or after/);
+    let version=await save({pledged:'Yes'},statement);
     assert.equal((await read()).pledged,'Yes');
     version=await save({securityHolder:'Bank A',securityPurpose:'Another loan or facility',securityPurposeOther:'Seasonal credit',facility:'F42',
       securityAmountBasis:'Amount stated',securityAmount:'10000'},version,'security');
@@ -1239,6 +1250,7 @@ test('existing financier grants expand only to their prior access and new grants
   assert.deepEqual(new Set(financierActions({roleActions:['agreement','balance','settle','assetIdentity']})),
     new Set(['agreementDetails','agreementTerms','security','statement','settlement','release','assetIdentity','serialNumber','viewNote','editNote']));
   assert.deepEqual(financierActions({includeFinanceFigures:false,roleActions:['agreement']}),['agreementDetails','agreementTerms','security']);
+  assert.ok(!financierActions({roleActions:['viewDocuments'],documentIds:[]}).includes('viewDocuments'));
   const current={financeSharingVersion:2,includeFinanceFigures:true,roleActions:['assetIdentity','agreementDetails']};
   assert.deepEqual(financierActions(current),current.roleActions);
   assert.equal(sharesFinanceNote(current),false);

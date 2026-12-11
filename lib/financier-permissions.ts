@@ -1,6 +1,7 @@
 // Saved links used one agreement action and implicitly shared the finance note with figures.
 export type FinancierGrant = {
   roleActions?: readonly string[] | null;
+  documentIds?: readonly string[] | null;
   includeFinanceFigures?: boolean | null;
   financeSharingVersion?: number | null;
 };
@@ -20,6 +21,7 @@ export function financierActions(details: FinancierGrant): string[] {
     if (actions.has('assetIdentity')) actions.add('serialNumber');
     if (details.includeFinanceFigures !== false) actions.add('viewNote');
   }
+  if (Array.isArray(details.documentIds)) actions.delete('viewDocuments');
   if (actions.has('editNote')) actions.add('viewNote');
   return [...actions];
 }
