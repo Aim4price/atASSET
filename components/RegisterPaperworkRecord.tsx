@@ -241,16 +241,14 @@ export function usePaperworkRecord(endpoint: string | undefined, section: Paperw
 export function RegisterPaperworkField({ field, value, onChange, coverProfile, accounting, finance, insurance, disabled, pagedChoices = false }: {
   disabled?: boolean;
   finance?: boolean;
-  insurance?: {answers: Answers; groupSize?:number; assetTitle?:string; openCoverTerms?:boolean; onCloseTerms?:()=>void; coverTermSave?:CoverTermSaveControls; change: (key: string, value: string) => void; changeSite?:(site:string,alsoSave:boolean)=>void};
+  insurance?: {answers: Answers; assetTitle?:string; openCoverTerms?:boolean; onCloseTerms?:()=>void; coverTermSave?:CoverTermSaveControls; change: (key: string, value: string) => void; changeSite?:(site:string,alsoSave:boolean)=>void};
   accounting?: {answers: Answers; change: (key: string, value: string) => void};
   field: PaperworkField; value: string; onChange: (value: string) => void; pagedChoices?: boolean; coverProfile?: string;
 }) {
   if (insurance && field.key==='usualLocation') return <InsuranceLocationField value={value} context={insurance.answers} allowAssetUpdate={Boolean(insurance.changeSite)} onChange={insurance.changeSite || onChange}/>;
   if (accounting && field.key === 'treatment') return <AccountingTreatmentField {...accounting} />;
   if (insurance && (field.key==='assetPremium' || field.key==='groupPremium' || field.key==='policyPremium')) {
-    const label = field.key==='groupPremium' && insurance.groupSize
-      ? insurance.groupSize===1 ? 'Premium for this asset' : `Premium for these ${insurance.groupSize} assets`
-      : field.label;
+    const label = field.key==='groupPremium' ? 'Group premium' : field.key==='assetPremium' ? 'Asset premium' : field.label;
     return <InsurancePremiumField name={field.key} label={label} value={value} period={insurance.answers[field.key+'Period']}
       disabled={disabled} onChange={(amount, period)=>{
         onChange(amount);
@@ -307,14 +305,16 @@ export function RegisterPaperworkField({ field, value, onChange, coverProfile, a
   const note = field.key === 'financeNote' || field.key === 'note' || field.key === 'licenseNote' || field.key === 'insuranceNote';
   const term=accounting ? termCopy[field.key] : undefined;
   const needsReference = field.key === 'group' && Boolean(insurance?.answers.groupLimit);
+  const groupReference = field.key==='group' && insurance?.assetTitle !== undefined;
   const shortLabels: Record<string,string> = {
+    group:groupReference && !needsReference ? 'Group reference (optional)' : field.label,
     insuranceRenewalDate:'Renewal date',section:'Schedule item',available:'Date ready for use'};
   return <label className={`${styles.field} ${ui.field} ${note ? ui.wide : ''}`}>
     <span>{shortLabels[field.key] || field.label}</span>
     {field.type === 'date' ? <DateInput value={value} onValueChange={onChange} /> : note
       ? <textarea rows={3} value={value} maxLength={2000} placeholder="Optional" onChange={event => onChange(event.target.value)} />
       : <input value={value} aria-required={needsReference || undefined} inputMode={field.type ? 'decimal' : 'text'} maxLength={2000}
-        placeholder={needsReference ? 'Required for a group limit' : term?.[0] || (field.key === 'securityHolder' ? 'e.g. ABSA + Nedbank' : field.key === 'assetClass' ? 'e.g. Plant and machinery' : 'Optional')} onChange={event => onChange(field.key === 'licenseRegistrationNumber' ? event.target.value.toUpperCase() : event.target.value)} />}
+        placeholder={needsReference ? 'Required for a group limit' : groupReference ? 'e.g. Fleet A' : term?.[0] || (field.key === 'securityHolder' ? 'e.g. ABSA + Nedbank' : field.key === 'assetClass' ? 'e.g. Plant and machinery' : 'Optional')} onChange={event => onChange(field.key === 'licenseRegistrationNumber' ? event.target.value.toUpperCase() : event.target.value)} />}
     {term && <small className={ui.fieldHelp}>{term[1]}</small>}
   </label>;
 }
