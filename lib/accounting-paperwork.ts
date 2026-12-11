@@ -25,6 +25,16 @@ export function canDepreciate(treatment: string) {
   return ['Fixed asset', 'Biological asset', 'Investment property', 'Other'].includes(treatment);
 }
 
+export function depreciationDateIssue(answers: Record<string,string>) {
+  if (answers.start && answers.available && answers.start < answers.available)
+    return 'Depreciation cannot start before the asset is available for use.';
+  return '';
+}
+
+export function isNewFixedAssetDisposal(previous: Record<string,string>, next: Record<string,string>) {
+  return next.treatment === 'Fixed asset' && next.disposition === 'Disposed' && previous.disposition !== 'Disposed';
+}
+
 export function hasBookValue(treatment: string) {
   return treatment === 'Inventory' || canDepreciate(treatment);
 }

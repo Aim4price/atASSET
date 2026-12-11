@@ -1,4 +1,4 @@
-import {canDepreciate, purchaseExVat} from './accounting-paperwork';
+import {canDepreciate, depreciationDateIssue, purchaseExVat} from './accounting-paperwork';
 import type {Answers} from './register-paperwork';
 
 type Estimate = {message:string} | {carrying:string; accumulated:string; basis:string};
@@ -25,6 +25,8 @@ function elapsedServiceYears(start: number, report: number) {
 }
 
 export function straightLineEstimate(a: Answers, day: string): Estimate {
+  const dateIssue = depreciationDateIssue(a);
+  if (dateIssue) return {message:dateIssue};
   const missing = [];
   if (!a.acquisitionCost?.trim()) missing.push('purchase cost');
   if (!a.start) missing.push('depreciation start date');

@@ -1,6 +1,6 @@
 import {financeUseReasons, pledgeQuestion, pledgePurposes} from './asset-finance-status';
 import {coverTerms} from './insurance-cover-terms';
-import {accountingTreatments, accountingVatOptions, canDepreciate, hasBookValue} from './accounting-paperwork';
+import {accountingTreatments, accountingVatOptions, canDepreciate, depreciationDateIssue, hasBookValue} from './accounting-paperwork';
 import {agriculturalMotor, agriculturalMotorLevels, liabilityOnly} from './asset-insurance-cover';
 import { licenceLabels, parseLicenceStatus, type LicenceStatus } from './licence-share-readiness';
 export const audiences = ['Owner', 'Dealer', 'Insurer', 'Financier', 'Accountant', 'Licence renewal partner'] as const;
@@ -185,6 +185,13 @@ export function visibleQuestion(field: PaperworkField, answers: Answers, ownerNo
 
 export class PaperworkValidationError extends Error {}
 
+export function validateDepreciationDates(answers: Answers, changes: Answers) {
+  if (changes.start || changes.available) {
+    const issue = depreciationDateIssue(answers);
+    if (issue) throw new PaperworkValidationError(issue);
+  }
+}
+
 export function validateDeregistrationDates(answers: Answers, changes: Answers) {
   if (answers.licenseStatus === 'Deregistered' && (changes.deregistrationDate || changes.deregistrationSubmitted) &&
       answers.deregistrationDate && answers.deregistrationSubmitted && answers.deregistrationDate < answers.deregistrationSubmitted) {
@@ -225,6 +232,7 @@ export function validateAnswers(section: PaperworkSection, input: unknown): Answ
       !Number.isFinite(Date.parse(value)) || new Date(value).toISOString().slice(0,10) !== value)) throw Error('Enter a valid '+field.label+'.');
     const numericFormat=key==='financeInterestRatePercent' ? /^\d{1,4}(\.\d{1,4})?$/ : /^\d{1,12}(\.\d{1,2})?$/;
     if (value && (field.type === 'money' || field.type === 'number') && !numericFormat.test(value)) throw Error('Enter a valid '+field.label+'.');
+    if (key === 'life' && value && Number(value) <= 0) throw new PaperworkValidationError('Enter a useful life greater than zero.');
     if (key === 'financeTermMonths' && value && !/^\d+$/.test(value)) throw Error('Enter the term in whole months.');
     result[key] = value;
   }

@@ -1,4 +1,4 @@
-import {depreciationStatus, depreciationStatusChoices, purchaseInclVat, treatmentLabel} from '../lib/accounting-paperwork';
+import {depreciationDateIssue, depreciationStatus, depreciationStatusChoices, purchaseInclVat, treatmentLabel} from '../lib/accounting-paperwork';
 import type {Answers} from '../lib/register-paperwork';
 import type {SectionSummary, SectionTile} from './PaperworkSectionOverview';
 
@@ -73,6 +73,8 @@ export function accountingTile(title:AccountingSection, a:Answers, docs:Accounti
       case 'Depreciation setup': {
         if (a.depreciates==='Unknown') return deferred('Depreciation status to confirm');
         if (!a.depreciates) return partial('Choose the depreciation status');
+        const dateIssue = depreciationDateIssue(a);
+        if (a.depreciates==='Yes' && dateIssue) return partial(dateIssue);
         if (a.depreciates!=='Yes' || a.fullyDepreciated==='Yes') {
           const status=depreciationStatusChoices.find(option=>option.value===depreciationStatus(a));
           if (status) return complete(status.label);
@@ -85,7 +87,7 @@ export function accountingTile(title:AccountingSection, a:Answers, docs:Accounti
       }
       case 'Depreciation terms': {
         if (a.fullyDepreciated==='Yes' && !hasDepreciationTerms(a)) return ready('Add terms from the asset schedule');
-        if (a.method==='Straight-line') return a.life ? complete('Useful life · '+a.life+(Number(a.life)===1 ? ' year' : ' years')) : partial('Enter useful life');
+        if (a.method==='Straight-line') return Number(a.life)>0 ? complete('Useful life · '+a.life+(Number(a.life)===1 ? ' year' : ' years')) : partial('Enter a useful life greater than zero');
         if (a.method==='Diminishing balance') return a.depreciationRate ? complete('Annual rate · '+a.depreciationRate+'%') : partial('Enter the annual rate');
         if (a.method==='Units of production') {
           if (!a.estimatedUnits) return partial('Enter expected lifetime usage');

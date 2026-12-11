@@ -11,14 +11,14 @@ import {insuranceGroupScope} from './insurance-group-scope';
 import {isNoBase, siteContextKeys} from './asset-site';
 import {writeAssetSite} from './asset-site-db';
 import {insuranceSchedule, scheduledAmountExVat} from './insurance-schedule';
-import {purchaseExVat} from './accounting-paperwork';
+import {isNewFixedAssetDisposal, purchaseExVat} from './accounting-paperwork';
 import {financeQuestionApplies, isGroupFinance, ownFinancePledge, pledgePurpose} from './asset-finance-status';
 import { licenceApplies } from './licence-share-readiness';
 import type { PoolClient } from 'pg';
 import { getDb } from './db';
 import {applyLivePaperwork,livePaperwork} from './register-paperwork-live';
 import {setAssetHistoryActor} from './asset-history-schema';
-import { PaperworkValidationError, validateDeregistrationDates, isRetiredPaperworkField, paperworkFields, visibleQuestion, bookFields, validateAnswers, type Answers, type PaperworkSection } from './register-paperwork';
+import { PaperworkValidationError, validateDepreciationDates, validateDeregistrationDates, isRetiredPaperworkField, paperworkFields, visibleQuestion, bookFields, validateAnswers, type Answers, type PaperworkSection } from './register-paperwork';
 
 export async function readBookFigures(owner: string, assetId: string, asAt?: string, db: Pick<PoolClient,'query'> = getDb()): Promise<Answers> {
   const {rows} = await db.query(`SELECT amount::text, depreciation::text, day::text, carrying_vat_basis, depreciation_vat_basis FROM (
@@ -68,6 +68,9 @@ async function readAssetPaperwork(owner: string, assetId: string, section: Paper
     answers.groupLimit=group.rows[0]?.amount || '';
   }
   if (section === 'accounting') {
+    // Older disposal records could carry the pre-disposal use answer forward.
+    if (answers.treatment === 'Fixed asset' && answers.disposition === 'Disposed' && answers.inUse === 'Yes' && !saved.disposedUseConfirmed)
+      answers.inUse = '';
     if (saved.acquisitionCost && !live.acquisitionDate && !live.acquisitionCost) answers.acquisitionCost=saved.acquisitionCost;
     if (saved.bookDraft !== 'Yes') Object.assign(answers, await readBookFigures(owner,assetId,undefined,db));
   }
@@ -242,6 +245,10 @@ export async function writePaperwork(db:PoolClient,owner:string,assetId:string,a
         next.scheduledAmount = answers.insuredValueExVat;
       }
       if (section === 'accounting') {
+        validateDepreciationDates(next, answers);
+        if (isNewFixedAssetDisposal(current.answers,next) && !Object.hasOwn(answers,'inUse')) next.inUse = '';
+        if (next.disposition !== 'Disposed' || next.inUse !== 'Yes') delete next.disposedUseConfirmed;
+        else if (answers.inUse === 'Yes') next.disposedUseConfirmed = 'Yes';
         const treatment = next.treatment;
         if (['Biological asset','Investment property'].includes(treatment) && treatment !== current.answers.treatment && treatment !== current.answers.specialistTreatment)
           throw Error('This field does not apply to this asset type.');

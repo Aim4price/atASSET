@@ -280,6 +280,21 @@ test('saved paperwork reopens with the same zero book figure and omits retired l
     assert.equal((await store.readBookFigures('owner',id,'2026-06-01')).carrying,'150');
     assert.equal((await store.readBookFigures('owner',id,'2026-06-01')).carryingVat,'Including VAT');
     assert.equal((await store.readPaperwork('owner',id,'accounting')).answers.carryingVat,'No VAT');
+    const accountingRecord=()=>store.readPaperwork('owner',id,'accounting');
+    const saveAccounting=async patch=>save('accounting',patch,(await accountingRecord()).version);
+    await saveAccounting({treatment:'Fixed asset',disposition:'Held',inUse:'Yes',depreciates:'Yes',method:'Straight-line',available:'2026-07-01'});
+    await assert.rejects(saveAccounting({start:'2026-01-01'}),/before the asset is available/);
+    await saveAccounting({start:'2026-07-01'});
+    await assert.rejects(saveAccounting({available:'2026-07-02'}),/before the asset is available/);
+    await saveAccounting({disposition:'Disposed'});
+    assert.equal((await accountingRecord()).answers.inUse,'');
+    await saveAccounting({inUse:'Yes'});
+    assert.equal((await accountingRecord()).answers.inUse,'Yes');
+    // A pre-existing disposal revision with a carried-forward Yes needs confirmation on reopen.
+    await db.query("UPDATE asset_paperwork_revisions SET answers=answers - 'disposedUseConfirmed' WHERE id=$1",[(await accountingRecord()).version]);
+    assert.equal((await accountingRecord()).answers.inUse,'');
+    await saveAccounting({inUse:'No'});
+    assert.equal((await accountingRecord()).answers.inUse,'No');
     const financeChoices = policy.validateAnswers('finance',{showPaymentTerms:'Yes',showSettlementQuote:'Yes'});
     const financeVersion = await save('finance',financeChoices,'');
     await save('finance',{showSettlementQuote:'No'},financeVersion);

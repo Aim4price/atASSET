@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import {insurancePolicyKey} from '../lib/insurance-policy-key';
 import {insuranceGroupScope} from '../lib/insurance-group-scope';
-import { depreciationMethods, bookFields, paperworkFields, visibleQuestion, includeInsurancePremiumPeriods, validateAnswers, validateDeregistrationDates, type Answers, type PaperworkSection, type PaperworkField } from '../lib/register-paperwork';
+import { depreciationMethods, bookFields, paperworkFields, visibleQuestion, includeInsurancePremiumPeriods, validateAnswers, validateDepreciationDates, validateDeregistrationDates, type Answers, type PaperworkSection, type PaperworkField } from '../lib/register-paperwork';
 import type { RegisterAsset } from '../app/asset-register/asset-register-client';
 import {RecordedVatBasis} from './asset-register/AssetVatPicker';
 import AssetNetAmountField from './asset-register/AssetNetAmountField';
@@ -138,6 +138,7 @@ export function usePaperworkRecord(endpoint: string | undefined, section: Paperw
     if ('policyPremium' in updates && !insurancePolicyKey(next))
       throw Error('Enter the insurer and policy number before saving a policy premium.');
     const patch = validateAnswers(section, updates);
+    if (section === 'accounting') validateDepreciationDates(next, patch);
     if (section === 'license') validateDeregistrationDates(next, patch);
     const expected = sharedFinance || section==='insurance'
       ? Object.fromEntries(Object.keys(patch).map(key=>[key,record.answers[key] ?? ''])) : undefined;

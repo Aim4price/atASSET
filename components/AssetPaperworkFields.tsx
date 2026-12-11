@@ -5,7 +5,7 @@ import { licenceLabels, licenceCanRenew, licenceShowsRegistration, parseLicenceS
 import { Fragment, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import {TermsSwitch,type AssetVatBasis} from './asset-register/AssetVatPicker';
 import {type BalloonBasis, percentageBalloon, agreementEndFromTerm, resolvePayments, repaymentTermsEstimate, sameDatedBalance, localFinanceDay, type DatedPayment, type RepaymentData,type PaymentEdits,type FacilityStatementRevision, scheduleIssue, balloonSummary, financeMoney, formatFinanceDate, rand} from '../lib/finance-repayments';
-import {depreciationStatus, depreciationStatusChoices} from '../lib/accounting-paperwork';
+import {depreciationStatus, depreciationStatusChoices, isNewFixedAssetDisposal} from '../lib/accounting-paperwork';
 import {financeAnswerText} from '../lib/secured-facilities';
 import PaperworkTaskHeader from './PaperworkTaskHeader';
 import PaperworkDiscardDialog from './PaperworkDiscardDialog';
@@ -431,6 +431,11 @@ function PaperworkEditor(props: EditorProps) {
             updateAgreementEnd(value,termMonths);
           }
           const updates={[key]:value};
+          if (accountingBoard && key==='disposition' && isNewFixedAssetDisposal(record.saved,{...record.answers, ...updates}) &&
+              (!record.allowedFields || record.allowedFields.includes('inUse'))) {
+            updates.inUse='';
+            record.change('inUse','');
+          }
           const next={...record.answers,...updates};
           if (accountingBoard && (key==='method' || key==='disposition' || key==='inUse')) {
             const topic=key==='method' ? 'Depreciation setup' : 'Asset status';
@@ -452,6 +457,8 @@ function PaperworkEditor(props: EditorProps) {
   }
 
   function accountingSectionHelp(topic: AccountingSection) {
+    if (topic === 'Asset status' && record.answers.treatment === 'Fixed asset' && record.answers.disposition === 'Disposed' && !record.answers.inUse)
+      return 'Confirm whether the business still uses this asset after disposal.';
     if (topic === 'Value in your accounts' && straightLineBooks) return 'Choose a reporting date to estimate the figures, or enter the amounts from your accountant’s register.';
     if (topic === 'Value in your accounts' && record.answers.treatment === 'Fixed asset' &&
         accounting?.field !== 'carrying' && visibleQuestion(bookFields[2], record.answers) &&
