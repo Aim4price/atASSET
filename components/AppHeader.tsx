@@ -18,7 +18,7 @@ import {
 import { closeWebsiteSession } from '../lib/close-website-session';
 import { isMiddlemanAccountSubtype } from '../lib/middleman-account';
 import { useWorkspaceVisibility } from '../lib/use-workspace-visibility';
-import { freeBusinessManageItems, workspaceCards, workspaceHeader, workspaceRole, receivedAssetsHref } from '../lib/workspace-navigation';
+import { freeBusinessManageItems, isCurrentManagePage, workspaceCards, workspaceHeader, workspaceRole, receivedAssetsHref } from '../lib/workspace-navigation';
 import { isViewportScrollbarInteraction } from '../lib/viewport-scrollbar';
 import { attachHeaderNavDrag, getHeaderNavScrollTolerance, snapHeaderNav } from '../lib/header-nav-drag';
 import DealerCostDecisionModal from './DealerCostDecisionModal';
@@ -1339,14 +1339,6 @@ export default function AppHeader({
     });
   }
 
-  function isAccountMenuLinkActive(href: string): boolean {
-    if (href === '/') {
-      return pathname === '/';
-    }
-
-    return pathname === href || pathname.startsWith(`${href}/`);
-  }
-
   function handleNotificationToggle() {
     setNotificationOpen((current) => {
       const nextOpen = !current;
@@ -2530,7 +2522,8 @@ export default function AppHeader({
                                     ]
                                   : ACCOUNT_MENU_ITEMS.filter((item) => isAccountMenuItemVisible(item, session?.accountType))
                             ).filter(item=>desktopAllows(item.href)).map((item) => {
-                              const isActive = isAccountMenuLinkActive(item.href);
+                              const href = desktopHref(item.href);
+                              const isActive = isCurrentManagePage(href, pathname, searchParams);
                               const menuLinkClassName = [
                                 styles.menuLink,
                                 isActive ? styles.menuLinkActive : '',
@@ -2542,7 +2535,7 @@ export default function AppHeader({
                               return (
                                 <Link
                                   key={item.href}
-                                  href={desktopHref(item.href)}
+                                  href={href}
                                   role="menuitem"
                                   aria-current={isActive ? 'page' : undefined}
                                   className={menuLinkClassName}
