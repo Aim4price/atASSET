@@ -146,7 +146,7 @@ async function checkRegisterActionDialogs(page, width) {
   rows.push(...paperwork);
   let referenceType;
   async function checkPaperworkLabels() {
-    const labels = await page.$$eval('[data-asset-paperwork] fieldset > :is(label, div) > :is(span, label[for]):first-child', elements =>
+    const labels = await page.$$eval('[data-asset-paperwork] fieldset > :is(label, div):not([data-premium]) > :is(span, label[for]):first-child', elements =>
       elements.filter(el => el.getBoundingClientRect().width).map(el => {
         const css = getComputedStyle(el);
         return {text: el.textContent.trim(), type: [css.fontFamily, css.fontSize, css.fontStyle, css.fontWeight,
@@ -275,7 +275,14 @@ async function checkRegisterActionDialogs(page, width) {
         await openSectionTile(page,'Policy details',section);
         const policyLayout='[data-insurance-layout="Policy details"]';
         await page.waitForSelector(policyLayout+' [data-premium="policyPremium"]');
-        assert.deepEqual(await checkPaperworkLabels(), ['Insurer name','Policy number','Policy start date','Renewal date','Total policy premium']);
+        assert.deepEqual(await checkPaperworkLabels(), ['Insurer name','Policy number','Policy start date','Renewal date']);
+        const premiumTitle=await page.$eval(policyLayout+' [data-premium] > label',label=>{
+          const style=getComputedStyle(label);
+          return {text:label.textContent,letterCase:style.textTransform,size:parseFloat(style.fontSize),weight:Number(style.fontWeight)};
+        });
+        assert.equal(premiumTitle.text,'Total policy premium');
+        assert.equal(premiumTitle.letterCase,'none');
+        assert.ok(premiumTitle.size>parseFloat(referenceType[1]) && premiumTitle.weight>=700);
         assert.ok(await page.$eval(policyLayout, fields => {
           const premium=fields.querySelector('[data-premium="policyPremium"]').getBoundingClientRect();
           const grid=fields.getBoundingClientRect();
