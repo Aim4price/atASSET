@@ -677,9 +677,6 @@ h3:has(+ .overviewHeader > .taskHeader),
   border: 0;
   background: transparent;
 }
-.fields[data-insurance-layout] .field > :is(span, label):first-child {
-  text-transform: none;
-}
 .fields[data-insurance-layout] .groupPanel > .field > input {
   background: var(--app-surface, #fff) !important;
 }

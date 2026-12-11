@@ -275,17 +275,12 @@ async function checkRegisterActionDialogs(page, width) {
         await openSectionTile(page,'Policy details',section);
         const policyLayout='[data-insurance-layout="Policy details"]';
         await page.waitForSelector(policyLayout+' [data-premium="policyPremium"]');
-        const policy=await page.$eval(policyLayout,fields=>{
-          const labels=[...fields.querySelectorAll(':scope > label > span:first-child')];
+        assert.deepEqual(await checkPaperworkLabels(), ['Insurer name','Policy number','Policy start date','Renewal date','Total policy premium']);
+        assert.ok(await page.$eval(policyLayout, fields => {
           const premium=fields.querySelector('[data-premium="policyPremium"]').getBoundingClientRect();
           const grid=fields.getBoundingClientRect();
-          return {
-            labels:labels.map(el=>el.textContent.trim()),
-            sentenceCase:labels.every(el=>getComputedStyle(el).textTransform==='none'),
-            fullWidth:Math.abs(premium.left-grid.left)<2 && Math.abs(premium.right-grid.right)<2,
-          };
-        });
-        assert.deepEqual(policy,{labels:['Insurer name','Policy number','Policy start date','Renewal date'],sentenceCase:true,fullWidth:true});
+          return Math.abs(premium.left-grid.left)<2 && Math.abs(premium.right-grid.right)<2;
+        }), 'Policy premium spans the form');
         await returnToOverview(page,section);
         await openSectionTile(page,'Documents',section);
         assert.equal(await page.$eval('[data-asset-paperwork] fieldset button',el=>el.textContent),'Browse files');
@@ -1661,12 +1656,15 @@ async function click(page, text) {
         sizes.push(await field.evaluate(async input => {
           await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
           const dialog = input.closest('[role=dialog]');
-          const label = input.labels[0].querySelector('span');
+          const label = getComputedStyle(input.labels[0].querySelector('span'));
           const header = dialog.querySelector('[data-paperwork-header] h3');
           return {
             width: Math.round(dialog.getBoundingClientRect().width),
             titleSize: getComputedStyle(header).fontSize,
-            labelSize: getComputedStyle(label).fontSize,
+            labelSize: label.fontSize,
+            labelWeight: label.fontWeight,
+            labelSpacing: label.letterSpacing,
+            labelCase: label.textTransform,
             inputSize: getComputedStyle(input).fontSize,
             inputHeight: input.offsetHeight,
           };
@@ -1714,6 +1712,10 @@ async function click(page, text) {
     assert.match(await page.$eval(shareVat,el=>el.textContent),/Incl. VAT/);
     await page.screenshot({path:path.join(output,'insurance-group-cover.png')});
     await click(page,'+ Add a group limit');
+    const groupLabelCases = await page.$$eval(groupLayout + ' :is(label > span:first-child, label[for]:first-child)', labels =>
+      labels.map(label => [label.textContent.trim(), getComputedStyle(label).textTransform]));
+    assert.deepEqual(groupLabelCases, ['This asset’s share','Premium for these 2 assets','Group reference','Group insurance limit']
+      .map(label => [label, 'uppercase']));
     await (await financeInput('Group insurance limit')).type('0');
     await page.click('[data-paperwork-save]');
     await page.waitForFunction(()=>document.querySelector('[data-asset-paperwork] [role=alert]')?.textContent.includes('group reference'));
