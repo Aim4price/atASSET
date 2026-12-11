@@ -420,3 +420,7 @@
   font-weight: 600;
   line-height: 1.35;
 }
+.dialog [data-access-choices] .accessChoice,
+.dialog [data-link-password-choices] .accessChoice {
+  padding-block: .625rem !important;
+}
