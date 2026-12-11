@@ -648,7 +648,7 @@ function PaperworkEditor(props: EditorProps) {
         insuranceSection('Policy schedule','Agricultural motor','agriculturalMotorLevel');
         insuranceSection('Policy details','Policy details','insuranceInsurerName','insurancePolicyNumber','insuranceStartDate','insuranceRenewalDate');
         insuranceSection('Sum insured','Sum insured','scheduledAmount');
-        insuranceSection('Group cover','Group cover','assetGroupAmount');
+        insuranceSection('Group cover','Group cover','assetGroupAmount','groupPremium');
         if (insured && record.answers.listing === 'Under a group') {
           const showLimit = addingGroupLimit || Boolean(record.saved.groupLimit);
           groups.push({insuranceTopic:'Group cover',title:'Group limit',fields:<>
@@ -659,7 +659,7 @@ function PaperworkEditor(props: EditorProps) {
             </> : <button type="button" className={styles.secondaryButton} onClick={()=>setAddingGroupLimit(true)}>Add a group limit</button>}
           </>});
         }
-        insuranceSection('Policy terms & limits','Policy terms & limits','basis','excess','liabilityLimit');
+        insuranceSection('Valuation, excess & premium','Valuation, excess & premium','basis','excess','assetPremium','liabilityLimit');
         insuranceSection('Cover terms','Cover terms','coverTerms');
         insuranceSection('Usual location','Usual location','usualLocation');
         if (insuranceRecorded || record.answers.insuranceNote) insuranceSection('Notes','Notes','insuranceNote');
@@ -692,10 +692,10 @@ function PaperworkEditor(props: EditorProps) {
         questions('Schedule','section','cover');
         questions('Agricultural motor','agriculturalMotorLevel');
         questions('Cover terms','coverTerms');
-        questions('Group cover','group','assetGroupAmount');
+        questions('Group cover','group','assetGroupAmount','groupPremium');
         questions('Group limit','groupLimit');
         questions('Scheduled value','scheduledAmount');
-        questions('Policy terms','basis','excess','liabilityLimit');
+        questions('Policy terms','basis','excess','assetPremium','liabilityLimit');
         if (insured) questions('Insurance notes','insuranceNote');
       } else if (insured) groups.push({title:'Policy details',fields:<>
         {field('insurancePolicyNumber','Policy number')}{date('insuranceRenewalDate','Renewal / expiry date')}
@@ -901,7 +901,7 @@ function PaperworkEditor(props: EditorProps) {
   if (board && groupFinance && facilitySize>1 && ['Agreement details','Agreement terms'].includes(openTopic || '')) {
     taskHint = facilitySize===2 ? 'Applies to both selected assets.' : `Applies to all ${facilitySize} selected assets.`;
   } else if (insuranceBoard && record.answers.groupAssetIds?.includes(',') && ['Policy details','Policy schedule','Group cover'].includes(openTopic || '')) {
-    taskHint = `Applies to ${record.answers.groupAssetIds.split(',').length} selected assets. Each asset keeps its own insured value and excess.`;
+    taskHint = `Applies to ${record.answers.groupAssetIds.split(',').length} selected assets. Each asset keeps its own insured value, excess and individual premium.`;
   } else if (accountingBoard && openTopic) {
     taskHint = accountingSectionHelp(openTopic as AccountingSection);
   }

@@ -31,7 +31,7 @@ export default function PaperworkSectionOverview<T extends string>({kind, tiles,
   const stateLabels = {complete:'Complete',partial:'Needs detail',deferred:'To confirm',optional:'Optional',ready:''};
   const guidance = (headerHost || kind!=='Licence' || next) ? <p className={ui.guidance} aria-live="polite">
       {next && needsDetail.length ? <>{needsDetail.length===1 ? 'One section to finish' : needsDetail.length+' sections to finish'} · <button type="button" disabled={busy} onClick={()=>onOpen(next.title)}>{next.caption}</button>{waiting.length>0 && ' · '+deferredText}</>
-        : next ? <>{deferredText} · <button type="button" disabled={busy} onClick={()=>onOpen(next.title)}>{next.caption}</button></> : 'All applicable details recorded.'}
+        : next ? <>{deferredText} · <button type="button" disabled={busy} onClick={()=>onOpen(next.title)}>{next.caption}</button></> : kind==='Insurance' && tiles.some(tile=>tile.state==='optional') ? 'Required details recorded.' : 'All applicable details recorded.'}
   </p> : null;
   return <div className={ui.financeOverview} {...{['data-'+prefix+'-overview']:true}}>
     {headerHost ? createPortal(guidance,headerHost) : guidance}

@@ -198,8 +198,17 @@ export async function buildAudienceReport(owner:string,ids:string[],audience:Aud
   const summary = audience === 'Licence renewal partner' ? licenceSummaryRows(rows,date) : audience === 'Financier' ? [] : audienceSummary(audience,rows,date);
   if ((audience==='Insurer' || fullOwner) && includeGroupFigures) {
     const groups=new Map<string,{scope:string[];row:typeof rows[number]}>();
+    const reportedPremiums=new Set<string>();
     insuranceRows.forEach((row,i)=>{
-      if (row.Status!=='Insured' || row['How is it listed?']!=='Under a group' || !row['Group reference'] || row['Group reference']==='Not available') return;
+      if (row.Status!=='Insured' || row['How is it listed?']!=='Under a group') return;
+      const policy = paperwork.insurance.get(ids[i]);
+      const entry = policy?.scheduleEntryId || ids[i];
+      if (policy?.groupPremium && !reportedPremiums.has(entry)) {
+        row['Shared group premium'] = policy.groupPremium;
+        row['Group premium frequency'] = policy.groupPremiumPeriod;
+        reportedPremiums.add(entry);
+      }
+      if (!row['Group reference'] || row['Group reference']==='Not available') return;
       const scope=insuranceGroupScope(ids[i],{scheduleEntryId:paperwork.insurance.get(ids[i])?.scheduleEntryId || '',group:String(row['Group reference']),insuranceInsurerName:row.Insurer==='Not available'?'':String(row.Insurer),
         insurancePolicyNumber:row.Policy==='Not available'?'':String(row.Policy)});
       if (!groups.has(JSON.stringify(scope))) groups.set(JSON.stringify(scope),{scope,row});

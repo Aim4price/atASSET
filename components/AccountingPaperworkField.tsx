@@ -93,7 +93,7 @@ export function PaperworkMoneyField({field, answers, change, disabled, className
   const amount = answers[field.key] || '';
   const entryBasis = inline && !basis && !amount ? 'Excluding VAT' : basis;
   const display = gross ? purchaseInclVat(amount, answers.acquisitionGross) : amount;
-  const label = purchase ? 'Acquisition cost' : field.key === 'assetGroupAmount' ? 'Asset share' : field.label;
+  const label = purchase ? 'Acquisition cost' : field.label;
   // Retain the decimal point and trailing zeroes until the user finishes typing.
   const [draft, setDraft] = useState<{basis:string; amount:string; text:string}>();
   function setBasis(value: string) {

@@ -1,3 +1,5 @@
+import {equipmentFamilyKey} from './licence-share-readiness';
+
 // Labels describe schedule entries. Owners can also record their policy's exact wording.
 export const agriculturalMotor = 'Agricultural motor';
 export const agriculturalMotorLevels = ['Comprehensive', 'Third party, fire & theft', 'Third party only', 'To confirm'];
@@ -7,6 +9,8 @@ const coverTypes = {
   tractor: [agriculturalMotor, 'Machinery damage', 'Machinery breakdown', 'Theft', 'Third-party liability'],
   equipment: ['Plant & equipment', 'Accidental damage', 'Machinery breakdown', 'Theft', 'Goods in transit'],
   irrigation: ['Irrigation equipment', 'Storm & wind', 'Electrical damage', 'Machinery breakdown', 'Theft'],
+  farmTrailer: ['Agricultural trailer', 'Accidental damage', 'Theft', 'Third-party liability'],
+  drone: ['Drone hull & equipment', 'Drone liability', 'Theft', 'Transit cover'],
   tools: ['Tools & equipment', 'Portable all risks', 'Theft', 'Goods in transit'],
   boat: ['Hull & equipment', 'Watercraft liability', 'Theft', 'Transit cover'],
   land: ['Landowner liability', 'Spread of fire liability'],
@@ -69,13 +73,19 @@ export function insuranceCoverProfile(asset: {kind: string; equipmentFamilyKey?:
     }
   }
   if (asset.kind === 'equipment') {
-    const family = String(asset.equipmentFamilyKey || specs.familyKey || specs.family_key || specs.basic_family_key ||
-      asset.equipmentFamilyLabel || specs.basic_family_label || '').toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'');
-    const sector = specs.sectorKey || specs.sector_key || specs.basic_sector_key;
-    if (sector === 'motor' || ['cars_suvs','bakkies_ldvs','light_commercial_vehicles','trucks','trailers','buses','motorcycles','quadbikes','side_by_sides'].includes(family)) return 'vehicle';
+    const family = equipmentFamilyKey(asset).replace(/^_|_$/g,'');
+    const catalogue = specs.basic_catalogue as {sectorKey?:string; usageProfile?:{sectorKey?:string}} | undefined;
+    const usage = specs.basic_usage_profile as {sectorKey?:string} | undefined;
+    const sector = specs.sectorKey || specs.sector_key || specs.basic_sector_key || catalogue?.sectorKey || catalogue?.usageProfile?.sectorKey || usage?.sectorKey;
+    if (sector === 'motor') return 'vehicle';
+    if (/^(crop_application_drone|agricultural_drones?)$/.test(family)) return 'drone';
+    if (sector === 'agricultural' && /(^|_)trailers?$/.test(family)) return 'farmTrailer';
+    if (['cars_suvs','bakkies_ldvs','light_commercial_vehicles','trucks','buses','motorcycles','quadbikes','side_by_sides'].includes(family) ||
+        !sector && family==='trailers') return 'vehicle';
     if (['tractor','tractors','compact_tractor','orchard_vineyard_tractor','small_field_tractor','big_field_tractor','articulated_tractor'].includes(family)) return 'tractor';
     if (/irrigat|pivot/.test(family)) return 'irrigation';
-    if (family === 'generators' || family === 'generator') return 'power';
+    if (/^(generators?|(?:diesel|gas)_generator_set|(?:container|inverter|portable_diesel|portable_petrol|trailer)_generator)$/.test(family)) return 'power';
+    if (['milk_cooling_tank','air_cooled_chiller','water_cooled_chiller','blast_chiller_freezer'].includes(family)) return 'refrigeration';
     return 'equipment';
   }
   switch (asset.kind) {

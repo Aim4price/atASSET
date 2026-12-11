@@ -7,13 +7,13 @@ import {PaperworkCardContext} from './asset-register/paperworkCardLayout';
 import LeadActionDialog from './leads/LeadActionDialog';
 import { RegisterPaperworkField } from './RegisterPaperworkRecord';
 import type {RegisterAsset} from '../app/asset-register/asset-register-client';
-import { actionFields, paperworkFields, validateAnswers, visibleQuestion, type Answers } from '../lib/register-paperwork';
+import { actionFields, paperworkFields, includeInsurancePremiumPeriods, validateAnswers, visibleQuestion, type Answers } from '../lib/register-paperwork';
 import ui from './AssetPaperworkFields.module.css';
 import cards from '../app/my-invoices/cost-categories.module.css';
 import styles from '../app/asset-register/page.module.css';
 
 const insuranceGroups = [['insuranceStatus','listing'],['insuranceInsurerName','insurancePolicyNumber'],['insuranceStartDate','insuranceRenewalDate','section'],
-    ['cover','agriculturalMotorLevel'],['coverTerms'],['usualLocation'],['group','assetGroupAmount'],['scheduledAmount'],['basis','excess'],['liabilityLimit'],['insuranceNote']];
+    ['cover','agriculturalMotorLevel'],['coverTerms'],['usualLocation'],['group','assetGroupAmount'],['scheduledAmount'],['basis','excess','assetPremium','assetPremiumPeriod'],['liabilityLimit'],['insuranceNote']];
 type InsuranceRecord = {answers:Answers;version:string;allowedFields?:string[]};
 type Props = {
   asset:{id:string;title:string}; subtitle?:string; section:'insurance'|'finance'|'accounting'; canUploadDocuments?:boolean; canDownload?:boolean;
@@ -74,8 +74,10 @@ function InsurancePaperworkDialog({asset,section,onClose,onSaved,share,canUpload
     setBusy(true);
     try {
       const submitted={...record.answers,...overrides};
-      const answers = validateAnswers(section,Object.fromEntries(Object.entries(submitted).filter(([key])=>permitted.includes(key) && fields.some(field=>field.key===key && visibleQuestion(field,submitted)))));
+      const answers = Object.fromEntries(Object.entries(submitted).filter(([key])=>permitted.includes(key) && fields.some(field=>field.key===key && visibleQuestion(field,submitted))));
       const changes = Object.fromEntries(Object.entries(answers).filter(([key,value])=>value!==(initial.current[key] ?? '')));
+      includeInsurancePremiumPeriods(changes,answers);
+      validateAnswers(section,changes);
       if (!Object.keys(changes).length) {
         if (needsRefresh.current && await refreshSavedRecord()) return true;
         if (savedOnPage.current) onSaved();
@@ -136,7 +138,7 @@ function InsurancePaperworkDialog({asset,section,onClose,onSaved,share,canUpload
     {!record ? error ? <button type="button" onClick={() => setAttempt(attempt+1)}>Retry</button> : <p role="status"><span aria-hidden="true" className={ui.spinner} />Loading paperwork…</p> :
       <div data-finance-slide className={ui.editor}><fieldset className={ui.fields} disabled={busy}>
         {share.field && permitted.length>0 && !visibleFields.length && <p>This detail is no longer available to edit.</p>}
-        {visibleFields.map(field =>
+        {visibleFields.filter(field=>field.key!=='assetPremiumPeriod').map(field =>
           <RegisterPaperworkField insurance={{answers:record.answers,change,coverTermSave:{
             save:raw=>save({coverTerms:raw}),error,
           }}} coverProfile={record.answers.coverProfile} pagedChoices key={field.key} field={field} value={record.answers[field.key] ?? ''} onChange={value => change(field.key,value)} />

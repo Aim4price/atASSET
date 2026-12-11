@@ -127,6 +127,7 @@ export default function InsuranceCoverTermsField({covers,value,onChange,allowGro
       if (!text) {
         delete next[key];
         if (key==='percent') delete next.percentOf;
+        if (key==='excess') delete next.excessMode;
       }
       return next;
     });
@@ -183,7 +184,7 @@ export default function InsuranceCoverTermsField({covers,value,onChange,allowGro
   const sharedLimit = policy.listing==='Under a group' && draft.scope!=='Group'
     ? coverTerms(policy.scheduleCoverLimits).find(term=>term.cover===draft.cover) : undefined;
   const vatLabel=scheduleVatLabel(policy.vatBasis);
-  const showFigures=draft.basis!=='No separate limit shown' && (['First loss','Other'].includes(draft.basis || '') ||
+  const showFigures=draft.basis!=='No separate limit shown' && (['First loss','Specific limit','Other'].includes(draft.basis || '') ||
     draft.basis==='Full value' && !sum || Boolean(draft.limit || draft.percent));
   const policyDate=policy.insuranceStartDate;
   const motorLevel=draft.cover===agriculturalMotor && policy.agriculturalMotorLevel;
@@ -248,6 +249,13 @@ export default function InsuranceCoverTermsField({covers,value,onChange,allowGro
             <label className={editor.field+" "+ui.fieldBox}><span>Different or additional excess</span>
               <InsuranceExcessInput value={draft.excess || ''} maxLength={600} onChange={text=>change('excess',text)}/>
             </label>
+            {draft.excess && <label className={editor.field+" "+ui.fieldBox}><span>How does this excess apply?</span>
+              <select value={draft.excessMode || ''} onChange={event=>change('excessMode',event.target.value)}>
+                <option value="">Choose if known</option>
+                <option value="Replaces">Replaces the asset excess</option>
+                <option value="Additional">Adds to the asset excess</option>
+              </select>
+            </label>}
             <label className={editor.field+" "+ui.fieldBox}><span>{policyDate ? 'Different cover start date' : 'Cover start date'}</span>
               <DateInput value={draft.effective || ''} onValueChange={text=>change('effective',text)}/></label>
           </div>
