@@ -182,8 +182,8 @@ export default function SharedAssetCards({
     const audienceCard = audienceCards?.[index];
     const cardKey=(shareToken || panelPrefix)+':'+(item.assetId || index);
     const financeView=financeViews[cardKey] ?? 'finance';
-    const included=!!vatIncluded[cardKey];
-    const toggleFinanceVat=()=>setVatIncluded(current=>({...current,[cardKey]:!current[cardKey]}));
+    const included=vatIncluded[cardKey] ?? true;
+    const toggleFinanceVat=()=>setVatIncluded(current=>({...current,[cardKey]:!(current[cardKey] ?? true)}));
     const finance = roleAccess?.audience==='Financier' && !!audienceCard;
     const accounting=audienceCard?.accounting;
     const assetActions=audienceCard?.actions ?? roleAccess?.actions ?? [];
@@ -379,7 +379,7 @@ export default function SharedAssetCards({
     trigger.current?.focus({preventScroll:true});
   }
   const uploadInManage = !roleAccess?.readOnly && (['Licence renewal partner','Financier','Accountant'].includes(roleAccess?.audience ?? ''));
-  const roleActions = asset && audienceCards && roleAccess && shareToken && asset.assetId && <RoleAssetActions token={shareToken} id={asset.assetId} title={asset.title} assetSubtitle={audienceCards[managed!]?.editorSubtitle || managedDetails} direct={directEditor} onDirectClose={directEditor ? closeManage : undefined} onDialogChange={directEditor ? undefined : setManageSuspended} {...roleAccess} licenceDocumentCount={audienceCards[managed!]?.licenceDocumentCount} canUploadDocuments={(audienceCards[managed!]?.actions ?? roleAccess.actions).includes('upload') && !roleAccess.readOnly} actions={audienceCards[managed!]?.actions ?? roleAccess.actions} guestReturnTo={guestReturnTo}/>;
+  const roleActions = asset && audienceCards && roleAccess && shareToken && asset.assetId && <RoleAssetActions financeVatIncluded={vatIncluded[shareToken+':'+asset.assetId] ?? true} token={shareToken} id={asset.assetId} title={asset.title} assetSubtitle={audienceCards[managed!]?.editorSubtitle || managedDetails} direct={directEditor} onDirectClose={directEditor ? closeManage : undefined} onDialogChange={directEditor ? undefined : setManageSuspended} {...roleAccess} licenceDocumentCount={audienceCards[managed!]?.licenceDocumentCount} canUploadDocuments={(audienceCards[managed!]?.actions ?? roleAccess.actions).includes('upload') && !roleAccess.readOnly} actions={audienceCards[managed!]?.actions ?? roleAccess.actions} guestReturnTo={guestReturnTo}/>;
   return (
     <>
 

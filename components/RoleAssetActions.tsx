@@ -32,17 +32,19 @@ const licenceCards = {
 } as const;
 
 const financeCards = {
-  assetIdentity:licenceCards.assetIdentity,serialNumber:licenceCards.serialNumber,addPhotos:licenceCards.addPhotos,
-  confirmStatus:{icon:'status',description:'Confirm the finance status.'},
-  agreementDetails:{icon:'details',description:'Edit the lender and reference.'},
-  agreementTerms:{icon:'finance',description:'Edit dates and authorised repayment terms.'},
-  security:{icon:'details',description:'Update the pledge and security holder.'},
-  statement:{icon:'finance',description:'Enter the lender’s balance and statement date.'},
-  settlement:{icon:'release',description:'Record the date the agreement was paid off.'},
-  release:{icon:'release',description:'Record when the security is released.'},
-  editNote:{icon:'details',description:'Update the finance note.'},
-  history:{icon:'history',description:'See who updated the record.'},
-  upload:{icon:'documents',description:'Attach finance files.'},
+  assetIdentity:{icon:'updateDetails',description:'Make and model'},
+  serialNumber:{icon:'serialNumber'},
+  addPhotos:{icon:'addPhotos'},
+  confirmStatus:{icon:'status'},
+  agreementDetails:{icon:'details',description:'Lender and reference'},
+  agreementTerms:{icon:'finance',description:'Dates and repayments'},
+  security:{icon:'details',description:'Pledge and holder'},
+  statement:{icon:'finance',description:'Balance and date'},
+  settlement:{icon:'release',description:'Paid-off date'},
+  release:{icon:'release',description:'Release date'},
+  editNote:{icon:'details'},
+  history:{icon:'history',description:'Who changed what'},
+  upload:{icon:'documents'},
 } as const;
 
 const acquisitionCard = {label:'Update acquisition and classification', icon:'details', description:'Edit the purchase and classification.'} as const;
@@ -70,17 +72,17 @@ const accountingCards = {
 } as const;
 
 function SpecialistActionCard({card,label,onClick}: {
-  card:{icon:ComponentProps<typeof AssetActionIcon>['action'];description:string}; label:string; onClick:()=>void;
+  card:{icon:ComponentProps<typeof AssetActionIcon>['action'];description?:string}; label:string; onClick:()=>void;
 }) {
   const {icon,description} = card;
   return <button type="button" data-manage-action={icon} className={`${styles.optionActionButton} ${styles.ownerCommandAction}`} onClick={onClick}>
     <AssetActionIcon action={icon} className={styles.buttonIcon}/>
-    <span><strong>{label}</strong><small className={registerActions.singleLineCaption}>{description}</small></span>
+    <span><strong>{label}</strong>{description && <small className={registerActions.singleLineCaption}>{description}</small>}</span>
   </button>;
 }
 
-export default function RoleAssetActions({token,id,title,assetSubtitle,onDialogChange,direct,onDirectClose,audience,actions,contact,guestReturnTo,licenceDocumentCount,canUploadDocuments=false,canDownload=false}:{
-  direct?:FactEditor;onDirectClose?:()=>void;token:string;id:string;title:string;assetSubtitle?:string;onDialogChange?:(open:boolean)=>void;audience:Audience;actions:string[];licenceDocumentCount?:number;canUploadDocuments?:boolean;canDownload?:boolean;contact?:string;guestReturnTo?:string;
+export default function RoleAssetActions({token,id,title,assetSubtitle,financeVatIncluded,onDialogChange,direct,onDirectClose,audience,actions,contact,guestReturnTo,licenceDocumentCount,canUploadDocuments=false,canDownload=false}:{
+  financeVatIncluded:boolean;direct?:FactEditor;onDirectClose?:()=>void;token:string;id:string;title:string;assetSubtitle?:string;onDialogChange?:(open:boolean)=>void;audience:Audience;actions:string[];licenceDocumentCount?:number;canUploadDocuments?:boolean;canDownload?:boolean;contact?:string;guestReturnTo?:string;
 }) {
   const initialView = direct?.action ?? '';
   const [view,setView]=useState(initialView && guestReturnTo ? 'sign-in' : initialView);
@@ -166,7 +168,7 @@ export default function RoleAssetActions({token,id,title,assetSubtitle,onDialogC
       accounting={{action:'accountingPaperwork',scope:accountingFlow ? view : undefined}} initialAccountingTopic={direct?.accountingTopic} accountingFlow={accountingFlow}
       licenceDocumentCount={licenceDocumentCount} canUploadDocuments={canUploadDocuments} canDownload={canDownload}
       onClose={saved=>{close();if(saved)router.refresh();}}/>}
-    {isFinance && view==='statement' && actions.includes('statement') && <SharedStatementDialog title={title} endpoint={endpoint} onClose={close} onSaved={()=>router.refresh()}/>}
+    {isFinance && view==='statement' && actions.includes('statement') && <SharedStatementDialog vatIncluded={financeVatIncluded} title={title} endpoint={endpoint} onClose={close} onSaved={()=>router.refresh()}/>}
     {section && view!=='statement' && section!=='accounting' && section!=='license' && actions.includes(view) && !['files','history','upload','assetIdentity','yearModel','serialNumber','addPhotos','viewDocuments'].includes(view) && <RegisterPaperworkDialog asset={{id,title}} subtitle={assetSubtitle} section={section}
       share={{token,action:view,field:direct?.paperworkKey}} canUploadDocuments={canUploadDocuments} canDownload={canDownload} onClose={close} onSaved={()=>{close();router.refresh();}}/>}
   </>, document.body)}

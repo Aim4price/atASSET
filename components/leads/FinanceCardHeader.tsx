@@ -30,6 +30,6 @@ export default function FinanceCardHeader({title,classification,status,position,
         label={label} emptyValue="To confirm" allowVat={canToggle}/>
         : canToggle && <CardVatToggle included={included} onToggle={onToggle} showBasis/>}
     </div>
-    <div className={styles.accountingActions}>{actions}</div>
+    <div className={styles.financeActions}>{actions}</div>
   </header>;
 }
