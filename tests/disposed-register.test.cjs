@@ -8,7 +8,7 @@ const load = require('./helpers/load-ts.cjs');
 test('disposed ideal values use the saved snapshot, with an owner-scoped fallback for older disposals', async () => {
   const pg = new PGlite();
   const register = randomUUID();
-  const {listDisposedRegister, transferredDisposals} = load('lib/disposed-register.ts', {
+  const {listDisposedRegister, transferredDisposals, countDisposedRegisterEntries} = load('lib/disposed-register.ts', {
     './db': {getDb: () => pg}, './asset-lifecycle': {ensureAssetLifecycleSchema: async () => {}},
     './asset-register-db': {getAssetRegisterItemsByRefs: async refs => refs.map(({userId, assetId}) => {
       assert.equal(userId, 'seller');
@@ -44,6 +44,13 @@ test('disposed ideal values use the saved snapshot, with an owner-scoped fallbac
       assert.equal(disposal.idealValueExVat, expected.get(disposal.assetId));
       assert.equal(disposal.amount, 1700);
     }
+    const first = held[0].id;
+    await pg.query("INSERT INTO asset_lifecycle_events(id,asset_register_item_id,owner_user_id,event_type) VALUES ($1,$2,'seller','disposed')", [randomUUID(),first]);
+    await pg.query("UPDATE asset_register_items SET lifecycle_state='transfer_pending', register_id=$2 WHERE id=$1", [first, randomUUID()]);
+    assert.equal(await countDisposedRegisterEntries('seller'), held.length + receipts.length);
+    await pg.query("UPDATE asset_register_items SET lifecycle_state='active' WHERE id=$1", [first]);
+    assert.equal(await countDisposedRegisterEntries('seller'), held.length + receipts.length - 1);
+    assert.equal(await countDisposedRegisterEntries('buyer'), 0);
   } finally { await pg.close(); }
 });
 
