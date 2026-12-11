@@ -9,6 +9,7 @@ function load(file,mocks={}){
  const code=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
  new Function('require','exports',code)(name=>{
   if(name in mocks)return mocks[name];
+  if(name==='./financier-permissions')return load('lib/financier-permissions.ts');
   if(name==='./received-grants')return load('lib/received-grants.ts',{...mocks,'./asset-registers':{ensureAssetRegisterTables:async()=>{}},'./partner-access':{ensurePartnerAccessTables:async()=>{}}});
   if(name==='./register-paperwork')return require('./helpers/load-ts.cjs')('lib/register-paperwork.ts');
   if(name==='./access-email')return load('lib/access-email.ts',{'./email-brand':load('lib/email-brand.ts')});

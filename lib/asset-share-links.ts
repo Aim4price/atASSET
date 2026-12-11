@@ -83,7 +83,7 @@ export function ensureAssetShareSchema() {
   if (!schemaReady) schemaReady = getDb().query(ASSET_SHARE_SCHEMA).then(() => {}).catch(error => { schemaReady = undefined; throw error; });
   return schemaReady;
 }
-export type PublicAssetShare = { assets: ExternalAssetShareItem[]; createdAt: string; senderName?: string; umbrellaName?: string; updatedAt?: string };
+export type PublicAssetShare = { includesPhotos?: boolean; assets: ExternalAssetShareItem[]; createdAt: string; senderName?: string; umbrellaName?: string; updatedAt?: string };
 const derivePassword = promisify(scrypt);
 const digest = (value:string) => createHash('sha256').update(value).digest('hex');
 export const assetSharePasswordCookie = (token:string) => `asset-share-${token.slice(0,16)}`;
@@ -209,6 +209,7 @@ export async function readPublicAssetShare(token: string): Promise<PublicAssetSh
   const specialist = row.lead_details?.audience && !['Owner','Dealer'].includes(row.lead_details.audience);
   const marketAssessments = specialist ? {} : await sharedMarketAssessments(row.user_id, assets, row.display_options?.valuation !== false);
   return {
+    includesPhotos: Boolean(includePhotos),
     assets: ids.map(id => {
       const asset = byId.get(id)!;
       const item = assetShareSnapshot(asset, includePhotos);

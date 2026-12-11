@@ -16,7 +16,7 @@ type IdentityPatch = Partial<Record<TextField,string>> & {yearModel?:number|null
 
 type Scope = 'updateAsset'|'assetIdentity'|'yearModel'|'serialNumber';
 
-function identity(asset: AssetRegisterItem, scope: Scope) {
+function identity(asset: AssetRegisterItem, scope: Scope, financier:boolean) {
   const rules = assetFieldRules(asset.kind, asset.specsJson);
   const editIdentity = scope==='updateAsset' || scope==='assetIdentity';
   const editYear = scope==='updateAsset' || scope==='yearModel';
@@ -24,7 +24,7 @@ function identity(asset: AssetRegisterItem, scope: Scope) {
     ...(scope!=='yearModel' && {kind:asset.kind, family:asset.equipmentFamilyLabel}),
     fields: {
       ...(editIdentity && {title:asset.title}),
-      ...(rules.serial && (editIdentity || scope==='serialNumber') && {serialNumber:asset.serialNumber}),
+      ...(rules.serial && ((editIdentity && !financier) || scope==='serialNumber') && {serialNumber:asset.serialNumber}),
       ...(rules.serial && editIdentity && {brand:asset.brandName, model:asset.modelName}),
       ...(rules.year && editYear && {yearModel:String(asset.yearModel ?? '')}),
     },
@@ -45,7 +45,7 @@ async function handle(request: NextRequest, {params}: Context) {
       const asset = await getAssetRegisterItemById(scope.owner, params.assetId, client);
       if (!asset) throw new ExternalLeadAccessError('Asset unavailable.',404);
       await scope.lock(client);
-      const current = identity(asset,editor);
+      const current = identity(asset,editor,scope.audience==='Financier');
       if (!body) return businessJson(current);
       if (Object.keys(body).some(key=>key!=='version' && key!=='patch') || typeof body.version!=='string'
           || !body.patch || typeof body.patch!=='object' || Array.isArray(body.patch) || !Object.keys(body.patch).length) {
@@ -74,7 +74,7 @@ async function handle(request: NextRequest, {params}: Context) {
       const actorName = scope.user.name || scope.user.email;
       await setAssetHistoryActor(client,scope.user.id,actorName,'Shared link');
       const saved = await updateSharedAssetDetails(client,scope.owner,params.assetId,patch);
-      const updated = identity(saved.item,editor);
+      const updated = identity(saved.item,editor,scope.audience==='Financier');
       const id = randomUUID();
       const keys = Object.keys(patch) as (keyof IdentityPatch)[];
       await recordSharedAssetActivity(client,{id,ownerId:scope.owner,assetId:params.assetId,actorId:scope.user.id,actorName,action:'Asset details updated',

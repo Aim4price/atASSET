@@ -1,4 +1,4 @@
-import {pledgeQuestion, pledgePurposes} from './asset-finance-status';
+import {financeUseReasons, pledgeQuestion, pledgePurposes} from './asset-finance-status';
 import {coverTerms} from './insurance-cover-terms';
 import {accountingTreatments, accountingVatOptions, canDepreciate, hasBookValue} from './accounting-paperwork';
 import {agriculturalMotor, agriculturalMotorLevels, liabilityOnly} from './asset-insurance-cover';
@@ -66,6 +66,7 @@ export const paperworkFields: Record<PaperworkSection, PaperworkField[][]> = {
   ],
   finance: [[
     {key:'financeStatus',label:'Finance status',options:['Financed','Paid off','Bought outright','Not financed','Unknown','Not applicable']},
+    {key:'financeUseReason',label:'Reason for not applicable',options:financeUseReasons.map(reason=>reason.label),when:['financeStatus','Not applicable']},
     {key:'financierName',label:'Financier'},
     {key:'financeReferenceNumber',label:'Agreement reference'},
     {key:'financeCurrentOutstandingExVat',label:'Outstanding balance excl. VAT',type:'money'},
@@ -277,7 +278,7 @@ export function unsharedBusinessDetails(profile: {accountType:string; accountSub
 
 export const specialistActions: Partial<Record<Audience,Record<string,string>>> = {
   Insurer:{cover:'Update insurance details',upload:'Upload insurance documents',history:'View insurance history'},
-  Financier:{confirmStatus:'Confirm finance status',agreement:'Update agreement',balance:'Balance or quote',settle:'Settlement or release',assetIdentity:'Update asset identity',serialNumber:'Update serial / VIN',viewDocuments:'View finance documents',upload:'Upload finance documents',addPhotos:'Add photos',history:'View finance history'},
+  Financier:{confirmStatus:'Confirm finance status',agreementDetails:'Update agreement details',agreementTerms:'Update agreement terms',security:'Update security details',statement:'Record statement balance',settlement:'Record settlement',release:'Record security release',viewNote:'View finance note',editNote:'Edit finance note',assetIdentity:'Update asset identity',serialNumber:'Update serial / VIN',viewDocuments:'View finance documents',upload:'Upload finance documents',addPhotos:'Add photos',history:'View finance history'},
   Accountant:{accountingDetails:'Update accounting details',depreciation:'Update depreciation',bookFigures:'Update book figures',disposal:'Update disposal',addPhotos:'Add photos',classify:'Update acquisition and classification',books:'Update value in accounts',dispose:'Record disposal details',upload:'Upload accounting documents',history:'View accounting history'},
   'Licence renewal partner':{assetIdentity:'Update asset identity',yearModel:'Update year model',licence:'Update licence details',upload:'Upload licence documents',history:'View licence history',serialNumber:'Update serial / VIN',addPhotos:'Add photos'},
 };
@@ -292,7 +293,7 @@ export function licenceShareActions(value: unknown): string[] {
 export function financeFigureField(key:string) {
   return ['financeCurrentOutstandingExVat','balanceDate','quote','quoteExpiry','financeOriginalAmountExVat',
     'financeMonthlyPaymentExVat','scheduledInstalment','financeInterestRatePercent','financeBalloonPaymentExVat',
-    'securityAmount','securityAmountBasis','acquisitionCost','financeNote','paymentFrequency','paymentFrequencyOther'].includes(key);
+    'securityAmount','securityAmountBasis','acquisitionCost','paymentFrequency','paymentFrequencyOther'].includes(key);
 }
 
 export function actionFields(section:PaperworkSection,action:string):string[] {
@@ -307,10 +308,14 @@ export function actionFields(section:PaperworkSection,action:string):string[] {
     if(action==='dispose')return [...fields[2].map(f=>f.key)];
   }
   if(section==='finance') {
-    if(action==='confirmStatus')return ['financeStatus'];
-    if(action==='balance')return ['financeCurrentOutstandingExVat','balanceDate','quote','quoteExpiry'];
-    if(action==='settle')return ['settled','released'];
-    if(action==='agreement')return fields.flat().map(f=>f.key).filter(k=>!['financeStatus','financeCurrentOutstandingExVat','balanceDate','quote','quoteExpiry','settled','released'].includes(k));
+    if(action==='confirmStatus')return ['financeStatus','financeUseReason'];
+    if(action==='agreementDetails')return ['financierName','financeReferenceNumber','acquired'];
+    if(action==='agreementTerms')return ['financeOriginalAmountExVat','financeInterestRatePercent','financeTermMonths','financeBalloonPaymentExVat','agreementStart','agreementEnd','paymentFrequency','paymentFrequencyOther','financeMonthlyPaymentExVat','scheduledInstalment','nextPayment'];
+    if(action==='security')return ['pledged','securityHolder','securityPurpose','securityPurposeOther','facility','securityAmountBasis','securityAmount'];
+    if(action==='statement')return ['financeCurrentOutstandingExVat','balanceDate'];
+    if(action==='settlement')return ['settled'];
+    if(action==='release')return ['released'];
+    if(action==='editNote')return ['financeNote'];
   }
   if(section==='license' && action==='licence')return fields.flat().map(f=>f.key);
   return section==='insurance' && action==='cover' ? fields.flat().map(f=>f.key).filter(key=>!['groupLimit','policyPremium','policyPremiumPeriod','groupPremium','groupPremiumPeriod'].includes(key)) : [];

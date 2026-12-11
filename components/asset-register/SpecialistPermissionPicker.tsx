@@ -1,4 +1,5 @@
 'use client';
+import styles from '../DealerMaintenanceAccessSettings.module.css';
 import {specialistActions, type Audience} from '../../lib/register-paperwork';
 import {SharePermissionGrid, type SharePermissionGroup} from '../DealerMaintenanceAccessSettings';
 
@@ -9,8 +10,7 @@ type SpecialistAudience = Exclude<Audience, 'Dealer' | 'Owner'>;
 const specialistSections: Record<SpecialistAudience, {
   details: string; secondary?: string; secondaryActions: string[]; disclosure?: string;
 }> = {
-  Financier: {details: 'Finance agreement', secondary: 'Balances and settlements',
-    secondaryActions: ['balance', 'settle'], disclosure: 'Include shared facility balances'},
+  Financier: {details:'Finance agreement',secondaryActions:[]},
   Accountant: {details: 'Accounting paperwork', secondary: 'Book figures and disposal', secondaryActions: ['bookFigures','disposal']},
   Insurer: {details: 'Insurance details', secondary: 'Group insurance', secondaryActions: [], disclosure: 'Include group insurance limits'},
   'Licence renewal partner': {details: 'Licence details', secondaryActions: []},
@@ -31,6 +31,7 @@ export default function SpecialistPermissionPicker({ audience, actions, onAction
   includeGroupFigures?: boolean;
   onGroupFiguresChange?: (enabled: boolean) => void;
 }) {
+  const note = actions.includes('editNote') ? 'edit' : actions.includes('viewNote') ? 'view' : 'off';
   const labels = specialistActions[audience]!;
   const section = specialistSections[audience];
   const individualFiles = audience==='Licence renewal partner' || audience==='Accountant';
@@ -45,26 +46,30 @@ export default function SpecialistPermissionPicker({ audience, actions, onAction
   const history = actionChoice('history');
   const download = {label: 'Download reports', checked: downloadReports, onChange: onDownloadReportsChange};
   if (audience==='Financier') {
-    const balance=actionChoice('balance');
+    const balance=actionChoice('statement');
     const groups:SharePermissionGroup[]=[
-      {title:'Agreement and identity',choices:['confirmStatus','agreement','assetIdentity','serialNumber'].map(actionChoice)},
+      {title:'Agreement and identity',choices:['confirmStatus','agreementDetails','agreementTerms','security','assetIdentity','serialNumber'].map(actionChoice)},
       {title:'Balances and settlement',choices:[
-        {label:'View balances and agreement amounts',checked:!!includeFinanceFigures,onChange:checked=>{
+        {label:'View finance figures',checked:!!includeFinanceFigures,onChange:checked=>{
           onFinanceFiguresChange?.(checked);
-          if (!checked) onActionsChange(actions.filter(key=>key!=='balance'));
+          if (!checked) onActionsChange(actions.filter(key=>key!=='statement'));
         }},
         {...balance,onChange:checked=>{if (checked) onFinanceFiguresChange?.(true);balance.onChange(checked);}},
-        actionChoice('settle')],
-        disclosure:{label:'Include shared facility balances',checked:!!includeGroupFigures,onChange:checked=>onGroupFiguresChange?.(checked)}},
+        actionChoice('settlement'),actionChoice('release')],
+        disclosure:{label:'View shared facility balance',checked:!!includeGroupFigures,onChange:checked=>onGroupFiguresChange?.(checked)}},
       {title:'Documents and photos',choices:[...(actions.includes('viewDocuments') ? [{...actionChoice('viewDocuments'),label:'Share all finance documents (existing link)'}] : []),actionChoice('upload'),
         {label:'Show asset photos',checked:!!includePhotos,onChange:checked=>onPhotosChange?.(checked)},actionChoice('addPhotos')]},
       {title:'History and reports',choices:[history,download]},
     ];
     return <><p>Finance partners can see the asset values and available replacement prices. Choose what else to share below.</p>
-      <SharePermissionGrid groups={groups} onSelectAll={checked=>{
+      <SharePermissionGrid groups={groups} extraSelection={note==='edit' ? 'all' : note==='view' ? 'some' : 'none'} onSelectAll={checked=>{
       onActionsChange(checked ? actionKeys.filter(key=>key!=='viewDocuments' || actions.includes(key)) : []);onFinanceFiguresChange?.(checked);
       onDownloadReportsChange(checked);onPhotosChange?.(checked);
     }}/>
+      <label className={styles.notePermission}>Finance notes <select aria-label="Finance notes" value={note}
+        onChange={event=>onActionsChange([...actions.filter(key=>key!=='viewNote' && key!=='editNote'),
+          ...(event.target.value==='edit' ? ['viewNote','editNote'] : event.target.value==='view' ? ['viewNote'] : [])])}>
+        <option value="off">Off</option><option value="view">View</option><option value="edit">Edit</option></select></label>
       {!actions.includes('viewDocuments') && licenceDocuments && <LicenceDocumentSelection {...licenceDocuments} audience="Financier"/>}
     </>;
   }

@@ -52,8 +52,8 @@ export function AgreementPayments({data,edits,change}:{data:RepaymentData;edits:
 
 type SaveStatement = (version:string, statement:DatedPayment)=>Promise<void>;
 
-function StatementEditor({data,initialBasis,onSave,onClose}:{
-  data:RepaymentData; initialBasis:AssetVatBasis; onSave:SaveStatement; onClose:()=>void;
+export function StatementEditor({data,initialBasis,onSave,onClose,assetTitle}:{
+  assetTitle?:string; data:Pick<RepaymentData,'statement'|'version'|'shared'>; initialBasis:AssetVatBasis; onSave:SaveStatement; onClose:()=>void;
 }) {
   const [original]=useState(()=>({statement:data.statement,version:data.version}));
   const [entry,setEntry]=useState(original.statement);
@@ -85,7 +85,7 @@ function StatementEditor({data,initialBasis,onSave,onClose}:{
     }
   }
   return createPortal(<LeadActionDialog title="Statement balance" className={ui.statementDialog}
-    assetTitle={data.shared ? 'Applies to every asset on this agreement.' : ''}
+    assetTitle={assetTitle || (data.shared ? 'Applies to every asset on this agreement.' : '')}
     busy={busy} onClose={onClose} closeLabel="Close statement balance" footer={<>
       <button type="button" className={styles.secondaryButton} disabled={busy} onClick={onClose}>Cancel</button>
       <button type="button" className={styles.primaryButton} disabled={busy} onClick={()=>void save()}>{busy ? 'Saving…' : 'Save balance'}</button>

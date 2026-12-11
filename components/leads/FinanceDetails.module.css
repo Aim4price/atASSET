@@ -162,34 +162,26 @@ details[open] > .disclosureHeading .chevron { transform: rotate(-45deg); }
   to { box-shadow: 0 0 0 .45rem transparent; }
 }
 
-.container:has(> [data-finance-layout]) {
-  border-top: 0;
-  margin-top: .75rem;
-  padding-top: 0;
-}
 .compactFacts:empty { display: none; }
-.grid[data-finance-layout] .photo {
-  position: relative;
-  aspect-ratio: 1.56;
-  min-height: 8.5rem;
-}
-.grid[data-finance-layout] .photo > div {
-  position: absolute;
-  inset: 0;
-  height: 100%;
-  min-height: 0;
-  padding: 0 !important;
-  grid-template-rows: minmax(0, 1fr);
-}
-.grid[data-finance-layout] .photo :is(.emptyStage, .photoStage) {
-  height: 100%;
-  min-height: 0;
-  aspect-ratio: auto !important;
-}
 
-.grid[data-finance-layout] .photo:has(.ownerPlaceholder svg) {
-  min-height: 14rem;
+.viewToolbar { display: flex; justify-content: flex-end; margin-bottom: .75rem; }
+.viewSelect { display: inline-flex; align-items: center; gap: .4rem; padding: .35rem .7rem; border: 1px solid var(--app-line, #b8d4c5); border-radius: .85rem; color: var(--app-text, #163d31); background: var(--app-surface, #fff); }
+.viewSelect svg { width: 1.2rem; height: 1.2rem; }
+.viewSelect select { padding: .35rem .2rem; border: 0; font: inherit; font-weight: 700; color: inherit; background: var(--app-surface, #fff); cursor: pointer; }
+.ownerBody.ownerBody { padding: 0; }
+.ownerBody.ownerBody[data-gallery="false"] { grid-template-columns: minmax(0, 1fr); }
+.ownerGallery { display: grid; min-width: 0; }
+.ownerGallery > div { width: 100%; margin: 0; }
+.ownerGallery .emptyStage, .ownerGallery .ownerPlaceholder { min-height: 18rem !important; height: 100%; aspect-ratio: auto; }
+.ownerGallery .emptyStage { position: relative; }
+.supportingFacts { display: grid; gap: .65rem; margin-top: .65rem; }
+.supportingFacts .supportRow > span { white-space: normal; }
+@container finance-card (max-width: 43rem) {
+  .ownerBody.ownerBody { grid-template-columns: minmax(0, 1fr); }
 }
-.grid[data-finance-layout] .emptyStage:has(button) .ownerPlaceholder {
-  padding-block-start: 3.75rem;
-}
+.ownerBody .supportRow > [data-short-label] { white-space: nowrap; overflow-wrap: normal; }
+.ownerBody .viewColumn section > div > :only-child { grid-column: 1 / -1; }
+.viewColumn { display: grid; min-width: 0; align-content: start; gap: .65rem; }
+.viewColumn .viewToolbar { padding: .45rem .6rem; margin: 0; border: 1px solid var(--app-line, #d5e0da); border-radius: 1rem; background: var(--app-surface, #fff); }
+.ownerGallery > div { display: grid; grid-template-rows: minmax(0,1fr); }
+.ownerGallery .emptyStage:has(button) .ownerPlaceholder { padding-block: 3.5rem 1rem; }

@@ -1,4 +1,5 @@
 import {currentSourceAssets} from './received-grants';
+import {financierActions,sharesFinanceNote} from './financier-permissions';
 import { licenceShareActions, parseLicenceDocumentIds, specialistActions, audiences, type Audience } from './register-paperwork';
 import { EMPTY_EXTERNAL_PERMISSIONS } from './external-share-permissions';
 import { ensureSharingFoundation, recordDeliveredAssets, recordSharingUsage } from './sharing-foundation';
@@ -13,11 +14,11 @@ import { assetShareSnapshot,parseShareAssetIds } from './asset-share-snapshot';
 import { shareLifecycleSql, shareSelection, readPublicAssetShare, liveShareOwnershipSql, originalReportAssetsLiveSql, hashAssetSharePassword, assetSharePasswordIsUnlocked } from './asset-share-links';
 import { getServerSession } from './auth-session';
 import { getAssetRegisterAccountAccess } from './asset-register-account-access';
-export type LeadDetails={hasOpeningMessage?:boolean;audience?:Audience;registerName?:string;roleActions?:string[];documentIds?:string[];includeGroupFigures?:boolean;includeFinanceFigures?:boolean;downloadReports?:boolean;accessMode?:'owner-approval'|'signed-in';recipientUserId?:string;permissions?:ExternalSharePermissions;recipientName:string;recipientEmail:string;recipientWhatsApp?:string;allowSubmissions?:boolean;request:string;replyName:string;replyEmail:string;replyPhone:string;allowReply:boolean};
+export type LeadDetails={hasOpeningMessage?:boolean;audience?:Audience;registerName?:string;roleActions?:string[];documentIds?:string[];includeGroupFigures?:boolean;includeFinanceFigures?:boolean;financeSharingVersion?:number;downloadReports?:boolean;accessMode?:'owner-approval'|'signed-in';recipientUserId?:string;permissions?:ExternalSharePermissions;recipientName:string;recipientEmail:string;recipientWhatsApp?:string;allowSubmissions?:boolean;request:string;replyName:string;replyEmail:string;replyPhone:string;allowReply:boolean};
 // Recheck the original disclosure before forwarding cached finance figures or photos.
 export function financeExportVersion(details:LeadDetails, photos:string[]) {
   return createHash('sha256').update(JSON.stringify([details.includeFinanceFigures!==false,
-    details.includeGroupFigures===true,details.documentIds ?? (details.roleActions?.includes('viewDocuments') ? 'all' : []),photos])).digest('hex');
+    details.includeGroupFigures===true,sharesFinanceNote(details),details.documentIds ?? (details.roleActions?.includes('viewDocuments') ? 'all' : []),photos])).digest('hex');
 }
 
 export type LeadReport={id:string;label:string};
@@ -27,13 +28,17 @@ export function validateLeadDetails(input:Record<string,unknown>):LeadDetails{
  const audience = audiences.find(value=>value===input.audience);
  if(input.audience && !audience) throw Error('Invalid share audience.');
  const allowedActions = audience ? specialistActions[audience] ?? {upload:'Upload documents'} : {};
- const roleActions = audience==='Licence renewal partner' ? licenceShareActions(input.roleActions) : Array.isArray(input.roleActions) ? Object.keys(allowedActions).filter(key=>(input.roleActions as unknown[]).includes(key)) : [];
- if(audience==='Financier' && input.includeFinanceFigures===false && roleActions.includes('balance'))
-   throw Error('Enable finance figures to record a balance or quote.');
+ const requested = Array.isArray(input.roleActions) ? input.roleActions.filter((key):key is string=>typeof key==='string') : [];
+ if(audience==='Financier' && input.financeSharingVersion===2 && requested.includes('viewDocuments'))
+   throw Error('Choose the finance documents to share.');
+ const financeActions = audience==='Financier' ? financierActions({roleActions:requested, financeSharingVersion:input.financeSharingVersion===2 ? 2 : undefined, includeFinanceFigures:input.includeFinanceFigures===true || requested.includes('balance')}) : [];
+ const roleActions = audience==='Financier' ? financeActions.filter(key=>Object.hasOwn(allowedActions,key)) : audience==='Licence renewal partner' ? licenceShareActions(input.roleActions) : Array.isArray(input.roleActions) ? Object.keys(allowedActions).filter(key=>(input.roleActions as unknown[]).includes(key)) : [];
+ if(audience==='Financier' && input.includeFinanceFigures===false && roleActions.includes('statement'))
+   throw Error('Enable finance figures to record a statement balance.');
  const registerName=typeof input.registerName==='string' ? input.registerName.trim().slice(0,200) : '';
  const selectedDocuments = (audience==='Licence renewal partner' || audience==='Accountant' || audience==='Financier') && input.documentIds!==undefined
    ? {documentIds:parseLicenceDocumentIds(input.documentIds)} : {};
- const details={...selectedDocuments,...(input.hasOpeningMessage===true ? {hasOpeningMessage:true} : {}),...(audience?{audience,...(registerName ? {registerName} : {}),roleActions,...(audience==='Financier' ? {includeFinanceFigures:input.includeFinanceFigures===true || roleActions.includes('balance')} : {}),includeGroupFigures:input.includeGroupFigures===true,downloadReports:input.downloadReports===true}:{}),...(ownerApproval?{accessMode:input.accessMode as 'owner-approval'|'signed-in'}:{}),recipientName:businessText(input.recipientName),recipientEmail:businessText(input.recipientEmail)?businessEmail(input.recipientEmail):'',recipientWhatsApp:businessText(input.recipientWhatsApp).replace(/[\s()-]/g,''),allowSubmissions:input.allowSubmissions===true,request:String(input.request||'').trim(),replyName:businessText(input.replyName),replyEmail:businessEmail(input.replyEmail),replyPhone:businessText(input.replyPhone),allowReply:input.allowReply===true};
+ const details={...selectedDocuments,...(input.hasOpeningMessage===true ? {hasOpeningMessage:true} : {}),...(audience?{audience,...(registerName ? {registerName} : {}),roleActions,...(audience==='Financier' ? {financeSharingVersion:2,includeFinanceFigures:input.includeFinanceFigures===true || roleActions.includes('statement')} : {}),includeGroupFigures:input.includeGroupFigures===true,downloadReports:input.downloadReports===true}:{}),...(ownerApproval?{accessMode:input.accessMode as 'owner-approval'|'signed-in'}:{}),recipientName:businessText(input.recipientName),recipientEmail:businessText(input.recipientEmail)?businessEmail(input.recipientEmail):'',recipientWhatsApp:businessText(input.recipientWhatsApp).replace(/[\s()-]/g,''),allowSubmissions:input.allowSubmissions===true,request:String(input.request||'').trim(),replyName:businessText(input.replyName),replyEmail:businessEmail(input.replyEmail),replyPhone:businessText(input.replyPhone),allowReply:input.allowReply===true};
  if(!details.request||details.request.length>3000||!details.replyName||details.replyName.length>150||details.recipientName.length>200||details.replyPhone.length>40)throw new Error('Enter your request, name and valid contact details.');
  if(!ownerApproval&&!details.recipientEmail&&!details.recipientWhatsApp)throw new Error('Enter a recipient email or confirmed WhatsApp number.');
  if(details.recipientWhatsApp&&!/^\+[1-9]\d{7,14}$/.test(details.recipientWhatsApp))throw new Error('Enter the confirmed WhatsApp number with country code, for example +27821234567.');
@@ -119,6 +124,10 @@ export async function readLeadPage(token:string){
  const share=superseded ? {...original,assets:original.assets.filter(a=>ids.includes(a.assetId || ''))} : original;
  const reports=row.lead_details && !superseded ? (await getDb().query<LeadReport>(`SELECT r.id,r.label FROM asset_share_reports r JOIN asset_share_links s ON s.token=r.token WHERE r.token=$1 AND ${originalReportAssetsLiveSql()} ORDER BY r.label,r.id`,[token])).rows : [];
  const details = row.lead_details as LeadDetails | null;
+ if (details?.audience==='Financier') {
+   details.roleActions=financierActions(details);
+   details.financeSharingVersion=2;
+ }
  if (details?.audience === 'Licence renewal partner') details.roleActions = licenceShareActions(details.roleActions);
  return {token,share,details,reports,disposed:row.disposed === true,ownerId:row.user_id as string,originalIds,indexAssetIds:row.asset_ids as string[],superseded};
 }

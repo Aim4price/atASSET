@@ -96,13 +96,14 @@ export type SharePermissionGroup = {
   disclosure?: SharePermissionChoice;
 };
 
-export function SharePermissionGrid({ groups, onSelectAll, disabled = false }: {
+export function SharePermissionGrid({ groups, onSelectAll, disabled = false, extraSelection }: {
   groups: SharePermissionGroup[];
+  extraSelection?: 'none' | 'some' | 'all';
   onSelectAll: (checked: boolean) => void;
   disabled?: boolean;
 }) {
   const editable = groups.flatMap(group => group.choices).filter(choice => !choice.disabled);
-  const allSelected = editable.length > 0 && editable.every(choice => choice.checked);
+  const allSelected = (!extraSelection || extraSelection==='all') && editable.length > 0 && editable.every(choice => choice.checked);
   return <div className={styles.permissionGroups} data-permission-groups>
     {groups.map((group, index) => (
       <fieldset key={group.title} className={styles.permissionGroup}>
@@ -119,7 +120,7 @@ export function SharePermissionGrid({ groups, onSelectAll, disabled = false }: {
         {index === groups.length - 1 && <div className={styles.permissionToolbar} data-permission-toolbar>
           <label className={styles.selectAll}>
             <input type="checkbox" disabled={disabled || !editable.length} checked={allSelected}
-              ref={input => { if (input) input.indeterminate = !allSelected && editable.some(choice => choice.checked); }}
+              ref={input => { if (input) input.indeterminate = !allSelected && (editable.some(choice => choice.checked) || extraSelection==='some' || extraSelection==='all'); }}
               onChange={event => onSelectAll(event.target.checked)} />
             <span>Select all permissions</span>
           </label>

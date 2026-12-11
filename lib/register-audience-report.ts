@@ -5,7 +5,7 @@ import {pledgeFollowUp} from './finance-summary';
 import {insuranceSchedule, scheduledAmountExVat} from './insurance-schedule';
 import {bookVatLabel, purchaseInclVat, treatmentLabel} from './accounting-paperwork';
 import {agriculturalMotor,insuranceStatusLabel,insuranceCoverProfile,liabilityOnly} from './asset-insurance-cover';
-import {pledgePurpose, assetFinanceStatus,financeLabels,financeQuestionApplies,isGroupFinance} from './asset-finance-status';
+import {pledgePurpose, assetFinanceStatus,financeUseReasons,financeLabels,financeQuestionApplies,isGroupFinance} from './asset-finance-status';
 import { reportedLicenceStatus, licenceLabels } from './licence-share-readiness';
 import { licenceReportRow } from './licence-report';
 import {readContextAnswers} from './asset-context';
@@ -131,6 +131,10 @@ export function audienceRow(asset:AssetRegisterItem,audience:Audience,answers:An
   if (audience === 'Financier') {
     Object.assign(row,{Status:financeStatus,Make:display(asset.brandName),Model:display(asset.modelName || asset.typedModelName),Year:display(asset.yearModel),
       Registration:display(asset.licenseRegistrationNumber || spec(asset,'licenseRegistrationNumber') || spec(asset,'registrationNumber')),'Asset valuation excl. VAT':display(asset.value),'Valuation date':valuationDate});
+    if (financeStatus==='Not applicable') {
+      const reason=historical ? answers.financeUseReason : financeUseReasons.find(option=>option.value===spec(asset,'financeUseReason'))?.label;
+      if (reason) row['Reason for not applicable']=reason;
+    }
     if (financeStatus === financeLabels.outright) row['Acquisition method'] = financeLabels.outright;
     if (financeStatus === financeLabels.outright || financeQuestionApplies('acquired',financeStatus,shared)) Object.assign(row,{
       'Acquisition date':display(answers.acquisitionDate ?? spec(asset,'financeBoughtWhen')),'Purchase amount excl. VAT':display(answers.acquisitionCost ?? spec(asset,'financeBoughtForExVat')),

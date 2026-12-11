@@ -8,6 +8,7 @@ import {useState} from 'react';
 import Work from '../../../components/leads/SharedAssetWorkDialog';
 import Location from '../../../components/leads/SharedAssetLocationDialog';
 import PartnerFinance from '../../../components/RegisterPaperworkDialog';
+import SharedStatement from '../../../components/leads/SharedStatementDialog';
 import OwnerPaperwork from '../../../components/AssetPaperworkFields';
 function OwnerFinance(){
   const [saving,setSaving]=useState(false);
@@ -17,13 +18,15 @@ function OwnerFinance(){
       onSaved:(_item:unknown,securityOnly:boolean)=>{if(!securityOnly)throw Error('Pledge replaced the asset draft');}}
   } as React.ComponentProps<typeof OwnerPaperwork>}/>;
 }
-export default function Page(){const [action,setAction]=useState('');return <><button onClick={()=>setAction('balance')}>Partner balance</button>
-  <button onClick={()=>setAction('settle')}>Partner settlement</button>
+export default function Page(){const [action,setAction]=useState('');return <><button onClick={()=>setAction('statement')}>Partner balance</button>
+  {action==='statement' && <SharedStatement title="Sample tractor" endpoint="/api/asset-share-links/example/assets/sample" onSaved={()=>{}} onClose={()=>setAction('')}/>}
+  <button onClick={()=>setAction('release')}>Record security release</button>
+  <button onClick={()=>setAction('settlement')}>Record settlement</button>
   <button onClick={()=>setAction('insurer')}>Partner insurance</button>
   {action==='insurer' && <PartnerFinance section="insurance" asset={{id:'policy',title:'Test tractor'}} share={{token:'example',action:'cover'}} onSaved={()=>setAction('')} onClose={()=>setAction('')}/>}
   <button onClick={()=>setAction('owner-finance')}>Owner finance</button>
   {action==='owner-finance' && <OwnerFinance/>}
-  {['balance','settle'].includes(action) && <PartnerFinance section="finance" asset={{id:'sample',title:'Sample tractor'}} share={{token:'example',action}} onSaved={()=>setAction('')} onClose={()=>setAction('')}/>}
+  {['settlement','release'].includes(action) && <PartnerFinance section="finance" asset={{id:'sample',title:'Sample tractor'}} share={{token:'example',action}} onSaved={()=>setAction('')} onClose={()=>setAction('')}/>}
   <button onClick={()=>setAction('details')}>Details</button><button onClick={()=>setAction('location')}>Location</button>{action==='details'&&<Work endpoint="/api/fixture-settings" assetTitle="2023 Toyota Hilux" action="details" onClose={()=>setAction('')}/>} {action==='location'&&<Location endpoint="/api/fixture-settings" assetTitle="2023 Toyota Hilux" onClose={()=>setAction('')}/>}</>}`);
  server=spawn(process.execPath,['node_modules/next/dist/bin/next','dev','-p','3043'],{cwd:root,env:{...process.env,PGHOST:'127.0.0.1',PGPORT:'5432',PGUSER:'fixture',PGPASSWORD:'fixture-only',PGDATABASE:'fixture',BETTER_AUTH_SECRET:'fixture-only-shared-cost'},stdio:['ignore','pipe','pipe']});
  await new Promise((resolve,reject)=>{const timeout=setTimeout(()=>reject(Error('Next startup timed out')),90000);server.stdout.on('data',d=>{if(d.toString().includes('Ready')){clearTimeout(timeout);resolve();}});server.stderr.on('data',d=>process.stderr.write(d));server.once('exit',code=>{clearTimeout(timeout);reject(Error('Next exited '+code));});});
@@ -59,14 +62,18 @@ export default function Page(){const [action,setAction]=useState('');return <><b
    return r.respond({contentType:'application/json',body:JSON.stringify({version:String(policyWrites.length),answers:{...policy},allowedFields})});
  }
  if(u.pathname.endsWith('/role-paperwork')){
+   const allowedFields={
+     statement:['financeCurrentOutstandingExVat','balanceDate'],settlement:['settled'],release:['released']
+   }[u.searchParams.get('action')];
+   if(!allowedFields) return r.respond({status:403,body:'{}'});
    if (r.method()==='PUT') {
      const body=JSON.parse(r.postData());
+     if(Object.keys(body.answers).some(key=>!allowedFields.includes(key))) return r.respond({status:403,body:'{}'});
      if(body.version!==String(balanceVersion)) return r.respond({status:409,contentType:'application/json',body:'{}'});
      writes.push({body});
      Object.assign(balanceAnswers,body.answers);
      balanceVersion++;
    }
-   const allowedFields=u.searchParams.get('action')==='settle' ? ['released','settled'] : ['financeCurrentOutstandingExVat','balanceDate','quote','quoteExpiry'];
    return r.respond({contentType:'application/json',body:JSON.stringify({answers:balanceAnswers,version:String(balanceVersion),allowedFields})});
  }
  if(r.method()==='POST')writes.push({path:u.pathname,body:JSON.parse(r.postData()||'{}')});let data={ok:true};if(u.pathname.endsWith('/paperwork')&&r.method()==='GET')data={ok:true,draft,kind:'vehicle'};else if(u.pathname.endsWith('/location')&&r.method()==='GET')data={ok:true,location:{latitude:null,longitude:null,locationText:''}};else if(u.pathname.endsWith('/details'))data={asset:{id:'10000000-0000-4000-8000-000000000001',title:'2023 Toyota Hilux',kind:'vehicle',yearModel:2023,usageReading:100,usageMetric:'km',condition:'good'},permissions:{yearModel:true,usage:true,condition:true,updateDetails:canDetails}};return r.respond({status:200,contentType:'application/json',body:JSON.stringify(data)});});
@@ -206,39 +213,30 @@ export default function Page(){const [action,setAction]=useState('');return <><b
  await page.goto('http://127.0.0.1:3043/business/shared-settings-validation',{waitUntil:'networkidle0'});
  await page.setViewport({width:844,height:390});
  await click('Partner balance');
- const balanceField='fieldset[aria-label="Balance"] input';
- const quoteField='fieldset[aria-label="Settlement quote"] input';
- await page.waitForSelector(balanceField);
- assert.equal(await page.$(quoteField),null);
- await fill('Outstanding balance','12500');
- await saveSection();
- await click('Settlement quote');
- await page.waitForSelector(quoteField);
- assert.equal(await page.$(balanceField),null);
- await fill('Settlement quote amount','11500');
- await saveSection();
- assert.equal(writes.length,8);
- assert.deepEqual(writes[6].body.answers,{financeCurrentOutstandingExVat:'12500'});
- assert.deepEqual(writes[7].body.answers,{quote:'11500'});
- await click('Done');
- await page.waitForSelector('[data-finance-slide]',{hidden:true});
- assert.equal(writes.length,8,'Returning to the overview does not duplicate earlier saves');
+ const statement='[role=dialog]:has([aria-label="Close statement balance"])';
+ const balanceField=statement+' input[inputmode="decimal"]';
+ const dayField=statement+' input[placeholder="DD/MM/YYYY"]';
+ await page.waitForSelector(balanceField,{visible:true});
+ assert.doesNotMatch(await page.$eval(statement,el=>el.innerText),/Settlement quote/);
+ await page.type(balanceField,'12500');
+ await page.type(dayField,'01/12/2026');
+ await click('Save balance');
+ await page.waitForSelector(statement,{hidden:true});
+ assert.equal(writes.length,7);
+ assert.deepEqual(writes[6].body.answers,{financeCurrentOutstandingExVat:'12500',balanceDate:'2026-12-01'});
+ assert.deepEqual(writes[6].body.expected,{financeCurrentOutstandingExVat:'',balanceDate:''});
  await click('Partner balance');
- await page.waitForSelector(balanceField);
+ await page.waitForSelector(balanceField,{visible:true});
  assert.equal(await page.$eval(balanceField,el=>el.value),'12 500');
- await click('Back to sections');
- await click('Settlement quote');
- await page.waitForSelector(quoteField);
- assert.equal(await page.$eval(quoteField,el=>el.value),'11 500');
- await click('Back to sections');
- await click('Done');
- await page.waitForSelector('[data-finance-slide]',{hidden:true});
- assert.equal(writes.length,8,'Reviewing saved amounts does not create a new write');
+ assert.equal(await page.$eval(dayField,el=>el.value),'01/12/2026');
+ await click('Cancel');
+ await page.waitForSelector(statement,{hidden:true});
+ assert.equal(writes.length,7,'Reviewing the saved statement does not create another write');
  for (const [choice,key,confirmation] of [['Record security release','released',null],['Record settlement','settled','Confirm paid off']]) {
-   await click('Partner settlement');
    await click(choice);
    const when='[data-finance-slide] fieldset input[placeholder="DD/MM/YYYY"]';
    await page.waitForSelector(when,{visible:true});
+   assert.equal(await page.$$eval('[data-finance-slide] fieldset input[placeholder="DD/MM/YYYY"]',inputs=>inputs.length),1);
    await page.type(when,'02/12/2026');
    const before=writes.length;
    await page.click('[data-paperwork-save]');

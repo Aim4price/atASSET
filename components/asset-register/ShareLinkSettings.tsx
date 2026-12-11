@@ -64,7 +64,7 @@ export default function ShareLinkSettings({ token, subject, initialPermissions, 
     guideLayout={choosingPassword}
     focusSelector={choosingPassword ? '[data-link-password-choices] button' : 'input'}
     onViewOnly={choosingPassword ? undefined : specialist ? () => {
-      setRoleActions(roleActions.filter(action=>action==='viewDocuments')); setDownloadReports(false);
+      setRoleActions(roleActions.filter(action=>action==='viewDocuments' || action==='viewNote')); setDownloadReports(false);
     } : permissions.documents ? undefined : () => setPermissions({
       ...readOnlyAssetLinkPermissions(permissions),
       reports: permissions.reports,

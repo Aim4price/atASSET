@@ -19,6 +19,7 @@ export function sharedFactEditor(audience:Audience, label:string, actions:string
   if (section==='license' || section==='finance') {
     const field = ({'Serial / VIN':'serialNumber',Make:'brand',Model:'model',Year:'yearModel'} as Record<string,IdentityField>)[label];
     const action = field==='yearModel' ? 'yearModel' : 'assetIdentity';
+    if (section==='finance' && field==='serialNumber') return actions.includes('serialNumber') ? {action:'serialNumber'} : undefined;
     if (field && actions.includes(action)) return {action,field};
     if (field==='serialNumber' && actions.includes('serialNumber')) return {action:'serialNumber'};
   }

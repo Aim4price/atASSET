@@ -822,7 +822,7 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
  await page.waitForFunction(()=>Boolean(window.licenceInvite));
  assert.deepEqual(await page.evaluate(()=>window.licenceInvite.documentIds),['certificate']);
  assert.deepEqual(await page.evaluate(()=>window.licenceInvite.roleActions),[]);
- // Finance uses the accounting card layout with finance-specific facts and permission-scoped icon tiles.
+ // The financier views use the owner card layout and the same header.
  await page.evaluate(()=>{
    const row={Asset:'Landini Super 110',Status:'Financed',Financier:'Farm Bank',Agreement:'Not available',Model:'Super 110',Year:2024,Registration:'CAW 001 001',
      'Pledged as security?':'Yes','What does it secure?':'Overdraft','Finance type':'Asset-specific finance','Payment frequency':'Monthly','Term in months':48,
@@ -830,7 +830,7 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
      'Settlement quote amount':280000,'Settlement quote expiry':'2026-12-15'};
    window.fixtureRoot.render(React.createElement(require('components/SharedAudienceRegister').default,{
      key:'finance-menu',ids:['a1'],token:'fixture',report:{audience:'Financier',rows:[row],date:'2026-12-01'},
-     photos:[['https://photo.test/red.png','https://photo.test/blue.png']],actions:['agreement','balance','history','serialNumber'],canDownload:true,showFiles:true,
+     photos:[['https://photo.test/red.png','https://photo.test/blue.png']],actions:['agreementDetails','statement','history','serialNumber','viewDocuments'],canDownload:true,showFiles:true,
    }));
  });
  await page.waitForFunction(()=>document.querySelector('[data-shared-register-card]')?.textContent.includes('Farm Bank'));
@@ -866,53 +866,62 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
  const expandedText=()=>page.$eval('[data-shared-register-card]',el=>el.innerText);
  assert.doesNotMatch(await expandedText(),/Valued on|Valuation date|2 Nov 2026|Current value/);
  assert.match(await expandedText(),/Outstanding balance · .*285.000.*As at 30 Nov 2026/);
- assert.ok(await page.$(assetPanel+' details[open]'));
- assert.match(await page.$eval(assetPanel,el=>el.innerText),/SKB 17/);
- assert.match(await page.$eval(financePanel,el=>el.innerText),/Agreement reference/);
+ const view='select[aria-label="View for Landini Super 110"]';
+ const headingText=()=>page.$eval('[data-shared-register-card] header',el=>el.innerText);
+ const headerBefore=await headingText();
+ assert.equal(await page.$eval(view,el=>el.value),'finance');
+ assert.equal(await page.$(assetPanel),null);
+ assert.match(await page.$eval(financePanel,el=>el.innerText),/Reference/);
  assert.ok(await page.$(docsButton));
  assert.ok(await page.$(financePanel+' button[aria-label="Add reference"]'));
- assert.match(await page.$eval(financePanel,el=>el.innerText),/Security\s+Pledged\s+Secures\s+A bank overdraft/i);
+ assert.match(await page.$eval(financePanel,el=>el.innerText),/A bank overdraft/i);
  await page.click('button[aria-label="Show next photo"]');
  await page.waitForSelector('[data-finance-photo] img[alt="Landini Super 110 photo 2"]');
  for (const width of [1440,820,390,320]) {
    await page.setViewport({width,height:950});
-   const layout=await page.evaluate(({assetPanel,financePanel})=>{
-     const rect=sel=>document.querySelector(sel).getBoundingClientRect().toJSON();
-     return {photo:rect('[data-finance-photo]'),asset:rect(assetPanel),finance:rect(financePanel),
-       fits:[assetPanel,financePanel].every(sel=>document.querySelector(sel).scrollWidth<=document.querySelector(sel).clientWidth+2)};
-   },{assetPanel,financePanel});
-   assert.ok(layout.fits,'Finance rows fit at '+width+'px');
-   assert.ok(layout.photo.width/layout.photo.height<=1.6,'Financier photo keeps landscape proportions at '+width+'px');
-   assert.ok(layout.asset.top>=layout.photo.bottom-1);
-   if(width===1440) assert.ok(layout.finance.left>layout.photo.right);
-   if(width<=390) assert.ok(layout.finance.top>=layout.asset.bottom-1);
+   for (const mode of ['asset','finance']) {
+     await page.select(view,mode);
+     const panel=mode==='asset' ? assetPanel : financePanel;
+     await page.waitForSelector(panel,{visible:true});
+     const layout=await page.$eval(panel,el=>{
+       const photo=document.querySelector('[data-finance-photo]').getBoundingClientRect();
+       const body=el.getBoundingClientRect();
+       const shortLabels=[...el.querySelectorAll('span')].filter(s=>['Reference','Type'].includes(s.textContent));
+       return {fits:el.scrollWidth<=el.clientWidth+2 && body.right<=window.innerWidth+1,
+         singleLine:shortLabels.every(s=>getComputedStyle(s).whiteSpace==='nowrap'),side:body.left>=photo.right-1,below:body.top>=photo.bottom-1};
+     });
+     assert.ok(layout.fits && layout.singleLine,'Rows fit at '+width+'px in '+mode);
+     if(width===1440) assert.ok(layout.side);
+     if(width<=390) assert.ok(layout.below);
+     assert.equal(await headingText(),headerBefore);
+     if(mode==='asset') {
+       const text=await page.$eval(panel,el=>el.innerText);
+       assert.match(text,/SKB 17/);assert.match(text,/Replacement price/);
+       assert.doesNotMatch(text,/Reference|Pledged|Insured|Mapped|Outstanding balance/);
+       assert.equal(await page.$(docsButton),null);
+     }
+   }
  }
  await page.setViewport({width:1440,height:1100});
- assert.doesNotMatch(await expandedText(),/Settlement quote expiry/);
  await page.click(positionPanel+' summary');
- assert.match(await expandedText(),/Settlement quote expiry/);
+ assert.match(await expandedText(),/Payment frequency/);
+ assert.doesNotMatch(await expandedText(),/Settlement quote expiry/);
  await click('Manage');
  await page.waitForSelector(licenceGrid);
  assert.deepEqual(await page.$$eval(licenceGrid+' button strong',els=>els.map(e=>e.textContent).sort()),
-   ['Balance or quote','Update agreement','Update serial / VIN','View finance history']);
- assert.equal(await page.$$eval(licenceGrid+' button svg',els=>els.length),4);
+   ['Record statement balance','Update agreement details','Update serial / VIN','View finance history']);
  await page.evaluate(()=>{
    const originalFetch=window.fetch;
    window.fetch=async(url,options)=>{
-     if (String(url).endsWith('/role-paperwork?action=agreement')) return Response.json({
-       version:'1',answers:{financeStatus:'Financed',sharedFacility:'No',financierName:'Farm Bank',pledged:'Yes'},
-       allowedFields:['financierName','financeReferenceNumber','pledged','securityPurpose','agreementStart']});
+     if (String(url).endsWith('/role-paperwork?action=agreementDetails')) return Response.json({
+       version:'1',answers:{financeStatus:'Financed',sharedFacility:'No',financierName:'Farm Bank'},
+       allowedFields:['financierName','financeReferenceNumber','acquired']});
      return originalFetch(url,options);
    };
  });
- await click('Update agreement');
+ await click('Update agreement details');
  await page.waitForSelector('fieldset[aria-label="Agreement"]',{visible:true});
- assert.equal(await page.$('fieldset[aria-label="Balance"]'),null);
- await click('Back to sections');
- await page.waitForSelector('[data-finance-overview] button[data-finance-section="Security"]');
- assert.equal(await page.$('[data-finance-section="Balance"]'),null);
- await page.click('[data-finance-section="Security"]');
- await page.waitForSelector('fieldset[aria-label="Security"]',{visible:true});
+ assert.equal(await page.$('fieldset[aria-label="Security"]'),null);
  // Empty finance galleries keep the landscape frame and honour photo permissions.
  await page.evaluate(()=>{
    const row={Asset:'Settled tractor',Status:'Paid off','Confirmed settlement date':'2026-10-31',Financier:'Farm Bank',Agreement:'Not available',
@@ -921,7 +930,7 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
      key:'finance-read-only',ids:['paid'],token:'fixture',report:{audience:'Financier',rows:[row],date:'2026-12-01',photoCategories:{paid:'Tractors'}},
      photos:[[]],actions,readOnly,canDownload:false,showFiles:true,
    }));
-   window.renderEmptyFinance(true,['agreement','balance','addPhotos']);
+   window.renderEmptyFinance(true,['agreementDetails','statement','addPhotos']);
  });
  await page.waitForFunction(()=>document.querySelector('h2')?.textContent==='Settled tractor');
  await click('View details');
@@ -930,15 +939,7 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
  assert.doesNotMatch(await expandedText(),/outstanding|Add reference|Add document/i);
  for (const width of [1440,390]) {
    await page.setViewport({width,height:950});
-   const centered=await page.$eval('[data-finance-photo]',el=>{
-     const frame=el.getBoundingClientRect();
-     const badge=el.querySelector('span').getBoundingClientRect();
-     return frame.width>frame.height && Math.abs(badge.left+badge.width/2-frame.left-frame.width/2)<2 &&
-       Math.abs(badge.top+badge.height/2-frame.top-frame.height/2)<2;
-   });
-   assert.ok(centered,'Landscape empty photo frame with centred badge at '+width+'px');
-   assert.equal(await page.$eval('[data-finance-photo] span',el=>el.textContent),'No shared photos');
-   assert.equal(await page.$('[data-finance-photo] :is(img,button)'),null);
+   assert.equal(await page.$('[data-finance-photo]'),null,'Withheld photos take no space');
  }
  await page.setViewport({width:1440,height:1100});
  assert.equal(await page.$(financePanel+' button[aria-label^="Edit"]'),null);
@@ -955,7 +956,7 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
      const frame=el.getBoundingClientRect(), cube=el.querySelector('svg').getBoundingClientRect();
      const badge=el.querySelector('[role="img"] span').getBoundingClientRect();
      const upload=el.querySelector('button').getBoundingClientRect();
-     return frame.width/frame.height<=1.6 && cube.top>=frame.top+8 && badge.bottom<=frame.bottom-8 &&
+     return cube.top>=frame.top+8 && badge.bottom<=frame.bottom-8 &&
        (cube.left>=upload.right || cube.top>=upload.bottom) && badge.top>=cube.bottom;
    });
    assert.ok(fits,'Empty financier photo has room for upload, cube and category at '+width+'px');
@@ -976,18 +977,17 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
  });
  await page.waitForFunction(()=>document.querySelector('h2')?.textContent==='Facility tractor');
  assert.match(await expandedText(),/Shared facility balance R 500 000/);
+ const facilityHeader=await headingText();
  assert.doesNotMatch(await expandedText(),/12 Nov 2026/);
  await click('View details');
  await page.waitForSelector(financePanel);
- assert.match(await expandedText(),/Security\s+Pledged\s+Secures\s+To confirm/);
- assert.equal((await expandedText()).split('500 000').length-1,1);
- assert.doesNotMatch(await expandedText(),/12 Nov 2026/);
- await page.click(positionPanel+' summary');
- assert.match(await expandedText(),/Facility statement date\s+12 Nov 2026/);
+ assert.match(await expandedText(),/Secures\s+To confirm/);
+ assert.equal((await headingText()).replace('Hide details','View details'),facilityHeader);
+ assert.match(await expandedText(),/As at 12 Nov 2026/);
+ assert.match(await page.$eval(financePanel,el=>el.innerText),/500 000/);
  await page.evaluate(()=>ReactDOM.flushSync(()=>window.renderFacility(false)));
  await click('View details');
  await page.waitForSelector(financePanel);
- await page.click(positionPanel+' summary');
  assert.doesNotMatch(await expandedText(),/500 000|Facility statement date|12 Nov 2026/);
  // Each specialist amount or expiry must retain its visible meaning on the collapsed card.
  for (const [audience,label,value] of [
@@ -1020,9 +1020,9 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
    const originalFetch=window.fetch;
    const answers={financeStatus:'Financed',sharedFacility:'No',balanceDate:'2026-12-01'};
    window.fetch=async(url,options)=>{
-     if (!String(url).endsWith('/role-paperwork?action=balance')) return originalFetch(url,options);
+     if (!String(url).endsWith('/role-paperwork?action=statement')) return originalFetch(url,options);
      if (options?.method==='PUT') window.savedFinanceBalance=JSON.parse(options.body).answers;
-     return Response.json({version:'1',answers,allowedFields:['financeCurrentOutstandingExVat','balanceDate','quote','quoteExpiry']});
+     return Response.json({version:'1',answers,allowedFields:['financeCurrentOutstandingExVat','balanceDate']});
    };
    const assets=[{Asset:'Tractor',Status:'Financed','Asset valuation excl. VAT':410000,'Outstanding balance excl. VAT':'Not available'},
      {Asset:'Loader',Status:'Paid off','Confirmed settlement date':'2026-10-20','Asset valuation excl. VAT':90000},
@@ -1030,7 +1030,7 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
    window.fixtureRoot.render(React.createElement(require('components/SharedAudienceRegister').default,{
      key:'finance-group',ids:['t','l','a'],token:'fixture',report:{audience:'Financier',rows:assets,date:'2026-12-01'},
      groups:Object.fromEntries(['t','l','a'].map((id,i)=>[id,{key:'g',name:'Equipment',counted:i!==2,primary:i===0}])),
-     photos:[[],[],[]],actions:['balance'],canDownload:false,showFiles:false,
+     photos:[[],[],[]],actions:['statement'],canDownload:false,showFiles:false,
    }));
  });
  await page.waitForFunction(()=>document.querySelector('[data-shared-register-group]')?.innerText.includes('Combined value'));
@@ -1041,22 +1041,16 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
  const gapButton=await page.waitForSelector('button[aria-label="Outstanding balance to confirm. Add outstanding balance"]');
  assert.equal(await gapButton.evaluate(el=>el.textContent),'Outstanding balance to confirm');
  await click('View details');
- await page.waitForSelector(positionPanel+' summary',{visible:true});
- await page.click(positionPanel+' summary');
- const balanceRow=await page.waitForSelector(positionPanel+' button[aria-label="Add outstanding balance"]');
- assert.equal(await balanceRow.$eval('strong',el=>el.innerText),'To confirm');
- assert.ok(await page.$('button[aria-label="Outstanding balance to confirm. Add outstanding balance"]'));
+ const balanceRow=await page.waitForSelector(financePanel+' button[aria-label="Add outstanding balance"]');
+ assert.equal(await balanceRow.$eval('span:last-child > strong',el=>el.innerText),'To confirm');
  await balanceRow.click();
- await page.waitForFunction(()=>[...document.querySelectorAll('[role=dialog]')].some(d=>d.getAttribute('aria-label')==='Update finance details' && d.querySelector('fieldset[aria-label="Balance"]')));
- assert.ok(await page.$('[data-account-asset-modal] [role=dialog] [data-asset-paperwork]'));
- const balanceInput='[data-finance-slide] input[inputmode=decimal]';
- await page.waitForSelector(balanceInput,{visible:true});
- assert.doesNotMatch(await page.$eval('[data-finance-slide]',el=>el.innerText),/Settlement quote amount/);
- await page.type(balanceInput,'125000');
- await page.waitForSelector('[data-paperwork-save]:enabled');
-   await page.click('[data-paperwork-save]');
-   await page.waitForSelector('[data-paperwork-save]',{hidden:true});
- await page.waitForFunction(()=>window.savedFinanceBalance?.financeCurrentOutstandingExVat==='125000');
+ const statement='[role=dialog]:has([aria-label="Close statement balance"])';
+ await page.waitForSelector(statement+' input[inputmode=decimal]',{visible:true});
+ assert.doesNotMatch(await page.$eval(statement,el=>el.innerText),/Settlement quote/);
+ await page.type(statement+' input[inputmode=decimal]','125000');
+ await click('Save balance');
+ await page.waitForFunction(()=>Number(window.savedFinanceBalance?.financeCurrentOutstandingExVat)===125000
+   && window.savedFinanceBalance.balanceDate==='2026-12-01');
  // Accountant cards share the same report and owner controls in the register and link.
  for (const width of [1440,390]) {
    await page.setViewport({width,height:width===390 ? 844 : 1024});

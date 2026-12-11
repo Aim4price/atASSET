@@ -177,7 +177,6 @@ const sharedFinanceSections = {
   'Payment terms': {icon:'clock',fields:['paymentFrequency','financeTermMonths','agreementEnd'],prompt:'Review the payment terms'},
   Security: {icon:'key',fields:['pledged','securityPurpose'],prompt:'Confirm what the asset secures'},
   Balance: {icon:'finance',fields:['financeCurrentOutstandingExVat','balanceDate'],prompt:'Record a dated outstanding balance'},
-  'Settlement quote': {icon:'receipt',fields:['quote','quoteExpiry'],prompt:'Record a quote and its expiry date'},
   Notes: {icon:'receipt',fields:['financeNote'],prompt:'Add a finance note'},
 } as const;
 type SharedFinanceTopic = keyof typeof sharedFinanceSections;
@@ -244,7 +243,7 @@ function PaperworkEditor(props: EditorProps) {
   const insuranceBoard = section === 'insurance' ? form?.insuranceOverview : undefined;
   const accountingBoard = section === 'accounting' ? ('form' in props ? props.form : props).accountingOverview : undefined;
   const licenceBoard = section === 'license' ? ('form' in props ? props.form : props).licenceOverview : undefined;
-  const financeSections = partner && !partner.field && ['agreement','balance'].includes(partner.action);
+  const financeSections = partner && !partner.field && ['agreementDetails','agreementTerms','security','editNote'].includes(partner.action);
   const hasBoard = Boolean(financeSections || board || insuranceBoard || accountingBoard || licenceBoard);
   const accountingFlow = 'accountingFlow' in props ? props.accountingFlow : undefined;
   const [chooseTreatment,setChooseTreatment] = useState(false);
@@ -275,7 +274,6 @@ function PaperworkEditor(props: EditorProps) {
   const pledged = record.answers.pledged === 'Yes';
   const hasRelease = Boolean(record.answers.released);
   const [confirmEvent,setConfirmEvent] = useState<{proceed:()=>Promise<void>}>();
-  const [eventChoice,setEventChoice] = useState('');
   const headerHost = useContext(PaperworkHeaderContext);
   const editor = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -371,7 +369,7 @@ function PaperworkEditor(props: EditorProps) {
   }
   const granted = partner ? actionFields('finance',partner.action).filter(key=>record.allowedFields?.includes(key)) : [];
   const financeApplies = (key:string) => (!partner || granted.includes(key)) && financeQuestionApplies(key,
-    partner && key==='financeStatus' ? record.saved.financeStatus : financeStatus, groupFinance,partner ? record.answers : undefined);
+    partner && (key==='financeStatus' || key==='financeUseReason') ? record.saved.financeStatus : financeStatus, groupFinance,partner ? record.answers : undefined);
   const groupedInsurance = insuranceBoard && ownerContext && record.answers.listing === 'Under a group';
   const groupSize = groupedInsurance ? insuranceSelectionIds(ownerContext.assetId, record.answers.groupAssetIds).length : 0;
   const insuredAssetTitle = groupedInsurance ? form?.insuranceAssets?.find(asset => asset.id === ownerContext.assetId)?.title || '' : undefined;
@@ -428,7 +426,7 @@ function PaperworkEditor(props: EditorProps) {
             const chooseMembers=key==='listing' && value==='Under a group' && !next.groupAssetIds;
             void saveChoice(updates,schedule.state!=='partial' && !chooseMembers);
           }
-          if (board || section !== 'finance' || !field.options) return;
+          if (board || section !== 'finance' || !field.options || partner?.action==='confirmStatus') return;
           // Security choices save independently of an in-flight asset status edit.
           void navigate(()=>{}, {[key]:value});
         }} />;
@@ -486,7 +484,7 @@ function PaperworkEditor(props: EditorProps) {
     function control(key:string):ReactNode {
       switch (key) {
         case 'financeStatus': return <AssetChoiceCards singleLine wrapDescriptions subtitle="How is this asset financed today?" confirmLabel="Save status" className={ui.field} label="Finance status"
-          value={statusChoice} options={QUICK_FINANCE_STATUS_OPTIONS} onChange={value=>{
+          value={statusChoice} options={partner ? [...currentFinanceOptions] : QUICK_FINANCE_STATUS_OPTIONS} onChange={value=>{
             if (partner) record.change('financeStatus',QUICK_FINANCE_STATUS_OPTIONS.find(option=>option.value===value)!.label);
             else if (active && value==='paid') {setSettlementDate('');setSettlementOpen(true);}
             else form?.setAssetFinanceStatus(value);
@@ -590,7 +588,7 @@ function PaperworkEditor(props: EditorProps) {
       if (fields.length) groups.push({
         sharedFinanceTopic: partner ? ({
           Agreement:'Agreement details', Acquisition:'Agreement details', 'Agreement terms':'Payment terms', Repayments:'Payment terms',
-          Security:'Security', Balance:'Balance', 'Settlement quote':'Settlement quote', 'Finance notes':'Notes',
+          Security:'Security', Balance:'Balance', 'Finance notes':'Notes',
         } as Record<string,SharedFinanceTopic>)[title] : undefined,
         topic: board ? title as FinanceSection : undefined,
         title, fields: fields.map(({key,node}) => <Fragment key={key}>{node}</Fragment>),
@@ -598,7 +596,7 @@ function PaperworkEditor(props: EditorProps) {
       });
     }
 
-    if (!board) financeGroup('Finance status','financeStatus',...(active ? ['financeType'] : []),
+    if (!board) financeGroup('Finance status','financeStatus',...(partner ? ['financeUseReason'] : []),...(active ? ['financeType'] : []),
       ...(paid && !partner ? ['settled'] : []),...(securityApplies && !partner ? ['pledged'] : []));
 
     const individual = draft?.financeType==='asset_specific';
@@ -627,16 +625,8 @@ function PaperworkEditor(props: EditorProps) {
     } else if (partner && groupFinance) securityKeys.push('facility');
     financeGroup('Security',...securityKeys);
 
-    if (partner?.action==='settle') {
-      const both = financeApplies('settled') && financeApplies('released') && !partner.field;
-      if (both && !eventChoice) groups.push({title:'Settlement or release',fields:<>
-        <button type="button" className={styles.secondaryButton} onClick={()=>setEventChoice('settled')}>Record settlement</button>
-        <button type="button" className={styles.secondaryButton} onClick={()=>setEventChoice('released')}>Record security release</button></>});
-      if (!both || eventChoice==='settled') financeGroup('Settlement','settled');
-      if (!both || eventChoice==='released') financeGroup('Security release','released');
-    }
-
-    if (partner) financeGroup('Settlement quote','quote','quoteExpiry');
+    if (partner?.action==='settlement') financeGroup('Settlement','settled');
+    if (partner?.action==='release') financeGroup('Security release','released');
     if (partner) financeGroup('Finance notes','financeNote');
   } else if (section === 'insurance' && form && draft) {
     const {setAssetInsuranceStatus} = form;
@@ -815,7 +805,7 @@ function PaperworkEditor(props: EditorProps) {
   if (partner && !groups.length) groups.push({title:'Finance',fields:<p>{
     partner.field ? 'This detail is no longer available to edit.' :
     partner.action==='confirmStatus' ? 'Finance status is already recorded. The owner can change it in Paperwork.' :
-    groupFinance && partner.action==='balance' ? 'The owner records the balance on the shared finance agreement.' :
+    groupFinance && partner.action==='statement' ? 'The owner records the balance on the shared finance agreement.' :
     financeStatus==='Unknown' ? 'The owner or an authorised financier can confirm the finance status in Paperwork.' :
     'This action does not apply to the current finance status.'
   }</p>});
@@ -1051,10 +1041,6 @@ function PaperworkEditor(props: EditorProps) {
         disabled={sectionBlocked} onClick={exitSection}>Back to sections</button>}
       {((!hasBoard && exitRef) || (hasBoard && loading)) && <button type="button" className={styles.secondaryButton} disabled={busy || ownerContext?.assetSavePending} onClick={exitSection}>Exit</button>}
       {!hasBoard && !sharedEditor && onReturn && <button type="button" className={styles.secondaryButton} disabled={busy} onClick={()=>void navigate(onReturn)}>Back to paperwork</button>}
-      {!hasBoard && eventChoice && <button type="button" className={styles.secondaryButton} disabled={busy} onClick={()=>{
-        record.discardChange(eventChoice);
-        setEventChoice('');
-      }}>Back</button>}
       {board && ownerContext && payments && openTopic==='Agreement terms' && groups.some(group=>group.topic===openTopic) &&
         <StatementBalanceAction data={payments} balanceBasis={balanceVat} disabled={sectionBlocked} onSave={async (version,statement)=>{
           const result=await record.saveRepaymentAction(version,{kind:'statement',statement});
@@ -1174,7 +1160,7 @@ function PaperworkEditor(props: EditorProps) {
               tiles={sharedTopics.map(title=>{
                 const {icon,fields,prompt}=sharedFinanceSections[title];
                 const recorded=fields.filter(key=>granted.includes(key)).map(key=>record.saved[key]).filter(Boolean);
-                const state=recorded.length ? 'complete' : title==='Notes' || title==='Settlement quote' ? 'optional' : 'deferred';
+                const state=recorded.length ? 'complete' : title==='Notes' ? 'optional' : 'deferred';
                 return {title,icon,state,caption:recorded.join(' · ') || prompt};
               })}/>
           : licenceBoard && atOverview ? <PaperworkSectionOverview kind="Licence" busy={sectionBlocked} onOpen={openBoardTopic} lastSection={lastTopic.current}

@@ -450,3 +450,6 @@
 .stopButton {
   composes: appRedAction from global;
 }
+
+.notePermission { display: inline-flex; align-items: center; gap: .8rem; padding: .5rem .8rem; margin-block: .5rem; border: 1px solid var(--app-line, #c5d6cd); border-radius: .85rem; font-weight: 700; }
+.notePermission select { padding: .35rem .6rem; border: 1px solid var(--app-line, #c5d6cd); border-radius: .5rem; background: var(--app-surface, #fff); color: inherit; font: inherit; }

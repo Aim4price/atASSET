@@ -48,7 +48,7 @@ const cardDate = new Intl.DateTimeFormat('en-ZA', {
 export type AudienceCardDetails = {
   actions?: string[];
   accounting?: {row:ReportRow;identity:AccountantIdentityFact[];needsBooks:boolean;classification:string;status:string};
-  finance?: {classification:string;status:string;identity:AccountantIdentityFact[]};
+  finance?: {classification:string;status:string;identity?:AccountantIdentityFact[]};
   photoCategory?: string;
   editorSubtitle?: string;
   licenceDocumentCount?: number;
@@ -249,7 +249,7 @@ export default function SharedAssetCards({
       >
         <LeadAssetCard registerLayout expanded={showDetails}
             header={licensing && audienceCard ? <LicenceCardHeader title={item.title} facts={audienceCard.facts} actions={cardActions}/>
-              : audienceCard?.finance ? <FinanceCardHeader register title={item.title} {...audienceCard.finance} position={showDetails && audienceCard.facts.some(([key,value])=>key==='Finance type' && value==='Shared facility') ? undefined : audienceCard.position}
+              : audienceCard?.finance ? <FinanceCardHeader register title={item.title} {...audienceCard.finance} position={audienceCard.position}
                   value={item.valueExVat} followUp={gapAction || gap?.caption} actions={cardActions}/>
               : accounting && audienceCard ? <header className={styles.accountingHeader}>
                 <div className={styles.accountingOverview}>
@@ -304,7 +304,8 @@ export default function SharedAssetCards({
               photos={item.photoUrls}
               familyLabel={finance || specialistPhotoPanel ? audienceCard?.photoCategory : accounting || licensing ? 'No shared photos' : undefined}
               ownerEmptyPhoto={finance || specialistPhotoPanel}
-              showPhotoCategory={specialistPhotoPanel}
+              showPhotoCategory={finance || specialistPhotoPanel}
+              showGallery={Boolean(share.includesPhotos || item.photoUrls.length || canUploadPhotos)}
               onUploadPhotos={(finance || licensing || accounting) && canUploadPhotos
                 ? button => editFact({action:'addPhotos'}, button) : undefined}
               photoIndex={photoIndex}
@@ -322,7 +323,8 @@ export default function SharedAssetCards({
                   photoIndex: next,
                 });
               }}
-              financeDetails={accounting ? <AccountantAssetIdentity facts={accounting.identity}/> : finance && audienceFacts("asset")}
+              assetView={finance && audienceFacts("asset")}
+              financeDetails={accounting && <AccountantAssetIdentity facts={accounting.identity}/>}
               detailsLabel={finance ? "Finance details" : undefined}
               accountingLayout={Boolean(accounting || finance)} photoDetailsLabel={accounting || finance ? "Asset details" : undefined}
               details={accounting ? accountingFacts(false) : audienceCard && roleAccess ? audienceFacts(finance ? "finance" : undefined) : <>
@@ -346,7 +348,7 @@ export default function SharedAssetCards({
                   endpoint={`/api/asset-share-links/${enquiry?.token}/assets/${item.assetId}`} sourceId={`${enquiry?.token}:${item.assetId}`} externalShare={enquiry && item.assetId ? {token:enquiry.token,assetId:item.assetId}:undefined} directUpdates={enquiry?.access==='owner'||enquiry?.permissions.directUpdates} onSaved={()=>router.refresh()}/>
               </>}
             >
-              {roleAccess && shareToken && item.assetId && (accounting || finance || (licensing ? Boolean(audienceCard?.licenceDocumentCount) : roleAccess.showFiles) || assetActions.includes('upload')) && <SharedAssetDocuments key={shareToken+item.assetId}
+              {roleAccess && shareToken && item.assetId && (accounting || (finance ? Boolean(audienceCard?.licenceDocumentCount || roleAccess.actions.includes('viewDocuments')) : licensing ? Boolean(audienceCard?.licenceDocumentCount) : roleAccess.showFiles) || assetActions.includes('upload')) && <SharedAssetDocuments key={shareToken+item.assetId}
                 assetId={item.assetId} title={item.title} endpoint={`/api/asset-share-links/${shareToken}/assets/${item.assetId}/documents`}
                 audience={roleAccess.audience} canDownload={roleAccess.canDownload} canView canAdd={assetActions.includes('upload') && !roleAccess.readOnly}
                 guestReturnTo={guestReturnTo}/>}

@@ -240,7 +240,7 @@ export function estimateBalance(data:Pick<RepaymentData,'plan'|'statement'|'firs
 }
 
 export type PaymentEdits=Partial<Pick<RepaymentPlan,'frequency'|'due'|'dated'|'instalment'|'revolving'|'description'|'balloonDate'|'term'>>;
-export function resolvePayments(data:RepaymentData,edits:PaymentEdits) {
+export function resolvePayments(data:Pick<RepaymentData,'plan'|'automaticInstalment'>,edits:PaymentEdits) {
   const plan={...data.plan,...edits,frequency:edits.frequency || data.plan.frequency || 'Monthly'};
   const proposal=instalmentProposal(plan);
   const automatic=edits.instalment===undefined ? !!data.automaticInstalment || !plan.instalment : !edits.instalment;

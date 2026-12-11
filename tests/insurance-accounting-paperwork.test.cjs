@@ -146,7 +146,7 @@ test('custom treatments and VAT bases reach accountant summaries and exports',()
 
 test('all four paperwork sections accept partial answers without waiting or review fields',()=>{
   const legacy={waiting:'Waiting for information',waitingField:'Other',waitingFor:'old pending item',waitingFrom:'old contact',reviewOn:'2026-12-03'};
-  const actions={finance:['confirmStatus','agreement','balance','settle'],insurance:['cover'],license:['licence'],accounting:['classify','books','dispose']};
+  const actions={finance:['confirmStatus','agreementDetails','agreementTerms','statement','security','settlement','release','editNote'],insurance:['cover'],license:['licence'],accounting:['classify','books','dispose']};
   const audiences={finance:'Financier',insurance:'Insurer',license:'Licence renewal partner',accounting:'Accountant'};
   for (const [section,grants] of Object.entries(actions)) {
     const keys=paperworkFields[section].flat().map(field=>field.key);
@@ -375,8 +375,8 @@ test('partial answers use the selected depreciation method, licence subtype and 
   assert.equal(visible('Other','methodOther'),true);
   const liability=paperworkFields.insurance.flat().find(f=>f.key==='liabilityLimit');
   assert.equal(visibleQuestion(liability,{insuranceStatus:'Insured',cover:'Comprehensive motor'}),true);
-  assert.ok(!actionFields('finance','agreement').includes('financeStatus'));
-  assert.deepEqual(actionFields('finance','confirmStatus'),['financeStatus']);
+  assert.ok(!actionFields('finance','agreementDetails').includes('financeStatus'));
+  assert.deepEqual(actionFields('finance','confirmStatus'),['financeStatus','financeUseReason']);
 });
 
 test('explicitly confirming the default insurance answer records it on the asset and preserves owner notes',async()=>{
