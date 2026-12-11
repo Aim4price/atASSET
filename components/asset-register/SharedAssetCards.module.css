@@ -166,3 +166,26 @@
   background: var(--app-surface-soft);
 }
 .accountingIdentity strong[data-active=true] { background: #dff1e3; color: #155638; }
+
+.accountingIdentity .financedPill {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  padding: .16rem .6rem;
+  border: 1px solid var(--app-success-line, #bdd9c7);
+  border-radius: 999px;
+  background: var(--app-success-soft, #e8f4ec);
+  color: var(--app-success, #145b3a);
+  font-size: .85em;
+  font-weight: 650;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+.financedPill::before {
+  content: '';
+  width: .4rem;
+  height: .4rem;
+  flex: none;
+  border-radius: 50%;
+  background: currentColor;
+}

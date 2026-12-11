@@ -13,7 +13,7 @@ export default function FinanceCardHeader({title,classification,status,position,
         <h2>{title}</h2>
         <div className={styles.accountingIdentity}>
           {classification && <span><AssetDetailIcon kind="finance"/>{classification}</span>}
-          <strong data-active={status==='Financed'}>{status}</strong>
+          <strong className={status==='Financed' ? styles.financedPill : undefined}>{status}</strong>
         </div>
         {position && position!=='Shared facility' && <p>{position}</p>}
         {followUp && <p>{followUp}</p>}

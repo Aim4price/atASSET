@@ -167,7 +167,7 @@ details[open] > .disclosureHeading .chevron { transform: rotate(-45deg); }
 .viewColumn .viewSelect { justify-self: end; width: max-content; max-width: 100%; }
 .viewSelect button[role="combobox"] { min-height: 2.75rem; padding: .5rem .8rem; gap: .5rem; }
 .viewIcon { width: 1.15rem; height: 1.15rem; flex: none; }
-.ownerBody.ownerBody { padding: 0; }
+.ownerBody.ownerBody { padding: 0; border-top: 0; }
 .ownerBody.ownerBody[data-gallery="false"] { grid-template-columns: minmax(0, 1fr); }
 .ownerGallery { display: grid; min-width: 0; }
 .ownerGallery > div { width: 100%; margin: 0; }
