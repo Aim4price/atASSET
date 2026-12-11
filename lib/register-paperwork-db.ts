@@ -204,14 +204,24 @@ export async function writePaperwork(db:PoolClient,owner:string,assetId:string,a
     let removedMembers:string[] = [];
     let syncSchedule = false;
     if (current.version !== version || expected && Object.keys(answers).some(key=>(current.answers[key] ?? '')!==expected[key])) throw Error('Another user updated these details. Reopen the section to review their changes.');
+    if(section==='finance' && action==='statement') {
+      const issue=statementDateIssue(answers.balanceDate,current.answers.balanceDate || '');
+      if (!answers.financeCurrentOutstandingExVat || issue)
+        throw new PaperworkValidationError(issue || 'Enter the balance on the lender statement.');
+    }
+    if(section==='finance' && action==='confirmStatus' && (
+      !['Financed','Paid off','Bought outright','Not applicable'].includes(answers.financeStatus) ||
+      (answers.financeStatus==='Not applicable')!==Boolean(answers.financeUseReason))) {
+      throw new PaperworkValidationError('Choose a finance status and select a reason when finance is not applicable.');
+    }
     if (section==='finance' && answers.balanceDate && answers.balanceDate!==current.answers.balanceDate) {
       const issue=statementDateIssue(answers.balanceDate,current.answers.balanceDate || '');
       if (issue) throw new PaperworkValidationError(issue);
     }
     if (section==='finance' && Object.hasOwn(answers,'financeStatus') && (action!=='confirmStatus' || current.answers.financeStatus!=='Unknown' || current.answers.sharedFacility==='Yes'))
       throw Error('The owner must change an existing finance status.');
-    if (section==='finance' && action==='agreement' && current.answers.pledged==='Yes' && Object.hasOwn(answers,'pledged') && answers.pledged!=='Yes')
-      throw Error('Record the security release using the settlement and release action.');
+    if (section==='finance' && action==='security' && current.answers.pledged==='Yes' && Object.hasOwn(answers,'pledged') && answers.pledged!=='Yes')
+      throw Error('Record the security release using the release action.');
     if (section === 'finance' && action && Object.keys(answers).some(key =>
         !financeQuestionApplies(key,current.answers.financeStatus,current.answers.sharedFacility==='Yes',{...current.answers,...answers})))
       throw Error('The finance status has changed. Reopen the asset to review its available actions.');

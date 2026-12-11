@@ -78,6 +78,7 @@ export function financeQuestionApplies(key:string, status:string, group:boolean,
   const history = active || status === 'Paid off';
   const acquisition = history || status === 'Not financed' || status === financeLabels.outright;
   switch (key) {
+    case 'financeUseReason':
     case 'financeStatus': return status==='Unknown' && !group;
     case 'acquired': return acquisition && status !== financeLabels.outright;
     case 'pledged': return acquisition;

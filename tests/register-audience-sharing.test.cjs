@@ -21,8 +21,8 @@ test('licence, agreement, quote, disposal and upload have disjoint write scopes'
   for (const key of ['submitted','submissionDate','renewalNote','renewalReference']) {
     assert.throws(()=>policy.validateAnswers('license',{[key]:'old'}),/Invalid paperwork field/);
   }
-  assert.ok(!policy.actionFields('finance','balance').includes('settled'));
-  assert.ok(!policy.actionFields('finance','agreement').includes('released'));
+  assert.ok(!policy.actionFields('finance','statement').includes('settled'));
+  assert.ok(!policy.actionFields('finance','security').includes('released'));
   assert.ok(!policy.actionFields('accounting','dispose').includes('carrying'));
   assert.deepEqual(policy.actionFields('accounting','upload'),[]);
   assert.ok(policy.documentForAudience('Accountant','ownership','invoice-proof-of-purchase'));
@@ -750,8 +750,8 @@ test('a financier sees the saved security and terms across the share, summary an
   const inactive=audienceRow(asset,'Financier',{...answers,pledged:'No'});
   assert.ok(!JSON.stringify(inactive).includes('Farm Bank'));
   assert.ok(!JSON.stringify(audienceRow(asset,'Insurer',{})).includes('Quarterly review'));
-  for (const key of ['financeNote','financeMonthlyPaymentExVat','securityAmount']) {
-    assert.ok(policy.actionFields('finance','agreement').includes(key));assert.ok(!policy.actionFields('finance','balance').includes(key));
+  for (const [key,grant] of [['financeNote','editNote'],['financeMonthlyPaymentExVat','agreementTerms'],['securityAmount','security']]) {
+    assert.ok(policy.actionFields('finance',grant).includes(key));assert.ok(!policy.actionFields('finance','statement').includes(key));
   }
   let html;
   const {audienceExport}=load('lib/register-audience-export.ts',{
@@ -783,16 +783,18 @@ test('pledges survive reopening, release independently, and start fresh when ple
     let version=await save({pledged:'Yes'},'');
     assert.equal((await read()).pledged,'Yes');
     version=await save({securityHolder:'Bank A',securityPurpose:'Another loan or facility',securityPurposeOther:'Seasonal credit',facility:'F42',
-      securityAmountBasis:'Amount stated',securityAmount:'10000',financeNote:'Check in March',financeMonthlyPaymentExVat:'350'},version,'agreement');
+      securityAmountBasis:'Amount stated',securityAmount:'10000'},version,'security');
+    version=await save({financeNote:'Check in March'},version,'editNote');
+    version=await save({financeMonthlyPaymentExVat:'350'},version,'agreementTerms');
     assert.equal(asset.financeNote,'Check in March');assert.equal(asset.specsJson.financeMonthlyPaymentExVat,350);
-    await assert.rejects(save({financeNote:'Old screen'},version,'agreement',{financeNote:'Original note'}),/Another user/);
+    await assert.rejects(save({financeNote:'Old screen'},version,'editNote',{financeNote:'Original note'}),/Another user/);
     assert.equal((await read()).paymentFrequency,'Monthly');
-    version=await save({paymentFrequency:'Seasonal',scheduledInstalment:'3500',nextPayment:'2027-02-15',agreementStart:'2026-02-01'},version,'agreement');
+    version=await save({paymentFrequency:'Seasonal',scheduledInstalment:'3500',nextPayment:'2027-02-15',agreementStart:'2026-02-01'},version,'agreementTerms');
     assert.equal(asset.specsJson.financeMonthlyPaymentExVat,null);
     assert.equal((await read()).scheduledInstalment,'3500');
-    await assert.rejects(save({agreementEnd:'2025-11-30'},version,'agreement'),/Agreement end/);
-    await assert.rejects(save({pledged:'No'},version,'agreement'),/security release/);
-    version=await save({securityAmountBasis:'No separate amount stated',securityPurpose:'An overdraft'},version,'agreement');
+    await assert.rejects(save({agreementEnd:'2025-11-30'},version,'agreementTerms'),/Agreement end/);
+    await assert.rejects(save({pledged:'No'},version,'security'),/security release/);
+    version=await save({securityAmountBasis:'No separate amount stated',securityPurpose:'An overdraft'},version,'security');
     let record=await read();assert.equal(record.securityAmount,'');assert.equal(record.securityPurposeOther,'');
     const additional = {purpose:'This asset’s finance agreement',description:'',holder:'Bank B',reference:'TRACT-8'};
     assert.throws(()=>policy.validateAnswers('finance',{securityFacilities:JSON.stringify([additional])}),/Invalid paperwork field/);
@@ -810,7 +812,7 @@ test('pledges survive reopening, release independently, and start fresh when ple
     for (const [asAt,pledged] of [['2099-12-09','Yes'],['2099-12-10','No']]) {
       assert.equal(audienceRow(asset,'Financier',record,asAt)['Pledged as security?'],pledged);
     }
-    version=await save({released:'2000-12-02'},version,'settle');
+    version=await save({released:'2000-12-02'},version,'release');
     version=await save({financeNote:'After the release'},version);
     record=await read();
     assert.equal(record.pledged,'No');assert.equal(record.financeStatus,'Financed');
@@ -911,15 +913,15 @@ test('dealer extras distinguish confirmed replacement inclusion, base price and 
   }
 });
 
-test('licence identity editors restrict reads and writes to the granted fields',async()=>{
+test('licence and financier identity editors restrict reads and writes to the granted fields',async()=>{
   const root='../../../../../../../lib/';
   let asset={...item,brandName:'Landini',modelName:'Super 110',equipmentFamilyLabel:'Tractors'};
-  let permitted=true,writes=0,activities=0,charges=0,grant='updateAsset';
+  let permitted=true,writes=0,activities=0,charges=0,grant='updateAsset',audience='Licence renewal partner';
   class AccessError extends Error {constructor(message,status){super(message);this.status=status;}}
   const handler=load('app/api/asset-share-links/[token]/assets/[assetId]/identity/route.ts',{
     [root+'register-share-access']:{specialistIdentityAccess:async(token,assetId,action)=>{
       assert.deepEqual([token,assetId,action],['token',id,grant]);
-      return {owner:'owner',user:{id:'partner',name:'Licence partner'},lock:async()=>{if(!permitted)throw new AccessError('Permission changed.',403);}};
+      return {audience,owner:'owner',user:{id:'partner',name:'Licence partner'},lock:async()=>{if(!permitted)throw new AccessError('Permission changed.',403);}};
     }},
     [root+'external-lead-access']:{ExternalLeadAccessError:AccessError},
     [root+'asset-register-db']:{withAssetInputTransaction:cb=>cb({}),getAssetRegisterItemById:async()=>asset,
@@ -978,6 +980,12 @@ test('licence identity editors restrict reads and writes to the granted fields',
   const identityOnly=await read();
   assert.equal(Object.hasOwn(identityOnly.fields,'yearModel'),false);
   assert.equal((await update(identityOnly.version,{yearModel:'2024'})).status,403);
+  url='https://example.com/identity?scope=serialNumber';grant='serialNumber';
+  audience='Financier';
+  url='https://example.com/identity?scope=assetIdentity';grant='assetIdentity';
+  const financierIdentity=await read();
+  assert.equal(financierIdentity.fields.serialNumber,undefined);
+  assert.equal((await update(financierIdentity.version,{serialNumber:'RESTRICTED'})).status,403);
   url='https://example.com/identity?scope=serialNumber';grant='serialNumber';
   const serialOnly=await read();
   assert.deepEqual(serialOnly.fields,{serialNumber:'L-1'});
@@ -1050,12 +1058,18 @@ test('finance disclosure filters report rows, summaries, editable fields and rev
   const answers={financeStatus:'Financed',financierName:'Farm Bank',financeCurrentOutstandingExVat:'987654',
     financeOriginalAmountExVat:'987654',financeMonthlyPaymentExVat:'987654',acquisitionCost:'987654',quote:'987654',
     balanceDate:'2026-12-01',quoteExpiry:'2026-12-31'};
-  const asset={...item,isFinanced:true,specsJson:{...answers,financeType:'asset_specific'}};
+  const asset={...item,isFinanced:true,financeNote:'Private lender note',specsJson:{...answers,financeType:'asset_specific'}};
   const db={query:async sql=>({rows:sql.includes('asset_paperwork_revisions') ? [{id:'1',asset_id:id,section:'finance',answers}] : []})};
   const data=load('lib/register-audience-data.ts',{'./db':{getDb:()=>db},
     './asset-register-db':{getAssetRegisterItemsByRefs:async()=>[asset]}});
   const report=flags=>data.buildAudienceReport('owner',[id],'Financier','2099-12-01',{token:'link',...flags});
   const hidden=await report({includeFinanceFigures:false});
+  assert.ok(!JSON.stringify(await report({includeFinanceFigures:true,roleActions:[],financeSharingVersion:2})).includes('Private lender note'));
+  const noteOnly=await report({includeFinanceFigures:false,roleActions:['viewNote'],financeSharingVersion:2});
+  assert.equal(noteOnly.rows[0]['Finance note'],'Private lender note');
+  assert.ok(!JSON.stringify(noteOnly).includes('987654'));
+  const estimated=await data.buildAudienceReport('owner',[id],'Financier','2099-12-01',{token:'link',includeFinanceFigures:false});
+  assert.ok(!Object.hasOwn(estimated.rows[0],'Estimated balance excl. VAT'));
   assert.ok(!JSON.stringify(hidden).includes('987654'));
   assert.ok(hidden.summary.every(row=>row.Metric!=='Assets with a recorded individual balance'));
   assert.equal(hidden.rows[0].Financier,'Farm Bank');
@@ -1086,14 +1100,14 @@ test('finance disclosure filters report rows, summaries, editable fields and rev
     req.nextUrl=new URL(url);
     return handler[patch ? 'PUT' : 'GET'](req,{params:{assetId:id,token:'link'}});
   };
-  const editor=await (await call('agreement')).json();
+  const editor=await (await call('agreementDetails')).json();
   assert.equal(editor.answers.financierName,'Farm Bank');
   assert.ok(!editor.allowedFields.includes('financeOriginalAmountExVat'));
   assert.ok(!JSON.stringify(editor).includes('987654'));
   assert.ok(!JSON.stringify(await (await call('history')).json()).includes('987654'));
   assert.equal((await call('balance')).status,403);
-  assert.equal((await call('agreement',{financeOriginalAmountExVat:'1'})).status,403);
-  const saved=await (await call('agreement',{financierName:'Updated bank'})).json();
+  assert.equal((await call('agreementDetails',{financeOriginalAmountExVat:'1'})).status,403);
+  const saved=await (await call('agreementDetails',{financierName:'Updated bank'})).json();
   assert.equal(saved.answers.financierName,'Updated bank');
   assert.deepEqual(saved.allowedFields,editor.allowedFields);
   assert.ok(!JSON.stringify(saved).includes('987654'));
@@ -1218,4 +1232,35 @@ test('licence history and its PDF use only the visible licence changes and curre
   assert.match(exported[0].time,/07 Dec 2026.*00:15/);
   revokeDuringRender=true;
   assert.equal((await get(pdf)).status,403);
+});
+
+test('existing financier grants expand only to their prior access and new grants stay independent',()=>{
+  const {financierActions,sharesFinanceNote}=load('lib/financier-permissions.ts');
+  assert.deepEqual(new Set(financierActions({roleActions:['agreement','balance','settle','assetIdentity']})),
+    new Set(['agreementDetails','agreementTerms','security','statement','settlement','release','assetIdentity','serialNumber','viewNote','editNote']));
+  assert.deepEqual(financierActions({includeFinanceFigures:false,roleActions:['agreement']}),['agreementDetails','agreementTerms','security']);
+  const current={financeSharingVersion:2,includeFinanceFigures:true,roleActions:['assetIdentity','agreementDetails']};
+  assert.deepEqual(financierActions(current),current.roleActions);
+  assert.equal(sharesFinanceNote(current),false);
+  assert.deepEqual(financierActions({...current,roleActions:['editNote']}),['editNote','viewNote']);
+  assert.deepEqual(policy.actionFields('finance','statement'),['financeCurrentOutstandingExVat','balanceDate']);
+  assert.deepEqual(policy.actionFields('finance','release'),['released']);
+  assert.deepEqual(policy.actionFields('finance','settlement'),['settled']);
+  for (const grant of Object.keys(policy.specialistActions.Financier)) {
+    const fields=policy.actionFields('finance',grant);
+    assert.ok(!fields.includes('quote') && !fields.includes('quoteExpiry'));
+    assert.equal(fields.includes('financeNote'),grant==='editNote');
+    assert.equal(fields.includes('financeReferenceNumber'),grant==='agreementDetails');
+    assert.equal(fields.includes('financeInterestRatePercent'),grant==='agreementTerms');
+    assert.equal(fields.includes('securityHolder'),grant==='security');
+  }
+});
+
+test('the shared estimate uses the owner repayment schedule and honours a dated zero balance',()=>{
+  const {individualBalanceEstimate}=load('lib/finance-repayments-db.ts');
+  const answers={financeOriginalAmountExVat:'1200',financeInterestRatePercent:'0',agreementStart:'2026-01-01',
+    financeTermMonths:'12',nextPayment:'2026-02-01',paymentFrequency:'Monthly',financeMonthlyPaymentExVat:'100'};
+  assert.equal(individualBalanceEstimate(answers,{},undefined,'2026-03-01').amount,'1000.00');
+  assert.equal(individualBalanceEstimate({...answers,balanceDate:'2026-03-02',financeCurrentOutstandingExVat:'0'},{},undefined,'2026-03-04').amount,'0.00');
+  assert.ok('issue' in individualBalanceEstimate({}, {},undefined,'2026-03-01'));
 });

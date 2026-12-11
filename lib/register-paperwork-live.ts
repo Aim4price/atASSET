@@ -3,7 +3,7 @@ import {siteContext} from './asset-site';
 import {readAssetSite} from './asset-site-db';
 import {specialistTreatment} from './accounting-paperwork';
 import {insuranceCoverProfile,insuranceStatusLabel} from './asset-insurance-cover';
-import {normalizeFinanceStatusChoice,assetFinanceStatus,financeLabels,isGroupFinance} from './asset-finance-status';
+import {normalizeFinanceStatusChoice,assetFinanceStatus,financeUseReasons,financeLabels,isGroupFinance} from './asset-finance-status';
 import { assetLicenceStatus, licenceLabels, licenceShareRenewalDate } from './licence-share-readiness';
 import type {PoolClient} from 'pg';
 import {getAssetRegisterItemById,updateAssetRegisterItemStatusDetails,type UpdateAssetRegisterItemStatusDetailsInput} from './asset-register-db';
@@ -11,9 +11,21 @@ import {getAssetAcquisitionDetails,saveAssetAcquisitionDetails} from './asset-li
 import {withDatabaseClient} from './db';
 import type {Answers,PaperworkSection} from './register-paperwork';
 
+const financeKeys=['financierName','financeReferenceNumber','financeCurrentOutstandingExVat','financeOriginalAmountExVat','financeMonthlyPaymentExVat',
+  'financeInterestRatePercent','financeTermMonths','financeBalloonPaymentExVat','financeNote'];
+
+export function liveFinanceAnswers(asset:{specsJson:Record<string,unknown>; financeNote?:string|null; isFinanced?:boolean}):Answers {
+  const specs=asset.specsJson;
+  const answers:Answers={financeStatus:financeLabels[assetFinanceStatus(asset)],sharedFacility:isGroupFinance(specs.financeType ?? specs.finance_type) ? 'Yes' : 'No'};
+  for (const key of financeKeys) {
+    const value=key==='financeNote' ? asset.financeNote : specs[key] ?? specs[key.replace(/[A-Z]/g,c=>'_'+c.toLowerCase())];
+    answers[key]=String(value ?? '');
+  }
+  return answers;
+}
+
 const liveKeys:Record<PaperworkSection,string[]> = {
-  finance:['financierName','financeReferenceNumber','financeCurrentOutstandingExVat','financeOriginalAmountExVat','financeMonthlyPaymentExVat',
-    'financeInterestRatePercent','financeTermMonths','financeBalloonPaymentExVat','financeNote'],
+  finance:financeKeys,
   insurance:['insuranceStatus','insuredValueExVat','insuranceInsurerName','insurancePolicyNumber','insuranceRenewalDate','insuranceNote'],
   license:['licenseStatus','licenseRegistrationNumber','licenseRenewalDate','licenseNote'],
   accounting:['acquisitionDate','acquisitionCost'],
@@ -26,10 +38,10 @@ const statusLabels:Record<string,Record<string,string>>={
 export async function livePaperwork(owner:string,id:string,section:PaperworkSection,client?:PoolClient):Promise<Answers> {
   const asset=await getAssetRegisterItemById(owner,id,client);
   if(!asset)throw Error('Asset unavailable.');
+  if(section==='finance')return liveFinanceAnswers(asset);
   const answers:Answers={};
   for(const key of liveKeys[section]) {
     let value=asset.specsJson[key] ?? asset.specsJson[key.replace(/[A-Z]/g,c=>'_'+c.toLowerCase())];
-    if(key==='financeNote')value=asset.financeNote;
     if(key==='insuredValueExVat')value=asset.insuredValueExVat ?? value;
     if(key==='licenseRegistrationNumber')value=asset.licenseRegistrationNumber || value || asset.specsJson.licenceRegistrationNumber || asset.specsJson.licence_registration_number || asset.specsJson.registrationNumber || asset.specsJson.registration_number || asset.specsJson.numberPlate || asset.specsJson.number_plate;
     if(key==='licenseNote')value=value ?? asset.specsJson.licenceNote ?? asset.specsJson.licence_note;
@@ -47,10 +59,6 @@ export async function livePaperwork(owner:string,id:string,section:PaperworkSect
     }
     answers.coverProfile=insuranceCoverProfile(asset);
     Object.assign(answers,siteContext(asset,await readAssetSite(owner,id,client)));
-  }
-  if(section==='finance'){
-    answers.financeStatus=financeLabels[assetFinanceStatus(asset)];
-    answers.sharedFacility=isGroupFinance(asset.specsJson.financeType ?? asset.specsJson.finance_type)?'Yes':'No';
   }
   if(section==='accounting'){
     answers.specialistTreatment = specialistTreatment(asset);
@@ -100,6 +108,7 @@ export async function applyLivePaperwork(db:PoolClient,owner:string,id:string,se
   if(section==='finance' && next.financeStatus && next.financeStatus!==previous.financeStatus) {
     const status=normalizeFinanceStatusChoice(next.financeStatus);
     pair('financeStatus',status);
+    pair('financeUseReason',status==='not_applicable' ? financeUseReasons.find(reason=>reason.label===next.financeUseReason)?.value ?? null : null);
     patch.isFinanced=status==='yes';
   }
   if(section==='finance' && next.settled && next.settled!==previous.settled){

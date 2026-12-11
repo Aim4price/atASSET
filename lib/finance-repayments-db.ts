@@ -4,26 +4,24 @@ import {getDb} from './db';
 import {readFinanceFacility} from './register-finance-facility';
 import {lockLinkedPaperwork, readPaperwork, writePaperwork} from './register-paperwork-db';
 import {PaperworkValidationError, validateAnswers, type Answers} from './register-paperwork';
-import {matchingBalloonBasis, estimateBalance, financeDay, financeMoney, statementDateIssue, type FacilityStatementRevision, localFinanceDay, nextScheduledDay, scheduleIssue, type RepaymentAction, type RepaymentData, type RepaymentPlan} from './finance-repayments';
+import {resolvePayments,matchingBalloonBasis, estimateBalance, financeDay, financeMoney, statementDateIssue, type FacilityStatementRevision, localFinanceDay, nextScheduledDay, scheduleIssue, type RepaymentAction, type RepaymentData, type RepaymentPlan} from './finance-repayments';
 
 type Db=Pick<PoolClient,'query'>;
 const frequencyCodes:Record<string,string>={Monthly:'monthly',Weekly:'weekly',Quarterly:'quarterly','Twice yearly':'six_monthly',Annually:'annual',Seasonal:'seasonal',Other:'other'};
 function fail(message:string):never { throw new PaperworkValidationError(message); }
 
-async function repaymentState(db:Db,owner:string,assetId:string,answers:Answers,knownFacility?:Awaited<ReturnType<typeof readFinanceFacility>>) {
-  const shared=answers.sharedFacility==='Yes';
-  const facility=shared ? knownFacility ?? await readFinanceFacility(owner,assetId,db) : null;
-  const facilityId=facility?.id || null;
-  const result=await db.query(`SELECT id::text,details,agreed FROM asset_finance_repayment_history
-    WHERE owner_id=$1 AND (asset_id=$2 OR facility_id=$3) ORDER BY id DESC LIMIT 1`,[owner,shared ? null : assetId,facilityId]);
-  const extra=result.rows[0]?.details ?? {};
-  const agreement=facilityId ? (await db.query(`SELECT original_amount::text,interest_rate::text,instalment_amount::text,
-    instalment_frequency,balloon_amount::text,balloon_date::text,agreement_type FROM asset_finance_agreements WHERE owner_user_id=$1 AND id=$2`,[owner,facilityId])).rows[0] : null;
+type StoredSchedule = {
+  revolving?:boolean; automaticAmount?:string; confirmedDue?:string; scheduleNext?:string;
+  term?:string; balloonDate?:string; description?:string; dated?:RepaymentPlan['dated'];
+};
+type FacilityTerms = {facility:Awaited<ReturnType<typeof readFinanceFacility>> | null; agreement:Record<string,string> | null};
+
+function repaymentInputs(answers:Answers,extra:StoredSchedule,savedBasis:unknown,group?:FacilityTerms) {
+  const shared=Boolean(group);
+  const facility=group?.facility, agreement=group?.agreement;
   const frequency=shared ? Object.keys(frequencyCodes).find(key=>frequencyCodes[key]===agreement?.instalment_frequency) || '' : answers.paymentFrequency || '';
   const due=shared || extra.scheduleNext===(answers.nextPayment || '') ? extra.confirmedDue || '' : answers.nextPayment || '';
   const balloon=(shared ? agreement?.balloon_amount : answers.financeBalloonPaymentExVat) || '';
-  const savedBasis=shared ? facility?.terms.basis : Number(balloon)>0 ?
-    (await db.query("SELECT specs_json->'financeBalloonBasis' AS basis FROM asset_register_items WHERE user_id=$1 AND id=$2",[owner,assetId])).rows[0]?.basis : null;
   const plan:RepaymentPlan={
     revolving:extra.revolving ?? /overdraft|revolving/i.test(agreement?.agreement_type || ''),frequency,
     instalment:(shared ? agreement?.instalment_amount : frequency==='Monthly' || !frequency && answers.financeMonthlyPaymentExVat ? answers.financeMonthlyPaymentExVat : answers.scheduledInstalment) || '',
@@ -35,10 +33,33 @@ async function repaymentState(db:Db,owner:string,assetId:string,answers:Answers,
     description:(shared ? extra.description : answers.paymentFrequencyOther) || '',due,dated:extra.dated || [],
   };
   const statement={amount:(shared ? facility?.balance : answers.financeCurrentOutstandingExVat) || '',day:(shared ? facility?.day : answers.balanceDate) || ''};
+  return {plan,statement,automaticInstalment:!!extra.automaticAmount && Number(extra.automaticAmount)===Number(plan.instalment),
+    firstDueConfirmed:!!due && extra.confirmedDue===due};
+}
+
+export function individualBalanceEstimate(answers:Answers,extra:StoredSchedule,savedBasis:unknown,date:string) {
+  const data=repaymentInputs(answers,extra,savedBasis);
+  const {plan,proposal}=resolvePayments(data,{});
+  return estimateBalance({...data,plan,firstDueConfirmed:data.firstDueConfirmed || !!proposal},date);
+}
+
+async function repaymentState(db:Db,owner:string,assetId:string,answers:Answers,knownFacility?:Awaited<ReturnType<typeof readFinanceFacility>>) {
+  const shared=answers.sharedFacility==='Yes';
+  const facility=shared ? knownFacility ?? await readFinanceFacility(owner,assetId,db) : null;
+  const facilityId=facility?.id || null;
+  const result=await db.query(`SELECT id::text,details,agreed FROM asset_finance_repayment_history
+    WHERE owner_id=$1 AND (asset_id=$2 OR facility_id=$3) ORDER BY id DESC LIMIT 1`,[owner,shared ? null : assetId,facilityId]);
+  const extra=result.rows[0]?.details ?? {};
+  const agreement=facilityId ? (await db.query(`SELECT original_amount::text,interest_rate::text,instalment_amount::text,
+    instalment_frequency,balloon_amount::text,balloon_date::text,agreement_type FROM asset_finance_agreements WHERE owner_user_id=$1 AND id=$2`,[owner,facilityId])).rows[0] : null;
+  const savedBasis=shared ? facility?.terms.basis : Number(answers.financeBalloonPaymentExVat)>0 ?
+    (await db.query("SELECT specs_json->'financeBalloonBasis' AS basis FROM asset_register_items WHERE user_id=$1 AND id=$2",[owner,assetId])).rows[0]?.basis : null;
+  const inputs=repaymentInputs(answers,extra,savedBasis,shared ? {facility,agreement} : undefined);
+  const {plan,statement}=inputs;
   const agreed=result.rows[0]?.agreed ?? null;
   const version=createHash('sha256').update(JSON.stringify([owner, shared ? facilityId : assetId, facility?.members,answers.financeStatus,
     answers.financierName,answers.financeReferenceNumber,plan,statement,result.rows[0]?.id])).digest('hex');
-  const data:RepaymentData={shared,needsFacility:shared && !facilityId,version,agreed,plan,statement,automaticInstalment:!!extra.automaticAmount && Number(extra.automaticAmount)===Number(plan.instalment),firstDueConfirmed:!!due && extra.confirmedDue===due};
+  const data:RepaymentData={shared,needsFacility:shared && !facilityId,version,agreed,...inputs};
   return {data,facilityId,facilityVersion:facility?.version ?? '',extra};
 }
 export async function sharedFacilityRepayments(owner:string,assetId:string,facility:Awaited<ReturnType<typeof readFinanceFacility>>) {

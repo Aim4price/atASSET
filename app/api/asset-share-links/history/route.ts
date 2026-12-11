@@ -1,3 +1,4 @@
+import {financierActions} from '../../../../lib/financier-permissions';
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from '../../../../lib/auth-session';
 import { getAssetRegisterAccountAccess } from '../../../../lib/asset-register-account-access';
@@ -23,12 +24,12 @@ export async function GET(request: NextRequest) {
         const rows = (await getDb().query(`SELECT token,asset_ids,lead_details->'documentIds' AS document_ids,created_at,revoked_at,umbrella_name,(password_hash IS NOT NULL) AS protected,
     coalesce(include_photos,EXISTS(SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(snapshot)='array' THEN snapshot ELSE '[]'::jsonb END) item
       WHERE jsonb_typeof(item->'photoUrls')='array' AND item->'photoUrls'<>'[]'::jsonb)) AS include_photos,
-    (lead_details->'includeFinanceFigures') AS include_finance_figures, (lead_details->'includeGroupFigures') AS include_group_figures,
+    (lead_details->'financeSharingVersion') AS finance_sharing_version,(lead_details->'includeFinanceFigures') AS include_finance_figures, (lead_details->'includeGroupFigures') AS include_group_figures,
     lead_details->>'audience' AS audience,lead_details->'roleActions' AS role_actions,
     lead_details->'downloadReports' AS download_reports,lead_details->'permissions' AS permissions,lead_details->>'recipientName' AS recipient_name,lead_details->>'recipientEmail' AS recipient_email
     FROM asset_share_links WHERE user_id=$1 AND history_deleted_at IS NULL AND (asset_ids && $2::uuid[] OR ($3::uuid IS NOT NULL AND umbrella_id=$3::uuid))
     ORDER BY created_at DESC,token LIMIT 6 OFFSET $4`, [session.user.id, ids, umbrella, Math.floor(offset)])).rows;
-        return NextResponse.json({ shares: rows.slice(0, 5), hasMore: rows.length > 5 }, { headers: { 'Cache-Control': 'private, no-store' } });
+        return NextResponse.json({ shares: rows.slice(0, 5).map(row=>row.audience==='Financier' ? {...row,role_actions:financierActions({roleActions:row.role_actions,includeFinanceFigures:row.include_finance_figures,financeSharingVersion:row.finance_sharing_version})} : row), hasMore: rows.length > 5 }, { headers: { 'Cache-Control': 'private, no-store' } });
     }
     catch {
         return NextResponse.json({ error: 'Select saved assets to view sharing history.' }, { status: 400 });
@@ -70,7 +71,7 @@ export async function PATCH(request: NextRequest) {
         const finance=body.audience==='Financier';
         const audience = finance ? 'Financier' : body.audience==='Accountant' ? 'Accountant' : 'Licence renewal partner';
         const roleActions = audience!=='Licence renewal partner' ? Object.keys(specialistActions[audience]!).filter(key=>Array.isArray(body.roleActions) && body.roleActions.includes(key)) : licenceShareActions(body.roleActions);
-        if (finance && (typeof body.includeFinanceFigures!=='boolean' || typeof body.includeGroupFigures!=='boolean' || (roleActions.includes('balance') && !body.includeFinanceFigures)))
+        if (finance && (typeof body.includeFinanceFigures!=='boolean' || typeof body.includeGroupFigures!=='boolean' || (roleActions.includes('statement') && !body.includeFinanceFigures)))
             return NextResponse.json({error:'Choose valid finance permissions.'},{status:400});
         const documentIds = body.documentIds===undefined ? undefined : parseLicenceDocumentIds(body.documentIds);
         if (documentIds && !editsSpecialist) return NextResponse.json({error:'Choose a specialist share.'},{status:400});
@@ -105,8 +106,9 @@ export async function PATCH(request: NextRequest) {
                 password_hash=CASE WHEN $5::boolean THEN $6 ELSE password_hash END
             WHERE token=$1 AND user_id=$2 AND revoked_at IS NULL AND history_deleted_at IS NULL
               AND (NOT $7::boolean OR lead_details->>'audience'=$10)
+              AND (NOT $11::boolean OR (lead_details->'roleActions' ? 'viewDocuments' AND NOT lead_details ? 'documentIds'))
               AND (NOT $3::boolean OR coalesce(lead_details->>'audience','Dealer') NOT IN ('Licence renewal partner','Financier','Accountant'))
-            RETURNING lead_details->'roleActions' AS role_actions,lead_details->'downloadReports' AS download_reports,lead_details->'permissions' AS permissions,(password_hash IS NOT NULL) AS protected`, [token, session.user.id, !!normalized, JSON.stringify(editable), changesPassword, passwordHash||null, editsSpecialist, JSON.stringify({roleActions,downloadReports:body.downloadReports,...(documentIds ? {documentIds} : {}),...(finance ? {includeFinanceFigures:body.includeFinanceFigures,includeGroupFigures:body.includeGroupFigures} : {})}),editsSpecialist ? body.includePhotos ?? null : null,audience]);
+            RETURNING lead_details->'roleActions' AS role_actions,lead_details->'downloadReports' AS download_reports,lead_details->'permissions' AS permissions,(password_hash IS NOT NULL) AS protected`, [token, session.user.id, !!normalized, JSON.stringify(editable), changesPassword, passwordHash||null, editsSpecialist, JSON.stringify({roleActions,downloadReports:body.downloadReports,...(documentIds ? {documentIds} : {}),...(finance ? {financeSharingVersion:2,includeFinanceFigures:body.includeFinanceFigures,includeGroupFigures:body.includeGroupFigures} : {})}),editsSpecialist ? body.includePhotos ?? null : null,audience,finance && roleActions.includes('viewDocuments')]);
         if (!result.rows.length)
             return NextResponse.json({ error: 'This link is unavailable or its access has been revoked.' }, { status: 409 });
         if(changesPassword)await getDb().query('DELETE FROM asset_share_sessions WHERE share_token=$1',[token]);

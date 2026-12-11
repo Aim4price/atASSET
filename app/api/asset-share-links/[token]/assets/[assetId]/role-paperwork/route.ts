@@ -1,3 +1,4 @@
+import {sharesFinanceNote} from '../../../../../../../lib/financier-permissions';
 import {coverTerms} from '../../../../../../../lib/insurance-cover-terms';
 import {siteContextKeys} from '../../../../../../../lib/asset-site';
 import {financeQuestionApplies} from '../../../../../../../lib/asset-finance-status';
@@ -19,8 +20,10 @@ async function handle(request:NextRequest,{params}:Context) {
     const {owner,user,section,lock,lead}=await registerShareAccess(params.token,params.assetId,action);
     if(!section)return new Response(null,{status:403});
     const showFigures=section!=='finance' || lead?.details?.includeFinanceFigures!==false;
+    const showNote=section!=='finance' || sharesFinanceNote(lead.details ?? {});
+    const fieldVisible=(key:string)=>(showFigures || !financeFigureField(key)) && (showNote || key!=='financeNote');
     const board = section==='accounting' && action==='accountingPaperwork';
-    const keys=(board ? accountingEditFields(lead.details?.roleActions) : actionFields(section,action)).filter(key=>showFigures || !financeFigureField(key));
+    const keys=(board ? accountingEditFields(lead.details?.roleActions) : actionFields(section,action)).filter(fieldVisible);
     const date=request.nextUrl.searchParams.get('bookDate');
     if(date!==null && request.method==='GET') {
       if(section!=='accounting' || !keys.includes('bookDate')) return new Response(null,{status:403});
@@ -40,19 +43,19 @@ async function handle(request:NextRequest,{params}:Context) {
       const history=rows.rows.map(row=>{
         const {previous,answers,...event}=row;
         const changes=Object.fromEntries(Object.entries(answers).filter(([key,value])=>{
-          if((!showFigures && financeFigureField(key)) || isRetiredPaperworkField(section,key))return false;
+          if(!fieldVisible(key) || isRetiredPaperworkField(section,key))return false;
           if(section==='license' || section==='accounting' || section==='finance') {
             const field=historyFields.find(f=>f.key===key);
             if(!field || !visibleQuestion(field,answers))return false;
           }
           if(section==='insurance' && (['requested','groupPremium','groupPremiumPeriod','coverTerms','scheduleEntryId','scheduleCoverLimits'].includes(key)))return false;
           if(['legacySecuredFacilities','bookDraft','groupLimit','sharedFacility','showBookFigures','showPaymentTerms','showSettlementQuote','financeStatusConfirmed'].includes(key))return false;
-          if(key==='financeCurrentOutstandingExVat' && answers.sharedFacility==='Yes')return false;
+          if(['financeCurrentOutstandingExVat','balanceDate'].includes(key) && answers.sharedFacility==='Yes')return false;
           if(key==='insuredValueExVat' && answers.listing==='Under a group')return false;
           return value!==(previous?.[key] ?? '');
         }));
         if((section==='license' || section==='accounting' || section==='finance') && previous) {
-          const before=Object.fromEntries(historyFields.filter(f=>Object.hasOwn(changes,f.key) && previous[f.key] && visibleQuestion(f,previous) && !(section==='finance' && previous.sharedFacility==='Yes' && f.key==='financeCurrentOutstandingExVat'))
+          const before=Object.fromEntries(historyFields.filter(f=>Object.hasOwn(changes,f.key) && previous[f.key] && visibleQuestion(f,previous) && !(section==='finance' && previous.sharedFacility==='Yes' && ['financeCurrentOutstandingExVat','balanceDate'].includes(f.key)))
             .map(f=>[f.key,previous[f.key]]));
           return {...event,answers:changes,before};
         }
@@ -63,7 +66,7 @@ async function handle(request:NextRequest,{params}:Context) {
         const {licenceHistoryPdf}=await import('../../../../../../../lib/licence-history-report');
         const file=await licenceHistoryPdf(asset.title,history,request.nextUrl.searchParams,section==='finance' ? 'finance' : section==='accounting');
         const current=await registerShareAccess(params.token,params.assetId,'history');
-        if(current.section!==section || !current.lead.details?.downloadReports || (section==='finance' && showFigures && current.lead.details?.includeFinanceFigures===false))return new Response(null,{status:403});
+        if(current.section!==section || !current.lead.details?.downloadReports || (section==='finance' && ((showFigures && current.lead.details?.includeFinanceFigures===false) || (showNote && !sharesFinanceNote(current.lead.details ?? {})))))return new Response(null,{status:403});
         return file;
       }
       return NextResponse.json({history},{headers:{'Cache-Control':'private, no-store'}});
@@ -96,6 +99,8 @@ async function handle(request:NextRequest,{params}:Context) {
     const body=await request.json();
     const answers=validateAnswers(section,body.answers);
     if(typeof body.version!=='string'||Object.keys(answers).some(key=>!keys.includes(key)))return new Response(null,{status:403});
+    if(section==='finance' && action==='statement' && (!body.expected || typeof body.expected!=='object'))
+      return NextResponse.json({error:'Reopen the statement balance before saving.'},{status:400});
     const expected=section==='finance' || section==='insurance' ? body.expected : undefined;
     if(expected!==undefined && (!expected || typeof expected!=='object' || Object.keys(answers).some(key=>typeof expected[key]!=='string')))
       return new Response(null,{status:400});

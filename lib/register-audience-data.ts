@@ -4,6 +4,9 @@ import {insuranceGroupScope} from './insurance-group-scope';
 import {accountantIdentityFacts} from './accountant-card';
 import {assetPhotoCategory} from './asset-display-details';
 import {coverTerms} from './insurance-cover-terms';
+import {liveFinanceAnswers} from './register-paperwork-live';
+import {individualBalanceEstimate} from './finance-repayments-db';
+import {sharesFinanceNote} from './financier-permissions';
 import {financialPeriod} from './register-financial-period';
 import {ensureAssetRegisterTables} from './asset-registers';
 import {recordSummaryRows} from './partner-summary';
@@ -34,7 +37,7 @@ export async function accountingDisposals(owner:string,registerIds:string[],date
   return getAssetRegisterItemsByRefs(result.rows.map(row=>({userId:owner,assetId:row.id})));
 }
 
-export async function buildAudienceReport(owner:string,ids:string[],audience:Audience,date:string,scope?:{disposed?:boolean;includeCardDetails?:boolean;permissions?:ExternalSharePermissions;includeGroupFigures?:boolean;includeFinanceFigures?:boolean;roleActions?:string[];documentIds?:string[];token:string;actorId?:string;sharedValues?:ReadonlyArray<{assetId?:string;valueExVat?:number|null;replacementPriceExVat?:number|null;sharesReplacementPrice?:boolean;photoUrls?:string[]}>}) {
+export async function buildAudienceReport(owner:string,ids:string[],audience:Audience,date:string,scope?:{disposed?:boolean;includeCardDetails?:boolean;permissions?:ExternalSharePermissions;includeGroupFigures?:boolean;includeFinanceFigures?:boolean;financeSharingVersion?:number;roleActions?:string[];documentIds?:string[];token:string;actorId?:string;sharedValues?:ReadonlyArray<{assetId?:string;valueExVat?:number|null;replacementPriceExVat?:number|null;sharesReplacementPrice?:boolean;photoUrls?:string[]}>}) {
   const db = getDb();
   const assets = await getAssetRegisterItemsByRefs(ids.map(assetId => ({userId:owner,assetId})),scope ? (scope.disposed ? 'disposed' : true) : 'available');
   if (assets.length !== ids.length) throw Error('Asset selection changed.');
@@ -132,11 +135,33 @@ export async function buildAudienceReport(owner:string,ids:string[],audience:Aud
       else rows[i]['Replacement price excl. VAT']='Not available';
     }
   }
+  if (audience==='Financier' && scope && scope.includeFinanceFigures!==false && !historical) {
+    const individual=ids.filter((_,index)=>rows[index].Status==='Financed' && rows[index]['Finance type']!=='Shared facility');
+    if (individual.length) {
+      const schedules=await db.query(`SELECT DISTINCT ON (asset_id) asset_id,details FROM asset_finance_repayment_history
+        WHERE owner_id=$1 AND asset_id=ANY($2::uuid[]) ORDER BY asset_id,id DESC`,[owner,individual]);
+      const byAsset=new Map(schedules.rows.map(entry=>[entry.asset_id,entry.details]));
+      const individualIds=new Set(individual);
+      for (const [index,id] of ids.entries()) {
+        if (!individualIds.has(id)) continue;
+        const asset=records.get(id)!;
+        const answers={...paperwork.finance.get(id),...liveFinanceAnswers(asset)};
+        const estimate=individualBalanceEstimate(answers,byAsset.get(id) ?? {},asset.specsJson.financeBalloonBasis,date);
+        if ('amount' in estimate) {
+          rows[index]['Estimated balance excl. VAT']=estimate.amount;
+          rows[index]['Estimate as at']=date;
+        }
+      }
+    }
+  }
   // Legacy finance links showed individual figures. New links store an explicit choice.
   if (audience==='Financier' && scope?.includeFinanceFigures===false) {
     const privateLabels = [...paperworkFields.finance.flat().filter(f=>financeFigureField(f.key)).map(f=>f.label),
       'Purchase amount excl. VAT','Indicative loan-to-value %'];
     for (const row of rows) for (const label of privateLabels) delete row[label];
+  }
+  if (audience==='Financier' && scope && !sharesFinanceNote(scope)) {
+    for (const row of rows) delete row['Finance note'];
   }
   const topics: ReportTopic[] = [];
   const insuranceRows = fullOwner ? rowsFor('Insurer') : rows;

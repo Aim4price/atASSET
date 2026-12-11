@@ -11,9 +11,9 @@ import type {AudienceReport} from '../lib/register-audience-report';
 import SharedAssetCards from './asset-register/SharedAssetCards';
 
 /** Construct the specialist view exclusively from the rows approved for this audience. */
-export default function SharedAudienceRegister({report,ids,token,canDownload,photos,businessName,umbrellaName,groups,messages,readOwner,actions,showFiles,guestReturnTo,readOnly,fieldRules,financeExportVersions}:{
+export default function SharedAudienceRegister({report,ids,token,canDownload,photos,includesPhotos,businessName,umbrellaName,groups,messages,readOwner,actions,showFiles,guestReturnTo,readOnly,fieldRules,financeExportVersions}:{
   groups?:SharedRegisterGroups; businessName?:string; umbrellaName?:string; messages?:SharedRegisterMessage[];
-  report:AudienceReport; ids:string[]; token:string; canDownload:boolean; photos:string[][];
+  report:AudienceReport; ids:string[]; token:string; canDownload:boolean; photos:string[][]; includesPhotos?:boolean;
   financeExportVersions?:Record<string,string>;fieldRules?:({serial:boolean;year:boolean}|undefined)[]; readOwner?:string; actions:string[]; showFiles:boolean; guestReturnTo?:string; readOnly?:boolean;
 }) {
   const {audience}=report;
@@ -42,12 +42,12 @@ export default function SharedAudienceRegister({report,ids,token,canDownload,pho
       : rawValue === 'Not available' ? rawValue : savedDetail(rawValue);
     return {
       photoCategory:report.photoCategories?.[ids[index]],
-      licenceDocumentCount:(audience==='Licence renewal partner' || audience==='Accountant') ? (report.documents ?? []).filter(doc=>doc.assetId===ids[index]).length : undefined,
+      licenceDocumentCount:(audience==='Licence renewal partner' || audience==='Accountant' || audience==='Financier') ? (report.documents ?? []).filter(doc=>doc.assetId===ids[index]).length : undefined,
       editorSubtitle:audience==='Licence renewal partner' && savedDetail(row.Year) ? `Year model: ${row.Year}` : undefined,
       actions:readOnly ? actions.filter(action=>action==='history') : audience==='Licence renewal partner' ? actions.filter(action=>
         (action!=='yearModel' || fieldRules?.[index]?.year!==false) && (action!=='serialNumber' || fieldRules?.[index]?.serial!==false)) : audience==='Financier' ? actions.filter(action=>{
-        if (action==='serialNumber' && fieldRules?.[index]?.serial===false || action==='viewDocuments') return false;
-        if (action==='balance' && !Object.hasOwn(row,'Outstanding balance excl. VAT')) return false;
+        if (action==='serialNumber' && fieldRules?.[index]?.serial===false || action==='viewDocuments' || action==='viewNote') return false;
+        if (action==='statement' && (row['Finance type']==='Shared facility' || !Object.hasOwn(row,'Outstanding balance excl. VAT'))) return false;
         const keys=actionFields('finance',action);
         return !keys.length || keys.some(key=>financeQuestionApplies(key,String(row.Status),row['Finance type']==='Shared facility',{pledged:pledged?'Yes':'No',released:released || ''}));
       }) : audience==='Accountant' ? actions.filter(action=>{
@@ -57,7 +57,7 @@ export default function SharedAudienceRegister({report,ids,token,canDownload,pho
         if(action==='depreciation')return hasDepreciation;
         return action!=='books' || hasBooks || hasDepreciation || Object.hasOwn(row,'Still in use?');
       }) : undefined,
-      finance:finance && {classification:finance.classification,status:finance.status,identity:report.cardDetails?.[ids[index]] ?? []},
+      finance:finance && {classification:finance.classification,status:finance.status,identity:report.cardDetails?.[ids[index]]},
       accounting:accounting && {row,identity:report.cardDetails?.[ids[index]] ?? [],needsBooks:accounting.needsBooks,classification:accounting.classification,status:accounting.status},
       summary:accounting?.summary ?? finance?.summary ?? summary.filter(Boolean).join(' · '), position:finance?.position,pledge:finance?.pledge,
       expandedSummary:finance?.expandedSummary,balanceAsAt:finance?.balanceAsAt,gap:finance?.gap,value:accounting?.value ?? value,valueLabel:accounting?.valueLabel ?? valueLabel,
@@ -72,7 +72,7 @@ export default function SharedAudienceRegister({report,ids,token,canDownload,pho
         .map(([key,cell]):[string,string|number]=>[key,cell]),
     };
   });
-  return <SharedAssetCards groups={groups} workspaceMessages={messages} readOwner={readOwner} share={{assets,createdAt:report.date,senderName:businessName,umbrellaName}} audienceCards={audienceCards}
+  return <SharedAssetCards groups={groups} workspaceMessages={messages} readOwner={readOwner} share={{assets,includesPhotos,createdAt:report.date,senderName:businessName,umbrellaName}} audienceCards={audienceCards}
     shareToken={token} guestReturnTo={guestReturnTo}
     roleAccess={{audience,financeExportVersions,actions,showFiles,canDownload,readOnly}}
     />;

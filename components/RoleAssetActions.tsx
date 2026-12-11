@@ -7,6 +7,7 @@ import ManageActionGrid from './leads/ManageActionGrid';
 import registerActions from './asset-register/RegisterActionButton.module.css';
 import SharedAssetContributionDialog from './leads/SharedAssetContributionDialog';
 import LicenceHistoryDialog from './leads/LicenceHistoryDialog';
+import SharedStatementDialog from './leads/SharedStatementDialog';
 import SharedIdentityDialog from './leads/SharedIdentityDialog';
 import type {FactEditor} from '../lib/shared-fact-editor';
 import SharedPaperworkDialog from './leads/SharedPaperworkDialog';
@@ -33,9 +34,13 @@ const licenceCards = {
 const financeCards = {
   assetIdentity:licenceCards.assetIdentity,serialNumber:licenceCards.serialNumber,addPhotos:licenceCards.addPhotos,
   confirmStatus:{icon:'status',description:'Confirm the finance status.'},
-  agreement:{icon:'details',description:'Edit lender, reference and terms.'},
-  balance:{icon:'finance',description:'Record a dated balance or quote.'},
-  settle:{icon:'release',description:'Confirm a settlement or release.'},
+  agreementDetails:{icon:'details',description:'Edit the lender and reference.'},
+  agreementTerms:{icon:'finance',description:'Edit dates and authorised repayment terms.'},
+  security:{icon:'details',description:'Update the pledge and security holder.'},
+  statement:{icon:'finance',description:'Enter the lender’s balance and statement date.'},
+  settlement:{icon:'release',description:'Record the date the agreement was paid off.'},
+  release:{icon:'release',description:'Record when the security is released.'},
+  editNote:{icon:'details',description:'Update the finance note.'},
   history:{icon:'history',description:'See who updated the record.'},
   upload:{icon:'documents',description:'Attach finance files.'},
 } as const;
@@ -119,7 +124,7 @@ export default function RoleAssetActions({token,id,title,assetSubtitle,onDialogC
     onDialogChange(true);
     return ()=>onDialogChange(false);
   },[isFinance,isAccounting,isLicence,view,onDialogChange]);
-  const identityScope = view==='serialNumber' && actions.includes('assetIdentity') ? 'assetIdentity' : view;
+  const identityScope = !isFinance && view==='serialNumber' && actions.includes('assetIdentity') ? 'assetIdentity' : view;
   const identityField = view==='serialNumber' || view==='yearModel' ? view : direct?.field;
   const contactOwner = contact && (guestReturnTo
     ? <button type="button" className={styles.optionActionButton} onClick={()=>open('sign-in')}>Contact owner</button>
@@ -131,7 +136,7 @@ export default function RoleAssetActions({token,id,title,assetSubtitle,onDialogC
           endpoint={endpoint+'/documents'} audience={audience} canAdd guestReturnTo={guestReturnTo}
           renderUploadAction={onClick=><SpecialistActionCard card={card} label={options.upload} onClick={onClick}/>}
           onSaved={()=>router.refresh()}/>
-        : <SpecialistActionCard key={action} card={card} label={'label' in card ? card.label : action==='assetIdentity' ? 'Update asset' : options[action]} onClick={()=>open(action)}/>)}
+        : <SpecialistActionCard key={action} card={card} label={'label' in card ? card.label : isLicence && action==='assetIdentity' ? 'Update asset' : options[action]} onClick={()=>open(action)}/>)}
       {contactOwner}
     </ManageActionGrid>
   </div> : section && <div className={styles.optionsGrid}>
@@ -161,7 +166,8 @@ export default function RoleAssetActions({token,id,title,assetSubtitle,onDialogC
       accounting={{action:'accountingPaperwork',scope:accountingFlow ? view : undefined}} initialAccountingTopic={direct?.accountingTopic} accountingFlow={accountingFlow}
       licenceDocumentCount={licenceDocumentCount} canUploadDocuments={canUploadDocuments} canDownload={canDownload}
       onClose={saved=>{close();if(saved)router.refresh();}}/>}
-    {section && section!=='accounting' && section!=='license' && actions.includes(view) && !['files','history','upload','assetIdentity','yearModel','serialNumber','addPhotos','viewDocuments'].includes(view) && <RegisterPaperworkDialog asset={{id,title}} subtitle={assetSubtitle} section={section}
+    {isFinance && view==='statement' && actions.includes('statement') && <SharedStatementDialog title={title} endpoint={endpoint} onClose={close} onSaved={()=>router.refresh()}/>}
+    {section && view!=='statement' && section!=='accounting' && section!=='license' && actions.includes(view) && !['files','history','upload','assetIdentity','yearModel','serialNumber','addPhotos','viewDocuments'].includes(view) && <RegisterPaperworkDialog asset={{id,title}} subtitle={assetSubtitle} section={section}
       share={{token,action:view,field:direct?.paperworkKey}} canUploadDocuments={canUploadDocuments} canDownload={canDownload} onClose={close} onSaved={()=>{close();router.refresh();}}/>}
   </>, document.body)}
   </>;

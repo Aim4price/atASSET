@@ -22,6 +22,7 @@ test('owner can edit a live link in place, preserving recipient and non-editable
    '../../../../lib/auth-session':{getServerSession:async()=>session},
    '../../../../lib/asset-register-account-access':{getAssetRegisterAccountAccess:async()=>true},
    '../../../../lib/guest-lead-schema':{ensureGuestLeadSchema:async()=>{}},
+   '../../../../lib/financier-permissions':load('lib/financier-permissions.ts',{}),
    '../../../../lib/db':{getDb:()=>pg},
    '../../../../lib/register-share-documents':{validateLicenceDocumentSelection:async(owner,assets,documents,_loaded,audience)=>{
      assert.equal(owner,'owner');assert.deepEqual(assets,[assetId]);
@@ -57,21 +58,23 @@ test('owner can edit a live link in place, preserving recipient and non-editable
   assert.equal((await response.json()).permissions.addCosts,true);
   const licence='l'.repeat(43);
   const finance='f'.repeat(43);
-  await pg.query('INSERT INTO asset_share_links(token,user_id,asset_ids,lead_details) VALUES($1,$2,$3,$4)',[finance,'owner',[assetId],{...details,audience:'Financier',roleActions:['agreement']}]);
-  const financeSettings={token:finance,audience:'Financier',roleActions:['agreement','addPhotos','viewDocuments'],includePhotos:true,
+  await pg.query('INSERT INTO asset_share_links(token,user_id,asset_ids,lead_details) VALUES($1,$2,$3,$4)',[finance,'owner',[assetId],{...details,audience:'Financier',roleActions:['agreement','viewDocuments']}]);
+  const financeSettings={token:finance,audience:'Financier',roleActions:['agreementDetails','addPhotos','viewDocuments'],includePhotos:true,
     includeFinanceFigures:false,includeGroupFigures:true,downloadReports:true};
   assert.equal((await call(financeSettings)).status,200);
   const financeRow=(await pg.query('SELECT lead_details,include_photos FROM asset_share_links WHERE token=$1',[finance])).rows[0];
   assert.equal(financeRow.include_photos,true);
+  assert.equal(financeRow.lead_details.financeSharingVersion,2);
   assert.equal(financeRow.lead_details.includeFinanceFigures,false);
   assert.equal(financeRow.lead_details.includeGroupFigures,true);
   assert.deepEqual(new Set(financeRow.lead_details.roleActions),new Set(financeSettings.roleActions));
-  assert.equal((await call({...financeSettings,roleActions:['balance']})).status,400);
+  assert.equal((await call({...financeSettings,roleActions:['statement']})).status,400);
   assert.equal((await call({...financeSettings,token})).status,409);
   const selectedFinance={...financeSettings,roleActions:['upload'],documentIds:[agreement]};
   assert.equal((await call(selectedFinance)).status,200);
   assert.equal((await call({...selectedFinance,documentIds:[disc]})).status,400);
   assert.deepEqual((await pg.query('SELECT lead_details FROM asset_share_links WHERE token=$1',[finance])).rows[0].lead_details.documentIds,[agreement]);
+  assert.equal((await call(financeSettings)).status,409);
   assert.equal((await call({...selectedFinance,documentIds:[]})).status,200);
   const accounting='k'.repeat(43);
   await pg.query('INSERT INTO asset_share_links(token,user_id,asset_ids,lead_details) VALUES($1,$2,$3,$4)',[accounting,'owner',[assetId],{...details,audience:'Accountant',roleActions:['books']}]);

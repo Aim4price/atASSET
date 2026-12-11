@@ -28,7 +28,7 @@ export default function HistoricalLicenceDetails({title,photos,facts,finance,chi
     ownerEmptyPhoto={Boolean(finance)} familyLabel={finance ? finance.photoCategory : "No shared photos"} onPhotoIndexChange={setIndex} onOpenPhoto={i=>{trigger.current=document.activeElement as HTMLElement;setOpened(i);}}
     accountingLayout={Boolean(finance)} photoDetailsLabel="Asset details" detailsLabel="Finance details"
     details={finance ? <FinanceAssetFacts facts={facts} section="finance"/> : <LicenceAssetFacts facts={facts}/>}
-    financeDetails={finance && <FinanceAssetFacts facts={facts} section="asset"/>}>{children}</LeadAssetDetails>;
+    showGallery={photos.length>0} showPhotoCategory={Boolean(finance)} assetView={finance && <FinanceAssetFacts facts={facts} section="asset"/>}>{children}</LeadAssetDetails>;
   return <>
     {finance ? <LeadAssetCard registerLayout expanded={expanded} header={
       <FinanceCardHeader title={title} {...finance} value={finance.assetValue} actions={toggle} followUp={finance.gap?.caption}/>

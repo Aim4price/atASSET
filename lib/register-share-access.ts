@@ -1,3 +1,4 @@
+import {financierActions} from './financier-permissions';
 import {shareLifecycleSql} from './asset-share-links';
 import type {PoolClient} from 'pg';
 import {readLeadPage} from './guest-leads';
@@ -24,10 +25,12 @@ export async function registerShareAccess(token:string,id:string,action:string) 
     if (!asset.rowCount) throw new ExternalLeadAccessError('Asset unavailable.',403);
     if (user.id!==lead.ownerId && (await (await import('./received-grants')).currentSourceAssets(user,lead.ownerId,token,memberIds,db)).length!==memberIds.length) throw new ExternalLeadAccessError('Share permissions changed.',403);
     const result=await db.query(`SELECT token,umbrella_id,lead_details FROM asset_share_links WHERE token=$1 AND user_id=$2 AND revoked_at IS NULL
-      AND NOT ($6=ANY(removed_recipient_ids)) AND lead_details->>'audience'=$3 AND ($4='files' OR lead_details->'roleActions' ?& $7::text[]
+      AND NOT ($6=ANY(removed_recipient_ids)) AND lead_details->>'audience'=$3 AND ($4='files' OR $3='Financier' OR lead_details->'roleActions' ?& $7::text[]
         OR ($3='Licence renewal partner' AND $4 IN ('assetIdentity','yearModel','updateAsset') AND lead_details->'roleActions' ? 'updateAsset'))
       AND (umbrella_id IS NOT NULL OR $5::uuid[] <@ asset_ids) FOR SHARE`,[token,lead.ownerId,audience,action,memberIds,user.id,required]);
     if(!result.rowCount)throw new ExternalLeadAccessError('Permission changed.',403);
+    if(audience==='Financier' && action!=='files' && !required.every(key=>financierActions(result.rows[0].lead_details).includes(key)))
+      throw new ExternalLeadAccessError('Permission changed.',403);
     if(audience==='Financier' && (result.rows[0].lead_details?.includeFinanceFigures ?? true)!==(lead.details?.includeFinanceFigures ?? true))
       throw new ExternalLeadAccessError('Finance permissions changed. Reopen the asset.',403);
     if(result.rows[0].umbrella_id && (await db.query('SELECT asset_id FROM asset_group_members WHERE group_id=$1 AND asset_id=ANY($2::uuid[]) FOR SHARE',[result.rows[0].umbrella_id,memberIds])).rowCount!==memberIds.length)throw new ExternalLeadAccessError('Asset unavailable.',403);
