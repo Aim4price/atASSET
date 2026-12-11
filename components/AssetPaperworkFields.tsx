@@ -380,6 +380,7 @@ function PaperworkEditor(props: EditorProps) {
       if (accounting && (!record.allowedFields?.includes(key) || (accountingScope && !accountingScope.includes(key)))) return [];
       const addingLimit = key === 'groupLimit' && ownerContext && insuranceBoard && (addingGroupLimit || record.saved.groupLimit) &&
         record.answers.insuranceStatus === 'Insured' && record.answers.listing === 'Under a group';
+      if (key==='policyPremium' && !ownerContext) return [];
       if (!field || (!addingLimit && !visibleQuestion(field, record.answers, Boolean(insuranceBoard || (licenceBoard && !sharedRecord))))) return [];
       if (accountingBoard && key==='depreciates') {
         return <AssetChoiceCards key={key} label="Depreciation status" className={ui.field}
@@ -646,7 +647,7 @@ function PaperworkEditor(props: EditorProps) {
             assetId={ownerContext.assetId} value={record.answers.groupAssetIds || ''} onChange={ids=>record.change('groupAssetIds',ids)}/>
         });
         insuranceSection('Policy schedule','Agricultural motor','agriculturalMotorLevel');
-        insuranceSection('Policy details','Policy details','insuranceInsurerName','insurancePolicyNumber','insuranceStartDate','insuranceRenewalDate');
+        insuranceSection('Policy details','Policy details','insuranceInsurerName','insurancePolicyNumber','insuranceStartDate','insuranceRenewalDate','policyPremium');
         insuranceSection('Sum insured','Sum insured','scheduledAmount');
         insuranceSection('Group cover','Group cover','assetGroupAmount','groupPremium');
         if (insured && record.answers.listing === 'Under a group') {
@@ -688,7 +689,7 @@ function PaperworkEditor(props: EditorProps) {
       </>});
       if (ownerPaperwork) {
         questions('Usual location','usualLocation');
-        questions('Policy details','insuranceInsurerName','insurancePolicyNumber','insuranceStartDate','insuranceRenewalDate');
+        questions('Policy details','insuranceInsurerName','insurancePolicyNumber','insuranceStartDate','insuranceRenewalDate','policyPremium');
         questions('Schedule','section','cover');
         questions('Agricultural motor','agriculturalMotorLevel');
         questions('Cover terms','coverTerms');

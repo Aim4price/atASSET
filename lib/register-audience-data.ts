@@ -1,3 +1,5 @@
+import {insurancePolicyKey} from './insurance-policy-key';
+import {readPolicyPremiums} from './insurance-policy-premiums';
 import {insuranceGroupScope} from './insurance-group-scope';
 import {accountantIdentityFacts} from './accountant-card';
 import {assetPhotoCategory} from './asset-display-details';
@@ -197,6 +199,24 @@ export async function buildAudienceReport(owner:string,ids:string[],audience:Aud
   const facilitiesByAsset:Record<string,FacilityBalance[]>={};
   const summary = audience === 'Licence renewal partner' ? licenceSummaryRows(rows,date) : audience === 'Financier' ? [] : audienceSummary(audience,rows,date);
   if ((audience==='Insurer' || fullOwner) && includeGroupFigures) {
+    // A whole-policy figure may include assets outside the recipient's share.
+    // Include it once in owner-generated reports, separately from schedule and asset breakdowns.
+    if (!scope) {
+      const policies = new Map<string,typeof insuranceRows[number]>();
+      for (const row of insuranceRows) {
+        if (row.Status!=='Insured' || row.Insurer==='Not available' || row.Policy==='Not available') continue;
+        const key = insurancePolicyKey({insuranceInsurerName:String(row.Insurer || ''),insurancePolicyNumber:String(row.Policy || '')});
+        if (key && !policies.has(key)) policies.set(key,row);
+      }
+      const premiums = await readPolicyPremiums(db,owner,[...policies.keys()],date);
+      for (const [key,premium] of premiums) {
+        const row = policies.get(key)!;
+        const amount = Number(premium.policyPremium).toLocaleString('en-ZA',{minimumFractionDigits:2,maximumFractionDigits:2});
+        summary.push({...(fullOwner ? {Section:'Insurance'} : {}),
+          Metric:'Whole policy premium · '+row.Insurer+' · '+row.Policy,
+          Count:'R '+amount+' '+premium.policyPremiumPeriod.toLowerCase()});
+      }
+    }
     const groups=new Map<string,{scope:string[];row:typeof rows[number]}>();
     const reportedPremiums=new Set<string>();
     insuranceRows.forEach((row,i)=>{

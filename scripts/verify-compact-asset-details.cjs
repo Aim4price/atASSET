@@ -1676,8 +1676,13 @@ async function click(page, text) {
     await openSectionTile(page,'Policy details','insurance');
     assert.equal(await (await financeInput('Insurer name')).evaluate(el=>el.value),savedInsurer || '');
     await (await financeInput('Insurer name')).type('Saved insurer');
+    await (await financeInput('Policy number')).type('P-101');
+    await (await financeInput('Whole policy premium')).type('3000.75');
+    await page.click('[aria-label="Whole policy premium billed annually"]');
     await returnToOverview(page,'insurance');
     assert.ok(insuranceAnswers.insuranceInsurerName.endsWith('Saved insurer'));
+    assert.equal(insuranceAnswers.policyPremium,'3000.75');
+    assert.equal(insuranceAnswers.policyPremiumPeriod,'Annual');
     await chooseListing('Individually');
     await openSectionTile(page,'Policy schedule','insurance');
     await page.click('button[aria-label^="Policy sections and covers —"]');

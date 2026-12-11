@@ -5,6 +5,8 @@ import {liabilityOnly} from './asset-insurance-cover';
 import {coverTerms,withoutVehicleValues} from './insurance-cover-terms';
 import {scheduleMembers,updateScheduleMembers} from './insurance-schedule-members';
 import {scheduleFields, sharedCoverLimits, withScheduleDetails, withoutScheduleLink} from './insurance-schedule-details';
+import {insurancePolicyKey} from './insurance-policy-key';
+import {readPolicyPremiums,writePolicyPremium} from './insurance-policy-premiums';
 import {insuranceGroupScope} from './insurance-group-scope';
 import {isNoBase, siteContextKeys} from './asset-site';
 import {writeAssetSite} from './asset-site-db';
@@ -126,6 +128,9 @@ export async function readOwnerPaperwork(owner:string,assetId:string,section:Pap
   if (section==='insurance') {
     const members=await scheduleMembers(getDb(),owner,assetId);
     record.answers.groupAssetIds=members.ids.join(',');
+    const key = insurancePolicyKey(record.answers);
+    if (key && record.answers.insuranceStatus==='Insured')
+      Object.assign(record.answers,(await readPolicyPremiums(getDb(),owner,[key])).get(key));
   }
   return record;
 }
@@ -188,6 +193,13 @@ export async function writePaperwork(db:PoolClient,owner:string,assetId:string,a
     let schedule = section==='insurance' ? await scheduleMembers(db,owner,assetId) : undefined;
     if (schedule?.entryId && !current.answers.scheduleEntryId) {
       current.answers = await legacySchedule(db,owner,assetId,current.answers);
+    }
+    if (section==='insurance' && ('policyPremium' in answers || 'policyPremiumPeriod' in answers)) {
+      if (actor!==owner || action) throw new PaperworkValidationError('Only the owner can change the whole policy premium.');
+      const {policyPremium,policyPremiumPeriod,...assetPatch}=answers;
+      validateAnswers('insurance',{policyPremium,policyPremiumPeriod});
+      await writePolicyPremium(db,owner,current.answers,answers,expected);
+      answers=assetPatch;
     }
     let removedMembers:string[] = [];
     let syncSchedule = false;
@@ -424,6 +436,8 @@ export async function writePaperwork(db:PoolClient,owner:string,assetId:string,a
         await db.query('INSERT INTO insurance_group_limit_history(owner_id,scope,amount) VALUES($1,$2,$3)',[owner,scope,groupLimitPatch || null]);
       }
     }
+    delete answers.policyPremium;
+    delete answers.policyPremiumPeriod;
     delete answers.groupLimit;
     for (const key of siteContextKeys) delete answers[key];
     delete answers.coverProfile;

@@ -298,6 +298,7 @@ test('identically named insurance groups retain policy limits, history and discl
     await db.exec('CREATE TABLE asset_register_items(id uuid PRIMARY KEY,user_id text,lifecycle_state text); CREATE TABLE asset_share_links(token text PRIMARY KEY)');
     await db.exec(sql('170-register-paperwork'));
     await db.exec(sql('179-insurance-schedule-members'));
+    await db.exec(sql('188-insurance-policy-premiums'));
     await db.exec(sql('177-insurance-group-limit-history'));
     await db.exec(sql('177-insurance-group-limit-history'));
     const client={release(){},async query(q,args){const r=await db.query(q,args);return {...r,rowCount:r.rows.length};}};
@@ -439,7 +440,7 @@ test('depreciation setup and method-specific terms report progress independently
 
 test('premiums save and clear as amount-period pairs, and excess wording survives a round trip',()=>{
   const {validateAnswers,includeInsurancePremiumPeriods}=load('lib/register-paperwork.ts');
-  for (const key of ['assetPremium','groupPremium']) {
+  for (const key of ['assetPremium','groupPremium','policyPremium']) {
     const period=key+'Period';
     for (const [amount,frequency] of [['100.05','Monthly'],['0','Annual'],['','']]) {
       const patch={[period]:frequency};
@@ -482,7 +483,7 @@ test('linked insurance edits follow the selected schedule, preserve asset detail
   const groupTerm={cover:'Theft',scope:'Group',basis:'First loss',limit:'200000',wording:'Hilux condition',excess:'R 750'};
   try {
     await db.exec("CREATE TABLE asset_register_items(id uuid PRIMARY KEY,user_id text,lifecycle_state text,live jsonb); CREATE TABLE asset_share_links(token text PRIMARY KEY)");
-    for (const name of ['170-register-paperwork','177-insurance-group-limit-history','179-insurance-schedule-members'])
+    for (const name of ['170-register-paperwork','177-insurance-group-limit-history','179-insurance-schedule-members','188-insurance-policy-premiums'])
       await db.exec(require('node:fs').readFileSync('database/migrations/'+name+'.sql','utf8'));
     for (const id of ids) await db.query("INSERT INTO asset_register_items VALUES ($1,'owner','active',$2)",[id,{insuranceStatus:'Insured'}]);
     await edit(tractor,{cover:'Theft',listing:'Individually',scheduledAmount:'23000',vatBasis:'Including VAT',excess:'R 500',assetPremium:'210.50',assetPremiumPeriod:'Monthly',insuranceNote:'Tractor note',
@@ -517,6 +518,59 @@ test('linked insurance edits follow the selected schedule, preserve asset detail
     assert.equal(report.rows[1]['Premium for this asset'],'210.50');
     const restricted=await reports.buildAudienceReport('owner',[hilux,tractor],'Insurer',date,{includeGroupFigures:false,token:'test',actorId:'agent'});
     assert.ok(restricted.rows.every(row=>!('Shared group premium' in row)));
+    // An individual entry and a group on the same policy share a single premium.
+    const identity={insuranceInsurerName:'SANTAM',insurancePolicyNumber:'p1'};
+    await edit(van,{...identity,listing:'Individually',assetPremium:'150',assetPremiumPeriod:'Monthly'});
+    async function savePremium(id,snapshot,amount,period,actor='owner',extra={}) {
+      const patch={policyPremium:amount,policyPremiumPeriod:period,...extra};
+      const expected=Object.fromEntries([...Object.keys(patch),'insuranceInsurerName','insurancePolicyNumber']
+        .map(key=>[key,snapshot.answers[key] || '']));
+      return store.savePaperwork('owner',id,actor,'insurance',patch,snapshot.version,undefined,undefined,expected);
+    }
+    await assert.rejects(savePremium(truck,await read(truck),'100','Monthly'),/insurer and policy number/);
+    const before=await read(van);
+    await savePremium(tractor,await read(tractor),'3000.75','Monthly');
+    assert.equal((await read(van)).answers.policyPremium,'3000.75');
+    assert.equal((await read(hilux)).answers.policyPremiumPeriod,'Monthly');
+    assert.equal((await read(tractor)).answers.assetPremium,'210.50');
+    assert.equal((await read(hilux)).answers.groupPremium,'650');
+    assert.equal((await store.readPaperwork('owner',van,'insurance',client)).answers.policyPremium,undefined);
+    await assert.rejects(savePremium(van,before,'2500','Monthly'),/Another user updated/);
+    await assert.rejects(savePremium(van,await read(van),'2500','Monthly','agent'),/Only the owner/);
+    const previousKey=await read(truck);
+    await assert.rejects(savePremium(truck,previousKey,'99','Monthly','owner',identity),/already has a premium/);
+    await edit(truck,{...identity,insuranceInsurerName:'Another insurer'});
+    assert.equal((await read(truck)).answers.policyPremium,undefined);
+    for (const id of [hilux,tractor,van]) {
+      const specsJson=(await db.query('SELECT live FROM asset_register_items WHERE id=$1',[id])).rows[0].live;
+      const item=assets.find(asset=>asset.id===id);
+      if (item) item.specsJson=specsJson;
+      else assets.push({id,title:id,kind:'tractor',specsJson});
+    }
+    const reportIds=[hilux,tractor,van];
+    const policyReport=await reports.buildAudienceReport('owner',reportIds,'Insurer',date);
+    const totals=policyReport.summary.filter(row=>row.Metric?.startsWith('Whole policy premium'));
+    assert.equal(totals.length,1);
+    assert.match(totals[0].Result.replace(/\s/g,''),/3000[.,]75monthly/);
+    assert.equal(policyReport.rows[0]['Shared group premium'],'650');
+    assert.equal(policyReport.rows[2]['Premium for this asset'],'150');
+    assert.ok(policyReport.rows.every(row=>!Object.hasOwn(row,'Whole policy premium')));
+    const sharedReport=await reports.buildAudienceReport('owner',reportIds,'Insurer',date,{includeGroupFigures:true,token:'test'});
+    assert.ok(sharedReport.summary.every(row=>!row.Metric?.startsWith('Whole policy premium')));
+    assets.pop();
+    await savePremium(van,await read(van),'36000','Annual');
+    assert.equal((await read(hilux)).answers.policyPremiumPeriod,'Annual');
+    await edit(van,{insurancePolicyNumber:'P-2'});
+    assert.equal((await read(van)).answers.policyPremium,undefined);
+    assert.equal((await read(tractor)).answers.policyPremium,'36000.00');
+    const {readPolicyPremiums}=load('lib/insurance-policy-premiums.ts');
+    const policyKey=JSON.stringify(['santam','p1']);
+    assert.equal((await readPolicyPremiums(client,'another-owner',[policyKey])).size,0);
+    assert.equal((await readPolicyPremiums(client,'owner',[policyKey],'2000-01-01')).size,0);
+    await db.query("UPDATE insurance_policy_premium_history SET recorded_at='2020-02-01' WHERE amount=3000.75");
+    assert.equal((await readPolicyPremiums(client,'owner',[policyKey],'2020-02-02')).get(policyKey).policyPremium,'3000.75');
+    await savePremium(hilux,await read(hilux),'','');
+    assert.equal((await read(tractor)).answers.policyPremium,undefined);
     await assert.rejects(store.savePaperwork('owner',hilux,'owner','insurance',{groupPremium:'9000',groupPremiumPeriod:'Annual'},staleVersion),/Another user updated/);
     assert.equal(a.scheduledAmount,'23000');
     assert.equal(a.vatBasis,'Including VAT');

@@ -6,7 +6,7 @@ import {TermsSwitch} from './asset-register/AssetVatPicker';
 import ui from './AssetPaperworkFields.module.css';
 
 export default function InsurancePremiumField({name,label,value,period,disabled,onChange}:{
-  name:'assetPremium'|'groupPremium'; label:string; value:string; period?:string; disabled?:boolean;
+  name:'assetPremium'|'groupPremium'|'policyPremium'; label:string; value:string; period?:string; disabled?:boolean;
   onChange:(amount:string, period:string)=>void;
 }) {
   const id = useId();
@@ -29,5 +29,6 @@ export default function InsurancePremiumField({name,label,value,period,disabled,
           if (value) onChange(value,selected);
         }}/>
     </div>
+    {name==='policyPremium' && <small>Total for all assets on this policy.</small>}
   </div>;
 }

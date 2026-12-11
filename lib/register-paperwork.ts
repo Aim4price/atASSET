@@ -115,6 +115,8 @@ export const paperworkFields: Record<PaperworkSection, PaperworkField[][]> = {
     {insurance:'active',key:'vatBasis', label:'Scheduled amount VAT basis', options:['Excluding VAT','Including VAT','No VAT','Unknown']},
     {insurance:'active',key:'liabilityLimit',label:'Liability limit',type:'money'},
     {insurance:'active',key:'excess', label:'Excess for this asset'},
+    {insurance:'active',key:'policyPremium',label:'Whole policy premium',type:'money'},
+    {insurance:'active',key:'policyPremiumPeriod',label:'Policy premium frequency',options:['Monthly','Annual']},
     {insurance:'active',key:'assetPremium',label:'Premium for this asset',type:'money'},
     {insurance:'active',key:'assetPremiumPeriod',label:'Asset premium frequency',options:['Monthly','Annual']},
     {insurance:'active',key:'groupPremium',label:'Shared group premium',type:'money',when:['listing','Under a group']},
@@ -189,7 +191,7 @@ export function validateDeregistrationDates(answers: Answers, changes: Answers) 
   }
 }
 
-export const insurancePremiumKeys = ['assetPremium','groupPremium'] as const;
+export const insurancePremiumKeys = ['assetPremium','groupPremium','policyPremium'] as const;
 
 // An amount and its billing period are one edit, including during conflict checks and clearing.
 export function includeInsurancePremiumPeriods(patch: Answers, answers: Answers) {
@@ -311,7 +313,7 @@ export function actionFields(section:PaperworkSection,action:string):string[] {
     if(action==='agreement')return fields.flat().map(f=>f.key).filter(k=>!['financeStatus','financeCurrentOutstandingExVat','balanceDate','quote','quoteExpiry','settled','released'].includes(k));
   }
   if(section==='license' && action==='licence')return fields.flat().map(f=>f.key);
-  return section==='insurance' && action==='cover' ? fields.flat().map(f=>f.key).filter(key=>!['groupLimit','groupPremium','groupPremiumPeriod'].includes(key)) : [];
+  return section==='insurance' && action==='cover' ? fields.flat().map(f=>f.key).filter(key=>!['groupLimit','policyPremium','policyPremiumPeriod','groupPremium','groupPremiumPeriod'].includes(key)) : [];
 }
 export function accountingEditFields(actions:readonly string[] = []) {
   return [...new Set(actions.flatMap(action=>actionFields('accounting',action)))];
