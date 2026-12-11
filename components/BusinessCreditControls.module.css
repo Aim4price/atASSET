@@ -180,7 +180,7 @@ dialog.documentDialog {
   width: min(76rem, calc(100% - 2rem));
   padding: clamp(1.25rem, calc(var(--website-design-vw, 1vw) * 2.5), 2.4rem)
     clamp(1.25rem, calc(var(--website-design-vw, 1vw) * 3.5), 3.5rem);
-  font-size: 1.125rem;
+  font-size: clamp(1rem, calc(var(--website-design-vw, 1vw) * 1.5), 1.3rem);
   --document-section-gap: clamp(1rem, 2.4cqi, 1.65rem);
 }
 .documentDialog > header h2 { font-size: clamp(1.6rem, 3.5cqi, 2.55rem); }
@@ -197,6 +197,7 @@ dialog.documentDialog {
 .documentTitle svg { flex: none; width: 1.35em; height: 1.35em; }
 .documentMessage { display: grid; gap: .55rem; margin-top: var(--document-section-gap); }
 .documentMessage label, .standardMessageChoice { font-weight: 750; }
+.documentMessage label, .standardMessageChoice, .documentDialog .shareLinkSection > label { font-size: 1.08em; }
 .documentMessage label span { color: var(--app-muted, #52695e); font-weight: 500; }
 .documentMessage textarea {
   --typing-input-fill: var(--app-surface, #fff);
@@ -246,7 +247,7 @@ dialog.documentDialog {
   .standardMessageChoice input { appearance: auto; }
   .standardMessageChoice input::after { content: none; }
 }
-.standardMessage p { max-width: 76ch; margin: .5rem 0 0; line-height: 1.45; overflow-wrap: anywhere; }
+.standardMessage p { max-width: 70ch; margin: .5rem 0 0; line-height: 1.45; text-wrap: pretty; overflow-wrap: anywhere; }
 .documentDialog .shareChoices { margin-top: var(--document-section-gap); gap: var(--document-section-gap) 1.15rem; }
 .documentDialog .shareLinkRow { gap: .95rem; }
 .documentDialog .shareLinkField, .documentDialog .shareLinkRow > button { background: var(--app-surface, white); }
@@ -256,7 +257,7 @@ dialog.documentDialog {
   border-color: currentColor;
 }
 .documentDialog .shareLinkRow > button:hover { background: var(--app-success-soft, #edf4ee); }
-.documentDialog .whatsAppAction, .documentDialog .emailAction { min-height: 3.4rem; font-weight: 750; }
+.documentDialog .whatsAppAction, .documentDialog .emailAction { min-height: 3.75rem; font-weight: 750; }
 .documentDialog .whatsAppAction { color: white; background: #17563f; border-color: #17563f; }
 .documentDialog .whatsAppAction:hover { background: #104532; border-color: #104532; }
 .documentDialog .emailAction { color: var(--app-info, #153e65); background: var(--app-info-soft, #e4effa); border-color: var(--app-info-line, #83acd4); }
