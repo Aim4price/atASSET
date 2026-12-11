@@ -9,6 +9,7 @@ import {formatSitePin, isNoBase, noUsualBase, questionForSite, splitSite} from '
 import styles from '../app/asset-register/page.module.css';
 import ui from './AssetPaperworkFields.module.css';
 import form from './AssetDetailChoiceField.module.css';
+import site from './AssetSitePicker.module.css';
 
 export type SiteChoices = {
   assetSite?: string; savedSite?: string; siteFixed?: string; siteProfile?: string; siteAllowsNoBase?: string;
@@ -73,21 +74,44 @@ export default function AssetSitePicker({context,value,target,allowAssetUpdate,o
     subtitle={target==='insurance' ? 'Choose the usual location to record for insurance.' : undefined} value=""
     options={options.map(option=>({...option,description:captions[option.value]}))}
     onClose={onClose} onBack={onClose} onSelect={choose}/>;
-  return createPortal(<LeadActionDialog title={title} assetTitle={target==='insurance' ? captions[step] || '' : ''} className={step==='map' ? form.dialog+' '+form.mapDialog : form.dialog} busy={busy}
+  const policyLocation = target==='insurance' && ['base','none','manual','clear'].includes(step);
+  const displayedSite = step==='clear' ? value : selected;
+  const noBase = isNoBase(displayedSite);
+  let subtitle = target==='insurance' ? captions[step] : '';
+  let saveLabel = step==='clear' ? 'Clear location' : target==='asset' ? 'Save location' : 'Use location';
+  if (policyLocation) {
+    if (step==='manual') {
+      subtitle = 'Enter the location for this insurance record.';
+      saveLabel = 'Save location';
+    } else if (step==='clear') {
+      subtitle = 'Clear the location from this insurance record?';
+    } else {
+      subtitle = 'Confirm the location for this insurance record.';
+      saveLabel = noBase ? 'Confirm no usual base' : 'Confirm location';
+    }
+  }
+  const dialogClass = policyLocation ? site.dialog : step==='map' ? form.dialog+' '+form.mapDialog : form.dialog;
+  return createPortal(<LeadActionDialog title={title} assetTitle={subtitle} className={dialogClass} busy={busy}
     onClose={onClose} closeLabel="Close location choice" footer={<>
-      <button type="button" className={styles.secondaryButton} disabled={busy} onClick={()=>setStep('choices')}>Back</button>
-      <button type="button" className={styles.primaryButton} disabled={busy || (!selected && step!=='clear')} onClick={()=>void save()}>
-        {busy?'Saving…':step==='clear'?'Clear location':target==='asset'?'Save location':'Use location'}
+      <button type="button" className={styles.secondaryButton} disabled={busy} onClick={()=>setStep('choices')}>
+        {policyLocation ? 'Choose another location' : 'Back'}
+      </button>
+      <button type="button" className={policyLocation && step==='clear' ? styles.secondaryButton+' appRedAction' : styles.primaryButton} disabled={busy || (!selected && step!=='clear')} onClick={()=>void save()}>
+        {busy ? 'Saving…' : saveLabel}
       </button>
     </>}>
     <div className={ui.siteEntry}>
       {step==='map' && <AssetLocationPickerMap latitude={draft.latitude} longitude={draft.longitude}
         onChange={(latitude,longitude)=>setDraft(current=>({...current,latitude,longitude}))}/>}
-      {(step==='manual' || step==='map') ? <label className={styles.field}>
+      {(step==='manual' || step==='map') ? <label className={policyLocation ? site.panel : styles.field}>
         <span>{step==='manual'?'Site or address':'Site name (optional)'}</span>
-        <input autoFocus={step==='manual'} value={draft.label} maxLength={step==='map'?1900:2000}
+        <input autoFocus={step==='manual'} placeholder={policyLocation ? 'e.g. Oakridge Farm, Shed 2' : undefined} value={draft.label} maxLength={step==='map'?1900:2000}
           onChange={event=>setDraft({...draft,label:event.target.value})}/>
-      </label> : <p>{step==='clear' ? (target==='asset'?'Clear the saved usual location?':'Clear the confirmed policy location?') : selected}</p>}
+      </label> : policyLocation ? <div className={site.panel}>
+        <span>{step==='base' ? 'From asset register' : step==='clear' ? 'Current policy location' : 'Storage location'}</span>
+        <strong>{noBase ? noUsualBase : displayedSite}</strong>
+        {noBase && step!=='clear' && <p>This asset moves between sites.</p>}
+      </div> : <p>{step==='clear' ? (target==='asset'?'Clear the saved usual location?':'Clear the confirmed policy location?') : selected}</p>}
       {target==='insurance' && allowAssetUpdate && selected && selected!==assetSite && !useExistingFixed &&
         <label className={`${ui.financeOption} ${ui.paperworkCard}`} data-state={alsoSave ? 'complete' : 'ready'}><input type="checkbox" checked={alsoSave} onChange={e=>setAlsoSave(e.target.checked)}/>
           <span><strong>Also save to asset</strong><small>Use as its usual location</small></span></label>}
