@@ -21,8 +21,7 @@ function readOptions(children: ReactNode, groupDisabled = false): Option[] {
 }
 
 /** Owner account styling with native form/change semantics and a keyboard-accessible popup. */
-export default function AdminSelect({ children, className, compact = false, leadingIcon, splitAction, ...props }: SelectHTMLAttributes<HTMLSelectElement> & {compact?: boolean; leadingIcon?: ReactNode; splitAction?: ReactNode}) {
-  const split = Boolean(splitAction);
+export default function AdminSelect({ children, className, compact = false, leadingIcon, triggerLabel, ...props }: SelectHTMLAttributes<HTMLSelectElement> & {compact?: boolean; leadingIcon?: ReactNode; triggerLabel?: string}) {
   const native = useRef<HTMLSelectElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const root = useRef<HTMLSpanElement>(null);
@@ -108,7 +107,7 @@ export default function AdminSelect({ children, className, compact = false, lead
     if (!open || props.disabled) { if (props.disabled) setOpen(false); return; }
     let frame = 0;
     function place() {
-      const anchor = split ? root.current : trigger.current;
+      const anchor = trigger.current;
       if (!anchor) return;
       const rect = websiteLogicalRect(anchor.getBoundingClientRect());
       const viewport = websiteVisibleViewport();
@@ -124,7 +123,7 @@ export default function AdminSelect({ children, className, compact = false, lead
       cancelAnimationFrame(frame); frame = requestAnimationFrame(place);
     }
     function outside(event: PointerEvent) {
-      if (event.target instanceof Node && !(split ? trigger.current : root.current)?.contains(event.target) && !popup.current?.contains(event.target)) close(false);
+      if (event.target instanceof Node && !root.current?.contains(event.target) && !popup.current?.contains(event.target)) close(false);
     }
     place();
     document.addEventListener("pointerdown", outside);
@@ -142,23 +141,23 @@ export default function AdminSelect({ children, className, compact = false, lead
       window.visualViewport?.removeEventListener("resize", queue);
       window.visualViewport?.removeEventListener("scroll", queue);
     };
-  }, [open, props.disabled, options.length, searchable, compact, split]);
+  }, [open, props.disabled, options.length, searchable, compact]);
   const mountPopup = useCallback((element: HTMLDivElement | null) => {
     popup.current = element;
     if (element) (search.current ?? listbox.current ?? element).focus({ preventScroll: true });
   }, []);
   useEffect(() => { if (open) document.getElementById(`${id}-${active}`)?.scrollIntoView({ block: "nearest" }); }, [active, open, id]);
 
-  return <span ref={root} className={`${owner.ownerSelect} ${styles.root} ${className ?? ""}`} data-admin-select data-split-select={split || undefined}>
-    {splitAction}
+  return <span ref={root} className={`${owner.ownerSelect} ${styles.root} ${className ?? ""}`} data-admin-select>
     <select {...props} ref={native} className={styles.native} hidden aria-hidden="true" tabIndex={-1} onChange={event => { setUncontrolled(event.target.value); props.onChange?.(event); }}>{children}</select>
     <span id={`${id}-label`} className={styles.srOnly}>{label}</span>
     <button ref={trigger} type="button" className={`${owner.button} ${styles.trigger} ${open ? owner.buttonOpen : ""}`} disabled={props.disabled}
       role="combobox" aria-label={label} aria-labelledby={`${id}-label ${id}-value`} aria-expanded={open} aria-haspopup="listbox" aria-controls={open ? id : undefined} aria-describedby={props["aria-describedby"]}
       onClick={() => open ? close() : show()} onKeyDown={event => { if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) { event.preventDefault(); show(); } }}>
       {leadingIcon}
-      <span id={`${id}-value`} className={split ? styles.srOnly : styles.value} title={selected?.label}>{selected?.label ?? "Choose an option"}</span>
-      <svg className={owner.chevron} viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5" /></svg>
+      {triggerLabel && <span aria-hidden="true">{triggerLabel}</span>}
+      <span id={`${id}-value`} className={triggerLabel ? styles.srOnly : styles.value} title={selected?.label}>{selected?.label ?? "Choose an option"}</span>
+      {!triggerLabel && <svg className={owner.chevron} viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5" /></svg>}
     </button>
     {open && position && typeof document !== "undefined" ? createPortal(
       <div ref={mountPopup} className={`${owner.ownerSelect} ${owner.menu} ${styles.menu} ${compact ? styles.compactMenu : ""}`} style={position} data-admin-select-menu data-dropdown-overlay-portal="true" onKeyDown={handleKeys}>
