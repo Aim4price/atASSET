@@ -240,21 +240,25 @@ export function usePaperworkRecord(endpoint: string | undefined, section: Paperw
 export function RegisterPaperworkField({ field, value, onChange, coverProfile, accounting, finance, insurance, disabled, pagedChoices = false }: {
   disabled?: boolean;
   finance?: boolean;
-  insurance?: {answers: Answers; openCoverTerms?:boolean; onCloseTerms?:()=>void; coverTermSave?:CoverTermSaveControls; change: (key: string, value: string) => void; changeSite?:(site:string,alsoSave:boolean)=>void};
+  insurance?: {answers: Answers; groupSize?:number; assetTitle?:string; openCoverTerms?:boolean; onCloseTerms?:()=>void; coverTermSave?:CoverTermSaveControls; change: (key: string, value: string) => void; changeSite?:(site:string,alsoSave:boolean)=>void};
   accounting?: {answers: Answers; change: (key: string, value: string) => void};
   field: PaperworkField; value: string; onChange: (value: string) => void; pagedChoices?: boolean; coverProfile?: string;
 }) {
   if (insurance && field.key==='usualLocation') return <InsuranceLocationField value={value} context={insurance.answers} allowAssetUpdate={Boolean(insurance.changeSite)} onChange={insurance.changeSite || onChange}/>;
   if (accounting && field.key === 'treatment') return <AccountingTreatmentField {...accounting} />;
   if (insurance && (field.key==='assetPremium' || field.key==='groupPremium' || field.key==='policyPremium')) {
-    return <InsurancePremiumField name={field.key} label={field.label} value={value} period={insurance.answers[field.key+'Period']}
+    const label = field.key==='groupPremium' && insurance.groupSize
+      ? insurance.groupSize===1 ? 'Premium for this asset' : `Premium for these ${insurance.groupSize} assets`
+      : field.label;
+    return <InsurancePremiumField name={field.key} label={label} value={value} period={insurance.answers[field.key+'Period']}
       disabled={disabled} onChange={(amount, period)=>{
         onChange(amount);
         insurance.change(field.key+'Period',period);
       }}/>;
   }
   const moneyRecord = accounting || (['scheduledAmount','assetGroupAmount'].includes(field.key) ? insurance : undefined);
-  if (moneyRecord && field.type === 'money') return <PaperworkMoneyField field={field} {...moneyRecord} disabled={disabled} />;
+  if (moneyRecord && field.type === 'money') return <PaperworkMoneyField field={field} {...moneyRecord} disabled={disabled}
+    shareTitle={field.key==='assetGroupAmount' ? insurance?.assetTitle : undefined} />;
   if (accounting && field.key === 'start') return <div className={ui.field}>
     <span>{field.label}</span>
     <DateInput aria-label={field.label} value={value} onValueChange={onChange}/>

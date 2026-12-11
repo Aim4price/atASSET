@@ -115,7 +115,7 @@ export const paperworkFields: Record<PaperworkSection, PaperworkField[][]> = {
     {insurance:'active',key:'vatBasis', label:'Scheduled amount VAT basis', options:['Excluding VAT','Including VAT','No VAT','Unknown']},
     {insurance:'active',key:'liabilityLimit',label:'Liability limit',type:'money'},
     {insurance:'active',key:'excess', label:'Excess for this asset'},
-    {insurance:'active',key:'policyPremium',label:'Whole policy premium',type:'money'},
+    {insurance:'active',key:'policyPremium',label:'Total policy premium',type:'money'},
     {insurance:'active',key:'policyPremiumPeriod',label:'Policy premium frequency',options:['Monthly','Annual']},
     {insurance:'active',key:'assetPremium',label:'Premium for this asset',type:'money'},
     {insurance:'active',key:'assetPremiumPeriod',label:'Asset premium frequency',options:['Monthly','Annual']},

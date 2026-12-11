@@ -25,7 +25,7 @@ import {AccountingTreatmentDialog} from './AccountingPaperworkField';
 import {accountingSections, accountingTile, accountingHelp, hasDepreciationTerms, hasAccountingDetails, type AccountingDocuments, type AccountingSection} from './accounting-paperwork-overview';
 import PaperworkSectionOverview from './PaperworkSectionOverview';
 import {licenceStatusOptions, licenceTile, type LicenceOverviewContext, type LicenceSection} from './licence-paperwork-overview';
-import InsuranceGroupedAssets from './InsuranceGroupedAssets';
+import InsuranceGroupedAssets, {insuranceSelectionIds} from './InsuranceGroupedAssets';
 import {insuranceTile,type InsuranceOverviewContext,type InsuranceSection} from './insurance-paperwork-overview';
 import FinancePaperworkOverview, {type FinanceOverviewContext, type FinanceSection} from './FinancePaperworkOverview';
 import AssetChoiceCards, {AssetChoiceDialog} from './asset-register/AssetChoiceCards';
@@ -372,6 +372,10 @@ function PaperworkEditor(props: EditorProps) {
   const granted = partner ? actionFields('finance',partner.action).filter(key=>record.allowedFields?.includes(key)) : [];
   const financeApplies = (key:string) => (!partner || granted.includes(key)) && financeQuestionApplies(key,
     partner && key==='financeStatus' ? record.saved.financeStatus : financeStatus, groupFinance,partner ? record.answers : undefined);
+  const groupedInsurance = insuranceBoard && ownerContext && record.answers.listing === 'Under a group';
+  const groupSize = groupedInsurance ? insuranceSelectionIds(ownerContext.assetId, record.answers.groupAssetIds).length : 0;
+  const insuredAssetTitle = groupedInsurance ? form?.insuranceAssets?.find(asset => asset.id === ownerContext.assetId)?.title || '' : undefined;
+
   function questionFields(...keys: string[]) {
     if (!ownerPaperwork) return [];
     return keys.flatMap(key => {
@@ -401,7 +405,7 @@ function PaperworkEditor(props: EditorProps) {
             {value:'new',label:'Record a new pledge',description:'Enter the details of a new agreement'}]}
           confirmLabel="Save choice" onChange={choice=>{if (choice==='new') void saveChoice({pledged:'Yes'},false);}}/>;
       }
-      return <RegisterPaperworkField finance={section==='finance'} disabled={section==='finance' && Boolean(field.options) && (isSavingAssetStatus || (ownerContext?.assetSavePending && !isSecurityField(key)) || Boolean(partner && key==='pledged' && record.saved.pledged==='Yes'))} insurance={section==='insurance' ? {...record,openCoverTerms:openTopic==='Cover terms',onCloseTerms:returnToOverview,coverTermSave: insuranceBoard && ownerContext ? {
+      return <RegisterPaperworkField finance={section==='finance'} disabled={section==='finance' && Boolean(field.options) && (isSavingAssetStatus || (ownerContext?.assetSavePending && !isSecurityField(key)) || Boolean(partner && key==='pledged' && record.saved.pledged==='Yes'))} insurance={section==='insurance' ? {...record,groupSize,assetTitle:insuredAssetTitle,openCoverTerms:openTopic==='Cover terms',onCloseTerms:returnToOverview,coverTermSave: insuranceBoard && ownerContext ? {
         save:raw=>navigate(returnToOverview,{coverTerms:raw},false,openTopic),error:record.error,
       } : undefined} : undefined} accounting={section==='accounting' ? record : undefined} coverProfile={record.answers.coverProfile} pagedChoices={section !== 'license' || Boolean(licenceBoard)} key={key} field={key === 'securityPurpose'
         ? {...field, options: field.options?.filter(option => option !== ownFinancePledge || ['yes','paid'].includes(statusChoice))} : field} value={record.answers[key] || (key==='disposition' && (record.answers.disposalDate || record.answers.proceeds || record.answers.disposalReference) ? 'Disposed' : '')}
@@ -649,15 +653,20 @@ function PaperworkEditor(props: EditorProps) {
         insuranceSection('Policy schedule','Agricultural motor','agriculturalMotorLevel');
         insuranceSection('Policy details','Policy details','insuranceInsurerName','insurancePolicyNumber','insuranceStartDate','insuranceRenewalDate','policyPremium');
         insuranceSection('Sum insured','Sum insured','scheduledAmount');
-        insuranceSection('Group cover','Group cover','assetGroupAmount','groupPremium');
-        if (insured && record.answers.listing === 'Under a group') {
+        if (insured && groupedInsurance) {
           const showLimit = addingGroupLimit || Boolean(record.saved.groupLimit);
-          groups.push({insuranceTopic:'Group cover',title:'Group limit',fields:<>
-            {questionFields('group')}
-            {showLimit ? <>
-              {questionFields('groupLimit')}
-              <p className={ui.sectionHelp+' '+ui.wide}>Use the group reference from the policy schedule to identify which assets share this limit.</p>
-            </> : <button type="button" className={styles.secondaryButton} onClick={()=>setAddingGroupLimit(true)}>Add a group limit</button>}
+          groups.push({insuranceTopic:'Group cover',title:'Group cover',fields:<>
+            {questionFields('assetGroupAmount')}
+            <section className={ui.groupPanel} aria-label="Group cover">
+              <header><h4>Group cover</h4><span>{groupSize} {groupSize === 1 ? 'asset' : 'assets'}</span></header>
+              {questionFields('groupPremium','group')}
+              {showLimit ? <div className={ui.groupLimit}>
+                {questionFields('groupLimit')}
+                <p>Use the group reference from the policy schedule to identify which assets share this limit.</p>
+              </div> : <button type="button" className={ui.addGroupLimit} onClick={()=>setAddingGroupLimit(true)}>
+                <span aria-hidden="true">+ </span>Add a group limit
+              </button>}
+            </section>
           </>});
         }
         insuranceSection('Valuation, excess & premium','Valuation, excess & premium','basis','excess','assetPremium','liabilityLimit');
@@ -901,8 +910,8 @@ function PaperworkEditor(props: EditorProps) {
   let taskHint: string | undefined;
   if (board && groupFinance && facilitySize>1 && ['Agreement details','Agreement terms'].includes(openTopic || '')) {
     taskHint = facilitySize===2 ? 'Applies to both selected assets.' : `Applies to all ${facilitySize} selected assets.`;
-  } else if (insuranceBoard && record.answers.groupAssetIds?.includes(',') && ['Policy details','Group cover'].includes(openTopic || '')) {
-    taskHint = `Applies to ${record.answers.groupAssetIds.split(',').length} selected assets. Each asset keeps its own insured value, excess and individual premium.`;
+  } else if (openTopic === 'Policy details' && groupSize > 1) {
+    taskHint = 'These assets share the same policy details.';
   } else if (accountingBoard && openTopic) {
     taskHint = accountingSectionHelp(openTopic as AccountingSection);
   }
@@ -1179,7 +1188,8 @@ function PaperworkEditor(props: EditorProps) {
               insuranceInsurerName:draft.insuranceInsurerName, insurancePolicyNumber:draft.insurancePolicyNumber, insuranceRenewalDate:draft.insuranceRenewalDate,
               insuranceNote:draft.insuranceNote, scheduledAmount:draft.insuredScheduleAmount ?? draft.insuredValueExVat, vatBasis:draft.insuredScheduleVatBasis || 'Excluding VAT', insuranceStatus:insuranceStatus || '',
             }, insuranceRecorded, insuranceBoard))}/>
-          : groups.map(group=><fieldset key={group.title} className={section === 'finance' ? `${ui.fields} ${ui.financeFields}` : ui.fields}
+          : groups.map(group=><fieldset key={group.title}
+              data-insurance-layout={ownerContext && (group.insuranceTopic==='Policy details' || group.insuranceTopic==='Group cover') ? group.insuranceTopic : undefined} className={section === 'finance' ? `${ui.fields} ${ui.financeFields}` : ui.fields}
               ref={group===documentsGroupData ? documentsGroup : undefined} tabIndex={group===documentsGroupData ? -1 : undefined}
               disabled={isSavingAssetStatus || savingSection || Boolean(waitingForFacility)} aria-label={group.title}>
               {!group.hideHeading && group.title!==editorTitle && group.title!==taskTitle && <legend className={ui.groupHeading}>{group.title}</legend>}

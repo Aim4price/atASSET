@@ -11,12 +11,16 @@ import controls from '../app/asset-register/page.module.css';
 import picker from './AssetPicker.module.css';
 import ui from './AssetPaperworkFields.module.css';
 
+export function insuranceSelectionIds(assetId: string, value = '') {
+  return [...new Set([assetId, ...value.split(',').map(id => id.trim()).filter(Boolean)])];
+}
+
 export default function InsuranceGroupedAssets({assets, assetId, value, onChange}: {
   assets: RegisterAsset[]; assetId: string; value: string; onChange: (value: string) => void;
 }) {
   const [selection, setSelection] = useState<string[] | null>(null);
   const [search, setSearch] = useState('');
-  const ids = [...new Set([assetId, ...value.split(',').filter(Boolean)])];
+  const ids = insuranceSelectionIds(assetId, value);
   const current = assets.find(asset => asset.id === assetId);
   const query = search.trim().toLowerCase();
   const visible = selection && assets.filter(asset =>

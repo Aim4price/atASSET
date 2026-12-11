@@ -273,7 +273,19 @@ async function checkRegisterActionDialogs(page, width) {
         assert.ok((await checkPaperworkLabels()).includes('Where is it usually stored?'));
         await returnToOverview(page,section);
         await openSectionTile(page,'Policy details',section);
-        assert.ok((await checkPaperworkLabels()).includes('Insurer name'));
+        const policyLayout='[data-insurance-layout="Policy details"]';
+        await page.waitForSelector(policyLayout+' [data-premium="policyPremium"]');
+        const policy=await page.$eval(policyLayout,fields=>{
+          const labels=[...fields.querySelectorAll(':scope > label > span:first-child')];
+          const premium=fields.querySelector('[data-premium="policyPremium"]').getBoundingClientRect();
+          const grid=fields.getBoundingClientRect();
+          return {
+            labels:labels.map(el=>el.textContent.trim()),
+            sentenceCase:labels.every(el=>getComputedStyle(el).textTransform==='none'),
+            fullWidth:Math.abs(premium.left-grid.left)<2 && Math.abs(premium.right-grid.right)<2,
+          };
+        });
+        assert.deepEqual(policy,{labels:['Insurer name','Policy number','Policy start date','Renewal date'],sentenceCase:true,fullWidth:true});
         await returnToOverview(page,section);
         await openSectionTile(page,'Documents',section);
         assert.equal(await page.$eval('[data-asset-paperwork] fieldset button',el=>el.textContent),'Browse files');
@@ -1658,15 +1670,24 @@ async function click(page, text) {
     assert.ok((await tileNames()).includes('Group cover'));
     assert.ok(!(await tileNames()).includes('Sum insured'));
     await openSectionTile(page,'Group cover','insurance');
-    assert.equal(await page.$('fieldset[aria-label="Group limit"] input[inputmode=decimal]'),null);
+    const groupLayout='[data-insurance-layout="Group cover"]';
+    assert.equal(await page.$eval(groupLayout+' header span',el=>el.textContent),'2 assets');
+    assert.match(await page.$eval('[data-group-share]',el=>el.textContent),/Vehicle 01/);
+    assert.equal(await page.$('[data-group-share] select'),null);
+    assert.equal(await page.$eval(groupLayout,el=>el.textContent.includes('Group insurance limit')),false);
     assert.equal(await (await financeInput('Group reference')).evaluate(el=>el.placeholder),'Optional');
     await returnToOverview(page,'insurance');
     assert.equal(insuranceAnswers.group || '','');
     assert.match(await page.$eval('[data-insurance-section="Group cover"]',el=>el.textContent),/Group limit · Not recorded/);
     await openSectionTile(page,'Group cover','insurance');
-    await page.click('[role=switch][aria-label="Shared group premium billed annually"]');
-    await (await financeInput('Shared group premium')).type('7200');
-    await click(page,'Add a group limit');
+    await page.click('[role=switch][aria-label="Premium for these 2 assets billed annually"]');
+    await (await financeInput('Premium for these 2 assets')).type('7200');
+    const shareVat='[data-group-share] [role=switch]';
+    await (await financeInput('This asset’s share')).type('700000');
+    await page.click(shareVat);
+    assert.match(await page.$eval(shareVat,el=>el.textContent),/Incl. VAT/);
+    await page.screenshot({path:path.join(output,'insurance-group-cover.png')});
+    await click(page,'+ Add a group limit');
     await (await financeInput('Group insurance limit')).type('0');
     await page.click('[data-paperwork-save]');
     await page.waitForFunction(()=>document.querySelector('[data-asset-paperwork] [role=alert]')?.textContent.includes('group reference'));
@@ -1675,9 +1696,13 @@ async function click(page, text) {
     await (await financeInput('Group reference')).type('Fleet A');
     await returnToOverview(page,'insurance');
     assert.equal(insuranceAnswers.groupLimit,'0');
+    assert.equal(insuranceAnswers.assetGroupAmount,'700000');
+    assert.equal(insuranceAnswers.vatBasis,'Including VAT');
     assert.equal(insuranceAnswers.groupPremium,'7200');
     assert.equal(insuranceAnswers.groupPremiumPeriod,'Annual');
     await openSectionTile(page,'Policy details','insurance');
+    assert.match(await page.$eval('[data-paperwork-header]',el=>el.textContent),/These assets share the same policy details/);
+    await page.screenshot({path:path.join(output,'insurance-policy-details.png')});
     const savedInsurer = insuranceAnswers.insuranceInsurerName;
     const writesBeforeClose = mutations.length;
     await (await financeInput('Insurer name')).type('Unsaved insurer');
@@ -1701,8 +1726,8 @@ async function click(page, text) {
     assert.equal(await (await financeInput('Insurer name')).evaluate(el=>el.value),savedInsurer || '');
     await (await financeInput('Insurer name')).type('Saved insurer');
     await (await financeInput('Policy number')).type('P-101');
-    await (await financeInput('Whole policy premium')).type('3000.75');
-    await page.click('[aria-label="Whole policy premium billed annually"]');
+    await (await financeInput('Total policy premium')).type('3000.75');
+    await page.click('[aria-label="Total policy premium billed annually"]');
     await returnToOverview(page,'insurance');
     assert.ok(insuranceAnswers.insuranceInsurerName.endsWith('Saved insurer'));
     assert.equal(insuranceAnswers.policyPremium,'3000.75');

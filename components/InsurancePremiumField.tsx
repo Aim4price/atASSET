@@ -14,9 +14,11 @@ export default function InsurancePremiumField({name,label,value,period,disabled,
   const frequency = value ? (period || 'Monthly') : emptyPeriod;
   return <div data-premium={name} className={ui.field+' '+ui.inlineMoneyField}>
     <label htmlFor={id}>{label}</label>
+    {name==='policyPremium' && <small id={id+'-hint'}>The amount your insurer charges for all cover on this policy.</small>}
     <div className={ui.loanRow}>
       <div className={ui.loanAmount}><span aria-hidden="true">R</span>
-        <GroupedCurrencyInput id={id} value={value} disabled={disabled} placeholder="Optional" maxLength={20}
+        <GroupedCurrencyInput id={id} value={value} disabled={disabled} placeholder={name==='groupPremium' ? 'Enter amount' : 'Optional'} maxLength={20}
+          aria-describedby={name==='policyPremium' ? id+'-hint' : undefined}
           onValueChange={amount=>{
             setEmptyPeriod(frequency);
             onChange(amount,amount ? frequency : '');
@@ -29,6 +31,5 @@ export default function InsurancePremiumField({name,label,value,period,disabled,
           if (value) onChange(value,selected);
         }}/>
     </div>
-    {name==='policyPremium' && <small>Total for all assets on this policy.</small>}
   </div>;
 }
