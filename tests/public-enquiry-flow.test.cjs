@@ -69,7 +69,10 @@ test('public enquiry renders an expandable Leads card for every selected asset',
     '../leads/LeadAssetCard':load('components/leads/LeadAssetCard.tsx').default,
     '../leads/FinanceCardHeader':()=>{throw new Error('A general enquiry must not mount a financier header');},
     '../leads/LicenceCardHeader':()=>{throw new Error('A general enquiry must use the standard asset header');},
-    '../leads/LeadAssetDetails':load('components/leads/LeadAssetDetails.tsx',{'../asset-register/AssetDetailIcon':load('components/asset-register/AssetDetailIcon.tsx').default}).default,
+    '../leads/LeadAssetDetails':load('components/leads/LeadAssetDetails.tsx',{
+      '../asset-register/AssetDetailIcon':load('components/asset-register/AssetDetailIcon.tsx').default,
+      '../AdminSelect':()=>{throw new Error('A general enquiry must not mount the financier view selector');},
+    }).default,
     // Outside sharing is covered by verify-shared-asset-export.cjs.
     '../leads/SharedAssetExport':()=>React.createElement('button',null,'Share'),
     // Facts and edit shortcuts must stay unmounted until the card is opened.

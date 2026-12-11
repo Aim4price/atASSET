@@ -21,7 +21,7 @@ function readOptions(children: ReactNode, groupDisabled = false): Option[] {
 }
 
 /** Owner account styling with native form/change semantics and a keyboard-accessible popup. */
-export default function AdminSelect({ children, className, compact = false, ...props }: SelectHTMLAttributes<HTMLSelectElement> & {compact?: boolean}) {
+export default function AdminSelect({ children, className, compact = false, leadingIcon, ...props }: SelectHTMLAttributes<HTMLSelectElement> & {compact?: boolean; leadingIcon?: ReactNode}) {
   const native = useRef<HTMLSelectElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const root = useRef<HTMLSpanElement>(null);
@@ -152,6 +152,7 @@ export default function AdminSelect({ children, className, compact = false, ...p
     <button ref={trigger} type="button" className={`${owner.button} ${styles.trigger} ${open ? owner.buttonOpen : ""}`} disabled={props.disabled}
       role="combobox" aria-label={label} aria-labelledby={`${id}-label ${id}-value`} aria-expanded={open} aria-haspopup="listbox" aria-controls={open ? id : undefined} aria-describedby={props["aria-describedby"]}
       onClick={() => open ? close() : show()} onKeyDown={event => { if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) { event.preventDefault(); show(); } }}>
+      {leadingIcon}
       <span id={`${id}-value`} className={styles.value} title={selected?.label}>{selected?.label ?? "Choose an option"}</span>
       <svg className={owner.chevron} viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5" /></svg>
     </button>

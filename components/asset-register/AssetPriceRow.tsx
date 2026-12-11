@@ -5,7 +5,7 @@ import styles from './AssetCardDetails.module.css';
 
 type Props = ComponentPropsWithoutRef<'button'> & {
   label: string;
-  icon: 'replacement' | 'market' | 'insurance' | 'alert' | 'trend' | 'finance';
+  icon: ComponentPropsWithoutRef<typeof AssetDetailIcon>['kind'];
 };
 
 export default function AssetPriceRow({label, icon, children, onClick, ...buttonProps}: Props) {

@@ -19,7 +19,7 @@ const missing = 'Not available';
 const valuationDateFormat = new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'Africa/Johannesburg'});
 const currency = new Intl.NumberFormat('en-ZA',{style:'currency',currency:'ZAR',maximumFractionDigits:2});
 function monetaryField(field:string) {
-  return /excl\. VAT$|amount as stated \(R\)$|^Settlement quote amount$|^Facility · /.test(field);
+  return /(?:incl|excl)\. VAT$|amount as stated \(R\)$|^Settlement quote amount$|^Facility · /.test(field);
 }
 export function financeDisplayValue(field:string,value:string|number) {
   return monetaryField(field) && String(value).trim()!=='' && Number.isFinite(Number(value)) ? currency.format(Number(value)) : value;
@@ -76,7 +76,6 @@ export function financeCardDetails(row:ReportRow, facilities:FacilityBalance[] =
     if (Object.hasOwn(row,'Financier') && !savedDetail(row.Financier)) gap={field:'Financier',prompt:'Add financier',caption:''};
     else if (Object.hasOwn(row,'Agreement') && !savedDetail(row.Agreement)) gap={field:'Agreement',prompt:'Add agreement reference',caption:''};
   }
-  if (!grouped && balanceAsAt) position+=' · As at '+balanceAsAt;
   const ordered=['Asset valuation excl. VAT','Replacement price excl. VAT','Valuation date','Serial / VIN','Status','Financier','Agreement',settlementField,'Finance type',balanceField,'Balance as at',
     'Monthly instalment excl. VAT','Instalment excl. VAT','Payment frequency','Payment schedule','Agreement end date',
     'Settlement quote amount','Settlement quote expiry'];

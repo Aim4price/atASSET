@@ -164,10 +164,9 @@ details[open] > .disclosureHeading .chevron { transform: rotate(-45deg); }
 
 .compactFacts:empty { display: none; }
 
-.viewToolbar { display: flex; justify-content: flex-end; margin-bottom: .75rem; }
-.viewSelect { display: inline-flex; align-items: center; gap: .4rem; padding: .35rem .7rem; border: 1px solid var(--app-line, #b8d4c5); border-radius: .85rem; color: var(--app-text, #163d31); background: var(--app-surface, #fff); }
-.viewSelect svg { width: 1.2rem; height: 1.2rem; }
-.viewSelect select { padding: .35rem .2rem; border: 0; font: inherit; font-weight: 700; color: inherit; background: var(--app-surface, #fff); cursor: pointer; }
+.viewColumn .viewSelect { justify-self: end; width: max-content; max-width: 100%; }
+.viewSelect button[role="combobox"] { min-height: 2.75rem; padding: .5rem .8rem; gap: .5rem; }
+.viewIcon { width: 1.15rem; height: 1.15rem; flex: none; }
 .ownerBody.ownerBody { padding: 0; }
 .ownerBody.ownerBody[data-gallery="false"] { grid-template-columns: minmax(0, 1fr); }
 .ownerGallery { display: grid; min-width: 0; }
@@ -175,13 +174,11 @@ details[open] > .disclosureHeading .chevron { transform: rotate(-45deg); }
 .ownerGallery .emptyStage, .ownerGallery .ownerPlaceholder { min-height: 18rem !important; height: 100%; aspect-ratio: auto; }
 .ownerGallery .emptyStage { position: relative; }
 .supportingFacts { display: grid; gap: .65rem; margin-top: .65rem; }
-.supportingFacts .supportRow > span { white-space: normal; }
 @container finance-card (max-width: 43rem) {
   .ownerBody.ownerBody { grid-template-columns: minmax(0, 1fr); }
 }
 .ownerBody .supportRow > [data-short-label] { white-space: nowrap; overflow-wrap: normal; }
 .ownerBody .viewColumn section > div > :only-child { grid-column: 1 / -1; }
 .viewColumn { display: grid; min-width: 0; align-content: start; gap: .65rem; }
-.viewColumn .viewToolbar { padding: .45rem .6rem; margin: 0; border: 1px solid var(--app-line, #d5e0da); border-radius: 1rem; background: var(--app-surface, #fff); }
 .ownerGallery > div { display: grid; grid-template-rows: minmax(0,1fr); }
 .ownerGallery .emptyStage:has(button) .ownerPlaceholder { padding-block: 3.5rem 1rem; }

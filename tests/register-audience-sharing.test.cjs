@@ -1019,7 +1019,7 @@ test('finance cards keep individual balances, facility balances and status-only 
     'Outstanding balance excl. VAT':0,'Balance as at':'2026-11-30','Settlement quote amount':19500};
   const card=financeCardDetails(row);
   assert.equal(card.summary,'Financed · Farm Bank · SKB 17');
-  assert.match(card.position,/Outstanding.*0.*excl. VAT.*30.*2026/);
+  assert.equal(card.position,'Outstanding balance · R 0 excl. VAT');
   assert.match(card.expandedSummary,/Financed · R\s?0 outstanding excl\. VAT/);
   assert.equal(card.balanceAsAt,'30 Nov 2026');
   assert.equal(card.gap,undefined);
