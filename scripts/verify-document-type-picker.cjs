@@ -124,13 +124,15 @@ export default function Page({searchParams}:{searchParams?:{readOnly?:string}}){
   const link = await shareField.evaluate(input => input.value);
   assert.equal(link, 'http://127.0.0.1:3049/document-share/standalone-fixture');
   assert.equal(await page.$eval('dialog[open] h2', el => el.textContent), 'Share document');
-  for (const viewport of [{width:390,height:844}, {width:1440,height:900}]) {
+  for (const viewport of [{width:390,height:844}, {width:1920,height:870}, {width:1366,height:650}, {width:1440,height:900}]) {
     await page.setViewport(viewport);
     await page.waitForFunction(() => {
       const dialog = document.querySelector('dialog[open]');
       const bounds = dialog.getBoundingClientRect();
       const [whatsApp, email] = [...dialog.querySelectorAll('a')].map(link => link.getBoundingClientRect());
-      return bounds.width >= innerWidth * .8 && bounds.left >= 0 && bounds.right <= innerWidth + 1
+      const standardWidth = 50 * parseFloat(getComputedStyle(document.documentElement).fontSize);
+      return Math.abs(dialog.offsetWidth - standardWidth) <= 4 && bounds.left >= 0 && bounds.right <= innerWidth + 1
+        && bounds.top >= 0 && bounds.bottom <= innerHeight + 1 && email.bottom <= bounds.bottom
         && dialog.scrollWidth <= dialog.clientWidth + 1 && dialog.scrollHeight <= dialog.clientHeight + 1
         && Math.abs(whatsApp.top - email.top) < 1 && Math.abs(whatsApp.width - email.width) < 1;
     });
