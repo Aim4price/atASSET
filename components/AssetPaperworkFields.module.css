@@ -636,6 +636,7 @@ h3:has(+ .overviewHeader > .taskHeader),
   background: transparent;
 }
 .fields[data-insurance-layout] .groupPanel > .field > input {
+  --typing-input-fill: var(--app-surface, #fff);
   background: var(--app-surface, #fff) !important;
 }
 .fields[data-insurance-layout] .loanRow {
@@ -746,6 +747,9 @@ h3:has(+ .overviewHeader > .taskHeader),
 @container (min-width: 38rem) {
   .fields[data-insurance-layout],
   .groupPanel { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fields[data-insurance-layout="Valuation, excess & premium"] > .field:nth-child(odd):has(+ [data-premium]) {
+    grid-column: 1 / -1;
+  }
   .fields[data-insurance-layout] > :is([data-premium], [data-group-share]) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: .3rem .75rem;
