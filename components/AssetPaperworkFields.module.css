@@ -77,16 +77,16 @@ h3:has(+ .overviewHeader > .taskHeader),
 }
 
 @container (min-width: 48rem) {
-  .fields:has(> .field:nth-child(3)):not(:has(> .field:nth-child(4), > .facilityAssets)) {
+  .fields:where(:not([data-insurance-layout])):has(> .field:nth-child(3)):not(:has(> .field:nth-child(4), > .facilityAssets)) {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
 @container (min-width: 32rem) {
-  .fields.fields:has(> [data-premium="assetPremium"]):has(> .field:nth-child(3)) {
+  .fields.fields:where(:not([data-insurance-layout])):has(> [data-premium="assetPremium"]):has(> .field:nth-child(3)) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .fields > [data-premium="assetPremium"]:nth-child(n+3) { grid-area: 2 / 2; }
+  .fields:where(:not([data-insurance-layout])) > [data-premium="assetPremium"]:nth-child(n+3) { grid-area: 2 / 2; }
 }
 
 .pager { display: flex; align-items: center; justify-content: center; gap: .65rem; color: var(--app-text, #173d32); }
@@ -622,7 +622,7 @@ h3:has(+ .overviewHeader > .taskHeader),
 .inlineMoneyField .amountAction::after { content:''; position:absolute; inset:0; }
 .documentVatControl { display:flex; max-width:100%; }
 
-/* Policy details and the schedule entry share the same form spacing. */
+/* Insurance detail forms use flat fields above the highlighted premium. */
 .fields[data-insurance-layout] {
   grid-template-columns: minmax(0, 1fr);
 }
@@ -636,6 +636,7 @@ h3:has(+ .overviewHeader > .taskHeader),
   background: transparent;
 }
 .fields[data-insurance-layout] .groupPanel > .field > input {
+  --typing-input-fill: var(--app-surface, #fff);
   background: var(--app-surface, #fff) !important;
 }
 .fields[data-insurance-layout] .loanRow {
@@ -655,21 +656,20 @@ h3:has(+ .overviewHeader > .taskHeader),
 }
 .fields[data-insurance-layout] .loanAmount:focus-within { outline: none; }
 
-.fields[data-insurance-layout] > [data-premium="policyPremium"],
+.fields[data-insurance-layout] > [data-premium],
 .fields[data-insurance-layout] > [data-group-share],
 .groupPanel {
   grid-column: 1 / -1;
   padding: .75rem .875rem;
   border-radius: 1rem;
 }
-.fields[data-insurance-layout] > [data-premium="policyPremium"],
+.fields[data-insurance-layout] > [data-premium],
 .groupPanel { background: var(--app-success-soft, #e5f2eb); }
 .fields[data-insurance-layout] > [data-group-share] {
   border: 1px solid var(--app-line, #b8c9c0);
   background: var(--app-surface, #fff);
 }
-.fields[data-insurance-layout] > [data-premium="policyPremium"] > small,
-.shareAssetName,
+.fields[data-insurance-layout] > [data-premium] > small,
 .groupLimit p {
   color: var(--app-text, #173d32);
   line-height: 1.4;
@@ -684,8 +684,8 @@ h3:has(+ .overviewHeader > .taskHeader),
   grid-column: 1 / -1;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
+  flex-wrap: wrap;
+  gap: .5rem .85rem;
 }
 .groupPanel > header span {
   padding: .2rem .7rem;
@@ -709,17 +709,57 @@ h3:has(+ .overviewHeader > .taskHeader),
 .addGroupLimit:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .groupLimit { grid-column: 1 / -1; }
 .groupLimit p { margin: .45rem 0 0; }
+/* Headers and group controls use sentence case, unlike the standard field captions. */
+.fields[data-insurance-layout] > [data-premium] > label,
+.fields[data-insurance-layout] > [data-group-share] > label,
+.groupPanel > .field > :is(label, span):first-child {
+  color: var(--app-text, #173d32) !important;
+  font-size: 1rem !important;
+  font-weight: 750 !important;
+  letter-spacing: normal !important;
+  text-transform: none;
+}
+.fields[data-insurance-layout] > [data-premium] > label,
+.groupPanel > header h4 { font-size: 1.25rem !important; }
+.fields[data-insurance-layout] > [data-premium] > small {
+  font-size: 1rem;
+  font-weight: 600;
+}
+.shareAssetName {
+  font-size: 1.25rem;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+.fields[data-insurance-layout="Valuation, excess & premium"] button[aria-haspopup="dialog"] {
+  background: var(--app-surface-soft, #edf5f0) !important;
+  border-color: var(--app-line, #b8c9c0) !important;
+}
+.fields[data-insurance-layout="Valuation, excess & premium"] button[aria-haspopup="dialog"]::after {
+  content: '';
+  flex: none;
+  width: .55rem;
+  height: .55rem;
+  margin-inline-end: .25rem;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-.15rem) rotate(45deg);
+}
 @container (min-width: 38rem) {
-  .fields[data-insurance-layout="Policy details"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .groupPanel { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
-  .fields[data-insurance-layout] > :is([data-premium="policyPremium"], [data-group-share]) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: .2rem .75rem;
-    align-content: center;
-    align-items: center;
+  .fields[data-insurance-layout],
+  .groupPanel { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fields[data-insurance-layout="Valuation, excess & premium"] > .field:nth-child(odd):has(+ [data-premium]) {
+    grid-column: 1 / -1;
   }
-  .fields[data-insurance-layout] > :is([data-premium="policyPremium"], [data-group-share]) > .loanRow {
-    grid-column: 2;
+  .fields[data-insurance-layout] > :is([data-premium], [data-group-share]) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .3rem .75rem;
+    align-items: center;
+    align-content: center;
+  }
+  .fields[data-insurance-layout] > [data-premium] > .loanRow,
+  .fields[data-insurance-layout] > [data-group-share] > .shareAssetName {
     grid-row: 1 / span 2;
   }
+  .fields[data-insurance-layout] > [data-premium] > .loanRow,
+  .fields[data-insurance-layout] > [data-group-share] > :is(label, .loanRow) { grid-column: 2; }
 }

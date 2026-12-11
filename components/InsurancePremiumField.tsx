@@ -12,13 +12,18 @@ export default function InsurancePremiumField({name,label,value,period,disabled,
   const id = useId();
   const [emptyPeriod,setEmptyPeriod] = useState('Monthly');
   const frequency = value ? (period || 'Monthly') : emptyPeriod;
+  const [editing,setEditing] = useState(false);
+  const [whole,cents=''] = value.split('.');
+  const displayAmount = value && !editing ? whole+'.'+cents.padEnd(2,'0') : value;
+  const scope = name==='policyPremium' ? 'the whole policy' : 'this asset';
+  const hint = name==='groupPremium' ? undefined : `Enter the ${frequency.toLowerCase()} amount for ${scope}.`;
   return <div data-premium={name} className={ui.field+' '+ui.inlineMoneyField}>
     <label htmlFor={id}>{label}</label>
-    {name==='policyPremium' && <small id={id+'-hint'}>The amount your insurer charges for all cover on this policy.</small>}
+    {hint && <small id={id+'-hint'}>{hint}</small>}
     <div className={ui.loanRow}>
       <div className={ui.loanAmount}><span aria-hidden="true">R</span>
-        <GroupedCurrencyInput id={id} value={value} disabled={disabled} placeholder={name==='groupPremium' ? 'Enter amount' : 'Optional'} maxLength={20}
-          aria-describedby={name==='policyPremium' ? id+'-hint' : undefined}
+        <GroupedCurrencyInput id={id} value={displayAmount} onFocus={()=>setEditing(true)} onBlur={()=>setEditing(false)} disabled={disabled} placeholder={name==='groupPremium' ? 'Enter amount' : 'Optional'} maxLength={20}
+          aria-describedby={hint ? id+'-hint' : undefined}
           onValueChange={amount=>{
             setEmptyPeriod(frequency);
             onChange(amount,amount ? frequency : '');

@@ -94,7 +94,7 @@ export function PaperworkMoneyField({field, answers, change, disabled, shareTitl
   const amount = answers[field.key] || '';
   const entryBasis = inline && !basis && !amount ? 'Excluding VAT' : basis;
   const display = gross ? purchaseInclVat(amount, answers.acquisitionGross) : amount;
-  const label = purchase ? 'Acquisition cost' : field.label;
+  const label = groupShare ? 'Insured for' : purchase ? 'Acquisition cost' : field.label;
   // Retain the decimal point and trailing zeroes until the user finishes typing.
   const [draft, setDraft] = useState<{basis:string; amount:string; text:string}>();
   function setBasis(value: string) {
@@ -120,8 +120,8 @@ export function PaperworkMoneyField({field, answers, change, disabled, shareTitl
       onBlur={()=>setDraft(undefined)} onValueChange={enter}/>
   </div>;
   return <div data-group-share={groupShare || undefined} className={`${ui.field} ${groupShare ? '' : layout.vatValueField} ${inline ? ui.inlineMoneyField : ''} ${className}`}>
+    {groupShare && <strong className={ui.shareAssetName}>{shareTitle}</strong>}
     <label htmlFor={id}>{label}</label>
-    {shareTitle && <small className={ui.shareAssetName}>{shareTitle}</small>}
     <div className={inline ? ui.loanRow : layout.vatValueRow} data-residual={residual || undefined}>
       {amountInput}
       {groupShare ? <TermsSwitch label={label+' VAT'} checked={entryBasis==='Including VAT'}
