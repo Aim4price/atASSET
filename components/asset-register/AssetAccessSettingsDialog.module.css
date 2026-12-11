@@ -361,3 +361,51 @@
 .dialog [data-parts-permissions] label:has(input:checked) { box-shadow:inset 0 0 0 2px var(--choice-ink); }
 .dialog [data-parts-permissions] label:has(input:focus-visible) { outline:3px solid var(--choice-ink); outline-offset:2px; }
 .dialog [data-parts-permissions] .choiceDescription { color:var(--app-text,#183f30); }
+
+/* Link choices use the same header and footer scale as the rest of sharing. */
+.dialog.guideDialog[data-asset-link-dialog] {
+  width: min(var(--website-dialog-reference-width, 100%), 100%, 59rem) !important;
+}
+.dialog [data-access-choices] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  row-gap: .5rem;
+}
+.dialog [data-access-choices] .accessChoice {
+  grid-template-columns: auto minmax(0, 1fr) .65rem;
+}
+.dialog [data-access-choices] .choiceTitle { white-space: normal; }
+.choiceChevron {
+  grid-area: 1 / 3 / span 2;
+  width: .5rem;
+  height: .5rem;
+  border: solid currentColor;
+  border-width: 2px 2px 0 0;
+  transform: rotate(45deg);
+}
+.signInHint {
+  grid-column: -2 / -1;
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  margin: 0;
+  padding-inline: .25rem;
+  color: var(--app-muted, #52665e);
+  font-size: .875rem;
+  font-weight: 600;
+}
+.signInHint svg { width: 1rem; height: 1rem; flex: none; }
+@container share-choices (max-width: 41rem) {
+  .dialog [data-access-choices] { grid-template-columns: minmax(0, 1fr); }
+}
+.dialog:has([data-toolbar-first]) {
+  width: min(var(--website-dialog-reference-width, 100%), 100%, 76rem) !important;
+}
+.dialog [data-permission-groups][data-toolbar-first] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.dialog [data-toolbar-first] [data-permission-grid] > label { grid-template-columns: auto minmax(0, 1fr); }
+.dialog [data-toolbar-first] [data-permission-grid] strong { white-space: normal; }
+@container share-permissions (max-width: 64rem) {
+  .dialog [data-permission-groups][data-toolbar-first] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container share-permissions (max-width: 38rem) {
+  .dialog [data-permission-groups][data-toolbar-first] { grid-template-columns: minmax(0, 1fr); }
+}

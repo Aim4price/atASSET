@@ -48,7 +48,7 @@ export default function SpecialistPermissionPicker({ audience, actions, onAction
   if (audience==='Financier') {
     const balance=actionChoice('statement');
     const groups:SharePermissionGroup[]=[
-      {title:'Agreement and identity',choices:['confirmStatus','agreementDetails','agreementTerms','security','assetIdentity','serialNumber'].map(actionChoice)},
+      {title:'Agreement and identity',choices:['confirmStatus','agreementDetails','agreementTerms','security','assetIdentity','serialNumber'].map(key => ({...actionChoice(key),label:labels[key].replace(/^Update /, 'Edit ')}))},
       {title:'Balances and settlement',choices:[
         {label:'View finance figures',checked:!!includeFinanceFigures,onChange:checked=>{
           onFinanceFiguresChange?.(checked);
@@ -59,18 +59,30 @@ export default function SpecialistPermissionPicker({ audience, actions, onAction
         disclosure:{label:'View shared facility balance',checked:!!includeGroupFigures,onChange:checked=>onGroupFiguresChange?.(checked)}},
       {title:'Documents and photos',choices:[...(actions.includes('viewDocuments') ? [{...actionChoice('viewDocuments'),label:'Share all finance documents (existing link)'}] : []),actionChoice('upload'),
         {label:'Show asset photos',checked:!!includePhotos,onChange:checked=>onPhotosChange?.(checked)},actionChoice('addPhotos')]},
-      {title:'Asset cover and licensing',choices:collateralPermissions.map(actionChoice)},
-      {title:'Reports',choices:[download]},
+      {title:'Insurance and licensing',choices:collateralPermissions.map(actionChoice)},
     ];
-    return <><p>Finance partners can see the asset values and available replacement prices. Choose what else to share below.</p>
-      <SharePermissionGrid groups={groups} extraSelection={note==='edit' ? 'all' : note==='view' ? 'some' : 'none'} onSelectAll={checked=>{
-      onActionsChange(checked ? actionKeys.filter(key=>key!=='viewDocuments' || actions.includes(key)) : []);onFinanceFiguresChange?.(checked);
-      onDownloadReportsChange(checked);onPhotosChange?.(checked);
-    }}/>
-      <label className={styles.notePermission}>Finance notes <select aria-label="Finance notes" value={note}
-        onChange={event=>onActionsChange([...actions.filter(key=>key!=='viewNote' && key!=='editNote'),
-          ...(event.target.value==='edit' ? ['viewNote','editNote'] : event.target.value==='view' ? ['viewNote'] : [])])}>
-        <option value="off">Off</option><option value="view">View</option><option value="edit">Edit</option></select></label>
+    const extraSelection = note === 'edit' && downloadReports ? 'all' : note !== 'off' || downloadReports ? 'some' : 'none';
+    return <><SharePermissionGrid groups={groups} extraSelection={extraSelection}
+      introduction="Finance partners can view asset values and available replacement prices. Choose what else to share."
+      onSelectAll={checked => {
+        onActionsChange(checked ? actionKeys.filter(key => key !== 'viewDocuments' || actions.includes(key)) : []);
+        onFinanceFiguresChange?.(checked);
+        onDownloadReportsChange(checked);
+        onPhotosChange?.(checked);
+      }}/>
+      <details className={styles.extraPermissions}>
+        <summary>Notes and reports</summary>
+        <div>
+          <label className={styles.notePermission}>Finance notes <select aria-label="Finance notes" value={note}
+            onChange={event=>onActionsChange([...actions.filter(key=>key!=='viewNote' && key!=='editNote'),
+              ...(event.target.value==='edit' ? ['viewNote','editNote'] : event.target.value==='view' ? ['viewNote'] : [])])}>
+            <option value="off">Off</option><option value="view">View</option><option value="edit">Edit</option></select></label>
+          <label className={styles.notePermission}>
+            <input type="checkbox" checked={download.checked} onChange={event => download.onChange(event.target.checked)} />
+            {download.label}
+          </label>
+        </div>
+      </details>
       {!actions.includes('viewDocuments') && licenceDocuments && <LicenceDocumentSelection {...licenceDocuments} audience="Financier"/>}
     </>;
   }

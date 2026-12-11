@@ -7,8 +7,8 @@ import styles from './ShareLinkPasswordStep.module.css';
 export type LinkPasswordChoice = 'none' | 'set' | 'keep' | 'remove';
 
 const options = {
-  none: { title: 'No password', description: 'Open with the link.' },
-  set: { title: 'Add a password', description: 'Require a password.' },
+  none: { title: 'No password', description: 'Skip the password step.' },
+  set: { title: 'Add a password', description: 'Ask for a password when the link opens.' },
   keep: { title: 'Keep current password', description: 'Use the same password.' },
   remove: { title: 'Remove password', description: 'Open with the link.' },
 };
@@ -53,18 +53,22 @@ export default function ShareLinkPasswordStep({ choice, onChoiceChange, password
         <span className={layout.choiceIcon}><PasswordIcon lock={option === 'keep' || option === 'set'} /></span>
         <strong className={layout.choiceTitle}>{protectedLink && option === 'set' ? 'Change password' : options[option].title}</strong>
         <span className={layout.choiceDescription}>{partsAudience ? partsDescriptions[option] : options[option].description}</span>
+        {choice === option && <svg className={styles.selectedMark} aria-hidden="true" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="11" fill="currentColor"/>
+          <path d="m7 12 3.5 3.5L17 9" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+        </svg>}
       </button>)}
     </div>
     {choice === 'set' && <div className={styles.passwordInputPanel}>
       <label htmlFor={inputId}>{protectedLink ? 'New link password' : 'Link password'}</label>
       <div>
-        <input id={inputId} type={showPassword ? 'text' : 'password'} autoComplete="new-password"
-          maxLength={128} value={password} disabled={disabled} aria-describedby={`${inputId}-hint`}
+        <input autoFocus id={inputId} type={showPassword ? 'text' : 'password'} autoComplete="new-password"
+          maxLength={128} value={password} disabled={disabled} aria-describedby={password.length > 0 && password.length < 8 ? `${inputId}-hint` : undefined}
           onChange={event => onPasswordChange(event.target.value)} placeholder="At least 8 characters" />
         <button type="button" disabled={disabled} aria-label={showPassword ? 'Hide password' : 'Show password'}
-          aria-pressed={showPassword} onClick={() => setShowPassword(value => !value)}><PasswordIcon /></button>
+          aria-pressed={showPassword} onClick={() => setShowPassword(value => !value)}>{showPassword ? 'Hide' : 'Show'}</button>
       </div>
-      <small id={`${inputId}-hint`}>{password.length > 0 && password.length < 8 ? 'Use at least 8 characters.' : 'Send the password separately.'}</small>
+      {password.length > 0 && password.length < 8 && <small id={`${inputId}-hint`}>Use at least 8 characters.</small>}
     </div>}
   </div>;
 }
