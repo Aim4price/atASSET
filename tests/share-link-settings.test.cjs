@@ -47,7 +47,7 @@ test('owner can edit a live link in place, preserving recipient and non-editable
   const saved=(await pg.query('SELECT * FROM asset_share_links WHERE token=$1',[token])).rows[0];
   assert.equal(saved.token,token);assert.equal(saved.lead_details.recipientEmail,details.recipientEmail);
   assert.equal(saved.lead_details.accessMode,'signed-in');
-  assert.equal(saved.lead_details.permissions.history,true);
+  assert.equal(saved.lead_details.permissions.history,false);
   assert.equal((await call({...input,permissions:{...input.permissions,history:false}})).status,200);
   assert.equal((await pg.query('SELECT lead_details FROM asset_share_links WHERE token=$1',[token])).rows[0].lead_details.permissions.history,false);
   const protectedResponse=await call({...input,password:'shared-secret'});assert.equal(protectedResponse.status,200);assert.equal((await protectedResponse.json()).protected,true);
@@ -96,7 +96,7 @@ test('owner can edit a live link in place, preserving recipient and non-editable
   const updated=await call(changeLicence);
   assert.equal(updated.status,200);
   assert.deepEqual((await pg.query('SELECT lead_details FROM asset_share_links WHERE token=$1',[licence])).rows[0].lead_details,
-    {...licenceDetails,roleActions:['upload','history'],downloadReports:false});
+    {...licenceDetails,roleActions:['upload'],downloadReports:false});
   for (const [selection,expected] of [[['updateAsset'],['assetIdentity','yearModel']],[['yearModel'],['yearModel']],[['assetIdentity'],['assetIdentity']]]) {
     const response=await call({...changeLicence,roleActions:selection});
     assert.equal(response.status,200);

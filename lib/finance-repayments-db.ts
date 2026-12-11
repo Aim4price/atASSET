@@ -4,7 +4,7 @@ import {getDb} from './db';
 import {readFinanceFacility} from './register-finance-facility';
 import {lockLinkedPaperwork, readPaperwork, writePaperwork} from './register-paperwork-db';
 import {PaperworkValidationError, validateAnswers, type Answers} from './register-paperwork';
-import {repaymentTermsEstimate,sameDatedBalance,matchingBalloonBasis, financeMoney, statementDateIssue, type FacilityStatementRevision, localFinanceDay, nextScheduledDay, scheduleIssue, type RepaymentAction, type RepaymentData, type RepaymentPlan} from './finance-repayments';
+import {resolvePayments,type PaymentEdits,repaymentTermsEstimate,sameDatedBalance,matchingBalloonBasis, financeMoney, statementDateIssue, type FacilityStatementRevision, localFinanceDay, nextScheduledDay, scheduleIssue, type RepaymentAction, type RepaymentData, type RepaymentPlan} from './finance-repayments';
 
 type Db=Pick<PoolClient,'query'>;
 const frequencyCodes:Record<string,string>={Monthly:'monthly',Weekly:'weekly',Quarterly:'quarterly','Twice yearly':'six_monthly',Annually:'annual',Seasonal:'seasonal',Other:'other'};
@@ -70,19 +70,52 @@ export async function ownerRepayments(owner:string,assetId:string,answers:Answer
   return (await repaymentState(getDb(),owner,assetId,answers)).data;
 }
 
-export async function saveRepayment(owner:string,assetId:string,version:string,action:RepaymentAction) {
-  if (!action || !['agree','clearAgreement','statement','schedule'].includes(action.kind)) fail('Choose a repayment action.');
+type SharedRepaymentAccess = {actor:string; lock:(db:PoolClient)=>Promise<void>};
+type ScheduleEdits = {kind:'editSchedule'; edits:PaymentEdits};
+
+export async function readSharedRepayments(owner:string,assetId:string,access:SharedRepaymentAccess) {
+  const db=await getDb().connect();
+  try {
+    await db.query('BEGIN');
+    await access.lock(db);
+    const record=await readPaperwork(owner,assetId,'finance',db);
+    if (record.answers.financeStatus!=='Financed' || record.answers.sharedFacility==='Yes') fail('Choose an individual financed asset.');
+    const {data}=await repaymentState(db,owner,assetId,record.answers);
+    await db.query('COMMIT');
+    const {balloonBasis,...plan}=data.plan;
+    return {...data,plan};
+  } catch (error) {
+    await db.query('ROLLBACK');
+    throw error;
+  } finally { db.release(); }
+}
+
+export async function saveRepayment(owner:string,assetId:string,version:string,input:RepaymentAction|ScheduleEdits,access?:SharedRepaymentAccess) {
+  if (!input || !['agree','clearAgreement','statement','schedule','editSchedule'].includes(input.kind)) fail('Choose a repayment action.');
+  if (access && input.kind==='schedule') fail('Choose individual repayment fields.');
   const db=await getDb().connect();
   try {
     await db.query('BEGIN');
     await lockLinkedPaperwork(db,owner,'finance');
     const asset=await db.query("SELECT id FROM asset_register_items WHERE user_id=$1 AND id=$2 AND lifecycle_state='active' FOR UPDATE",[owner,assetId]);
     if (!asset.rowCount) fail('Asset unavailable.');
+    if (access) await access.lock(db);
     const record=await readPaperwork(owner,assetId,'finance',db);
+    if (access && record.answers.sharedFacility==='Yes') fail('Choose an individual financed asset.');
     if (record.answers.financeStatus!=='Financed') fail('Choose an active finance agreement.');
     const {data,facilityId,facilityVersion,extra}=await repaymentState(db,owner,assetId,record.answers);
     if (version!==data.version) throw Error('Another user updated the repayments. Reopen the agreement to review the latest figures.');
     if (data.needsFacility) fail('Save the shared facility and its assets before recording repayments.');
+    let action:RepaymentAction;
+    if (input.kind==='editSchedule') {
+      const edits=input.edits;
+      if (!edits || typeof edits!=='object' || Array.isArray(edits) || Object.entries(edits).some(([key,value])=>
+        key==='dated' ? !Array.isArray(value) || value.length>240 || value.some(row=>!row || typeof row!=='object' ||
+          Object.keys(row).some(field=>field!=='amount' && field!=='day') || typeof row.amount!=='string' || typeof row.day!=='string') :
+        !['frequency','description','instalment','due'].includes(key) || typeof value!=='string')) fail('Review the repayment fields.');
+      const {plan,automatic}=resolvePayments(data,edits);
+      action={kind:'schedule',plan,automaticInstalment:automatic};
+    } else action=input;
     let details=extra, agreed=data.agreed;
     let patch:Answers={};
     let facilityRevision:FacilityStatementRevision | undefined;
@@ -133,7 +166,7 @@ export async function saveRepayment(owner:string,assetId:string,version:string,a
       }
     }
     const changes=Object.fromEntries(Object.entries(patch).filter(([key,value])=>value!==(record.answers[key] || '')));
-    if (Object.keys(changes).length) await writePaperwork(db,owner,assetId,owner,'finance',validateAnswers('finance',changes),record.version,{});
+    if (Object.keys(changes).length) await writePaperwork(db,owner,assetId,access?.actor ?? owner,'finance',validateAnswers('finance',changes),record.version,{});
     if (action.kind==='schedule' || !sameDatedBalance(agreed,data.agreed)) await db.query(`INSERT INTO asset_finance_repayment_history(owner_id,asset_id,facility_id,details,agreed)
       VALUES($1,$2,$3,$4,$5)`,[owner,facilityId ? null : assetId,facilityId,JSON.stringify(details),agreed ? JSON.stringify(agreed) : null]);
     await db.query('COMMIT');

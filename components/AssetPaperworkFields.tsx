@@ -174,7 +174,7 @@ type TextFieldKey = Exclude<keyof AssetStatusDraft, 'financeStatus' | 'insurance
 type FieldOptions = { kind?: 'amount' | 'percent' | 'months' | 'registration'; placeholder?: string };
 const sharedFinanceSections = {
   'Agreement details': {icon:'briefcase',fields:['financierName','financeReferenceNumber'],prompt:'Add the financier and agreement reference'},
-  'Payment terms': {icon:'clock',fields:['paymentFrequency','financeTermMonths','agreementEnd'],prompt:'Review the payment terms'},
+  'Agreement terms': {icon:'clock',fields:['financeOriginalAmountExVat','financeTermMonths','agreementEnd'],prompt:'Review the agreement terms'},
   Security: {icon:'key',fields:['pledged','securityPurpose'],prompt:'Confirm what the asset secures'},
   Balance: {icon:'finance',fields:['financeCurrentOutstandingExVat','balanceDate'],prompt:'Record a dated outstanding balance'},
   Notes: {icon:'receipt',fields:['financeNote'],prompt:'Add a finance note'},
@@ -308,7 +308,7 @@ function PaperworkEditor(props: EditorProps) {
       else {
         if (sharedTerm) setPaymentEdits(current=>({...current,term:value}));
         else update(key, value);
-        if (key==='financeTermMonths' && board && ownerContext) {
+        if (key==='financeTermMonths' && (board && ownerContext || partner && granted.includes('agreementEnd'))) {
           updateAgreementEnd(record.answers.agreementStart,value);
         }
       }
@@ -427,8 +427,8 @@ function PaperworkEditor(props: EditorProps) {
         ? {...field, options: field.options?.filter(option => option !== ownFinancePledge || ['yes','paid'].includes(statusChoice))} : field} value={record.answers[key] || (key==='disposition' && (record.answers.disposalDate || record.answers.proceeds || record.answers.disposalReference) ? 'Disposed' : '')}
         onChange={value => {
           record.change(key,value);
-          if (key==='agreementStart' && board && ownerContext && termMonths) {
-            updateAgreementEnd(value,termMonths);
+          if (key==='agreementStart' && (board && ownerContext || partner && granted.includes('agreementEnd'))) {
+            updateAgreementEnd(value,partner ? record.answers.financeTermMonths : termMonths);
           }
           const updates={[key]:value};
           if (accountingBoard && key==='disposition' && isNewFixedAssetDisposal(record.saved,{...record.answers, ...updates}) &&
@@ -514,6 +514,7 @@ function PaperworkEditor(props: EditorProps) {
             else if (active && value==='paid') {setSettlementDate('');setSettlementOpen(true);}
             else form?.setAssetFinanceStatus(value);
           }}/>;
+        case 'sharedCoverage': return <div className={ui.field}><span>Agreement cover</span><strong>{groupFinance ? 'Shared facility' : 'Asset-specific finance'}</strong></div>;
         case 'financeType': return form && <AssetChoiceCards singleLine wrapDescriptions subtitle="Check which assets are listed in the agreement." confirmLabel="Save type" className={ui.field} fieldLabel="Agreement cover" label="What does this agreement cover?"
           value={draft?.financeType ?? ''} options={FINANCE_TYPE_OPTIONS} onChange={value=>{
             if (value!==draft?.financeType) setPaymentEdits({});
@@ -600,7 +601,7 @@ function PaperworkEditor(props: EditorProps) {
       return question;
     }
     function financeGroup(title: string, ...keys: string[]) {
-      const allowed = keys.filter(key => !partner || financeApplies(key));
+      const allowed = keys.filter(key => !partner || key==='sharedCoverage' || financeApplies(key));
       if (partner?.field && !allowed.includes(partner.field)) return;
       const fields = allowed.flatMap(key => {
         const node = control(key);
@@ -608,7 +609,7 @@ function PaperworkEditor(props: EditorProps) {
       });
       if (fields.length) groups.push({
         sharedFinanceTopic: partner ? ({
-          Agreement:'Agreement details', Acquisition:'Agreement details', 'Agreement terms':'Payment terms', Repayments:'Payment terms',
+          Agreement:'Agreement details', Acquisition:'Agreement details', 'Agreement terms':'Agreement terms',
           Security:'Security', Balance:'Balance', 'Finance notes':'Notes',
         } as Record<string,SharedFinanceTopic>)[title] : undefined,
         topic: board ? title as FinanceSection : undefined,
@@ -623,17 +624,18 @@ function PaperworkEditor(props: EditorProps) {
     const individual = draft?.financeType==='asset_specific';
     const balanceKeys = active && !groupFinance ? ['financeCurrentOutstandingExVat','balanceDate'] : [];
     if (active || paid) financeGroup(board ? 'Agreement details' : 'Agreement',
-      ...(board && active ? ['financeType'] : []), ...(board && paid ? ['settled'] : []), 'financierName','financeReferenceNumber',
+      ...(partner?.action==='agreementDetails' ? ['sharedCoverage'] : []), ...(board && active ? ['financeType'] : []), ...(board && paid ? ['settled'] : []), 'financierName','financeReferenceNumber',
       ...(active && board && ownerContext && openTopic==='Agreement details' && (individual || groupFinance) ? ['agreementPayments'] : []),
       ...(!board && active && !groupFinance && !partner ? ['showPaymentTerms'] : []));
     if (partner || (active && (board ? individual || groupFinance : !groupFinance && includeTerms))) {
       const ownerTerms=board && ownerContext && openTopic==='Agreement terms' && !payments?.plan.revolving;
       const facilityFields=board && groupFinance && !partner;
       financeGroup('Agreement terms',facilityFields ? 'facilityOriginal' : 'financeOriginalAmountExVat',facilityFields ? 'facilityRate' : 'financeInterestRatePercent','agreementStart','agreementEnd','financeTermMonths',
-        ...(ownerTerms ? ['balloonChoice','balloonAmount'] : []),...(board && ownerContext && openTopic==='Agreement terms' ? ['monthlyEstimate'] : []));
+        ...(partner ? ['financeBalloonPaymentExVat'] : []),...(ownerTerms ? ['balloonChoice','balloonAmount'] : []),...(board && ownerContext && openTopic==='Agreement terms' ? ['monthlyEstimate'] : []));
       const instalment = ownerPaperwork && record.answers.paymentFrequency!=='Monthly' && (record.answers.paymentFrequency || !values?.financeMonthlyPaymentExVat)
         ? 'scheduledInstalment' : 'financeMonthlyPaymentExVat';
-      if (!(board && ownerContext)) financeGroup('Repayments',...(board ? balanceKeys : []),'paymentFrequency','paymentFrequencyOther',instalment,'nextPayment','financeBalloonPaymentExVat');
+      if (partner && !granted.includes('paymentFrequency')) financeGroup('Agreement terms','nextPayment');
+      if (!partner && !(board && ownerContext)) financeGroup('Repayments',...(board ? balanceKeys : []),'paymentFrequency','paymentFrequencyOther',instalment,'nextPayment','financeBalloonPaymentExVat');
     }
     if (partner) financeGroup('Acquisition','acquired');
     if (!board) financeGroup('Balance',...balanceKeys);

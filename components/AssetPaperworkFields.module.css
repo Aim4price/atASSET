@@ -776,3 +776,13 @@ h3:has(+ .overviewHeader > .taskHeader),
   .fields[data-insurance-layout] > [data-premium] > .loanRow,
   .fields[data-insurance-layout] > [data-group-share] > :is(label, .loanRow) { grid-column: 2; }
 }
+
+.sharedRepayments {
+  display: grid;
+  gap: 1rem;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.sharedRepayments > label { display: grid; gap: .4rem; }

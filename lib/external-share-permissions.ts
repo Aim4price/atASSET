@@ -2,7 +2,6 @@ export const EXTERNAL_SHARE_OPTIONS = [
   {key:'marketPrice',label:'Update market price',description:'Review the selling questions and save a realistic market price.'},
   {key:'viewParts',label:'View parts',description:'View saved part numbers for this asset.'},
   {key:'addParts',label:'Manage parts',description:'Add, edit or delete parts.'},
-  {key:'history',label:'History',description:'Read permitted asset activity.'},
     {key:'suggestValue',label:'Current value access',description:'Update manual values; suggest atASSET values for owner approval.'},
     { key: 'updateDetails', label: 'Update details', description: 'Edit asset details and paperwork. View asset documents.' },
     { key: 'location', label: 'Location access', description: 'View and update the asset location.' },
@@ -23,12 +22,12 @@ export const EXTERNAL_SHARE_OPTIONS = [
     { key: 'maintenanceSchedules', label: 'Create Maintenance Schedules', description: 'Create active maintenance schedules.' },
     { key: 'documents', label: 'Invoices & quotes', description: 'For review' },
 ] as const;
-export type ExternalSharePermission = typeof EXTERNAL_SHARE_OPTIONS[number]['key'] | 'allReports';
+export type ExternalSharePermission = typeof EXTERNAL_SHARE_OPTIONS[number]['key'] | 'allReports' | 'history';
 export type ExternalSharePermissions = Record<'reports' | 'replacementPrice' | 'serialNumber' | 'documents', boolean> & Partial<Record<ExternalSharePermission, boolean>> & { directUpdates?: boolean; allReports?: boolean };
 export const EMPTY_EXTERNAL_PERMISSIONS: ExternalSharePermissions = { marketPrice:false,viewParts:false,addParts:false,history:false,suggestValue:false,updateDetails:false,location:false,yearModel:false,usage:false,condition:false,addMaintenance:false,addDocuments:false,addPhotos:false, addCosts:false, reports: false, replacementPrice: false, serialNumber: false, documents: false, loggedProblems: false, maintenanceReports: false, costOfOwnership: false, maintenanceSchedules: false };
 export function normalizeExternalPermissions(value: unknown): ExternalSharePermissions {
     const input = value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
-    return { ...Object.fromEntries(EXTERNAL_SHARE_OPTIONS.map(({ key }) => [key, input[key] === true])), directUpdates: input.directUpdates === true, allReports: input.allReports === true } as ExternalSharePermissions;
+    return { ...Object.fromEntries(EXTERNAL_SHARE_OPTIONS.map(({ key }) => [key, input[key] === true])), history: false, directUpdates: input.directUpdates === true, allReports: input.allReports === true } as ExternalSharePermissions;
 }
 export function sharedEnquiryReturnTo(value: unknown): string | null {
     if (typeof value === 'string' && /^\/shared-disposal\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value)) return value;
@@ -56,6 +55,6 @@ export function assetLinkPermissions(value: unknown = {}): ExternalSharePermissi
 /** Keep only the viewing access explicitly selected by the owner. */
 export function readOnlyAssetLinkPermissions(value: Partial<ExternalSharePermissions> = {}): ExternalSharePermissions {
   const selected = normalizeExternalPermissions(value);
-  return {...assetLinkPermissions(), viewParts:selected.viewParts, history:selected.history, maintenanceReports:selected.maintenanceReports, costOfOwnership:selected.costOfOwnership};
+  return {...assetLinkPermissions(), viewParts:selected.viewParts, maintenanceReports:selected.maintenanceReports, costOfOwnership:selected.costOfOwnership};
 }
 

@@ -285,10 +285,10 @@ export function unsharedBusinessDetails(profile: {accountType:string; accountSub
 }
 
 export const specialistActions: Partial<Record<Audience,Record<string,string>>> = {
-  Insurer:{cover:'Update insurance details',upload:'Upload insurance documents',history:'View insurance history'},
-  Financier:{showInsuranceStatus:'Show insurance status',showInsuredAmount:'Show insured amount',showLicenceStatus:'Show licence status',confirmStatus:'Confirm finance status',agreementDetails:'Update agreement details',agreementTerms:'Update agreement terms',security:'Update security details',statement:'Record statement balance',settlement:'Record settlement',release:'Record security release',viewNote:'View finance note',editNote:'Edit finance note',assetIdentity:'Update asset identity',serialNumber:'Update serial / VIN',viewDocuments:'View finance documents',upload:'Upload finance documents',addPhotos:'Add photos',history:'View finance history'},
-  Accountant:{accountingDetails:'Update accounting details',depreciation:'Update depreciation',bookFigures:'Update book figures',disposal:'Update disposal',addPhotos:'Add photos',classify:'Update acquisition and classification',books:'Update value in accounts',dispose:'Record disposal details',upload:'Upload accounting documents',history:'View accounting history'},
-  'Licence renewal partner':{assetIdentity:'Update asset identity',yearModel:'Update year model',licence:'Update licence details',upload:'Upload licence documents',history:'View licence history',serialNumber:'Update serial / VIN',addPhotos:'Add photos'},
+  Insurer:{cover:'Update insurance details',upload:'Upload insurance documents'},
+  Financier:{showInsuranceStatus:'Show insurance status',showInsuredAmount:'Show insured amount',showLicenceStatus:'Show licence status',confirmStatus:'Confirm finance status',agreementDetails:'Update agreement details',agreementTerms:'Update agreement terms',security:'Update security details',statement:'Record statement balance',settlement:'Record settlement',release:'Record security release',viewNote:'View finance note',editNote:'Edit finance note',assetIdentity:'Update asset identity',serialNumber:'Update serial / VIN',viewDocuments:'View finance documents',upload:'Upload finance documents',addPhotos:'Add photos'},
+  Accountant:{accountingDetails:'Update accounting details',depreciation:'Update depreciation',bookFigures:'Update book figures',disposal:'Update disposal',addPhotos:'Add photos',classify:'Update acquisition and classification',books:'Update value in accounts',dispose:'Record disposal details',upload:'Upload accounting documents'},
+  'Licence renewal partner':{assetIdentity:'Update asset identity',yearModel:'Update year model',licence:'Update licence details',upload:'Upload licence documents',serialNumber:'Update serial / VIN',addPhotos:'Add photos'},
 };
 export function licenceShareActions(value: unknown): string[] {
   if (!Array.isArray(value)) return [];

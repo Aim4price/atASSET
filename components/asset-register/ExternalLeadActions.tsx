@@ -42,7 +42,7 @@ export default function ExternalLeadActions({ token, permissions: suppliedPermis
   assetSubtitle?: string; onDialogChange?: (open: boolean) => void;
   assetIndex: number; assetId?: string; assetTitle: string; serialNumber: string; replacementPrice: number | null;
 }) {
-  const permissions = access === 'owner' ? {...suppliedPermissions,viewParts:true,addParts:true,history:true,suggestValue:true,updateDetails:true,location:true,yearModel:true,usage:true,condition:true,addMaintenance:true,addPhotos:true,addCosts:true,serialNumber:true,replacementPrice:true,maintenanceSchedules:true,loggedProblems:true,maintenanceReports:true,costOfOwnership:true,directUpdates:true} : suppliedPermissions;
+  const permissions = access === 'owner' ? {...suppliedPermissions,viewParts:true,addParts:true,history:true,suggestValue:true,updateDetails:true,location:true,yearModel:true,usage:true,condition:true,addMaintenance:true,addPhotos:true,addCosts:true,serialNumber:true,replacementPrice:true,maintenanceSchedules:true,loggedProblems:true,maintenanceReports:true,costOfOwnership:true,directUpdates:true} : {...suppliedPermissions,history:false};
   const [action, setAction] = useState<ExternalSharePermission | 'access' | 'history' | 'maintenance' | null>(null);
   const sharedAsset = assetId ? {token,assetId} : undefined;
   const canRead = ['active','read-only','owner'].includes(access);

@@ -24,6 +24,7 @@ export async function sharedAssetWork(request: NextRequest, target: Contribution
             requireBusinessOrigin(request);
         // History is a separate read permission, never inferred from edit access.
         const historyScope = action === 'history' ? await contributionScope(target, 'history') : null;
+        if (historyScope && historyScope.user.id!==historyScope.ownerId) throw new ExternalLeadAccessError('History is available to the asset owner.',403);
         let detailsScope: Awaited<ReturnType<typeof contributionScope>> | null = null;
         try { detailsScope = await contributionScope(target, 'updateDetails'); } catch (e) { if (!(e instanceof ExternalLeadAccessError)) throw e; }
         let locationScope: Awaited<ReturnType<typeof contributionScope>> | null = null;

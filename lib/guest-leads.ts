@@ -124,6 +124,8 @@ export async function readLeadPage(token:string){
  const share=superseded ? {...original,assets:original.assets.filter(a=>ids.includes(a.assetId || ''))} : original;
  const reports=row.lead_details && !superseded ? (await getDb().query<LeadReport>(`SELECT r.id,r.label FROM asset_share_reports r JOIN asset_share_links s ON s.token=r.token WHERE r.token=$1 AND ${originalReportAssetsLiveSql()} ORDER BY r.label,r.id`,[token])).rows : [];
  const details = row.lead_details as LeadDetails | null;
+ if (details?.permissions?.history) details.permissions={...details.permissions,history:false};
+ if (details?.roleActions?.includes('history')) details.roleActions=details.roleActions.filter(action=>action!=='history');
  if (details?.audience==='Financier') {
    details.roleActions=financierActions(details);
    details.financeSharingVersion=2;
