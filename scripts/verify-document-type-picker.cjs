@@ -124,15 +124,30 @@ export default function Page({searchParams}:{searchParams?:{readOnly?:string}}){
   const link = await shareField.evaluate(input => input.value);
   assert.equal(link, 'http://127.0.0.1:3049/document-share/standalone-fixture');
   assert.equal(await page.$eval('dialog[open] h2', el => el.textContent), 'Share document');
-  for (const [selector, field] of [['a[href^="https://wa.me/"]','text'], ['a[href^="mailto:"]','body']]) {
-    const href = await page.$eval('dialog[open] ' + selector, el => el.href);
-    assert.equal(new URL(href).searchParams.get(field), 'Standalone\n' + link);
+  async function verifyDraft(body) {
+    for (const [selector, field] of [['a[href^="https://wa.me/"]','text'], ['a[href^="mailto:"]','body']]) {
+      const href = await page.$eval('dialog[open] ' + selector, el => el.href);
+      assert.equal(new URL(href).searchParams.get(field), body);
+    }
   }
+  const standard = 'I’ve shared “Standalone” with you on atASSET. You can preview or download it using the link below.';
+  await verifyDraft(standard + '\n\n' + link);
+  const message = 'Hi Kylie,\nPlease check pages 2 & 3.';
+  await page.type('dialog[open] textarea', message);
+  await verifyDraft(message + '\n\n' + standard + '\n\n' + link);
+  await page.click('dialog[open] input[type="checkbox"]');
+  await verifyDraft(message + '\n\nStandalone\n\n' + link);
   await browser.defaultBrowserContext().overridePermissions('http://127.0.0.1:3049', ['clipboard-read','clipboard-write','clipboard-sanitized-write']);
   await page.bringToFront();
   await page.click('dialog[open] [aria-label="Copy document link"]');
   await page.waitForFunction(() => document.querySelector('dialog[open] [role="status"]')?.textContent.includes('Copied'));
   assert.equal(await page.evaluate(() => navigator.clipboard.readText()), link);
+  await page.click('dialog[open] button[aria-label="Close"]');
+  await page.waitForFunction(() => !document.querySelector('dialog[open]'));
+  await standaloneShare.click();
+  await page.waitForSelector('dialog[open] input[readonly]');
+  assert.equal(await page.$eval('dialog[open] textarea', el => el.value), '');
+  await verifyDraft(standard + '\n\n' + link);
   await page.click('dialog[open] button[aria-label="Close"]');
   await page.waitForFunction(() => !document.querySelector('dialog[open]'));
   await click('Delete Standalone');
