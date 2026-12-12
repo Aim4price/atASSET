@@ -325,8 +325,8 @@ export default function SharedAssetCards({
               photos={item.photoUrls}
               familyLabel={specialistPhotoPanel ? audienceCard?.photoCategory : accounting ? 'No shared photos' : undefined}
               ownerEmptyPhoto={specialistPhotoPanel}
-              showPhotoCategory={specialistPhotoPanel}
-              showGallery={Boolean(share.includesPhotos || item.photoUrls.length || canUploadPhotos)}
+              showPhotoCategory={specialistPhotoPanel && (!licensing || !!audienceCard?.photoCategory)}
+              showGallery={Boolean((licensing && financeView!=='asset') || share.includesPhotos || item.photoUrls.length || canUploadPhotos)}
               onUploadPhotos={(finance || licensing || accounting) && canUploadPhotos
                 ? button => editFact({action:'addPhotos'}, button) : undefined}
               photoIndex={photoIndex}
