@@ -802,10 +802,13 @@ test('pledges survive reopening, release independently, and start fresh when ple
     const read=async()=>(await store.readPaperwork('owner',id,'finance',client)).answers;
     asset={...asset,specsJson:{...asset.specsJson,financeStatus:'unknown'}};
     await assert.rejects(save({financeStatus:'Not applicable'},'','confirmStatus'),/reason/);
-    const confirmed=await save({financeStatus:'Not applicable',financeUseReason:'Borrowed'},'','confirmStatus');
+    let confirmed=await save({financeStatus:'Not applicable',financeUseReason:'Borrowed'},'','confirmStatus');
     assert.equal(asset.specsJson.financeUseReason,'borrowed');
     await assert.rejects(save({financeStatus:'Financed'},confirmed,'confirmStatus'),/owner must change/);
-    asset={...asset,specsJson:{...asset.specsJson,financeStatus:'yes'}};
+    for(const financeStatus of ['Financed','Paid off','Bought outright','Financed']) {
+      confirmed=await store.savePaperwork('owner',id,'partner','finance',{financeStatus},confirmed,undefined,'confirmStatus',undefined,undefined,undefined,undefined,undefined,true);
+      assert.equal((await read()).financeStatus,financeStatus);
+    }
     await assert.rejects(save({financeCurrentOutstandingExVat:'200'},confirmed,'statement'),/statement date/);
     const statement=await save({financeCurrentOutstandingExVat:'0',balanceDate:'2025-01-02'},confirmed,'statement',
       {financeCurrentOutstandingExVat:'',balanceDate:''});
