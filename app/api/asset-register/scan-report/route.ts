@@ -3945,7 +3945,7 @@ export async function GET(request: NextRequest) {
   if (shareToken) {
     if (groupId || dealerAccessId) return NextResponse.json({error:'Shared report access supports one asset.'},{status:403});
     try {
-      const scope = await requireLiveSharedAsset(shareToken,assetId,reportKind === 'maintenance' ? 'maintenanceReports' : 'allReports');
+      const scope = await requireLiveSharedAsset(shareToken,assetId,reportKind === 'maintenance' ? 'maintenanceReports' : 'allReports',false,reportKind==='depreciation' ? 'depreciation' : undefined);
       if (reportKind === 'maintenance') {
         mayReadCosts = await requireLiveSharedAsset(shareToken,assetId,'costOfOwnership').then(() => true, () => false);
       }

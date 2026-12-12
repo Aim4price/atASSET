@@ -416,7 +416,7 @@ export default function SharedAssetCards({
           <div className={`${assetStyles.registerPanel} ${sharedStyles.openedPanel}`}>
             {example ? <div className={leadStyles.leadStack}>{rows.map(row => row.card)}</div>
               : <SharedRegisterWorkspace key={shareToken || selectionKey} businessName={senderName || share.senderName || ''} assets={rows} messages={workspaceMessages} readOwner={readOwner} presented={shareToken} guestReturnTo={guestReturnTo}
-                  report={roleAccess && shareToken ? {token:shareToken, audience:roleAccess.audience, canDownload:roleAccess.canDownload} : undefined}
+                  report={roleAccess && shareToken ? {token:shareToken, audience:roleAccess.audience, canDownload:roleAccess.canDownload && roleAccess.audience!=='Financier'} : undefined}
                   />}
           </div>
           {allowBusinessDetails && (
@@ -446,7 +446,7 @@ export default function SharedAssetCards({
       )}
       {asset && (directEditor ? roleActions :
         createPortal(
-          <LeadManageDialog suspended={manageSuspended} title={asset.title} description={managedDetails} onClose={closeManage}>
+          <LeadManageDialog suspended={manageSuspended} title={asset.title} description={roleAccess?.audience==='Financier' ? audienceCards?.[managed!]?.editorSubtitle || managedDetails : managedDetails} onClose={closeManage}>
               {roleActions}
               {enquiry ? <ExternalLeadActions key={asset.assetId||managed} {...enquiry} onDialogChange={setManageSuspended} assetSubtitle={managedDetails} assetTitle={asset.title} assetIndex={managed!} assetId={asset.assetId} serialNumber={asset.serialNumber||''} replacementPrice={asset.replacementPriceExVat}/> : actions ? (
                 <section aria-label="Enquiry actions">

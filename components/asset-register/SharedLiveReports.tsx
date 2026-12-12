@@ -20,7 +20,7 @@ const reports = [
 ] as const;
 type Report = typeof reports[number]['key'];
 
-export default function SharedLiveReports({token,assetId,assetTitle,onClose,permissions}:{permissions:ExternalSharePermissions;token:string;assetId:string;assetTitle:string;onClose:()=>void}) {
+export default function SharedLiveReports({token,assetId,assetTitle,onClose,permissions,financier}:({financier:true;permissions?:never}|{financier?:false;permissions:ExternalSharePermissions}) & {token:string;assetId:string;assetTitle:string;onClose:()=>void}) {
   const [selected,setSelected]=useState<Report|null>(null);
   const back=()=>setSelected(null);
   const externalShare={token,assetId};
@@ -37,7 +37,7 @@ export default function SharedLiveReports({token,assetId,assetTitle,onClose,perm
     else await downloadCanonicalReportFile(url);
   }}/>;
   return <LeadReportDialog title={assetTitle} description="Shared reports · latest asset information" onClose={onClose}>
-    {reports.filter(report => report.key === 'maintenance' ? permissions.maintenanceReports : report.key === 'cost' ? permissions.costOfOwnership : true).map(report=><button key={report.key} type="button" className={`${styles.assetReportOptionButton} ${registerActions.action}`} data-download-option="true" onClick={()=>setSelected(report.key)}>
+    {reports.filter(report => financier ? report.key==='valuation' || report.key==='depreciation' : report.key === 'maintenance' ? permissions.maintenanceReports : report.key === 'cost' ? permissions.costOfOwnership : true).map(report=><button key={report.key} type="button" className={`${styles.assetReportOptionButton} ${registerActions.action}`} data-download-option="true" onClick={()=>setSelected(report.key)}>
       <AssetReportTypeIcon kind={report.key === 'cost' ? 'ownership' : report.key} className={styles.buttonIcon} />
       <span><strong>{report.label}</strong><small>{report.description}</small></span>
     </button>)}

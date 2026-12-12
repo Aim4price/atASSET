@@ -12,8 +12,8 @@ import type {AudienceReport} from '../lib/register-audience-report';
 import SharedAssetCards from './asset-register/SharedAssetCards';
 
 /** Construct the specialist view exclusively from the rows approved for this audience. */
-export default function SharedAudienceRegister({report,ids,token,canDownload,photos,includesPhotos,businessName,umbrellaName,groups,messages,readOwner,actions:suppliedActions,showFiles,guestReturnTo,readOnly,fieldRules,financeExportVersions,licenceValues}:{
-  groups?:SharedRegisterGroups; businessName?:string; umbrellaName?:string; messages?:SharedRegisterMessage[];
+export default function SharedAudienceRegister({fullFinance=false,report,ids,token,canDownload,photos,includesPhotos,businessName,umbrellaName,groups,messages,readOwner,actions:suppliedActions,showFiles,guestReturnTo,readOnly,fieldRules,financeExportVersions,licenceValues}:{
+  fullFinance?:boolean; groups?:SharedRegisterGroups; businessName?:string; umbrellaName?:string; messages?:SharedRegisterMessage[];
   report:AudienceReport; ids:string[]; token:string; canDownload:boolean; photos:string[][]; includesPhotos?:boolean;
   licenceValues?:(number|null)[]; financeExportVersions?:Record<string,string>;fieldRules?:({serial:boolean;year:boolean}|undefined)[]; readOwner?:string; actions:string[]; showFiles:boolean; guestReturnTo?:string; readOnly?:boolean;
 }) {
@@ -45,16 +45,20 @@ export default function SharedAudienceRegister({report,ids,token,canDownload,pho
     return {
       photoCategory:report.photoCategories?.[ids[index]],
       licenceDocumentCount:(audience==='Licence renewal partner' || audience==='Accountant' || audience==='Financier') ? (report.documents ?? []).filter(doc=>doc.assetId===ids[index]).length : undefined,
-      editorSubtitle:audience==='Licence renewal partner' && savedDetail(row.Year) ? `Year model: ${row.Year}` : undefined,
+      editorSubtitle:finance ? [savedDetail(row.Financier),savedDetail(row.Agreement),savedDetail(row['Finance type'])].filter(Boolean).join(' · ') || status : audience==='Licence renewal partner' && savedDetail(row.Year) ? `Year model: ${row.Year}` : undefined,
       actions:audience==='Licence renewal partner' && readOnly ? [] : audience==='Licence renewal partner' ? actions.filter(action=>
         (action!=='yearModel' || fieldRules?.[index]?.year!==false) && (action!=='serialNumber' || fieldRules?.[index]?.serial!==false)) : audience==='Financier' ? [...actions.filter(action=>{
         if (action==='viewNote') return Object.hasOwn(row,'Finance note');
-        if (readOnly) return false;
+        if (readOnly || action==='settlement') return false;
+        if (fullFinance && action==='confirmStatus') return row['Finance type']!=='Shared facility';
+        if (action==='agreementTerms' && row.Status!=='Financed') return false;
+        if (action==='agreementDetails' && !['Financed','Paid off'].includes(String(row.Status))) return false;
         if (action==='serialNumber' && fieldRules?.[index]?.serial===false || isFinanceReadPermission(action)) return false;
         if (action==='statement' && (row['Finance type']==='Shared facility' || !Object.hasOwn(row,'Outstanding balance excl. VAT'))) return false;
         const keys=actionFields('finance',action);
         return !keys.length || keys.some(key=>financeQuestionApplies(key,String(row.Status),row['Finance type']==='Shared facility',{pledged:pledged?'Yes':'No',released:released || ''}));
-      }), ...(!readOnly && actions.includes('agreementTerms') && row.Status==='Financed' && row['Finance type']!=='Shared facility' && Object.hasOwn(row,'Outstanding balance excl. VAT') ? ['repayments'] : []),
+      }), ...(!readOnly && canDownload ? ['reports'] : []),
+        ...(!readOnly && actions.includes('agreementTerms') && row.Status==='Financed' && row['Finance type']!=='Shared facility' && Object.hasOwn(row,'Outstanding balance excl. VAT') ? ['repayments'] : []),
         ...(actions.includes('viewDocuments') || report.documents?.some(doc=>doc.assetId===ids[index]) ? ['viewDocuments'] : []),
         ...(row['Finance type']==='Shared facility' && report.facilitiesByAsset?.[ids[index]]?.length ? ['facilityBalance'] : [])]
         : readOnly ? [] : audience==='Accountant' ? actions.filter(action=>{

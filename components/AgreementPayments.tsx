@@ -101,8 +101,8 @@ export function StatementEditor({data,initialBasis,onSave,onClose,assetTitle}:{
   </LeadActionDialog>,document.body);
 }
 
-export function StatementBalanceAction({data, balanceBasis, disabled, onSave}:{
-  data:RepaymentData; balanceBasis:AssetVatBasis; disabled:boolean; onSave:SaveStatement;
+export function StatementBalanceAction({data, balanceBasis, disabled, onSave, inclusiveDefault=false}:{
+  data:RepaymentData; balanceBasis:AssetVatBasis; disabled:boolean; onSave:SaveStatement; inclusiveDefault?:boolean;
 }) {
   const [editing,setEditing]=useState(false);
   const hasStatement=Boolean(data.statement.amount || data.statement.day);
@@ -111,7 +111,7 @@ export function StatementBalanceAction({data, balanceBasis, disabled, onSave}:{
       disabled={disabled || data.needsFacility} onClick={()=>setEditing(true)}>
       {hasStatement ? 'Edit statement balance' : 'Enter correct balance'}
     </button>
-    {editing && <StatementEditor data={data} initialBasis={hasStatement ? balanceBasis : 'Excluding VAT'}
+    {editing && <StatementEditor data={data} initialBasis={hasStatement || inclusiveDefault ? balanceBasis : 'Excluding VAT'}
       onSave={onSave} onClose={()=>setEditing(false)}/>}
   </>;
 }

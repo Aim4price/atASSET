@@ -19,7 +19,7 @@ for(const [file,path,selector,broadQueries] of [
  for(const query of broadQueries){const result=await route.GET(new NextRequest(`https://example.test${path}?shareToken=token&format=xlsx&${query}`));assert.equal(result.status,403);}
  assert.equal(checks.length,0,'Reject broadened scope before looking up the link');
  assert.equal((await route.GET(new NextRequest(`https://example.test${path}?shareToken=token&format=xlsx&${selector}`))).status,403);
- assert.deepEqual(checks,[['token',A,'allReports']]);
+ assert.deepEqual(checks,[['token',A,'allReports',...(path.endsWith('export')?[false,'valuation']:[])]]);
 });
 
 for(const [file,path,selector] of [
@@ -70,7 +70,7 @@ test('shared fuel and depreciation reports require all-reports access; maintenan
  });
  for(const kind of ['fuel','depreciation','maintenance']){
   const response=await route.GET(new NextRequest(`https://example.test/api/asset-register/scan-report?shareToken=token&assetId=${A}&report=${kind}`));assert.equal(response.status,403);
-  assert.deepEqual(checks.at(-1),['token',A,kind==='maintenance'?'maintenanceReports':'allReports']);
+  assert.deepEqual(checks.at(-1),['token',A,kind==='maintenance'?'maintenanceReports':'allReports',false,kind==='depreciation'?'depreciation':undefined]);
  }
  const count=checks.length;
  assert.equal((await route.GET(new NextRequest(`https://example.test/api/asset-register/scan-report?shareToken=token&assetId=${A}&accessId=other&report=fuel`))).status,403);
