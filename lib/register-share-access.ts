@@ -32,6 +32,8 @@ export async function registerShareAccess(token:string,id:string,action:string) 
     if(!result.rowCount)throw new ExternalLeadAccessError('Permission changed.',403);
     if(audience==='Financier' && action!=='files' && !required.every(key=>financierActions(result.rows[0].lead_details).includes(key)))
       throw new ExternalLeadAccessError('Permission changed.',403);
+    if(audience==='Financier' && result.rows[0].lead_details?.assetLinkAccess!==lead.details?.assetLinkAccess)
+      throw new ExternalLeadAccessError('Access changed. Reopen the asset.',403);
     if(audience==='Financier' && (result.rows[0].lead_details?.includeFinanceFigures ?? true)!==(lead.details?.includeFinanceFigures ?? true))
       throw new ExternalLeadAccessError('Finance permissions changed. Reopen the asset.',403);
     if(result.rows[0].umbrella_id && (await db.query('SELECT asset_id FROM asset_group_members WHERE group_id=$1 AND asset_id=ANY($2::uuid[]) FOR SHARE',[result.rows[0].umbrella_id,memberIds])).rowCount!==memberIds.length)throw new ExternalLeadAccessError('Asset unavailable.',403);

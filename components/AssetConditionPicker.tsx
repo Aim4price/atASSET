@@ -2,8 +2,8 @@
 import {useEffect, useId, useRef, useState} from 'react';
 import DropdownOverlay from './DropdownOverlay';
 import styles from './AssetConditionPicker.module.css';
-const options = [{value:'',label:'Select condition'}, {value:'excellent',label:'Excellent'}, {value:'good',label:'Good'}, {value:'fair',label:'Fair'}, {value:'used',label:'Used'}, {value:'serious',label:'Requires attention'}];
-export default function AssetConditionPicker({value='',onChange}:{value?:string;onChange:(value:string)=>void}) {
+const standardOptions = [{value:'',label:'Select condition'}, {value:'excellent',label:'Excellent'}, {value:'good',label:'Good'}, {value:'fair',label:'Fair'}, {value:'used',label:'Used'}, {value:'serious',label:'Requires attention'}];
+export default function AssetConditionPicker({value='',onChange,options=standardOptions}:{options?:readonly {value:string;label:string}[];value?:string;onChange:(value:string)=>void}) {
   const [open,setOpen]=useState(false),[focused,setFocused]=useState(0);
   const anchor=useRef<HTMLButtonElement>(null),menu=useRef<HTMLDivElement>(null),id=useId();
   useEffect(()=>{if(!open)return;const close=(event:PointerEvent)=>{if(!anchor.current?.contains(event.target as Node)&&!menu.current?.contains(event.target as Node))setOpen(false);};document.addEventListener('pointerdown',close);return()=>document.removeEventListener('pointerdown',close);},[open]);

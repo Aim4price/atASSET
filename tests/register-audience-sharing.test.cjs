@@ -200,6 +200,10 @@ test('shared report endpoint fixes the audience and enforces membership, downloa
     assert.equal((await call({ids:['unshared']})).status,403);
     for(const format of ['pdf','xlsx'])assert.equal((await call({format})).status,403);
     lead.details.downloadReports=true;
+    if (audience==='Financier') {
+      for (const format of ['pdf','xlsx']) assert.equal((await call({format})).status,403);
+      continue;
+    }
     if (audience==='Licence renewal partner') {
       recipientProfile={accountType:'insurance',accountSubtype:''};
       assert.equal((await call()).status,403);
@@ -798,10 +802,13 @@ test('pledges survive reopening, release independently, and start fresh when ple
     const read=async()=>(await store.readPaperwork('owner',id,'finance',client)).answers;
     asset={...asset,specsJson:{...asset.specsJson,financeStatus:'unknown'}};
     await assert.rejects(save({financeStatus:'Not applicable'},'','confirmStatus'),/reason/);
-    const confirmed=await save({financeStatus:'Not applicable',financeUseReason:'Borrowed'},'','confirmStatus');
+    let confirmed=await save({financeStatus:'Not applicable',financeUseReason:'Borrowed'},'','confirmStatus');
     assert.equal(asset.specsJson.financeUseReason,'borrowed');
     await assert.rejects(save({financeStatus:'Financed'},confirmed,'confirmStatus'),/owner must change/);
-    asset={...asset,specsJson:{...asset.specsJson,financeStatus:'yes'}};
+    for(const financeStatus of ['Financed','Paid off','Bought outright','Financed']) {
+      confirmed=await store.savePaperwork('owner',id,'partner','finance',{financeStatus},confirmed,undefined,'confirmStatus',undefined,undefined,undefined,undefined,undefined,true);
+      assert.equal((await read()).financeStatus,financeStatus);
+    }
     await assert.rejects(save({financeCurrentOutstandingExVat:'200'},confirmed,'statement'),/statement date/);
     const statement=await save({financeCurrentOutstandingExVat:'0',balanceDate:'2025-01-02'},confirmed,'statement',
       {financeCurrentOutstandingExVat:'',balanceDate:''});
@@ -1359,4 +1366,19 @@ test('licensing asset values require explicit read permission and never include 
   assert.equal((await read()).replacementPriceExVat,null);
   row.display_options={valuation:false};
   assert.equal((await read()).valueExVat,null);
+});
+
+test('financier reports require a shared asset and an allowed report type',async()=>{
+  const details={audience:'Financier',assetLinkAccess:'allow-updating',downloadReports:true};
+  const {requireLiveSharedAsset}=load('lib/live-shared-asset-access.ts',{
+    './asset-share-links':{},
+    './external-lead-access':{externalLeadAccess:async()=>({user:{id:'partner'},access:'active'}),leadAllows:()=>false,ExternalLeadAccessError:Error},
+    './guest-leads':{readLeadPage:async()=>({details,share:{assets:[{assetId:id}]}})}
+  });
+  const request=(report,asset=id)=>requireLiveSharedAsset('token',asset,'allReports',false,report);
+  for(const report of ['valuation','depreciation']) assert.equal((await request(report)).assetId,id);
+  for(const report of [undefined,'finance','maintenance']) await assert.rejects(request(report),/Report unavailable/);
+  await assert.rejects(request('valuation','another'),/permission/);
+  details.assetLinkAccess='view-only';
+  await assert.rejects(request('valuation'),/Report unavailable/);
 });

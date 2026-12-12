@@ -99,7 +99,7 @@ export async function prepareAssetShare({resolved, params, searchParams, inline 
   if (audience && specialist) {
     const scopedIds=visible.map(asset=>asset.assetId!);
     const report=await buildAudienceReport(lead.ownerId,scopedIds,audience,new Date().toLocaleDateString('en-CA',{timeZone:'Africa/Johannesburg'}),{...details,includeCardDetails:audience==='Accountant' || audience==='Financier',token:params.token,actorId:user?.id,sharedValues:visible});
-    const result = entry(<SharedAudienceRegister financeExportVersions={audience==='Financier' && details && canDownload
+    const result = entry(<SharedAudienceRegister fullFinance={audience==="Financier" && details?.assetLinkAccess==="allow-updating"} financeExportVersions={audience==="Financier" && details && canDownload
       ? Object.fromEntries(visible.map(asset=>[asset.assetId!,financeExportVersion(details,asset.photoUrls)])) : undefined} groups={groups} report={report}
       licenceValues={audience==='Licence renewal partner' && details?.roleActions?.includes('showAssetValue')
         ? visible.map(asset=>asset.valueExVat) : undefined} fieldRules={visible.map(asset=>asset.fieldRules)} readOnly={readOnly}

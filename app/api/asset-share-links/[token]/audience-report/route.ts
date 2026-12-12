@@ -17,7 +17,7 @@ export async function POST(request:NextRequest,{params}:{params:{token:string}})
   if (!['active','owner','read-only'].includes(access)) return new Response(null,{status:403});
   const body=await request.json().catch(()=>null);
   if (!body || !/^\d{4}-\d{2}-\d{2}$/.test(body.date) || !Number.isFinite(Date.parse(body.date)) || new Date(body.date).toISOString().slice(0,10)!==body.date) return new Response(null,{status:400});
-  if (body.format && (!lead.details?.downloadReports || !['xlsx','pdf'].includes(body.format))) return new Response(null,{status:403});
+  if (body.format && (audience==='Financier' || !lead.details?.downloadReports || !['xlsx','pdf'].includes(body.format))) return new Response(null,{status:403});
   const ids=lead.share.assets.flatMap(asset=>asset.assetId?[asset.assetId]:[]);
   const selected=Array.isArray(body.ids)?new Set(body.ids):new Set(ids);
   if([...selected].some(id=>typeof id!=='string'||!ids.includes(id)))return new Response(null,{status:403});

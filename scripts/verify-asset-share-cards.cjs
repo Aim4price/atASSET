@@ -853,7 +853,7 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
      'Settlement quote amount':280000,'Settlement quote expiry':'2026-12-15'};
    window.fixtureRoot.render(React.createElement(require('components/SharedAudienceRegister').default,{
      key:'finance-menu',ids:['a1'],token:'fixture',report:{audience:'Financier',rows:[row],date:'2026-12-01'},
-     photos:[['https://photo.test/red.png','https://photo.test/blue.png']],actions:['agreementDetails','agreementTerms','statement','history','serialNumber','viewDocuments'],canDownload:true,showFiles:true,
+     photos:[['https://photo.test/red.png','https://photo.test/blue.png']],fullFinance:true,actions:['confirmStatus','agreementDetails','agreementTerms','statement','history','serialNumber','viewDocuments','addPhotos','assetIdentity','security','release','editNote','settlement'],canDownload:true,showFiles:true,
    }));
  });
  await page.waitForFunction(()=>document.querySelector('[data-shared-register-card]')?.textContent.includes('Farm Bank'));
@@ -1045,9 +1045,10 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
  await click('Manage');
  await page.waitForSelector(licenceGrid);
  assert.deepEqual(await page.$$eval(licenceGrid+' button strong',els=>els.map(e=>e.textContent).sort()),
-   ['Agreement details','Agreement terms','Documents','Repayments','Update asset']);
- assert.deepEqual(await page.$$eval(licenceGrid+' button small',els=>els.map(e=>e.textContent).sort()),
-   []);
+   ['Agreement details','Agreement terms','Documents','Finance status','Notes','Outstanding balance','Photos','Repayments','Reports','Security','Update asset']);
+ assert.deepEqual(await page.$$eval(licenceGrid+' button strong',els=>els.map(e=>e.textContent)),
+   ['Update asset','Photos','Reports','Finance status','Agreement details','Agreement terms','Repayments','Outstanding balance','Security','Notes','Documents']);
+ assert.equal(await page.$$eval(licenceGrid+' button small',els=>els.filter(e=>e.textContent).length),11);
  await page.evaluate(()=>{
    const originalFetch=window.fetch;
    window.fetch=async(url,options)=>{
@@ -1057,12 +1058,37 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
          statement:{amount:'',day:''},plan:{revolving:false,original:'12000',rate:'0',term:'12',balloon:'',balloonDate:'',
            start:'2026-01-01',end:'2027-01-01',frequency:'Monthly',due:'2026-02-01',instalment:'1000',dated:[],description:''}});
      }
+     if (String(url).endsWith('/role-paperwork?action=confirmStatus')) {
+       if(options?.method==='PUT') window.savedStatus=JSON.parse(options.body).answers;
+       return Response.json({version:'1',answers:{financeStatus:'Financed',sharedFacility:'No'},allowedFields:['financeStatus','financeUseReason']});
+     }
+     if (String(url).endsWith('/role-paperwork?action=agreementTerms')) {
+       const answers={financeStatus:'Financed',sharedFacility:'No',financeOriginalAmountExVat:'12000',financeInterestRatePercent:'0',
+         financeTermMonths:'12',agreementStart:'2026-01-01',agreementEnd:'2027-01-01',financeBalloonPaymentExVat:'0'};
+       return Response.json({version:'1',answers,allowedFields:Object.keys(answers),repayments:await (await window.fetch('/assets/a1/repayments')).json()});
+     }
      if (String(url).endsWith('/role-paperwork?action=agreementDetails')) return Response.json({
+       repayments:await (await window.fetch('/assets/a1/repayments')).json(),
        version:'1',answers:{financeStatus:'Financed',sharedFacility:'No',financierName:'Farm Bank'},
        allowedFields:['financierName','financeReferenceNumber','acquired']});
      return originalFetch(url,options);
    };
  });
+ await click('Reports');
+ await page.waitForSelector('[data-download-dialog]');
+ assert.deepEqual(await page.$$eval('[data-download-option] strong',els=>els.map(e=>e.textContent)),['Asset valuation','Depreciation log']);
+ await page.click('[aria-label="Close PDF reports"]');
+ await click('Finance status');
+ await page.waitForSelector('button[title="Financed"][aria-pressed=true]');
+ await page.click('button[title="Bought outright"]');
+ await click('Save status');
+ await page.waitForFunction(()=>window.savedStatus?.financeStatus==='Bought outright');
+ await page.waitForSelector(licenceGrid,{visible:true});
+ await click('Agreement terms');
+ await page.waitForSelector('fieldset[aria-label="Agreement terms"] [aria-label="Estimates"]');
+ await page.waitForSelector('button[aria-label="Balloon payment"]');
+ await page.click('button[aria-label="Back to finance management"]');
+ await page.waitForSelector(licenceGrid,{visible:true});
  await click('Repayments');
  await page.waitForSelector('[role="dialog"] [aria-label="Estimates"]');
  await page.waitForSelector('[role=switch][aria-label="Correct outstanding balance"]:enabled');

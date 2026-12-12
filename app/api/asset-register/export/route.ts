@@ -3245,7 +3245,7 @@ export async function GET(request: NextRequest) {
     if (selection.error || selection.ids.length !== 1 || params.has('groupId') || params.has('scope') || params.has('registerId') || params.has('registerIds')) return NextResponse.json({error:'Shared exports require one shared asset.'},{status:403});
     try {
       const { requireLiveSharedAsset } = await import('../../../../lib/live-shared-asset-access');
-      sharedScope = await requireLiveSharedAsset(shareToken,selection.ids[0],'allReports');
+      sharedScope = await requireLiveSharedAsset(shareToken,selection.ids[0],'allReports',false,(params.get('reportKind') || 'full')==='full' ? 'valuation' : undefined);
       const { getAssetRegisterItemById } = await import('../../../../lib/asset-register-db');
       const item = await getAssetRegisterItemById(sharedScope.lead.ownerId,selection.ids[0]);
       if (!item) return requestedAssetsNotFound();

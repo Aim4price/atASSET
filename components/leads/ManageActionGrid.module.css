@@ -8,9 +8,11 @@
   background: linear-gradient(120deg, var(--app-surface, #fff), var(--action-tint)) !important;
   border: 2px solid var(--action-border) !important;
 }
+.grid > button[data-finance-tone='green'],
 .grid > :is(button, a)[data-manage-action='location'] {
   --action-colour: #178361; --action-ink: #24614a;
 }
+.grid > button[data-finance-tone='amber'],
 .grid > :is(button, a)[data-manage-action='maintenanceReports'],
 .grid > :is(button, a)[data-manage-action='loggedProblems'],
 .grid > :is(button, a)[data-manage-action='maintenance'],
@@ -23,6 +25,7 @@
 .grid > :is(button, a)[data-manage-action='fuel'] {
   --action-colour: #be6558; --action-ink: #a34f45;
 }
+.grid > button[data-finance-tone='purple'],
 .grid > :is(button, a)[data-manage-action='budget'],
 .grid > :is(button, a)[data-manage-action='addCosts'],
 .grid > :is(button, a)[data-manage-action='costOfOwnership'] {
@@ -47,6 +50,7 @@
 }
 
 /* Pricing uses the same blue in owner and dealer menus. */
+.grid > button[data-finance-tone='blue'],
 .grid > :is(button, a)[data-manage-action='suggestValue'],
 .grid > :is(button, a)[data-manage-action='replacementPrice'],
 .grid.pricing > :is(button, a)[data-manage-action],

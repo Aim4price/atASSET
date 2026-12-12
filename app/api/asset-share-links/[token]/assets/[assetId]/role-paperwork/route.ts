@@ -22,7 +22,11 @@ async function handle(request:NextRequest,{params}:Context) {
     const showNote=section!=='finance' || sharesFinanceNote(lead.details ?? {});
     const fieldVisible=(key:string)=>(showFigures || !financeFigureField(key)) && (showNote || key!=='financeNote');
     const board = section==='accounting' && action==='accountingPaperwork';
-    const keys=(board ? accountingEditFields(lead.details?.roleActions) : actionFields(section,action)).filter(fieldVisible);
+    const fullFinance=section==='finance' && lead.details?.assetLinkAccess==='allow-updating';
+    const release=section==='finance' && action==='security' && lead.details?.roleActions?.includes('release')
+      ? await registerShareAccess(params.token,params.assetId,'release') : undefined;
+    const extras=release ? ['released'] : [];
+    const keys=(board ? accountingEditFields(lead.details?.roleActions) : actionFields(section,action)).concat(extras).filter(fieldVisible);
     const date=request.nextUrl.searchParams.get('bookDate');
     if(date!==null && request.method==='GET') {
       if(section!=='accounting' || !keys.includes('bookDate')) return new Response(null,{status:403});
@@ -48,13 +52,16 @@ async function handle(request:NextRequest,{params}:Context) {
         if(keys.includes('treatment'))readOnlyKeys.push('specialistTreatment');
       }
       const fields=[...paperworkFields[scope].flat(),...bookFields];
-      const answers=Object.fromEntries(Object.entries(value.answers).filter(([key])=>(keys.includes(key) && ((scope==='license' && key!=='licenseNote') || visibleQuestion(fields.find(field=>field.key===key)!,value.answers)) && (scope!=='finance' || financeQuestionApplies(key,value.answers.financeStatus,value.answers.sharedFacility==='Yes',value.answers)) || readOnlyKeys.includes(key) || (action==='books' && key==='treatment')) && !(value.answers.sharedFacility==='Yes' && key==='financeCurrentOutstandingExVat') && !(value.answers.listing==='Under a group' && key==='insuredValueExVat')));
+      const answers=Object.fromEntries(Object.entries(value.answers).filter(([key])=>(keys.includes(key) && ((scope==='license' && key!=='licenseNote') || visibleQuestion(fields.find(field=>field.key===key)!,value.answers)) && (scope!=='finance' || (fullFinance && action==='confirmStatus' && value.answers.sharedFacility!=='Yes') || financeQuestionApplies(key,value.answers.financeStatus,value.answers.sharedFacility==='Yes',value.answers)) || readOnlyKeys.includes(key) || (action==='books' && key==='treatment')) && !(value.answers.sharedFacility==='Yes' && key==='financeCurrentOutstandingExVat') && !(value.answers.listing==='Under a group' && key==='insuredValueExVat')));
       if (scope==='insurance' && answers.coverTerms) {
         const terms=coverTerms(answers.coverTerms);
         answers.coverTerms=JSON.stringify(terms.filter(term=>term.scope!=='Group'));
         answers.ownerManagedCovers=JSON.stringify(terms.filter(term=>term.scope==='Group').map(term=>term.cover));
       }
-      return NextResponse.json({...value,answers,...((scope==='finance' || scope==='accounting') ? {allowedFields:keys} : {})},{headers:{'Cache-Control':'private, no-store'}});
+      const repayments=fullFinance && showFigures && value.answers.financeStatus==='Financed' && value.answers.sharedFacility!=='Yes' &&
+        ['agreementDetails','agreementTerms'].includes(action) && lead.details?.roleActions?.includes('agreementTerms')
+        ? await (await import('../../../../../../../lib/finance-repayments-db')).readSharedRepayments(owner,params.assetId,{actor:user.id,lock}) : undefined;
+      return NextResponse.json({...value,answers,repayments,...((scope==='finance' || scope==='accounting') ? {allowedFields:keys} : {})},{headers:{'Cache-Control':'private, no-store'}});
     }
     if(request.method==='GET')return await projectedRecord(section);
     const body=await request.json();
@@ -65,7 +72,8 @@ async function handle(request:NextRequest,{params}:Context) {
     const expected=section==='finance' || section==='insurance' ? body.expected : undefined;
     if(expected!==undefined && (!expected || typeof expected!=='object' || Object.keys(answers).some(key=>typeof expected[key]!=='string')))
       return new Response(null,{status:400});
-    const version=await savePaperwork(owner,params.assetId,user.id,section,answers,body.version,lock,action,expected,undefined,undefined,undefined,lock);
+    const checkAccess:typeof lock=release ? async (db,ids)=>{await lock(db,ids);await release.lock(db,ids);} : lock;
+    const version=await savePaperwork(owner,params.assetId,user.id,section,answers,body.version,checkAccess,action,expected,undefined,undefined,undefined,lock,fullFinance);
     // Dependent answers can change on save. Return the same scoped view as a fresh read.
     if(section==='finance' || section==='accounting' || (section==='license' && action==='licence'))return await projectedRecord(section);
     return NextResponse.json({version});

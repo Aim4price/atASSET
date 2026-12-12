@@ -1,14 +1,19 @@
+import {unsharedBusinessDetails} from './register-paperwork';
 import {shareLifecycleSql} from './asset-share-links';
 import type { PoolClient } from 'pg';
 import { externalLeadAccess, leadAllows, ExternalLeadAccessError } from './external-lead-access';
 import { readLeadPage } from './guest-leads';
 import type { ExternalSharePermission } from './external-share-permissions';
 
-export async function requireLiveSharedAsset(token: string, assetId: string, permission: ExternalSharePermission | 'reply', write = false) {
+export async function requireLiveSharedAsset(token: string, assetId: string, permission: ExternalSharePermission | 'reply', write = false, report?:'valuation'|'depreciation') {
   const lead = await readLeadPage(token);
   if (!lead || !lead.share.assets.some(asset => asset.assetId === assetId)) throw new ExternalLeadAccessError('This asset permission is no longer available.',403);
-  const {access,user,business} = await externalLeadAccess(lead);
-  if (access !== 'owner' && !(permission === 'reply' ? lead.details?.allowReply === true : leadAllows(lead, permission))) throw new ExternalLeadAccessError('This action was not shared.',403);
+  const {access,user,business,recipientProfile} = await externalLeadAccess(lead);
+  const finance = lead.details?.audience==='Financier';
+  const financeReport = finance && (report==='valuation'||report==='depreciation') && permission==='allReports' && !write && lead.details?.downloadReports &&
+    lead.details.assetLinkAccess!=='view-only' && !unsharedBusinessDetails(recipientProfile,'Financier');
+  if (finance && permission==='allReports' && !financeReport) throw new ExternalLeadAccessError('Report unavailable.',403);
+  if (access !== 'owner' && !financeReport && !(permission === 'reply' ? lead.details?.allowReply === true : leadAllows(lead, permission))) throw new ExternalLeadAccessError('This action was not shared.',403);
   if (!user || !(write ? ['active','owner'].includes(access) : ['active','read-only','owner'].includes(access))) throw new ExternalLeadAccessError('Sign in with an authorised account.',403);
   if(business && write && permission!=='reply') await (await import('./business-credits')).ensureCreditSchema();
   return {lead,user,token,assetId,permission,business};

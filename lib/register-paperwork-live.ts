@@ -105,7 +105,7 @@ export async function applyLivePaperwork(db:PoolClient,owner:string,id:string,se
     specs.insuredScheduleAmount=next.scheduledAmount || '';
     specs.insuredScheduleVatBasis=next.vatBasis || '';
   }
-  if(section==='finance' && next.financeStatus && next.financeStatus!==previous.financeStatus) {
+  if(section==='finance' && next.financeStatus && (next.financeStatus!==previous.financeStatus || next.financeUseReason!==previous.financeUseReason)) {
     const status=normalizeFinanceStatusChoice(next.financeStatus);
     pair('financeStatus',status);
     pair('financeUseReason',status==='not_applicable' ? financeUseReasons.find(reason=>reason.label===next.financeUseReason)?.value ?? null : null);
