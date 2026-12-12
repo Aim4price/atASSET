@@ -10,7 +10,7 @@ import { useDealerAppRoot } from '../lib/use-dealer-app-root';
 
 import Link from 'next/link';
 import { type DragEvent, type ReactNode, useEffect, useRef, useState } from 'react';
-import MarketplaceClient, { DealRatingBadge, getDealRatingToneClass, CreateAdvertChoices } from '../app/marketplace/marketplace-client';
+import MarketplaceClient, { getDealRatingToneClass, CreateAdvertChoices } from '../app/marketplace/marketplace-client';
 import marketplaceStyles from '../app/marketplace/page.module.css';
 import accountStyles from '../app/account/page.module.css';
 import MarketplaceOutcomeModal from './MarketplaceOutcomeModal';
@@ -26,7 +26,7 @@ import type { MiddlemanShowroom, PublicMiddlemanShowroomData } from '../lib/midd
 import styles from './MiddlemanShowroomClient.module.css';
 import dialogStyles from './AccountDialog.module.css';
 import managementStyles from '../app/account/owner-login-sections.module.css';
-import { WorkspaceTitlePanel } from './WorkspacePrimitives';
+import { PageHelpHeading } from './PageHelp';
 
 type ManagerProps = {
   initialShowroom: MiddlemanShowroom;
@@ -51,7 +51,7 @@ function listingRating(listing: MarketplaceListing) {
   return marketplaceDealComparison(listing);
 }
 
-function ShowroomDialog({ title, subtitle, children, onClose, wide = false }: { title: string; subtitle?: string; children: ReactNode; onClose: () => void; wide?: boolean }) {
+function ShowroomDialog({ title, subtitle, children, onClose, wide = false, overview = false }: { title: string; subtitle?: string; children: ReactNode; onClose: () => void; wide?: boolean; overview?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => { headingRef.current?.focus({ preventScroll: true }); }, [title]);
@@ -66,7 +66,7 @@ function ShowroomDialog({ title, subtitle, children, onClose, wide = false }: { 
       trigger?.focus({ preventScroll: true });
     };
   }, []);
-  return <dialog ref={ref} className={`${styles.nativeDialog} ${wide ? styles.wideDialog : ''} ${dialogStyles.surface}`} aria-label={title} onCancel={onClose} onClick={event => { if (event.target === event.currentTarget) onClose(); }}>
+  return <dialog ref={ref} className={`${styles.nativeDialog} ${overview ? styles.managementDialog : wide ? styles.wideDialog : ''} ${dialogStyles.surface}`} aria-label={title} onCancel={onClose} onClick={event => { if (event.target === event.currentTarget) onClose(); }}>
     <header className={dialogStyles.header}><div><h2 ref={headingRef} tabIndex={-1}>{title}</h2>{subtitle ? <p>{subtitle}</p> : null}</div><button type="button" className={dialogStyles.close} data-modal-close="true" aria-label={`Close ${title.toLowerCase()}`} onClick={onClose}>×</button></header>
     {children}
   </dialog>;
@@ -93,7 +93,7 @@ function websiteLabel(value: string): string {
 }
 
 type ShowroomDetailIconName = 'location' | 'phone' | 'email' | 'website' | 'whatsapp';
-type ShowroomManageActionIconName = 'edit' | 'download' | 'marketplace' | 'remove' | 'calculator' | 'link' | 'controls' | 'assets';
+type ShowroomManageActionIconName = 'edit' | 'download' | 'marketplace' | 'remove' | 'calculator' | 'link' | 'controls' | 'assets' | 'template' | 'eye' | 'share' | 'lock';
 
 function ShowroomDetailIcon({ name }: { name: ShowroomDetailIconName }) {
   return (
@@ -128,6 +128,10 @@ function ShowroomDetailIcon({ name }: { name: ShowroomDetailIconName }) {
 function ShowroomManageActionIcon({ name }: { name: ShowroomManageActionIconName }) {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true">
+      {name === 'template' ? <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 10h18M11 10v10" /></> : null}
+      {name === 'eye' ? <><path d="M2 12Q12 -3 22 12Q12 27 2 12Z" /><circle cx="12" cy="12" r="3" /></> : null}
+      {name === 'share' ? <><circle cx="6" cy="12" r="3" /><circle cx="18" cy="5" r="3" /><circle cx="18" cy="19" r="3" /><path d="m9 10 6-4M9 14l6 4" /></> : null}
+      {name === 'lock' ? <><rect x="5" y="10" width="14" height="11" rx="2" /><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3" /></> : null}
       {name === 'assets' ? <path d="M12 2 3 7v10l9 5 9-5V7Z M3 7l9 5 9-5 M12 12v10" /> : null}
       {name === 'calculator' ? <><rect x="5" y="2" width="14" height="20" rx="2" /><path d="M8 6h8v4H8zM8 14h1M12 14h1M16 14h.01M8 18h1M12 18h1M16 18h.01" /></> : null}
       {name === 'link' ? <><path d="m10 13 4-4M8 15l-1 1a3.5 3.5 0 0 1-5-5l4-4a3.5 3.5 0 0 1 5 0M13 17a3.5 3.5 0 0 0 5 0l4-4a3.5 3.5 0 0 0-5-5l-1 1" /></> : null}
@@ -163,6 +167,36 @@ function ShowroomManageActionIcon({ name }: { name: ShowroomManageActionIconName
       ) : null}
     </svg>
   );
+}
+
+function AdvertSummary({ listing, included, showRating = false }: {
+  listing: MarketplaceListing;
+  included: boolean;
+  showRating?: boolean;
+}) {
+  const rating = showRating ? listingRating(listing) : null;
+  const title = showroomListingTitle(listing);
+  const unknownYear = /^year unknown\s+/i;
+  const details = showroomListingDetails(listing);
+  const showUnknown = unknownYear.test(title) && !listing.yearModel && !listing.detailFacts?.some(fact => fact.key === 'year');
+  return <>
+    <img src={listing.imageSrc || '/brand/Tractor.png'} alt="" />
+    <div className={styles.advertCopy}>
+      <strong>{title.replace(unknownYear, '') || title}</strong>
+      <span>{[showUnknown && 'Year unknown', details.replace(/\b(Excellent|Good|Fair|Poor)$/i, '$1 condition')].filter(Boolean).join(' · ')}</span>
+      {rating ? <div className={styles.listingRatingPanel}>
+        <span className={getDealRatingToneClass(rating.rating)}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 21h20M4 21v-7h5v7M9 14V9h5v12M14 9V3h5v18" /></svg>
+          {rating.label}
+        </span>
+        {rating.difference.replace(/^\d+(?=%)/, digits => Number(digits).toLocaleString('en-US').replace(/,/g, ' '))}
+      </div> : null}
+    </div>
+    <div className={styles.advertPrice}>
+      <b>{money(listing.askingPriceExVat * (included ? 1.15 : 1))}</b>
+      <span>{included ? 'Incl. VAT' : 'Excl. VAT'}</span>
+    </div>
+  </>;
 }
 
 export function MiddlemanShowroomManager({
@@ -432,7 +466,7 @@ export function MiddlemanShowroomManager({
   return (
     <div className={`${styles.managerPage} ${dealerAppMode ? styles.managerPageMobile : ''}`}>
       <div className={styles.managerTitle}>
-        <WorkspaceTitlePanel title="MY ADVERT SHOWROOM" helpTopic="showroom" />
+        <PageHelpHeading topic="showroom"><h1>My showroom <span>{listings.length} {listings.length === 1 ? 'advert' : 'adverts'}</span></h1></PageHelpHeading>
       </div>
       <section className={styles.managerToolbar} aria-label="Showroom actions">
         <div className={styles.heroActions}>
@@ -454,7 +488,7 @@ export function MiddlemanShowroomManager({
         <section className={styles.showroomSummary} aria-label="Showroom summary">
           <div className={styles.summaryIdentity}>
             {(showroom.showroomLogoUrl || showroom.inheritedLogoUrl) ? <img src={showroom.showroomLogoUrl || showroom.inheritedLogoUrl} alt="Showroom logo" /> : <span className={styles.summaryPlaceholder}><ShowroomManageActionIcon name="marketplace" /></span>}
-            <div><h2>{showroom.name}</h2><p>{listings.length} {listings.length === 1 ? 'advert' : 'adverts'} · {showroom.isPublic ? 'Public' : 'Private'}</p>{showroom.bio ? <p>{showroom.bio}</p> : null}</div>
+            <div><h2>{showroom.name}</h2><p>{showroom.isPublic ? 'Public' : 'Private'}</p>{showroom.bio ? <p>{showroom.bio}</p> : null}</div>
           </div>
           <button type="button" className={styles.secondaryButton} onClick={() => { setMessage(''); setSettingsSection('overview'); setSettingsOpen(true); }}><ShowroomManageActionIcon name="controls" />Manage showroom{hasUnsavedShowroomChanges ? ' · Unsaved' : ''}</button>
         </section>
@@ -469,34 +503,23 @@ export function MiddlemanShowroomManager({
           {listings.length > 0 && !visibleListings.length ? <div className={styles.emptyStock}><h3>No matching adverts</h3><button type="button" className={styles.secondaryButton} onClick={() => setQuery('')}>Clear search</button></div> : null}
           {listings.length ? (
             <div className={styles.managerListings}>
-              {visibleListings.map((listing) => {
-                const rating = listingRating(listing);
-                return (
-                  <article className={`${styles.managerListing} ${rating ? `${styles.ratedListing} ${getDealRatingToneClass(rating.rating)}` : ''}`} key={listing.id}>
-                    <img src={listing.imageSrc || '/brand/Tractor.png'} alt="" />
-                    <div>
-                      <div className={styles.listingTitleRow}>
-                        <strong>{showroomListingTitle(listing)}</strong>
-                      </div>
-                      <small>{showroomListingDetails(listing)}</small>
-                      <b>{money(listing.askingPriceExVat * (showroomVatIncluded ? 1.15 : 1))} {showroomVatIncluded ? 'incl. VAT' : 'excl. VAT'}</b>
-                    </div>
-                    <div className={styles.listingActions}>
-                      <button
-                        type="button"
-                        onClick={(event) => {
-                          manageTriggerRef.current = event.currentTarget;
-                          setManageListingTarget(listing);
-                        }}
-                        disabled={busyListingId === listing.id}
-                       data-tooltip={ownerAccount ? 'Edit, preview, share or remove this advert.' : undefined} data-tooltip-style="description">
-                        Manage advert
-                      </button>
-                    </div>
-                    {rating ? <div className={`${marketplaceStyles.cardComparisonFooter} ${styles.listingRatingPanel}`}><DealRatingBadge listing={listing} /></div> : null}
-                  </article>
-                );
-              })}
+              {visibleListings.map(listing => (
+                <article className={styles.managerListing} key={listing.id}>
+                  <AdvertSummary listing={listing} included={showroomVatIncluded} showRating />
+                  <div className={styles.listingActions}>
+                    <button
+                      type="button"
+                      onClick={(event) => {
+                        manageTriggerRef.current = event.currentTarget;
+                        setManageListingTarget(listing);
+                      }}
+                      disabled={busyListingId === listing.id}
+                      data-tooltip={ownerAccount ? 'Edit, preview, share or remove this advert.' : undefined} data-tooltip-style="description">
+                      Manage advert
+                    </button>
+                  </div>
+                </article>
+              ))}
             </div>
           ) : (
             <div className={styles.emptyStock}>
@@ -508,40 +531,45 @@ export function MiddlemanShowroomManager({
         </section>
       </div>
 
-      {settingsOpen ? <ShowroomDialog title={({ overview: 'Manage showroom', details: 'Showroom details', link: 'Public link', template: 'Advert template', visibility: 'Visibility' })[settingsSection]} subtitle={showroom.name} wide={settingsSection === 'overview' || settingsSection === 'details' || settingsSection === 'template'} onClose={() => setSettingsOpen(false)}>
+      {settingsOpen ? <ShowroomDialog title={({ overview: 'Manage showroom', details: 'Showroom details', link: 'Public link', template: 'Advert template', visibility: 'Visibility' })[settingsSection]} subtitle={settingsSection === 'overview' ? undefined : showroom.name} overview={settingsSection === 'overview'} wide={settingsSection === 'details' || settingsSection === 'template'} onClose={() => setSettingsOpen(false)}>
         <section data-editor={settingsSection} className={`${styles.settingsCard} ${styles.settingsManager} ${managementStyles.manager} ${managementStyles.ownerManager}`}>
-          <div className={styles.settingsToolbar}>
-            {settingsSection !== 'overview' ? <button type="button" disabled={saving || readingLogo} onClick={() => { setMessage(''); setSettingsSection('overview'); }}>Back</button> : <p>Choose what you would like to update.</p>}
-            <span className={managementStyles.status} data-active={showroom.isPublic}>{showroom.isPublic ? 'Public' : 'Private'}</span>
-          </div>
           {settingsSection === 'overview' ? <>
-            <div className={managementStyles.grid}>
+            <div className={styles.showroomIdentity}>
+              {showroom.showroomLogoUrl || showroom.inheritedLogoUrl
+                ? <img src={showroom.showroomLogoUrl || showroom.inheritedLogoUrl} alt="" />
+                : <ShowroomManageActionIcon name="marketplace" />}
+              <strong>{showroom.name}</strong>
+              <span data-active={showroom.isPublic}>{showroom.isPublic ? 'Public' : 'Private'}</span>
+            </div>
+            <div className={styles.listingManagerActions}>
               {([
-                { key: 'details', icon: 'marketplace', title: 'Showroom details', text: 'Update your logo and introduction.', value: detailsChanged ? 'Unsaved changes' : showroom.showroomLogoUrl ? 'Custom logo' : showroom.inheritedLogoUrl ? 'Saved brand logo' : 'Add your logo' },
-                { key: 'link', icon: 'link', title: 'Public link', text: 'Edit your address or copy the link.', value: linkChanged ? 'Unsaved changes' : showroom.slug },
-                { key: 'template', icon: 'edit', title: 'Advert template', text: 'View the design used for your adverts.', value: usesSavedBrandDesign ? 'My advert template' : 'atASSET Marketplace' },
-                { key: 'visibility', icon: 'controls', title: 'Visibility', text: 'Choose who can see your showroom.', value: visibilityChanged ? 'Unsaved changes' : showroom.isPublic ? 'Public' : 'Private' },
-              ] as const).map(item => <button type="button" key={item.key} className={`${managementStyles.card} ${styles.showroomChoice}`} data-tone={item.key} onClick={() => { setMessage(''); setSettingsSection(item.key); }}>
-                <span className={styles.showroomChoiceIcon}><ShowroomManageActionIcon name={item.icon} /></span>
-                <span className={styles.showroomChoiceCopy}><strong>{item.title}</strong><span>{item.text}</span><small>{item.value}</small></span>
+                { key: 'details', icon: 'marketplace', title: 'Showroom details', text: 'Update your logo and introduction.', value: detailsChanged ? 'Unsaved changes' : (showroom.showroomLogoUrl || showroom.inheritedLogoUrl) ? 'Logo saved' : 'Add your logo' },
+                { key: 'link', icon: 'link', title: 'Public link', text: 'Edit or copy your showroom link.', value: linkChanged ? 'Unsaved changes' : showroom.slug },
+                { key: 'template', icon: 'template', title: 'Advert template', text: 'Preview your advert design.', value: usesSavedBrandDesign ? 'My advert template' : 'atASSET Marketplace' },
+                { key: 'visibility', icon: 'eye', title: 'Visibility', text: 'Choose who can see your showroom.', value: visibilityChanged ? 'Unsaved changes' : showroom.isPublic ? 'Public' : 'Private' },
+              ] as const).map(item => <button type="button" key={item.key} onClick={() => { setMessage(''); setSettingsSection(item.key); }}>
+                <span className={styles.listingManagerActionIcon}><ShowroomManageActionIcon name={item.icon} /></span>
+                <span className={styles.listingManagerActionCopy}><strong>{item.title}</strong><span>{item.text}</span><small>{item.value}</small></span>
               </button>)}
             </div>
-            <div className={styles.dangerZone}>
-              <div>
-                <strong>Delete showroom</strong>
-                <small>{listings.length ? 'Remove each live advert and record its outcome first.' : 'Advert history, valuations and assets stay saved.'}</small>
-              </div>
-              <button className="appRedAction"
-                type="button"
+            <div className={`${styles.listingManagerActions} ${styles.removeActions}`}>
+              <button type="button" className={`${styles.listingManagerRemove} ${listings.length ? '' : 'appRedAction'}`}
                 onClick={() => { setSettingsOpen(false); setDeleteConfirmation(''); setDeleteDialogOpen(true); }}
                 disabled={listings.length > 0}
-                title={listings.length ? 'Remove each live advert first.' : 'Delete showroom'}
               >
-                Delete showroom
+                <span className={styles.listingManagerActionIcon}><ShowroomManageActionIcon name="remove" /></span>
+                <span className={styles.listingManagerActionCopy}>
+                  <strong>Delete showroom</strong>
+                  <small>{listings.length ? 'Remove each live advert and record its outcome first.' : 'Advert history, valuations and assets stay saved.'}</small>
+                </span>
+                {listings.length > 0 ? <ShowroomManageActionIcon name="lock" /> : null}
               </button>
             </div>
-
           </> : <>
+            <div className={styles.settingsToolbar}>
+              <button type="button" disabled={saving || readingLogo} onClick={() => { setMessage(''); setSettingsSection('overview'); }}>Back</button>
+              <span className={managementStyles.status} data-active={showroom.isPublic}>{showroom.isPublic ? 'Public' : 'Private'}</span>
+            </div>
             <div className={`${styles.settingsEditor} ${settingsSection === 'details' ? styles.detailsEditor : ''}`}>
               {settingsSection === 'details' ? <>
           <div
@@ -780,7 +808,7 @@ ${publicSiteUrl(publicHref(showroom.slug))}`)}`} target="_blank" rel="noreferrer
         >
           <section
             ref={manageDialogRef}
-            className={`${styles.listingManagerDialog} ${styles.compactAdvertDialog} ${dialogStyles.surface}`}
+            className={`${styles.listingManagerDialog} ${styles.managementDialog} ${dialogStyles.surface}`}
             role="dialog"
             aria-modal="true"
             aria-labelledby="showroom-listing-manager-title"
@@ -790,7 +818,6 @@ ${publicSiteUrl(publicHref(showroom.slug))}`)}`} target="_blank" rel="noreferrer
             <header className={`${styles.listingManagerHeader} ${dialogStyles.header}`}>
               <div>
                 <h2 id="showroom-listing-manager-title">Manage advert</h2>
-                <p id="showroom-listing-manager-description">Update, share or remove this advert from one place.</p>
               </div>
               <button
                 className={`${styles.listingManagerClose} ${dialogStyles.close}`}
@@ -805,29 +832,23 @@ ${publicSiteUrl(publicHref(showroom.slug))}`)}`} target="_blank" rel="noreferrer
               </button>
             </header>
 
-            <div className={styles.listingManagerSummary}>
-              <img src={manageListingTarget.imageSrc || '/brand/Tractor.png'} alt="" />
-              <div>
-                <strong>{showroomListingTitle(manageListingTarget)}</strong>
-                <span>{money(manageListingTarget.askingPriceExVat * (showroomVatIncluded ? 1.15 : 1))} {showroomVatIncluded ? 'incl. VAT' : 'excl. VAT'} · {showroomListingDetails(manageListingTarget)}</span>
-              </div>
+            <div id="showroom-listing-manager-description" className={styles.listingManagerSummary}>
+              <AdvertSummary listing={manageListingTarget} included={showroomVatIncluded} />
             </div>
 
             <div className={styles.listingManagerActions}>
               {manageListingTarget.sourceAssetId ? (
                 <Link
-                  className={styles.listingManagerPrimary}
                   href={dealerAppMode
                     ? `${dealerAppRoot}/marketplace?listing=${encodeURIComponent(manageListingTarget.id)}&manage=1`
                     : `/asset-register?assetId=${encodeURIComponent(manageListingTarget.sourceAssetId)}&action=marketplace-edit`}
                 >
                   <span className={styles.listingManagerActionIcon}><ShowroomManageActionIcon name="edit" /></span>
-                  <span className={styles.listingManagerActionCopy}><strong>Edit advert</strong><small>Price, description and seller details.</small></span>
+                  <span className={styles.listingManagerActionCopy}><strong>Edit advert</strong><small>Update price, description and seller details.</small></span>
                 </Link>
               ) : (
                 <button
                   type="button"
-                  className={styles.listingManagerPrimary}
                   disabled
                   title="Editing requires a saved asset."
                 >
@@ -843,21 +864,21 @@ ${publicSiteUrl(publicHref(showroom.slug))}`)}`} target="_blank" rel="noreferrer
                 <span className={styles.listingManagerActionIcon}><ShowroomManageActionIcon name="download" /></span>
                 <span className={styles.listingManagerActionCopy}>
                   <strong>Preview &amp; download</strong>
-                  <small>View your advert and download PNG.</small>
+                  <small>Preview your advert or save it as a PNG.</small>
                 </span>
               </button>
               <Link
                 href={`${dealerAppMode ? `${dealerAppRoot}/marketplace` : '/marketplace'}?listing=${encodeURIComponent(manageListingTarget.id)}&manage=1`}
               >
                 <span className={styles.listingManagerActionIcon}><ShowroomManageActionIcon name="marketplace" /></span>
-                <span className={styles.listingManagerActionCopy}><strong>Open in Marketplace</strong><small>View your live marketplace advert.</small></span>
+                <span className={styles.listingManagerActionCopy}><strong>Open in Marketplace</strong><small>View your live advert.</small></span>
               </Link>
-              <button type="button" onClick={() => setShareTarget(manageListingTarget)}><span className={styles.listingManagerActionIcon}><ShowroomManageActionIcon name="link" /></span><span className={styles.listingManagerActionCopy}><strong>Share advert</strong><small>WhatsApp, Facebook or copy the link.</small></span></button>
+              <button type="button" onClick={() => setShareTarget(manageListingTarget)}><span className={styles.listingManagerActionIcon}><ShowroomManageActionIcon name="share" /></span><span className={styles.listingManagerActionCopy}><strong>Share advert</strong><small>WhatsApp, Facebook or copy link.</small></span></button>
             </div>
             <div className={`${styles.listingManagerActions} ${styles.removeActions}`}>
               <button
                 type="button"
-                className={styles.listingManagerRemove}
+                className={`${styles.listingManagerRemove} appRedAction`}
                 onClick={() => {
                   setOutcomeListingTarget(manageListingTarget);
                 }}
@@ -990,6 +1011,3 @@ export function PublicMiddlemanShowroom({ showroom, listings }: {
     </div>
   );
 }
-
-
-
