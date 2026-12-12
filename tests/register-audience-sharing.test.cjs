@@ -1338,3 +1338,24 @@ test('the shared repayment endpoint checks figure access and the separate balanc
   permissions.delete('agreementTerms');
   assert.equal((await call()).status,403);
 });
+
+test('licensing asset values require explicit read permission and never include replacement prices', async()=>{
+  const details={audience:'Licence renewal partner',roleActions:[]};
+  const row={asset_ids:[id],user_id:'owner',lead_details:details,created_at:new Date()};
+  const {readPublicAssetShare}=load('lib/asset-share-links.ts',{
+    './db':{getDb:()=>({query:async()=>({rows:[row]})})},
+    './asset-register-db':{getAssetRegisterItemsByRefs:async()=>[item]},
+    './asset-groups':{},'./shared-market-assessment':{},
+    './asset-share-snapshot':{assetShareSnapshot:()=>({photoUrls:[],valueExVat:item.value,replacementPriceExVat:item.replacementPriceExVat})},
+  });
+  const read=async()=> (await readPublicAssetShare('a'.repeat(43))).assets[0];
+  assert.equal((await read()).valueExVat,null);
+  details.roleActions=policy.licenceShareActions(['updateAsset','licence']);
+  assert.equal((await read()).valueExVat,null);
+  details.roleActions=policy.licenceShareActions(['showAssetValue']);
+  assert.deepEqual(policy.actionFields('license','showAssetValue'),[]);
+  assert.equal((await read()).valueExVat,item.value);
+  assert.equal((await read()).replacementPriceExVat,null);
+  row.display_options={valuation:false};
+  assert.equal((await read()).valueExVat,null);
+});

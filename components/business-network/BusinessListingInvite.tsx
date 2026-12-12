@@ -124,7 +124,7 @@ function BusinessListingInviteForm({ audience, onBackToRecipients, internalRecip
 
   function viewOnly() {
     setPermissions(sendLink ? EMPTY_EXTERNAL_PERMISSIONS : readOnlyAssetLinkPermissions(permissions));
-    setRoleActions(roleActions.filter(isFinanceReadPermission));
+    setRoleActions(roleActions.filter(key=>key==='showAssetValue' || isFinanceReadPermission(key)));
     setDownloadReports(false);
     setAccepted(false);
     if (specialist!=='Licence renewal partner' && specialist!=='Accountant' && specialist!=='Financier') setStep(internalRecipient?'message':'password');

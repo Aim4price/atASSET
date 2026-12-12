@@ -189,7 +189,7 @@ export default function LeadAssetDetails({
   if (assetView) return <div id={id} className={financeLayout.container}>
     <div className={`${assetStyles.assetBody} ${cardLayout.body} ${financeLayout.ownerBody}`} data-gallery={showGallery} data-financier-view={view}>
       {showGallery && <div className={financeLayout.ownerGallery} data-finance-photo>{gallery}</div>}
-      <section aria-label={view==='asset' ? 'Asset details' : 'Finance details'} className={`${assetStyles.assetDetailsPanel} ${cardLayout.details} ${financeLayout.viewPanel}`}>
+      <section aria-label={view==='asset' ? 'Asset details' : detailsLabel ?? 'Finance details'} className={`${assetStyles.assetDetailsPanel} ${cardLayout.details} ${financeLayout.viewPanel}`}>
         {view==='asset' ? assetView : <>{details}{children}</>}
       </section>
     </div>
