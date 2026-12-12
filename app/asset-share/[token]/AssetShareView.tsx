@@ -69,6 +69,7 @@ export async function prepareAssetShare({resolved, params, searchParams, inline 
   if (!visible.length) return {content:<>{header}<SharedAssetCards share={null}/></>};
   const ids=visible.flatMap(asset=>asset.assetId?[asset.assetId]:[]);
   const canDownload=details?.downloadReports === true;
+  const readOnly=access==='read-only' || details?.assetLinkAccess==='view-only';
   const businessName = share.senderName || details?.replyName || '';
   const messages: SharedRegisterMessage[] = [];
   const request = details?.request?.trim();
@@ -101,7 +102,7 @@ export async function prepareAssetShare({resolved, params, searchParams, inline 
     const result = entry(<SharedAudienceRegister financeExportVersions={audience==='Financier' && details && canDownload
       ? Object.fromEntries(visible.map(asset=>[asset.assetId!,financeExportVersion(details,asset.photoUrls)])) : undefined} groups={groups} report={report}
       licenceValues={audience==='Licence renewal partner' && details?.roleActions?.includes('showAssetValue')
-        ? visible.map(asset=>asset.valueExVat) : undefined} fieldRules={visible.map(asset=>asset.fieldRules)} readOnly={access==='read-only'}
+        ? visible.map(asset=>asset.valueExVat) : undefined} fieldRules={visible.map(asset=>asset.fieldRules)} readOnly={readOnly}
       businessName={businessName} umbrellaName={share.umbrellaName} messages={messages} ids={scopedIds} token={params.token} canDownload={canDownload} includesPhotos={share.includesPhotos} photos={visible.map(asset=>asset.photoUrls)} readOwner={!embedded && user && access!=='owner'?lead.ownerId:undefined} actions={details?.roleActions || []} showFiles={Boolean(details?.roleActions?.includes('viewDocuments') || details?.documentIds?.length || report.documents?.length)}/>);
     if (embedded && audience === 'Licence renewal partner') {
       const registrations = new Map<string,string>();
@@ -119,5 +120,5 @@ export async function prepareAssetShare({resolved, params, searchParams, inline 
     const report=await buildAudienceReport(lead.ownerId,ids,audience,new Date().toLocaleDateString('en-CA',{timeZone:'Africa/Johannesburg'}),{...details,token:params.token,actorId:user?.id,sharedValues:visible});
     report.rows.forEach((row,i)=>{dealerDetails[ids[i]]=dealerDetailLabels.flatMap(key=>row[key] ? [[key,row[key]] as [string,string|number]] : []);});
   }
-  return entry(<SharedAssetCards dealerDetails={dealerDetails} groups={groups} workspaceMessages={messages} roleAccess={audience?{audience,canDownload,readOnly:access==='read-only',actions:details?.roleActions || [],showFiles:Boolean(details?.documentIds?.length)}:undefined} readOwner={!embedded && user && access!=='owner'?lead.ownerId:undefined} initialAssetId={selected} trackViews={Boolean(user && business)} shareToken={params.token} creditToken={business ? params.token : undefined} share={selected || visibleIds ? {...share,assets:visible} : share} senderName={businessName} enquiry={details?{token:params.token,access,reports,reply:details.allowReply?{email:details.replyEmail,phone:details.replyPhone,name:details.replyName}:undefined,permissions:{...details.permissions,reports:leadAllows(lead,'reports'),documents:leadAllows(lead,'documents'),serialNumber:leadAllows(lead,'serialNumber'),replacementPrice:leadAllows(lead,'replacementPrice')}}:undefined}/>);
+  return entry(<SharedAssetCards dealerDetails={dealerDetails} groups={groups} workspaceMessages={messages} roleAccess={audience?{audience,canDownload,readOnly,actions:details?.roleActions || [],showFiles:Boolean(details?.documentIds?.length)}:undefined} readOwner={!embedded && user && access!=='owner'?lead.ownerId:undefined} initialAssetId={selected} trackViews={Boolean(user && business)} shareToken={params.token} creditToken={business ? params.token : undefined} share={selected || visibleIds ? {...share,assets:visible} : share} senderName={businessName} enquiry={details?{token:params.token,access,reports,reply:details.allowReply?{email:details.replyEmail,phone:details.replyPhone,name:details.replyName}:undefined,permissions:{...details.permissions,reports:leadAllows(lead,'reports'),documents:leadAllows(lead,'documents'),serialNumber:leadAllows(lead,'serialNumber'),replacementPrice:leadAllows(lead,'replacementPrice')}}:undefined}/>);
 }

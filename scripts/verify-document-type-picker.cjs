@@ -532,13 +532,10 @@ export default function Page({searchParams}:{searchParams?:{readOnly?:string}}){
    await page.waitForFunction(()=>document.querySelector('[data-tooltip="View documents"]')?.textContent.includes('1'));
    assert.equal(uploads.length,1);
    await page.click('[data-tooltip="View documents"]');
-   const readsBeforeOpen=sharedPreviews;
-   const savedPreview=await page.waitForSelector('[aria-label="Preview policy.txt"]');
-   await savedPreview.click();
-   await page.waitForFunction(()=>document.querySelector('dialog[open] pre')?.textContent==='Confirmed shared policy');
-   assert.equal(sharedPreviews,readsBeforeOpen+1);
-   await page.click('[aria-label="Close document preview"]');
-   await page.waitForSelector('[aria-label="Preview policy.txt"]',{visible:true});
+   await page.waitForFunction(()=>Array.from(document.querySelectorAll('[role="dialog"] strong')).some(el=>el.textContent==='Policy'));
+   assert.equal(await page.$('[role="dialog"] :is(a[href],button[aria-label^="Preview"])'),null);
+   assert.equal(sharedPreviews,0,'Viewing the list never fetches a shared document');
+   await page.click('[aria-label="Close Documents"]');
   }
   await page.goto('http://127.0.0.1:3049/document-type-validation/shared?readOnly=1',{waitUntil:'networkidle0'});
   assert.equal(await page.$('[data-asset-return-action="add-document"]'),null);

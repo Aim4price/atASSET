@@ -10,7 +10,7 @@ import PaperworkDocumentPicker from './PaperworkDocumentPicker';
 const DocumentUpload = dynamic(()=>import('../../app/documents/documents-client').then(module=>module.AssetDocumentUploadFlow));
 type SharedFile = {id:string; title:string; fileName?:string; documentType?:string|null; category?:string};
 
-export default function SharedPaperworkDocuments({section, assetId, assetTitle, endpoint, canView, canUpload=true, allowDownload=true, specialist=false, onDocumentCount, onUploaded}: {
+export default function SharedPaperworkDocuments({section, assetId, assetTitle, endpoint, canView, canUpload=true, specialist=false, onDocumentCount, onUploaded}: {
   section:PaperworkSection; assetId:string; assetTitle:string; endpoint:string; canView:boolean; canUpload?:boolean; allowDownload?:boolean; specialist?:boolean;
   onDocumentCount?:(count:number)=>void; onUploaded?:()=>void;
 }) {
@@ -41,7 +41,6 @@ export default function SharedPaperworkDocuments({section, assetId, assetTitle, 
   },[endpoint,canView,revision,section,onDocumentCount]);
   const files = canView && documents ? documents.map(doc=>({
     id:doc.id, name:doc.title || doc.fileName || 'Document', fileName:doc.fileName, detail:getAccountDocumentTypeLabel(doc.documentType) || undefined,
-    href:endpoint+'?id='+encodeURIComponent(doc.id), allowDownload,
   })) : [];
   return <>
     <PaperworkDocumentPicker label={`Add ${section==='license'?'licence':section} documents`} documents={files} saved={files.length} onFiles={canUpload ? setSelected : undefined}/>

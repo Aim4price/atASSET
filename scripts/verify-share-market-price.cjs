@@ -84,13 +84,9 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
  assert.equal(sent.recipient,'staff-account');assert.equal(sent.message,'Please confirm the tractor hours.');assert.match(sent.id,/^[0-9a-f-]{36}$/i);
  await action('Who opened it');
  await page.evaluate(()=>Array.from(document.querySelectorAll('button')).find(b=>b.textContent==='Settings').click());
- await page.waitForFunction(()=>document.body.textContent.includes('Choose permissions'));
- await page.evaluate(()=>document.querySelector('[aria-label="Choose permissions"]').click());
- await page.waitForFunction(()=>document.body.textContent.includes('Update market price'));
- const market=await page.evaluate(()=>Array.from(document.querySelectorAll('label')).find(l=>l.textContent.includes('Update market price')).querySelector('input').checked);assert.equal(market,false);
- await page.evaluate(()=>Array.from(document.querySelectorAll('label')).find(l=>l.textContent.includes('Select all permissions')).querySelector('input').click());
- assert(await page.evaluate(()=>Array.from(document.querySelectorAll('label')).find(l=>l.textContent.includes('Update market price')).querySelector('input').checked));
- await page.screenshot({path:'/tmp/share-market-permissions.png'});
- assert.deepEqual(errors,[]);console.log('PASS compact sharing history, default-off market permission and select-all');
+ await page.waitForSelector('[aria-label="View only"]');
+ await page.click('[aria-label="Allow updating"]');
+ await page.waitForSelector('[data-link-password-choices]');
+ assert.deepEqual(errors,[]);console.log('PASS sharing history and update access selection');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1)});

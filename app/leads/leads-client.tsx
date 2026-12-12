@@ -3282,7 +3282,7 @@ export default function LeadsClient({
           </div>
         </header>
 
-        <SharedAssetExport availabilityUrl={`/api/asset-leads/${lead.id}?asset=${encodeURIComponent(asText(asset.id))}`} title={snapshotTitle(asset)} photos={photos} asset={{fieldRules:rules,propertySize:savedPropertySize(specs ?? {}),serialNumber,yearModel:asNumber(asset.yearModel),usage:snapshotUsageValue(asset),condition:conditionLabel(asset.condition),valueExVat:snapshotAssetValue(asset),replacementPriceExVat:replacementPrice}} attachments={documents.map((document, index) => ({url:normalizeLeadPhotoUrl(document.url ?? document.href),name:asText(document.fileName) || asText(document.name) || `Document ${index + 1}`})).filter(document => !!document.url)}/>
+        <SharedAssetExport availabilityUrl={`/api/asset-leads/${lead.id}?asset=${encodeURIComponent(asText(asset.id))}`} title={snapshotTitle(asset)} photos={photos} asset={{fieldRules:rules,propertySize:savedPropertySize(specs ?? {}),serialNumber,yearModel:asNumber(asset.yearModel),usage:snapshotUsageValue(asset),condition:conditionLabel(asset.condition),valueExVat:snapshotAssetValue(asset),replacementPriceExVat:replacementPrice}}/>
 
         <div className={styles.fullRegisterAssetBody}>
           <div className={`${assetStyles.previewWrap} ${styles.leadPreviewWrap} ${styles.fullRegisterAssetPreview}`}>
@@ -3391,14 +3391,7 @@ export default function LeadsClient({
             {documents.length ? (
               <div className={styles.fullRegisterAssetDocuments}>
                 <strong>{documents.length} shared {documents.length === 1 ? 'document' : 'documents'}</strong>
-                {documents.map((document, index) => {
-                  const url = normalizeLeadPhotoUrl(document.url ?? document.href);
-                  return url ? (
-                    <a key={`${assetKey}-document-${index}`} href={url} target="_blank" rel="noreferrer">
-                      {asText(document.fileName) || asText(document.name) || `Document ${index + 1}`}
-                    </a>
-                  ) : null;
-                })}
+                {documents.map((document, index) => <span key={`${assetKey}-document-${index}`}>{asText(document.fileName) || asText(document.name) || `Document ${index + 1}`}</span>)}
               </div>
             ) : null}
           </div>
@@ -3516,14 +3509,7 @@ export default function LeadsClient({
               <span>Licence documents</span>
               <strong>{licenceDocuments.length}</strong>
               <small>{licenceDocuments.length === 1 ? 'document shared' : 'documents shared'}</small>
-              {licenceDocuments.map((document, index) => {
-                const url = asText(document.url);
-                return url ? (
-                  <a key={`${lead.id}-licence-document-${index}`} href={url} target="_blank" rel="noreferrer">
-                    {asText(document.fileName) || `Licence document ${index + 1}`}
-                  </a>
-                ) : null;
-              })}
+              {licenceDocuments.map((document, index) => <span key={`${lead.id}-licence-document-${index}`}>{asText(document.fileName) || asText(document.name) || `Licence document ${index + 1}`}</span>)}
             </div>
           ) : null}
 

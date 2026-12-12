@@ -1,7 +1,6 @@
 'use client';
 import {useEffect,useState,type ReactNode} from 'react';
 import dynamic from 'next/dynamic';
-import SavedDocumentPreviewButton from '../documents/SavedDocumentPreviewButton';
 import AssetDocumentsRow,{AddDocumentButton} from '../asset-register/AssetDocumentsRow';
 import AssetAccessSettingsDialog from '../asset-register/AssetAccessSettingsDialog';
 import {DocumentIcon} from '../asset-register/ShareRecipientIcons';
@@ -15,7 +14,7 @@ import layout from '../asset-register/AssetCardDetails.module.css';
 const DocumentUpload = dynamic(() => import('../../app/documents/documents-client').then(module => module.AssetDocumentUploadFlow), {ssr:false});
 type SharedFile = {id:string;title:string;fileName?:string;documentType?:string};
 
-export default function SharedAssetDocuments({assetId,title,endpoint,audience,canView=false,canAdd,canDownload=true,guestReturnTo,onSaved,renderUploadAction,renderManageAction}:{
+export default function SharedAssetDocuments({assetId,title,endpoint,audience,canView=false,canAdd,guestReturnTo,onSaved,renderUploadAction,renderManageAction}:{
   assetId:string;title:string;endpoint:string;audience?:Audience;canView?:boolean;canAdd:boolean;canDownload?:boolean;guestReturnTo?:string;onSaved?:()=>void;renderManageAction?:(onClick:()=>void)=>ReactNode;renderUploadAction?:(onClick:()=>void)=>ReactNode;
 }) {
   const [panel,setPanel]=useState<'list'|'upload'|'sign-in'|null>(null);
@@ -49,9 +48,9 @@ export default function SharedAssetDocuments({assetId,title,endpoint,audience,ca
       footer={canAdd && <div className={layout.documentActions}><AddDocumentButton onAdd={()=>open('upload')}/></div>}>
       {error ? <p role="alert">{error} <button type="button" onClick={()=>setRevision(n=>n+1)}>Try again</button></p>
         : !files ? <p role="status">Loading documents…</p> : files.length ? <div className={layout.documentList}>
-          {files.map(file=><SavedDocumentPreviewButton key={file.id} className={layout.documentLink} href={endpoint+'?id='+encodeURIComponent(file.id)} name={file.fileName || file.title} allowDownload={canDownload}>
+          {files.map(file=><div key={file.id} className={layout.documentLink}>
             <DocumentIcon/><span><strong>{file.title}</strong><small>{getAccountDocumentTypeLabel(file.documentType)}</small></span>
-          </SavedDocumentPreviewButton>)}
+          </div>)}
         </div> : <p className={layout.empty}>No documents shared for this asset yet.</p>}
     </AssetAccessSettingsDialog>}
     {panel==='upload' && canAdd && !guestReturnTo && createPortal(<DocumentUpload assetId={assetId} assetTitle={title} endpoint={endpoint}
@@ -61,7 +60,7 @@ export default function SharedAssetDocuments({assetId,title,endpoint,audience,ca
 }
 
 export function SavedFinanceDocuments({title,files}: {
-  title:string; files:{url:string;label:string}[];
+  title:string; files:{label:string}[];
 }) {
   const [open,setOpen]=useState(false);
   if (!files.length) return null;
@@ -69,9 +68,9 @@ export function SavedFinanceDocuments({title,files}: {
     <AssetDocumentsRow assetTitle={title} count={files.length} onView={()=>setOpen(true)}/>
     {open && <AssetAccessSettingsDialog title="Documents" assetTitle={title} documentsLayout onClose={()=>setOpen(false)}>
       <div className={layout.documentList}>{files.map((file,index)=>
-        <a className={layout.documentLink} key={index} href={file.url} target="_blank" rel="noreferrer">
+        <div className={layout.documentLink} key={index}>
           <DocumentIcon/><strong>{file.label}</strong>
-        </a>)}</div>
+        </div>)}</div>
     </AssetAccessSettingsDialog>}
   </>;
 }

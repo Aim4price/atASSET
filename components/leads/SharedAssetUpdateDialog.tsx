@@ -84,7 +84,7 @@ export default function SharedAssetUpdateDialog({endpoint,assetTitle,onClose,onS
  const useCompactDialog = isPaperworkEditor || section === 'documents';
  const shell=`${styles.modalCard} ${styles.assetFormModal} ${styles.managementAccountModal} ${account.modalTheme} ${styles.assetUpdateModal} ${section==='menu'?styles.assetUpdateMenuModal:''} ${section==='paperwork' && paperFocus==='hub' ? styles.paperworkOverviewModal : ''} ${local.shell} ${useCompactDialog ? refinements.pagedDialog : ''}`;
  const canDetails=Object.values(permissions).some(Boolean);
- const cards=[{key:'details',label:'Details',copy:'Edit shared asset details',icon:'details',allowed:canDetails},{key:'paperwork',label:'Paperwork',copy:'Finance, insurance & licensing',icon:'documents',allowed:permissions.updateDetails},{key:'documents',label:'Documents',copy:'Upload and view files',icon:'addPhotos',allowed:permissions.updateDetails||permissions.addDocuments||permissions.addPhotos}] as const;
+ const cards=[{key:'details',label:'Details',copy:'Edit shared asset details',icon:'details',allowed:canDetails},{key:'paperwork',label:'Paperwork',copy:'Finance, insurance & licensing',icon:'documents',allowed:permissions.updateDetails},{key:'documents',label:'Documents',copy:'Photos and document uploads',icon:'addPhotos',allowed:permissions.updateDetails||permissions.addDocuments||permissions.addPhotos}] as const;
  return <div className={styles.modalOverlay} data-website-overlay data-account-asset-modal>
   <div className={styles.modalBackdrop} data-website-overlay onClick={()=>{if(!changed)close();}}/>
   <section ref={dialog} tabIndex={-1} className={shell} role="dialog" aria-modal="true" aria-label={section==='menu'?'Update asset':title}>
@@ -109,13 +109,12 @@ export default function SharedAssetUpdateDialog({endpoint,assetTitle,onClose,onS
          key: document.id,
          name: document.title || document.fileName,
          fileName: document.fileName,
-         href: endpoint + '/documents?id=' + encodeURIComponent(document.id),
        }))}
        photos={(asset.photos || []).map((src, index) => ({
          key: src + index, src, label: `${title} — photo ${index + 1}`, main: index === 0,
        }))}
      />
-     {(documents.length > 0 || !!asset.photos?.length) && <SharedAssetExport title={title} photos={asset.photos || []} asset={{serialNumber:asset.serialNumber,yearModel:asset.yearModel,usage:asset.usageReading == null ? "" : `${asset.usageReading} ${asset.usageMetric}${asset.usageEstimated ? ' · Estimated' : ''}`,condition:asset.condition,replacementPriceExVat:asset.replacementPriceExVat,valueExVat:asset.currentValue}} attachments={documents.map(d => ({name:d.title || d.fileName, url:endpoint+'/documents?id='+encodeURIComponent(d.id)}))}/>}
+     {!!asset.photos?.length && <SharedAssetExport title={title} photos={asset.photos || []} asset={{serialNumber:asset.serialNumber,yearModel:asset.yearModel,usage:asset.usageReading == null ? "" : `${asset.usageReading} ${asset.usageMetric}${asset.usageEstimated ? ' · Estimated' : ''}`,condition:asset.condition,replacementPriceExVat:asset.replacementPriceExVat,valueExVat:asset.currentValue}}/>}
     </>:<form className={`${styles.modalForm} ${styles.manualAssetForm} ${styles.manualStepForm}`} onSubmit={e=>e.preventDefault()}>
      <section className={`${styles.manualStageCard} ${styles.manualSingleStageCard} ${styles.manualCompactStageCard} ${styles.assetUpdateStageCard} ${styles.fullWidth}`}>
       <div className={styles.manualUtilityRow}><dl className={styles.assetClassificationSummary}><div><dt>Asset type</dt><dd>{asset.kind==='vehicle'?'Vehicle':asset.kind==='tractor'?'Equipment':asset.kind}</dd></div>{asset.categoryLabel&&<div><dt>Family</dt><dd>{asset.categoryLabel}</dd></div>}</dl></div>

@@ -144,7 +144,7 @@ test('invitation requires consent, freezes all selected assets and handles failu
       walk(view,node=>node.type==='button').props.onClick();render();
       assert.equal(sent,undefined,'Opening the invite does not publish asset data');
       assert.ok(!button('Create invitation link'),'Permission selection comes first');
-      button('Continue view only').props.onClick();render();
+      walk(view,n=>n.type==='dialog').props.onViewOnly();render();
       button('Continue').props.onClick();render();
       assert.equal(button('Create invitation link').props.disabled,true);
       await walk(view,node=>node.type==='form').props.onSubmit({preventDefault(){}});
@@ -153,12 +153,12 @@ test('invitation requires consent, freezes all selected assets and handles failu
       render(['different-asset']);
       await walk(view,node=>node.type==='form').props.onSubmit({preventDefault(){}});
       await new Promise(resolve=>setImmediate(resolve));render();
-      assert.deepEqual(JSON.parse(sent.get('assetIds')),ids,'Original complete selection is preserved');assert.equal(sent.get('includePhotos'),'true');assert.equal(JSON.parse(sent.get('details')).permissions.allReports,true);
+      assert.deepEqual(JSON.parse(sent.get('assetIds')),ids,'Original complete selection is preserved');assert.equal(sent.get('includePhotos'),'true');assert.equal(JSON.parse(sent.get('details')).assetLinkAccess,'view-only');
       if(failed){assert.ok(walk(view,node=>node.props?.role==='alert'));assert.ok(!button('Copy link'));}
       else assert.ok(walk(view,node=>node.type==='share-delivery'));
       walk(view,node=>node.type==='dialog').props.onClose();render();
       walk(view,node=>node.type==='button').props.onClick();render();
-      button('Continue view only').props.onClick();render();
+      walk(view,n=>n.type==='dialog').props.onViewOnly();render();
       button('Continue').props.onClick();render();
       assert.equal(button('Create invitation link').props.disabled,true,'Reopening requires fresh consent');
     }
@@ -201,7 +201,6 @@ test('Send link creates protected read-only enquiries, requires consent and hand
    assert.equal(view.props.financeStep,true);
    view.props.onSelect('Accountant');render(['asset-b']);
    walk(view,n=>n.type==='dialog').props.onViewOnly();render();
-   button('Continue').props.onClick();render();
    walk(view,n=>n.type===ShareLinkPasswordStep).props.onChoiceChange('set');render();
    assert.equal(button('Continue').props.disabled,true);
    walk(view,n=>n.type===ShareLinkPasswordStep).props.onPasswordChange('fixture-pass');render();
@@ -223,7 +222,7 @@ test('Send link creates protected read-only enquiries, requires consent and hand
    assert.deepEqual(JSON.parse(sent.body.get('assetIds')),['asset-a']);
    const details=JSON.parse(sent.body.get('details'));
    assert.equal(details.audience,'Accountant');assert.equal(details.request,'Please quote on these assets.');
-   assert.equal(details.accessMode,'signed-in');assert.notEqual(details.permissions.allReports,true);assert.equal(details.downloadReports,false);assert.equal(sent.body.get('includePhotos'),'true');for(const key of ['serialNumber','replacementPrice','maintenanceSchedules','documents'])assert.equal(details.permissions[key],false);
+   assert.equal(details.accessMode,'signed-in');assert.equal(details.assetLinkAccess,'view-only');assert.equal(sent.body.get('includePhotos'),'true');
    if(failed){assert.ok(walk(view,n=>n.props?.role==='alert'));assert.ok(!button('Copy link'));}
    else {
     assert.equal(walk(view,n=>n.type==='share-delivery').props.link,`https://aim4price.test/asset-share/${token}`);
