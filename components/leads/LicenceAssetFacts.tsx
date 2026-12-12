@@ -10,7 +10,7 @@ import styles from '../../app/asset-register/page.module.css';
 
 const icons: Record<string, string> = {
   'Serial / VIN': 'serial', Make: 'replacement', Model: 'market', Year: 'year',
-  'Engine number':'serial', 'Registered owner':'sharedBy', 'Days remaining':'year', 'Days overdue':'year', Status: 'license', Registration: 'registration', Expiry: 'year', Register: 'sharedBy',
+  'Engine number':'engine', 'Registered owner':'sharedBy', 'Days remaining':'year', 'Days overdue':'year', Status: 'license', Registration: 'registration', Expiry: 'year', Register: 'sharedBy',
   'Licence type': 'license', 'Deregistration submitted': 'year',
   'Confirmed deregistration date': 'year', 'Deregistration reference': 'registration',
 };
@@ -44,8 +44,8 @@ export default function LicenceAssetFacts({facts, licence=true, editorFor, onEdi
     <div className={styles.assetPrimaryDetails+' '+styles.licenceFacts}>
       {primary.map(key=>{
         if (key==='Expiry' && !renewable) return null;
-        if (!(key in values) && !['Engine number','Registered owner','Expiry'].includes(key)) return null;
-        return row([key,values[key] ?? 'Not recorded']);
+        if (!(key in values) && key!=='Expiry') return null;
+        return row([key,['Engine number','Registered owner'].includes(key) && values[key]==='Not available' ? 'Not recorded' : values[key] ?? 'Not recorded']);
       })}
       {days!==null && row([days<0 ? 'Days overdue' : 'Days remaining', Math.abs(days)+(Math.abs(days)===1 ? ' day' : ' days')])}
     </div>

@@ -74,7 +74,7 @@ export default function SharedAudienceRegister({report,ids,token,canDownload,pho
         if (audience!=='Licence renewal partner') return Boolean(savedDetail(cell));
         const rules=fieldRules?.[index];
         if ((key==='Year' && rules?.year===false) || (rules?.serial===false && ['Serial / VIN','Make','Model'].includes(key))) return false;
-        return savedDetail(cell) || key==='Serial / VIN' || key==='Status' || !readOnly && ((key==='Year' && actions.includes('yearModel')) || (['Make','Model'].includes(key) && actions.includes('assetIdentity')));
+        return savedDetail(cell) || key==='Engine number' || key==='Registered owner' || key==='Serial / VIN' || key==='Status' || !readOnly && ((key==='Year' && actions.includes('yearModel')) || (['Make','Model'].includes(key) && actions.includes('assetIdentity')));
       })
         .map(([key,cell]):[string,string|number]=>[key,cell]),
     };

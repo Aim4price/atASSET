@@ -482,7 +482,7 @@ function PaperworkEditor(props: EditorProps) {
   };
   const nextLicenceStatus = licenceBoard && statusSelection ? parseLicenceStatus(statusSelection) : undefined;
   const clearsLicenceDetails = nextLicenceStatus && nextLicenceStatus !== licenceStatus &&
-    paperworkFields.license.flat().some(field=>field.licenceStatuses && field.key!=='licenseRegistrationNumber' && field.key!=='licenseNote' &&
+    paperworkFields.license.flat().some(field=>field.licenceStatuses && !['licenseRegistrationNumber','licenseNote','engineNumber','registeredOwner'].includes(field.key) &&
       licenceAnswers[field.key] && field.licenceStatuses.includes(licenceStatus) && !field.licenceStatuses.includes(nextLicenceStatus));
   let showNotes = false;
   const insuranceStatus = ownerPaperwork ? record.answers.insuranceStatus :
@@ -731,7 +731,8 @@ function PaperworkEditor(props: EditorProps) {
       for (const group of groups.slice(start)) group.licenceTopic = topic;
     }
     if (ownerPaperwork) {
-      licenceQuestions('Licence details','licenseRegistrationNumber','type','licenseRenewalDate');
+      licenceQuestions('Licence details','licenseRegistrationNumber','type','licenseRenewalDate',
+        ...['engineNumber','registeredOwner'].filter(key=>Object.hasOwn(record.answers,key)));
       licenceQuestions('First application','firstApplication','applicationDate','applicationReference');
       licenceQuestions('Deregistration','deregistrationSubmitted','deregistrationDate','deregistrationReference','deregistrationReason');
       if (licenceRecorded || licenceAnswers.licenseNote) licenceQuestions('Notes','licenseNote');
@@ -756,7 +757,8 @@ function PaperworkEditor(props: EditorProps) {
             const label = licenceLabels[value];
             record.change('licenseStatus', label);
           }} />
-        {ownerPaperwork ? questionFields('licenseRegistrationNumber','type','licenseRenewalDate') : <>
+        {ownerPaperwork ? questionFields('licenseRegistrationNumber','type','licenseRenewalDate',
+        ...['engineNumber','registeredOwner'].filter(key=>Object.hasOwn(record.answers,key))) : <>
           {showNotes && field('licenseRegistrationNumber','Registration number',{kind:'registration'})}
           {licenceCanRenew(licenceStatus) && date('licenseRenewalDate','Licence disc expiry date')}
         </>}

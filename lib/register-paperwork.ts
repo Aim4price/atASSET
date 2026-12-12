@@ -128,6 +128,8 @@ export const paperworkFields: Record<PaperworkSection, PaperworkField[][]> = {
   license: [[
     {key:'licenseStatus', label:'Licence status', options:Object.values(licenceLabels)},
     {key:'licenseRegistrationNumber', label:'Registration number', licenceStatuses:['yes','expired','no','deregistration_pending','deregistered']},
+    {key:'engineNumber', label:'Engine number', licenceStatuses:['yes','expired','no','deregistration_pending','deregistered']},
+    {key:'registeredOwner', label:'Registered owner', licenceStatuses:['yes','expired','no','deregistration_pending','deregistered']},
     {key:'licenseRenewalDate', label:'Licence disc expiry date', type:'date', licenceStatuses:['yes','expired']},
     {key:'type', label:'Licence type', licenceStatuses:['yes','expired']},
     {key:'deregistrationSubmitted', label:'Deregistration submitted', type:'date', licenceStatuses:['deregistration_pending','deregistered']},

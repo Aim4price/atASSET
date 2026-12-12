@@ -756,7 +756,7 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
  await page.setViewport({width:1440,height:1100});
  await page.evaluate(()=>{
    const originalFetch=window.fetch;
-   const answers={licenseStatus:'Licensed',licenseRegistrationNumber:'CAW 001',licenseRenewalDate:'2027-12-17'};
+   const answers={engineNumber:'EN001',registeredOwner:'Example Farm',licenseStatus:'Licensed',licenseRegistrationNumber:'CAW 001',licenseRenewalDate:'2027-12-17'};
    window.licenceAnswers=answers;
    window.fetch=async(url,options)=>{
      if (String(url).endsWith('/licence-menu/assets/tractor/documents')) return Response.json({documents:[{id:'disc',title:'Current disc.pdf',category:'licence',documentType:'licence-disc'}]});
@@ -781,7 +781,9 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
  await page.click(licenceTile('Licence details'));
  await page.waitForSelector(licenceFields,{visible:true});
  assert.deepEqual(await page.$$eval(licenceFields+' > :not(legend)',els=>els.map(el=>el.firstElementChild.textContent)),
-   ['Registration number','Licence type','Licence disc expiry date']);
+   ['Registration number','Licence type','Licence disc expiry date','Engine number','Registered owner']);
+ await page.type(licenceFields+' input[value="EN001"]','X');
+ await page.type(licenceFields+' input[value="Example Farm"]',' Ltd');
  await page.type(licenceFields+' input[value="CAW 001"]',' 002');
  await page.click(licenceEditor+' [data-paperwork-save]');
  await page.waitForSelector(licenceTile('Notes'),{visible:true});
@@ -789,6 +791,7 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
  await page.type(licenceEditor+' textarea','Disc renewed');
  await page.click(licenceEditor+' [data-paperwork-save]');
  await page.waitForFunction(()=>window.licenceAnswers.licenseNote==='Disc renewed');
+ assert.deepEqual(await page.evaluate(()=>[window.licenceAnswers.engineNumber,window.licenceAnswers.registeredOwner]),['EN001X','Example Farm Ltd']);
  await page.waitForSelector(licenceTile('Documents'),{visible:true});
  await page.click(licenceTile('Documents'));
  await page.waitForSelector(licenceEditor+' input[type=file]');

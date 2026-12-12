@@ -317,3 +317,8 @@
 /* Keep the repayment panel and footer on the same inset when the summary fits. */
 .pagedDialog:has([data-repayment-review]) .pagedBody.pagedBody { scrollbar-gutter:auto !important; }
 .pagedDialog:has([data-repayment-review]) > div:last-child > [role="status"]:empty::before { display:none; }
+
+@media (min-width: 561px) {
+  .detailsStack .compactGrid.engineIdentity { grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr)) !important; }
+  .detailsStack .compactGrid.engineNumbers { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+}

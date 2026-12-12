@@ -13,6 +13,7 @@ const symbols: Record<string, ReactNode> = {
   sharedBy: <><circle cx="9" cy="8" r="3"/><path d="M3 21v-3a6 6 0 0 1 12 0v3M17 5a3 3 0 0 1 0 6m1 4a5 5 0 0 1 3 4v2"/></>,
   recurring: <><path d="M20 8a8 8 0 0 0-14-3L3 8m0-5v5h5M4 16a8 8 0 0 0 14 3l3-3m0 5v-5h-5"/></>,
   serial: <><path d="M7 3H4a1 1 0 0 0-1 1v3m14-4h3a1 1 0 0 1 1 1v3M3 17v3a1 1 0 0 0 1 1h3m10 0h3a1 1 0 0 0 1-1v-3"/><path d="M7 8v8m3-8v8m4-8v8m3-8v8"/></>,
+  engine: <path d="M3 10v6m0-3h3m3-8h6m-3 0v3M6 10h2l2-2h6v3h2l2-2h2v10h-2l-2-2h-2v2h-6l-3-3H6z"/>,
   registration: <><rect x="2" y="6" width="20" height="12" rx="3"/><path d="M6 10h4m4 0h4M6 14h12"/></>,
   year: <><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18"/><path d="M7 14h2m4 0h4m-10 3h2m4 0h2"/></>,
   workingLife: <><path d="M5 3h14M5 21h14M7 3v3c0 3 3 4 5 6-2 2-5 3-5 6v3m10-18v3c0 3-3 4-5 6 2 2 5 3 5 6v3"/><path d="m9 18 3-3 3 3"/></>,

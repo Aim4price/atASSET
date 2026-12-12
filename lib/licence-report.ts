@@ -1,3 +1,4 @@
+import { assetHasEngine } from './asset-engine';
 import { reportedLicenceStatus, licenceLabels, licenceCanRenew, licenceShowsRegistration, licenceShareRenewalDate } from './licence-share-readiness';
 import { paperworkFields, visibleQuestion, type Answers } from './register-paperwork';
 import type { AssetRegisterItem } from './asset-register-db';
@@ -5,6 +6,8 @@ import type { AssetRegisterItem } from './asset-register-db';
 export function licenceReportRow(asset: AssetRegisterItem, answers: Answers, date?:string): Record<string,string|number> {
   const status = reportedLicenceStatus(asset,date);
   const current: Answers = {...answers,licenseStatus:licenceLabels[status]};
+  current.registeredOwner = String(asset.specsJson.registeredOwner ?? asset.specsJson.registered_owner ?? '');
+  current.engineNumber = String(asset.specsJson.engineNumber ?? asset.specsJson.engine_number ?? '');
   const missing = 'Not available';
   const row: Record<string,string|number> = {
     Asset: asset.title, 'Serial / VIN':asset.serialNumber || missing, Make:asset.brandName || missing,
@@ -13,6 +16,7 @@ export function licenceReportRow(asset: AssetRegisterItem, answers: Answers, dat
   if (licenceShowsRegistration(status)) row.Registration = asset.licenseRegistrationNumber || missing;
   if (licenceCanRenew(status)) row.Expiry = licenceShareRenewalDate(asset) || missing;
   for (const field of paperworkFields.license.flat()) {
+    if (field.key==='engineNumber' && !assetHasEngine(asset)) continue;
     if (['licenseStatus','licenseRegistrationNumber','licenseRenewalDate'].includes(field.key) || !visibleQuestion(field,current)) continue;
     const value = field.key === 'licenseNote' ? asset.specsJson.licenseNote ?? asset.specsJson.license_note : current[field.key];
     row[field.label] = String(value || missing);

@@ -45,6 +45,7 @@ async function readAssetPaperwork(owner: string, assetId: string, section: Paper
   const saved: Answers = rows[0]?.answers ?? {};
   const live = await livePaperwork(owner,assetId,section,'release' in db ? db as PoolClient : undefined);
   const answers = {...(section==='finance' ? readFinanceSecurity(saved) : saved),...live};
+  if (section==='license' && !Object.hasOwn(live,'engineNumber')) delete answers.engineNumber;
   for (const key of Object.keys(answers)) {
     if (isRetiredPaperworkField(section,key)) delete answers[key];
   }
@@ -362,12 +363,18 @@ export async function writePaperwork(db:PoolClient,owner:string,assetId:string,a
     }
     if (section === 'license') {
       const next = {...current.answers, ...answers};
+      if (!Object.hasOwn(current.answers,'engineNumber') && Object.hasOwn(answers,'engineNumber'))
+        throw Error('Engine number does not apply to this asset.');
       if (asset.rows[0].kind && !licenceApplies(asset.rows[0].kind) && next.licenseStatus !== 'Not applicable')
         throw Error('This field does not apply to the current licence status.');
       for (const field of paperworkFields.license.flat()) {
         if (visibleQuestion(field,next,actor === owner && !action)) continue;
         if (answers[field.key] && answers[field.key] !== current.answers[field.key])
           throw Error('This field does not apply to the current licence status.');
+        if (field.key==='engineNumber' || field.key==='registeredOwner') {
+          if (Object.hasOwn(current.answers,field.key)) next[field.key]=current.answers[field.key];
+          continue;
+        }
         // Keep the registration identifier and the owner’s note across status changes.
         if (field.key === 'licenseNote') next.licenseNote = current.answers.licenseNote || '';
         else if (field.key !== 'licenseRegistrationNumber') next[field.key] = '';

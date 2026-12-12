@@ -786,3 +786,12 @@ h3:has(+ .overviewHeader > .taskHeader),
   border: 0;
 }
 .sharedRepayments > label { display: grid; gap: .4rem; }
+
+@container (min-width: 48rem) {
+  .fields.fields:has(> [data-licence-identity]):has(> .field:nth-child(4)) {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .fields:has(> [data-licence-identity]):has(> .field:nth-child(4)) > .field { grid-column: span 2; }
+  .fields.fields:has(> .field:nth-child(4)) > .field[data-licence-identity] { grid-column: span 3; }
+  .fields:has(> .field:nth-child(4)):not(:has(> [data-licence-identity="engineNumber"])) > .field[data-licence-identity] { grid-column: 1 / -1; }
+}
