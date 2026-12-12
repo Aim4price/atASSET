@@ -310,7 +310,7 @@ export function RegisterPaperworkField({ field, value, onChange, coverProfile, a
   const shortLabels: Record<string,string> = {
     group:groupReference && !needsReference ? 'Group reference (optional)' : field.label,
     insuranceRenewalDate:'Renewal date',section:'Schedule item',available:'Date ready for use'};
-  return <label className={`${styles.field} ${ui.field} ${note ? ui.wide : ''}`}>
+  return <label data-licence-identity={field.key==='engineNumber' || field.key==='registeredOwner' ? field.key : undefined} className={`${styles.field} ${ui.field} ${note ? ui.wide : ''}`}>
     <span>{shortLabels[field.key] || field.label}</span>
     {field.type === 'date' ? <DateInput value={value} onValueChange={onChange} /> : note
       ? <textarea rows={3} value={value} maxLength={2000} placeholder="Optional" onChange={event => onChange(event.target.value)} />

@@ -11,7 +11,7 @@ import card from '../asset-register/AssetCardDetails.module.css';
 import owner from '../../app/asset-register/page.module.css';
 import styles from './FinanceDetails.module.css';
 
-const identityKeys = ['Serial / VIN','Registration','Make','Model','Year','Usage','Condition'];
+const identityKeys = ['Serial / VIN','Engine number','Registration','Make','Model','Year','Usage','Condition'];
 const balance = 'Outstanding balance excl. VAT';
 const replacement = 'Replacement price excl. VAT';
 const estimated = 'Estimated balance excl. VAT';
@@ -19,7 +19,7 @@ const pledged = 'Pledged as security?';
 const purposeKeys = [pledgeQuestion,'What is this asset pledged against?','What does it secure?','Which agreement does it secure?','Describe the facility'];
 const icons:Record<string,string> = {
   Make:'cube',Model:'market',Year:'year',Registration:'registration',Usage:'usage',Condition:'condition',
-  Financier:'sharedBy',Agreement:'registration','Finance type':'finance','Serial / VIN':'serial',
+  Financier:'sharedBy',Agreement:'registration','Finance type':'finance','Serial / VIN':'serial','Engine number':'engine',
 };
 function fieldIcon(key:string) {
   if (icons[key]) return icons[key];
@@ -97,6 +97,7 @@ export default function FinanceAssetFacts({facts,identity,section,amounts,includ
     <div className={owner.assetDetailsGrid+' '+card.statusFacts}>
       <div className={owner.assetPrimaryDetails}>
         {assetView ? identityKeys.filter(key=>key!=='Make' && key!=='Model').map(key=>{
+          if (key==='Engine number') return row(key,'Engine');
           const fact=identityLabels.get(key);
           if (identity && !fact && (key!=='Registration' || !savedDetail(values.Registration))) return null;
           const label=key==='Serial / VIN' && (!fact || fact.label===key) ? 'Serial' : key==='Year' && fact?.label==='Year model' ? 'Year' : fact?.label ?? key;

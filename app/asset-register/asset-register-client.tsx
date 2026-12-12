@@ -124,6 +124,7 @@ import {
 import { openAssetQrLabel } from '../../lib/asset-qr-label';
 import { downloadAssetMapReport } from '../../lib/asset-map-download';
 
+import { assetHasEngine } from '../../lib/asset-engine';
 import { assetCanReceiveFuel } from '../../lib/asset-fuel-eligibility';
 
 import CompactChoicePages from '../../components/CompactChoicePages';
@@ -495,7 +496,7 @@ type StockMovement = 'one_location' | 'multiple_locations' | 'regular_transit' |
 type AssetStatusSection = 'finance' | 'insurance' | 'license';
 type AssetStatusEditView = 'hub' | PaperworkSection;
 type ManualAssetStep = 1 | 2 | 3 | 4;
-type AssetDetailEditTarget = 'serial' | 'year' | 'usage' | 'condition' | 'replacement' | 'notes';
+type AssetDetailEditTarget = 'engine' | 'serial' | 'year' | 'usage' | 'condition' | 'replacement' | 'notes';
 type OwnerAssetCommandPanel = 'maintenance' | null;
 type AssetModalReturnOrigin = {
   asset: RegisterAsset;
@@ -1179,6 +1180,8 @@ type MarketplacePublishDraft = {
 
 type AssetDraft = {
   stockCondition: string;
+  engineNumber: string;
+  registeredOwner: string;
   contextAnswers: Record<string, string>;
   customAssetType: string;
   sheetDetails: AssetSheetDetail[];
@@ -1870,6 +1873,8 @@ const QUOTE_TONE_STYLES: Record<PartnerType, QuoteToneStyle> = {
 
 const initialAssetDraft: AssetDraft = {
   stockCondition: '',
+  engineNumber: '',
+  registeredOwner: '',
   contextAnswers: {},
   customAssetType: '',
   sheetDetails: [],
@@ -2909,6 +2914,7 @@ function assetYearLabel(asset: RegisterAsset): string {
 }
 
 function canQuickEditAssetDetail(asset: RegisterAsset, target: AssetDetailEditTarget): boolean {
+  if (target === 'engine') return assetHasEngine(asset);
   if (target === 'notes') return true;
   const isStock = asset.kind === 'stock';
   const isProperty = asset.kind === 'property';
@@ -4308,6 +4314,8 @@ function buildDraftFromAsset(asset: RegisterAsset): AssetDraft {
   return {
     sheetDetails: savedSheetDetails(asset.specsJson),
     stockCondition: String(specs.stockCondition ?? ''),
+    engineNumber: String(specs.engineNumber ?? specs.engine_number ?? ''),
+    registeredOwner: String(specs.registeredOwner ?? specs.registered_owner ?? ''),
     contextAnswers: readContextAnswers(specs.contextAnswers),
     customAssetType: asset.kind === 'other' && typeof specs.customAssetType === 'string' ? specs.customAssetType : '',
     kind: normalizeDraftKind(asset.kind),
@@ -8717,6 +8725,37 @@ export default function AssetRegisterClient({
   const showConditionField = assetFieldRules(assetFormKind, assetDraft).condition;
 
   const showLifeWorkedPercentField = false;
+  const showEngineNumber = Boolean(editingAsset && !desktopAccess &&
+    assetHasEngine(editingAsset.kind === assetFormKind ? editingAsset : {kind:assetFormKind}));
+  const brandAndModel = <>
+    <label className={styles.field} ref={node => {if(node) node.inert = Boolean(desktopAccess && !(desktopAccess.data.permissions.editDetails));}} data-access-restricted={desktopAccess && !(desktopAccess.data.permissions.editDetails) ? "true" : undefined}>
+      <span>Brand</span>
+      <input
+        value={assetDraft.brandName}
+        onChange={(event) =>
+          setAssetDraft((current) => ({
+            ...current,
+            brandName: event.target.value,
+          }))
+        }
+        placeholder="Optional"
+      />
+    </label>
+
+    <label className={styles.field} ref={node => {if(node) node.inert = Boolean(desktopAccess && !(desktopAccess.data.permissions.editDetails));}} data-access-restricted={desktopAccess && !(desktopAccess.data.permissions.editDetails) ? "true" : undefined}>
+      <span>Model</span>
+      <input
+        value={assetDraft.modelName}
+        onChange={(event) =>
+          setAssetDraft((current) => ({
+            ...current,
+            modelName: event.target.value,
+          }))
+        }
+        placeholder="Optional"
+      />
+    </label>
+  </>;
   const assetDetailsPages = [
     { id: 'identity', label: 'Asset identity' },
     ...(!desktopAccess ? [{ id: 'classification', label: 'Asset classification' }] : []),
@@ -12055,6 +12094,10 @@ export default function AssetRegisterClient({
     const specsJson: Record<string, unknown> = {
       ...(assetFormKind === 'stock' && showConditionField ? {stockCondition: assetDraft.stockCondition} : {}),
       contextAnswers: assetDraft.contextAnswers,
+      ...(editingAsset && assetDraft.registeredOwner.trim() !== String(editingAsset.specsJson.registeredOwner ?? editingAsset.specsJson.registered_owner ?? '')
+        ? { registeredOwner: assetDraft.registeredOwner.trim() } : {}),
+      ...(showEngineNumber && assetDraft.engineNumber.trim() !== String(editingAsset?.specsJson.engineNumber ?? editingAsset?.specsJson.engine_number ?? '')
+        ? { engineNumber: assetDraft.engineNumber.trim() } : {}),
       ...(assetFormKind === 'other' && assetDraft.customAssetType ? { customAssetType: assetDraft.customAssetType } : {}),
       ...(editingAsset && assetDraft.sheetDetails.length ? { assetSheetFields: assetDraft.sheetDetails } : {}),
       ...buildStatusSpecsFragment(assetStatusDraft, licenseApplicable),
@@ -16844,6 +16887,8 @@ export default function AssetRegisterClient({
                                         {rules.serial ? (
                                           renderAssetDetailRow('serial', rules.serialLabel, asset.serialNumber, asset.serialNumber || 'Not provided')
                                         ) : null}
+                                        {assetHasEngine(asset) && renderAssetDetailRow('engine', 'Engine',
+                                          String(asset.specsJson.engineNumber ?? asset.specsJson.engine_number ?? ''))}
                                         {registrationNumber ? (
                                           canUseOwnerOnlyAssetActions ? (
                                             <button
@@ -18047,7 +18092,7 @@ export default function AssetRegisterClient({
                       role={isPagedAssetDetails ? 'group' : undefined}
                       aria-label={isPagedAssetDetails ? assetDetailsPages[assetDetailsPageIndex].label : undefined}
                       tabIndex={isPagedAssetDetails ? -1 : undefined}>
-                      <div className={styles.assetTitleRow} data-details-section="identity">
+                      <div className={showEngineNumber ? `${styles.assetTripleGrid} ${updateStyles.compactGrid} ${updateStyles.engineIdentity}` : styles.assetTitleRow} data-details-section="identity">
                         <label className={`${styles.field} ${styles.manualTitleField}`} ref={node => {if(node) node.inert = Boolean(desktopAccess && !(desktopAccess.data.permissions.editDetails));}} data-access-restricted={desktopAccess && !(desktopAccess.data.permissions.editDetails) ? "true" : undefined}>
                           <span>Asset title</span>
                           <input
@@ -18062,6 +18107,7 @@ export default function AssetRegisterClient({
                             autoFocus
                           />
                         </label>
+                        {showEngineNumber && brandAndModel}
                       </div>
 
                       {(
@@ -18237,14 +18283,21 @@ export default function AssetRegisterClient({
                             <AssetContextFields kind={assetFormKind} subtype={assetFormKind === 'stock' ? assetDraft.stockAssetSubtype : assetFormKind === 'property' ? assetDraft.propertyAssetSubtype : assetDraft.generalAssetCategory}
                               answers={assetDraft.contextAnswers} className={styles.field}
                               onChange={contextAnswers => setAssetDraft(current => ({ ...current, contextAnswers }))} />
+                            {editingAsset && !desktopAccess && (
+                              <label className={styles.field}>
+                                <span>Registered owner</span>
+                                <input value={assetDraft.registeredOwner} placeholder="Optional" maxLength={250}
+                                  onChange={event => setAssetDraft(current => ({...current, registeredOwner:event.target.value}))}/>
+                              </label>
+                            )}
                           </div>
                         </div>
                       )}
 
                       {assetFormKind !== 'property' && assetFormKind !== 'stock' ? (
-                        <div className={`${styles.assetTripleGrid} ${updateStyles.compactGrid}`} data-details-section="identity">
+                        <div className={`${styles.assetTripleGrid} ${updateStyles.compactGrid} ${showEngineNumber ? updateStyles.engineNumbers : ''}`} data-details-section="identity">
                           <label className={styles.field} data-asset-detail-edit-target="serial" ref={node => {if(node) node.inert = Boolean(desktopAccess);}} data-access-restricted={desktopAccess ? "true" : undefined}>
-                            <span>Serial</span>
+                            <span>{editingAsset ? 'Serial / VIN' : 'Serial'}</span>
                             <input
                               value={assetDraft.serialNumber}
                               onChange={(event) =>
@@ -18257,33 +18310,13 @@ export default function AssetRegisterClient({
                             />
                           </label>
 
-                          <label className={styles.field} ref={node => {if(node) node.inert = Boolean(desktopAccess && !(desktopAccess.data.permissions.editDetails));}} data-access-restricted={desktopAccess && !(desktopAccess.data.permissions.editDetails) ? "true" : undefined}>
-                            <span>Brand</span>
-                            <input
-                              value={assetDraft.brandName}
-                              onChange={(event) =>
-                                setAssetDraft((current) => ({
-                                  ...current,
-                                  brandName: event.target.value,
-                                }))
-                              }
-                              placeholder="Optional"
-                            />
-                          </label>
-
-                          <label className={styles.field} ref={node => {if(node) node.inert = Boolean(desktopAccess && !(desktopAccess.data.permissions.editDetails));}} data-access-restricted={desktopAccess && !(desktopAccess.data.permissions.editDetails) ? "true" : undefined}>
-                            <span>Model</span>
-                            <input
-                              value={assetDraft.modelName}
-                              onChange={(event) =>
-                                setAssetDraft((current) => ({
-                                  ...current,
-                                  modelName: event.target.value,
-                                }))
-                              }
-                              placeholder="Optional"
-                            />
-                          </label>
+                          {showEngineNumber ? (
+                            <label className={styles.field} data-asset-detail-edit-target="engine">
+                              <span>Engine number</span>
+                              <input value={assetDraft.engineNumber} placeholder="Optional" maxLength={250}
+                                onChange={event => setAssetDraft(current => ({...current, engineNumber:event.target.value}))}/>
+                            </label>
+                          ) : brandAndModel}
                         </div>
                       ) : null}
 

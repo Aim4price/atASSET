@@ -317,3 +317,21 @@
 /* Keep the repayment panel and footer on the same inset when the summary fits. */
 .pagedDialog:has([data-repayment-review]) .pagedBody.pagedBody { scrollbar-gutter:auto !important; }
 .pagedDialog:has([data-repayment-review]) > div:last-child > [role="status"]:empty::before { display:none; }
+
+/* Keep the website canvas layout stable at every zoom level. */
+.detailsStack .compactGrid.engineIdentity { grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr)) !important; }
+.detailsStack .compactGrid.engineNumbers { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+
+.pagedDialog .detailsStack :is([data-asset-kind="manual"], [data-asset-kind="stock"]) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.pagedDialog .detailsStack [data-asset-kind] > button[aria-haspopup="dialog"] {
+  order: 1;
+  grid-column: auto;
+  min-height: 3.75rem;
+}
+@media (max-width: 560px) {
+  :global(:where(html:not(:has([data-website-canvas])))) .pagedDialog .detailsStack :is(.engineIdentity, .engineNumbers, [data-asset-kind]) {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}

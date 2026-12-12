@@ -1,3 +1,4 @@
+import {assetHasEngine} from './asset-engine';
 import {pledgeOnDate} from './secured-facilities';
 import {siteContext} from './asset-site';
 import {readAssetSite} from './asset-site-db';
@@ -27,7 +28,7 @@ export function liveFinanceAnswers(asset:{specsJson:Record<string,unknown>; fina
 const liveKeys:Record<PaperworkSection,string[]> = {
   finance:financeKeys,
   insurance:['insuranceStatus','insuredValueExVat','insuranceInsurerName','insurancePolicyNumber','insuranceRenewalDate','insuranceNote'],
-  license:['licenseStatus','licenseRegistrationNumber','licenseRenewalDate','licenseNote'],
+  license:['licenseStatus','licenseRegistrationNumber','licenseRenewalDate','licenseNote','engineNumber','registeredOwner'],
   accounting:['acquisitionDate','acquisitionCost'],
 };
 const statusLabels:Record<string,Record<string,string>>={
@@ -41,6 +42,7 @@ export async function livePaperwork(owner:string,id:string,section:PaperworkSect
   if(section==='finance')return liveFinanceAnswers(asset);
   const answers:Answers={};
   for(const key of liveKeys[section]) {
+    if(key==='engineNumber' && !assetHasEngine(asset)) continue;
     let value=asset.specsJson[key] ?? asset.specsJson[key.replace(/[A-Z]/g,c=>'_'+c.toLowerCase())];
     if(key==='insuredValueExVat')value=asset.insuredValueExVat ?? value;
     if(key==='licenseRegistrationNumber')value=asset.licenseRegistrationNumber || value || asset.specsJson.licenceRegistrationNumber || asset.specsJson.licence_registration_number || asset.specsJson.registrationNumber || asset.specsJson.registration_number || asset.specsJson.numberPlate || asset.specsJson.number_plate;
@@ -92,6 +94,7 @@ export async function applyLivePaperwork(db:PoolClient,owner:string,id:string,se
     else if(key==='financeNote')patch.financeNote=text;
     else if(section==='finance' && (key.endsWith('ExVat') || key==='financeTermMonths' || key==='financeInterestRatePercent'))pair(key,text ? Number(text) : null);
     else if(key==='insuranceNote'){pair(key,text);pair('insuredNote',text);}
+    else if(key==='engineNumber' || key==='registeredOwner') specs[key]=text;
     else if(key==='licenseNote'){pair(key,text);pair('licenceNote',text);}
     else if(key==='licenseRegistrationNumber'){
       patch.licenseRegistrationNumber=text;
