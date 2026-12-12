@@ -139,7 +139,8 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
    assert.match(row.text,/Documents/);assert.equal(row.icons,2);assert(row.height>=40 && row.rounded);
    if(fromInbox){
      await page.click(card+' [data-tooltip="View documents"]');
-     await page.waitForSelector('[role="dialog"] button[aria-label="Preview Policy schedule.pdf"]');
+     await page.waitForFunction(()=>document.querySelector('[role="dialog"]')?.textContent.includes('Policy schedule.pdf'));
+     assert.equal(await page.$('[role="dialog"] :is(a[href],button[aria-label^="Preview"])'),null);
      await page.click('[aria-label="Close Documents"]');
    }else{
      await page.click(addDocument);
