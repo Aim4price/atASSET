@@ -9,6 +9,7 @@ function load(file,mocks={}){
  const code=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
  new Function('require','exports',code)(name=>{
   if(name in mocks)return mocks[name];
+  if(name==='./asset-link-access')return require('./helpers/load-ts.cjs')('lib/asset-link-access.ts');
   if(name==='./financier-permissions')return load('lib/financier-permissions.ts');
   if(name==='./received-grants')return load('lib/received-grants.ts',{...mocks,'./asset-registers':{ensureAssetRegisterTables:async()=>{}},'./partner-access':{ensurePartnerAccessTables:async()=>{}}});
   if(name==='./register-paperwork')return require('./helpers/load-ts.cjs')('lib/register-paperwork.ts');
@@ -108,6 +109,23 @@ test('enquiries allow confirmed WhatsApp-only recipients but restrict reports to
  const{pg,db,schema,base,assetDb}=await setup();
  const mod=load('lib/guest-leads.ts',{'./db':{getDb:()=>db},'./guest-lead-schema':schema,'./business-network-shared':shared,'./asset-register-db':assetDb,'./asset-share-snapshot':snapshot,'./asset-share-links':base,'./guest-business-access':{getGuestViewer:async()=>null},'./auth-session':{getServerSession:async()=>null},'./asset-register-account-access':{getAssetRegisterAccountAccess:async()=>null}});
  try{
+  for (const audience of ['Dealer','Financier','Accountant','Insurer','Licence renewal partner']) {
+    const input={...details,audience,accessMode:'signed-in',roleActions:['release','upload'],permissions:{addDocuments:true},includeGroupFigures:false};
+    const read=mod.validateLeadDetails({...input,assetLinkAccess:'view-only'});
+    const edit=mod.validateLeadDetails({...input,assetLinkAccess:'allow-updating'});
+    assert.equal(read.permissions.directUpdates,false);
+    assert.equal(read.roleActions.includes('upload'),false);
+    assert.equal(read.downloadReports,false);
+    assert.equal(edit.downloadReports,true);
+    assert.ok(edit.roleActions.includes('upload'));
+    assert.equal(edit.permissions.directUpdates,audience==='Dealer');
+    for (const grant of [read,edit]) assert.deepEqual(mod.validateLeadDetails(grant),grant);
+    if(audience==='Financier'){
+      assert.equal(read.includeGroupFigures,true);
+      assert.ok(read.roleActions.includes('showInsuredAmount'));
+      assert.ok(edit.roleActions.includes('release') && edit.roleActions.includes('security'));
+    }
+  }
   assert.equal(Object.hasOwn(mod.validateLeadDetails({...details,audience:'Dealer',documentIds:[A]}), 'documentIds'), false);
   assert.throws(()=>mod.validateLeadDetails({...details,recipientEmail:''}),/email or confirmed WhatsApp/);
   assert.throws(()=>mod.validateLeadDetails({...details,recipientEmail:'',recipientWhatsApp:'0821234567'}),/country code/);

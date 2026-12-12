@@ -32,7 +32,8 @@ test('shared document uploads enforce access, exclude invoices, keep owner scope
  canRead=true;allowed=false;
  assert.equal((await post()).status,403);
  const read=await api.sharedAssetDocuments({method:'GET',nextUrl:new URL('https://test/documents')},{token:'link',assetId:'asset'});
- assert.deepEqual(read.data.documents,[{id:'doc',documentType:'insurance-policy',assetLinks:[{id:'asset'}]}]);
+ assert.deepEqual(read.data.documents,[{id:'doc',title:undefined,category:undefined,documentType:'insurance-policy'}]);
+ assert.equal((await api.sharedAssetDocuments({method:'GET',nextUrl:new URL('https://test/documents?id=doc')},{token:'link',assetId:'asset'})).status,404);
  const hidden=await api.sharedAssetDocuments({method:'GET',nextUrl:new URL('https://test/documents?id=invoice')},{token:'link',assetId:'asset'});assert.equal(hidden.status,404);
 });
 

@@ -424,3 +424,8 @@
 .dialog [data-link-password-choices] .accessChoice {
   padding-block: .625rem !important;
 }
+
+.dialog.guideDialog[data-asset-access-mode] {
+  width: min(92%, var(--website-dialog-reference-width, 100%)) !important;
+  max-width: 100% !important;
+}

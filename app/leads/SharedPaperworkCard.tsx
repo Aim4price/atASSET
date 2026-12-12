@@ -29,10 +29,7 @@ export function savedPaperwork(lead:AssetLead, id:string, serial:string) {
   const asset = {kind:snapshot.kind, specsJson:specs, isLicensed:snapshot.isLicensed,
     isFinanced:typeof snapshot.isFinanced === 'boolean' ? snapshot.isFinanced : undefined,
     isInsured:typeof snapshot.isInsured === 'boolean' ? snapshot.isInsured : undefined};
-  const files = Array.isArray(snapshot.documents) ? snapshot.documents.map(record).flatMap(file => {
-    const url = text(file.url);
-    return /^(?:https?:\/\/|\/(?!\/))/i.test(url) ? [{url,label:text(file.fileName) || 'Shared document'}] : [];
-  }) : [];
+  const files = Array.isArray(snapshot.documents) ? snapshot.documents.map(record).map(file => ({label:text(file.fileName) || 'Shared document'})) : [];
   const photos = sharedAssetPhotoUrls([...(Array.isArray(snapshot.photos) ? snapshot.photos : []),
     ...(Array.isArray(snapshot.photoUrls) ? snapshot.photoUrls : []),snapshot.photoUrl,snapshot.photo_url,snapshot.mainPhotoUrl,snapshot.main_photo_url]);
   if (lead.leadType === 'license_renewal') {
@@ -92,7 +89,7 @@ export default function SharedPaperworkCard({id,title,unavailable,details}:{
   id:string; title:string; unavailable?:string; details?:ReturnType<typeof savedPaperwork>;
 }) {
   const documents=!!details?.files.length && <details><summary>Shared documents ({details.files.length})</summary>
-    <ul>{details.files.map((file,index)=><li key={index}><a href={file.url} target="_blank" rel="noreferrer">{file.label}</a></li>)}</ul>
+    <ul>{details.files.map((file,index)=><li key={index}>{file.label}</li>)}</ul>
   </details>;
   return <article id={'asset-'+id} className={owner.assetCardRow+' '+shared.registerRow}>
     {details?.finance ? <HistoricalLicenceDetails title={title} photos={details.finance.photos} facts={details.finance.facts} finance={details.finance}>

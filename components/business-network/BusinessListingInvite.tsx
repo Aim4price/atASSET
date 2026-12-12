@@ -1,11 +1,10 @@
 'use client';
-import {isFinanceReadPermission} from '../../lib/financier-permissions';
+import type { AssetLinkAccess } from '../../lib/asset-link-access';
 import { publicSiteUrl } from '../../lib/public-site-url';
 import { audienceDisplayLabel } from '../../lib/asset-partner-labels';
 import { type ExternalShareFileSource } from '../../lib/external-file-share';
 import AssetAccessSettingsDialog from '../asset-register/AssetAccessSettingsDialog';
 import assetStyles from '../../app/asset-register/page.module.css';
-import { DealerMaintenancePermissionPicker } from '../DealerMaintenanceAccessSettings';
 import ShareDisclaimer from '../asset-register/ShareDisclaimer';
 import ShareDisclosureDialog from '../asset-register/ShareDisclosureDialog';
 
@@ -14,9 +13,7 @@ import ShareLinkPasswordStep from '../asset-register/ShareLinkPasswordStep';
 import ShareLinkDelivery from '../asset-register/ShareLinkDelivery';
 import styles from './BusinessListingInvite.module.css';
 import ShareRecipientDialog from '../asset-register/ShareRecipientDialog';
-import SpecialistPermissionPicker from '../asset-register/SpecialistPermissionPicker';
 import {type Audience} from '../../lib/register-paperwork';
-import { EMPTY_EXTERNAL_PERMISSIONS, normalizeExternalPermissions, assetLinkPermissions, readOnlyAssetLinkPermissions, type ExternalSharePermissions } from '../../lib/external-share-permissions';
 
 export type BusinessListingInviteProps = { internalRecipient?: {id:string;name:string;audience:Audience}; onShared?: () => void; sendLink?: boolean; onDismiss?: () => void; senderName?: string; umbrellaId?: string; assetIds: string[]; includePhotos?: boolean; reportAssets?: {id:string;title:string}[]; reportUmbrellaName?: string; registerName?: string; onChooseReport?: (assetId:string|null, onComplete:(source:ExternalShareFileSource|null)=>void)=>void };
 export default function BusinessListingInvite(props: BusinessListingInviteProps) {
@@ -43,14 +40,8 @@ function BusinessListingInviteForm({ audience, onBackToRecipients, internalRecip
   const titleId = useId();
   const descriptionId = useId();
   const trigger = useRef<HTMLButtonElement>(null);
-  const [documentIds,setDocumentIds]=useState<string[]>([]);
-  const [roleActions,setRoleActions]=useState<string[]>([]);
-  const [includeFinanceFigures,setIncludeFinanceFigures]=useState(false);
-  const [includeGroupFigures,setIncludeGroupFigures]=useState(false);
-  const [downloadReports,setDownloadReports] = useState(false);
-  const specialist = audience !== 'Owner' && audience !== 'Dealer' ? audience : null;
+  const [assetLinkAccess,setAssetLinkAccess] = useState<AssetLinkAccess>('view-only');
   const [step, setStep] = useState<'permissions'|'password'|'message'|'recipient'>('permissions');
-  const [permissions, setPermissions] = useState<ExternalSharePermissions>(sendLink ? EMPTY_EXTERNAL_PERMISSIONS : assetLinkPermissions());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const opening = useRef(false);
@@ -71,7 +62,7 @@ function BusinessListingInviteForm({ audience, onBackToRecipients, internalRecip
   function open() {
     if (!assetIds.length) { setError('Select the assets you want to include in this enquiry.'); return; }
     setSelection({assetIds: [...assetIds], includePhotos:true, ...(umbrellaId ? { umbrellaId } : {})});
-    setStep('permissions'); setPermissions(assetLinkPermissions()); setMessage('');
+    setStep('permissions'); setAssetLinkAccess('view-only'); setMessage('');
     setAccepted(false); setLink(''); setProtectLink(false); setPassword(''); setError('');
   }
 
@@ -108,7 +99,7 @@ function BusinessListingInviteForm({ audience, onBackToRecipients, internalRecip
         form.set('includePhotos', String(selection.includePhotos));
         if (selection.umbrellaId) form.set('umbrellaId', selection.umbrellaId);
         if (internalRecipient) form.set('internalRecipientId',internalRecipient.id);
-        form.set('details', JSON.stringify({ accessMode: 'signed-in', recipientName: '', recipientEmail: '', hasOpeningMessage: Boolean(message.trim()), request: message.trim() || 'Please open the shared assets.', replyPhone: '', allowReply: Boolean(audience), ...(audience ? {audience,registerName,downloadReports,roleActions,includeGroupFigures,includeFinanceFigures,...(audience==='Financier' ? {financeSharingVersion:2} : {}),...((audience==='Licence renewal partner' || audience==='Accountant' || audience==='Financier') ? {documentIds} : {})} : {}), permissions }));
+        form.set('details', JSON.stringify({ accessMode: 'signed-in', recipientName: '', recipientEmail: '', hasOpeningMessage: Boolean(message.trim()), request: message.trim() || 'Please open the shared assets.', replyPhone: '', allowReply: Boolean(audience), ...(audience ? {audience,registerName} : {}), assetLinkAccess }));
         form.set('password', protectLink ? password : '');
         response = await fetch('/api/asset-share-links/leads', { method: 'POST', body: form });
       }
@@ -122,12 +113,10 @@ function BusinessListingInviteForm({ audience, onBackToRecipients, internalRecip
     } finally { if (version === requestVersion.current) { opening.current = false; setBusy(false); } }
   }
 
-  function viewOnly() {
-    setPermissions(sendLink ? EMPTY_EXTERNAL_PERMISSIONS : readOnlyAssetLinkPermissions(permissions));
-    setRoleActions(roleActions.filter(isFinanceReadPermission));
-    setDownloadReports(false);
+  function chooseAccess(access: AssetLinkAccess) {
+    setAssetLinkAccess(access);
     setAccepted(false);
-    if (specialist!=='Licence renewal partner' && specialist!=='Accountant' && specialist!=='Financier') setStep(internalRecipient?'message':'password');
+    setStep(internalRecipient ? 'message' : 'password');
   }
   if (internalRecipient && link && selection) {
     const count = new Set(selection.assetIds.map(id => id.toLowerCase())).size;
@@ -155,29 +144,10 @@ function BusinessListingInviteForm({ audience, onBackToRecipients, internalRecip
       <span>{busy ? 'Preparing enquiry…' : 'Business not listed?'}</span><span aria-hidden="true">+</span>
     </button>}
     {error && !selection && <p role="alert">{error}</p>}
-    {selection && <Dialog key={link ? 'delivery' : step === 'message' ? 'message' : step === 'recipient' ? 'review' : 'settings'} shareLayout linkSettings onViewOnly={step==='permissions'?viewOnly:undefined} assetTitle={sendLink && internalRecipient && step === 'permissions' ? `${internalRecipient.name} · ${assetTitle}` : assetTitle} guideLayout={!link && step === 'password'} className={styles.inviteDialog} subheader={!link && (step === 'recipient' || step === 'message') ? <p className={assetStyles.assetLinkSubject}>{assetTitle}</p> : undefined} title={link ? (sendLink ? "Send link" : "Invite a business") : step === 'permissions' ? "Asset link settings" : step === 'password' ? "Protect your asset link" : step === 'message' ? "Add a message" : "Before you share"} titleId={titleId} descriptionId={step === 'permissions' || link ? descriptionId : undefined} closeLabel={sendLink ? "Back to share options" : "Close business invitation"} onClose={close} footer={!link && step === 'permissions' ? (<div data-access-actions className={`${assetStyles.formActions} ${assetStyles.exportActions} ${assetStyles.quoteTrackingSettingsActions}`}>
-            {!sendLink && <button type="button" className={assetStyles.secondaryButton} onClick={viewOnly}>Continue view only</button>}
-            <button type="button" className={assetStyles.primaryButton} onClick={()=>setStep(internalRecipient?'message':'password')}>Continue</button>
-          </div>) : !link && step === 'password' ? (<div data-access-actions className={`${assetStyles.formActions} ${assetStyles.exportActions} ${assetStyles.quoteTrackingSettingsActions}`}>
+    {selection && <Dialog key={link ? 'delivery' : step === 'message' ? 'message' : step === 'recipient' ? 'review' : step} shareLayout linkSettings={step==='permissions'} onViewOnly={()=>chooseAccess('view-only')} onAllowUpdating={step==='permissions' ? ()=>chooseAccess('allow-updating') : undefined} assetTitle={sendLink && internalRecipient && step === 'permissions' ? `${internalRecipient.name} · ${assetTitle}` : assetTitle} guideLayout={!link && step === 'password'} className={styles.inviteDialog} subheader={!link && (step === 'recipient' || step === 'message') ? <p className={assetStyles.assetLinkSubject}>{assetTitle}</p> : undefined} title={link ? (sendLink ? "Send link" : "Invite a business") : step === 'permissions' ? "Asset link settings" : step === 'password' ? "Protect your asset link" : step === 'message' ? "Add a message" : "Before you share"} titleId={titleId} descriptionId={step === 'permissions' || link ? descriptionId : undefined} closeLabel={sendLink ? "Back to share options" : "Close business invitation"} onClose={close} footer={!link && step === 'password' ? (<div data-access-actions className={`${assetStyles.formActions} ${assetStyles.exportActions} ${assetStyles.quoteTrackingSettingsActions}`}>
             <button type="button" className={assetStyles.secondaryButton} onClick={()=>{setStep('permissions');setAccepted(false);}}>Back</button>
             <button type="button" className={assetStyles.primaryButton} disabled={protectLink && password.length < 8} onClick={()=>setStep(sendLink ? 'message' : 'recipient')}>Continue</button>
           </div>) : undefined}>
-        {!link && step === 'permissions' && <>
-          {!specialist && <DealerMaintenancePermissionPicker
-            reportDownloads={sendLink ? {enabled: downloadReports, onChange: setDownloadReports} : undefined}
-            marketPrice={{enabled:permissions.marketPrice===true,onChange:enabled=>setPermissions(current=>({...current,marketPrice:enabled}))}}
-            value={{canUpdateDetails:permissions.updateDetails===true,canAccessLocation:permissions.location===true,canViewHistory:permissions.history===true,canSuggestCurrentValue:permissions.suggestValue===true,canUpdateYear:permissions.yearModel===true,canUpdateUsage:permissions.usage===true,canUpdateCondition:permissions.condition===true,canAddMaintenance:permissions.addMaintenance===true,canViewParts:permissions.viewParts===true,canAddParts:permissions.addParts===true,canAddDocuments:permissions.addDocuments===true,canAddPhotos:permissions.addPhotos===true,canAddCosts:permissions.addCosts===true,canViewLoggedProblems:permissions.loggedProblems===true,canViewMaintenanceReports:permissions.maintenanceReports===true,canViewCostOfOwnership:permissions.costOfOwnership===true,canCreateMaintenanceSchedules:permissions.maintenanceSchedules===true,canUpdateSerial:permissions.serialNumber,canUpdateReplacementPrice:permissions.replacementPrice}}
-            onChange={(value,marketPriceEnabled)=>{if(sendLink)setRoleActions(old=>value.canAddDocuments?[...new Set([...old,'upload'])]:old.filter(a=>a!=='upload'));setPermissions((sendLink ? normalizeExternalPermissions : assetLinkPermissions)({directUpdates:true,updateDetails:value.canUpdateDetails,location:value.canAccessLocation,history:value.canViewHistory,suggestValue:value.canSuggestCurrentValue,marketPrice:marketPriceEnabled ?? permissions.marketPrice,yearModel:value.canUpdateYear,usage:value.canUpdateUsage,condition:value.canUpdateCondition,addMaintenance:value.canAddMaintenance,viewParts:value.canViewParts,addParts:value.canAddParts,addDocuments:value.canAddDocuments,addPhotos:value.canAddPhotos,addCosts:value.canAddCosts,loggedProblems:value.canViewLoggedProblems,maintenanceReports:value.canViewMaintenanceReports,costOfOwnership:value.canViewCostOfOwnership,maintenanceSchedules:value.canCreateMaintenanceSchedules,serialNumber:value.canUpdateSerial,replacementPrice:value.canUpdateReplacementPrice}));setAccepted(false);}}
-          />}
-          {sendLink && specialist && <SpecialistPermissionPicker audience={specialist}
-            licenceDocuments={{assetIds:selection.assetIds,selected:documentIds,onChange:setDocumentIds}}
-            actions={roleActions} onActionsChange={setRoleActions}
-            downloadReports={downloadReports} onDownloadReportsChange={setDownloadReports}
-            includePhotos={selection?.includePhotos}
-            includeFinanceFigures={includeFinanceFigures} onFinanceFiguresChange={setIncludeFinanceFigures}
-            onPhotosChange={specialist==='Licence renewal partner' || specialist==='Financier' || specialist==='Accountant' ? enabled=>setSelection(current=>current && {...current,includePhotos:enabled}) : undefined}
-            includeGroupFigures={includeGroupFigures} onGroupFiguresChange={setIncludeGroupFigures} />}
-        </>}
         {!link && step === 'password' && <ShareLinkPasswordStep
           choice={protectLink ? 'set' : 'none'}
           password={password}
@@ -201,7 +171,9 @@ function BusinessListingInviteForm({ audience, onBackToRecipients, internalRecip
         </div>}
         {!link && step === 'recipient' && <form className={styles.reviewForm} onSubmit={e=>{e.preventDefault();void prepare();}}>
           <fieldset disabled={busy}>
-            <ShareDisclaimer standalone accepted={accepted} onChange={setAccepted} disabled={busy} disclosure={internalRecipient ? `${internalRecipient.name} can open these assets in their atASSET account with the permissions you selected.` : `Recipients sign in with a business account${protectLink ? ' and enter the link password' : ''} to view the selected asset details and included photos. They can forward the link. Report downloads follow the permissions you selected.`} />
+            <ShareDisclaimer standalone accepted={accepted} onChange={setAccepted} disabled={busy} assetAccess={assetLinkAccess} disclosure={internalRecipient
+              ? `${internalRecipient.name} can open the selected assets in their atASSET account.`
+              : `Anyone with this link can open the selected assets after signing in with an eligible business account${protectLink ? ' and entering the link password' : ''}.`} />
             {message.trim() && <p className={styles.messagePreview}><strong>Your message</strong>{message.trim()}</p>}
             <footer className={styles.confirmActions}>
               <button type="button" className={assetStyles.secondaryButton} onClick={backFromReview}>Back</button>

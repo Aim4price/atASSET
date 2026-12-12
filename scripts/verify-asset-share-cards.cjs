@@ -139,7 +139,8 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
    assert.match(row.text,/Documents/);assert.equal(row.icons,2);assert(row.height>=40 && row.rounded);
    if(fromInbox){
      await page.click(card+' [data-tooltip="View documents"]');
-     await page.waitForSelector('[role="dialog"] button[aria-label="Preview Policy schedule.pdf"]');
+     await page.waitForFunction(()=>document.querySelector('[role="dialog"]')?.textContent.includes('Policy schedule.pdf'));
+     assert.equal(await page.$('[role="dialog"] :is(a[href],button[aria-label^="Preview"])'),null);
      await page.click('[aria-label="Close Documents"]');
    }else{
      await page.click(addDocument);
@@ -510,7 +511,8 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
  assert.equal(await page.$eval(savedDocs,el=>el.lastElementChild.textContent),'1');
  assert.equal(await page.$('[data-tooltip="Add document"]'),null);
  await page.click(savedDocs);
- await page.waitForSelector('[role=dialog] a[href="/saved/agreement.pdf"]');
+ await page.waitForFunction(()=>document.querySelector('[role=dialog]')?.textContent.includes('Agreement.pdf'));
+ assert.equal(await page.$('[role=dialog] a[href]'),null,'Historical shared documents have the same file access as live ones');
  await page.click('[aria-label="Close Documents"]');
 
  await page.evaluate(()=>{
@@ -801,13 +803,10 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
  assert.equal(await page.$$eval(licenceGrid+' > button',nodes=>nodes.length),1);
  await page.click(licenceGrid+' [data-manage-action="documents"]');
  await page.waitForFunction(()=>document.body.innerText.includes('Sign in to access asset documents'));
- // A view-only recipient can receive one existing file without receiving upload permission.
+ // Choosing view-only goes straight to the message and consent for this recipient.
  await page.evaluate(()=>{
    const originalFetch=window.fetch;
    window.fetch=async(url,options)=>{
-     if (url==='/api/asset-share-links/licence-documents') return Response.json({documents:[
-       {id:'disc',title:'Current disc',assetId:'tractor',assetTitle:'John Deere 5075E'},
-       {id:'certificate',title:'Registration certificate',assetId:'tractor',assetTitle:'John Deere 5075E'}]});
      if (url==='/api/asset-share-links/leads') {
        window.licenceInvite=JSON.parse(options.body.get('details'));
        return Response.json({share:{token:'licence-invite'}});
@@ -819,19 +818,15 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
  });
  await page.waitForSelector('button[aria-label="View only"]');
  await page.click('button[aria-label="View only"]');
- await page.click('details summary');
- const files='fieldset input[type=checkbox]';
- await page.waitForSelector('details[open] '+files,{visible:true});
- assert.equal(await page.$$eval('details '+files,els=>els.some(el=>el.checked)),false);
- await page.click('details label:nth-of-type(2) input');
- await click('Continue');
+ await page.waitForSelector('dialog textarea');
+ assert.equal(await page.$('details input[type=checkbox]'),null);
  await click('Continue');
  await page.waitForSelector('form input[type=checkbox]',{visible:true});
  await page.click('form input[type=checkbox]');
  await click('Share assets');
  await page.waitForFunction(()=>Boolean(window.licenceInvite));
- assert.deepEqual(await page.evaluate(()=>window.licenceInvite.documentIds),['certificate']);
- assert.deepEqual(await page.evaluate(()=>window.licenceInvite.roleActions),[]);
+ assert.equal(await page.evaluate(()=>window.licenceInvite.assetLinkAccess),'view-only');
+ assert.equal(await page.evaluate(()=>window.licenceInvite.audience),'Licence renewal partner');
  // The financier views use the owner layout and switch their headline and VAT together.
  await page.evaluate(()=>{
    const row={Asset:'Landini Super 110',Status:'Financed',Financier:'Farm Bank',Agreement:'Not available',Model:'Super 110',Year:2024,Registration:'CAW 001 001',
