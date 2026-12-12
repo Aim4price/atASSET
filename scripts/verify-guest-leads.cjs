@@ -22,7 +22,6 @@ import {useEffect,useState,useRef} from 'react';
 import SharedAssetPasswordGate from '../../../components/SharedAssetPasswordGate';
 import GroupReports from '../../../components/asset-register/AssetGroupManagerModal';
 import ShareLinkSettings from '../../../components/asset-register/ShareLinkSettings';
-import {assetLinkPermissions} from '../../../lib/external-share-permissions';
 import SharedEnquiryRequest from '../../../components/asset-register/SharedEnquiryRequest';
 import BusinessListingInvite from '../../../components/business-network/BusinessListingInvite';
 import ShareDestinationDialog from '../../../components/asset-register/ShareDestinationDialog';

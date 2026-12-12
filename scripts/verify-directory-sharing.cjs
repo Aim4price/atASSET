@@ -156,6 +156,12 @@ async function check(browser, url) {
     assert.ok(layout.cardHeight >= 88 && layout.cardHeight <= 96, JSON.stringify(layout));
     if (layout.footerGap !== null) assert.equal(layout.footerGap, 16);
   }
+  const categories = ['Finance & accounting', 'Insurance', 'Dealer or Supplier', 'Licence renewal'];
+  const paths = [
+    ['Finance & accounting','Financier'], ['Finance & accounting','Accountant'],
+    ['Insurance','Insurer'], ['Dealer or Supplier','Dealer'], ['Licence renewal','Licence renewal partner'],
+  ];
+  const financeCards = '[role="dialog"] button[data-tone="finance"] strong';
   async function assertFinanceChoices() {
     await page.waitForFunction(selector=>document.querySelectorAll(selector).length===2,{},financeCards);
     assert.deepEqual(await page.$$eval(financeCards,nodes=>nodes.map(n=>n.textContent)),['Financier','Accountant']);

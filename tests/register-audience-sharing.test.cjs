@@ -218,7 +218,7 @@ test('shared report endpoint fixes the audience and enforces membership, downloa
   }
 });
 
-test('document list and direct download enforce the saved selection and uploader identity',async()=>{
+test('shared roles see authorized document names and cannot open file contents',async()=>{
   const taxonomy=[['Owner','ownership','invoice-proof-of-purchase'],['Dealer','finance','finance-statement'],['Insurer','insurance','insurance-policy'],['Financier','finance','finance-statement'],['Accountant','ownership','invoice-proof-of-purchase'],['Licence renewal partner','licence','licence-disc']];
   for(const [audience,category,documentType] of taxonomy) {
     const lead={details:{audience,documentIds:['selected']}};
@@ -240,16 +240,17 @@ test('document list and direct download enforce the saved selection and uploader
     const listing=await (await open()).json();
     assert.deepEqual(listing.documents.map(d=>d.id),['selected','uploaded']);
     assert.ok(!JSON.stringify(listing).includes('private-name'));
-    const download=await open('uploaded');
-    assert.equal(download.headers.get('content-disposition'),'attachment; filename="uploaded.txt"');
-    assert.equal(await download.text(),'document');
+    assert.equal((await open('selected')).status,404);
+    assert.equal((await open('uploaded')).status,404);
     assert.equal((await open('later')).status,404);
-    actor='another';assert.equal((await open('uploaded')).status,404);
+    actor='another';assert.deepEqual((await (await open()).json()).documents.map(d=>d.id),['selected']);
+    assert.equal((await open('uploaded')).status,404);
     if (audience==='Financier') {
       lead.details.roleActions=['viewDocuments'];
       assert.equal((await open('later')).status,404);
       delete lead.details.documentIds;
-      assert.equal((await open('later')).status,200);
+      assert.deepEqual((await (await open()).json()).documents.map(d=>d.id),['selected','uploaded','later']);
+      assert.equal((await open('later')).status,404);
       lead.details.documentIds=[];
       assert.equal((await open('later')).status,404);
     }
