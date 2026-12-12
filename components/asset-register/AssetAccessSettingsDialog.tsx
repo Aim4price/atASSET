@@ -8,7 +8,8 @@ import layout from './AssetAccessSettingsDialog.module.css';
 import styles from '../../app/asset-register/page.module.css';
 
 /** The same settings surface for inside sharing and asset links. */
-export default function AssetAccessSettingsDialog({title,assetTitle,onClose,children,footer,linkSettings=false,onViewOnly,onAllowUpdating,subjectHeader=false,locationLayout=false,documentsLayout=false,compactLayout=false,guideLayout=false,shareLayout=linkSettings || guideLayout || subjectHeader,focusSelector='input',guideDescription,permissionsDescription='Choose what they can edit or download.'}: {
+export default function AssetAccessSettingsDialog({licenceValue,title,assetTitle,onClose,children,footer,linkSettings=false,onViewOnly,onAllowUpdating,subjectHeader=false,locationLayout=false,documentsLayout=false,compactLayout=false,guideLayout=false,shareLayout=linkSettings || guideLayout || subjectHeader,focusSelector='input',guideDescription,permissionsDescription='Choose what they can edit or download.'}: {
+  licenceValue?:{checked:boolean;onChange:(checked:boolean)=>void};
   title:string;assetTitle:ReactNode;onClose:()=>void;children:ReactNode;footer?:ReactNode;linkSettings?:boolean;onViewOnly?:()=>void;onAllowUpdating?:()=>void;subjectHeader?:boolean;locationLayout?:boolean;documentsLayout?:boolean;compactLayout?:boolean;guideLayout?:boolean;shareLayout?:boolean;focusSelector?:string;guideDescription?:string;permissionsDescription?:string;
 }) {
   const titleId=useId();
@@ -26,6 +27,10 @@ export default function AssetAccessSettingsDialog({title,assetTitle,onClose,chil
       </div>
       <div className={`${styles.modalScrollBody} ${styles.pricingModalBody} ${styles.dealerTrackingBody} ${layout.body}`}>{showGuide ? <div className={layout.guideBody}>
         {guideDescription && <p className={layout.guideDescription}>{guideDescription}</p>}
+        {licenceValue && <label className={layout.licenceValue}>
+          <input type="checkbox" checked={licenceValue.checked} onChange={e=>licenceValue.onChange(e.target.checked)}/>
+          Show asset value
+        </label>}
         <div className={layout.accessChoices} data-access-choices>
           {onViewOnly && <button type="button" aria-label="View only" className={`${layout.accessChoice} ${layout.viewChoice}`} onClick={()=>{onViewOnly();setShowGuide(false);}}>
             <span className={layout.choiceIcon} aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></span>

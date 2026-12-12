@@ -6,8 +6,8 @@ import register from '../../app/asset-register/page.module.css';
 import leads from '../../app/leads/page.module.css';
 import styles from './FinanceViewButton.module.css';
 
-export default function FinanceViewButton({title, panelId, expanded, view, onToggle, onChoose}: {
-  title:string; panelId:string; expanded:boolean; view:FinanceView;
+export default function FinanceViewButton({title, panelId, expanded, licensing=false, view, onToggle, onChoose}: {
+  licensing?:boolean; title:string; panelId:string; expanded:boolean; view:FinanceView;
   onToggle:()=>void; onChoose?:(view:FinanceView)=>void;
 }) {
   const buttonClass = `${register.expandButton} ${register.cardViewDetailsButton} ${leads.leadQuickActionButton}`;
@@ -29,7 +29,7 @@ export default function FinanceViewButton({title, panelId, expanded, view, onTog
       if (choice === 'hide') onToggle();
       else if (choice === 'asset' || choice === 'finance') onChoose(choice);
     }}>
-    <option value="finance">Finance view</option>
+    <option value="finance">{licensing ? "Licensing view" : "Finance view"}</option>
     <option value="asset">Asset view</option>
     {expanded && <option value="hide">Hide details</option>}
   </AdminSelect>;

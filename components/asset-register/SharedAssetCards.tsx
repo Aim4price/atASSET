@@ -14,7 +14,7 @@ import type {ReportRow} from '../../lib/register-audience-report';
 import {hasSharedAssetView, type FinanceView} from '../../lib/finance-summary';
 import FinanceAssetFacts, {type FinanceFactSection} from "../leads/FinanceAssetFacts";
 import LicenceCardHeader from '../leads/LicenceCardHeader';
-import LicenceAssetFacts from '../leads/LicenceAssetFacts';
+import LicenceAssetFacts, {licenceAssetViewFacts} from '../leads/LicenceAssetFacts';
 import type {Audience} from '../../lib/register-paperwork';
 import RoleAssetActions from '../RoleAssetActions';
 import SharedAssetValueDialog from "../leads/SharedAssetValueDialog";
@@ -185,19 +185,19 @@ export default function SharedAssetCards({
     if (!share || (member && item.assetId!==member) || (initialAssetId && item.assetId !== initialAssetId)) return [];
     const audienceCard = audienceCards?.[index];
     const cardKey=(shareToken || panelPrefix)+':'+(item.assetId || index);
-    const included=vatIncluded[cardKey] ?? true;
-    const toggleFinanceVat=()=>setVatIncluded(current=>({...current,[cardKey]:!(current[cardKey] ?? true)}));
+    const licensing = roleAccess?.audience==='Licence renewal partner' && !!audienceCard;
+    const included=vatIncluded[cardKey] ?? !licensing;
+    const toggleFinanceVat=()=>setVatIncluded(current=>({...current,[cardKey]:!(current[cardKey] ?? !licensing)}));
     const finance = roleAccess?.audience==='Financier' && !!audienceCard;
     const accounting=audienceCard?.accounting;
     const assetActions=audienceCard?.actions ?? roleAccess?.actions ?? [];
-    const licensing = roleAccess?.audience==='Licence renewal partner';
     const canManage=(!accounting && !licensing && !finance) || assetActions.length>0;
     const canEdit=Boolean(shareToken && item.assetId && !roleAccess?.readOnly);
     const canUploadPhotos = canEdit && assetActions.includes('addPhotos');
-    const assetViewAvailable=Boolean(audienceCard?.finance && hasSharedAssetView(audienceCard.facts,
+    const assetViewAvailable=licensing || Boolean(audienceCard?.finance && hasSharedAssetView(audienceCard.facts,
       Boolean(audienceCard.finance.identity?.length || share.includesPhotos || item.photoUrls.length || canUploadPhotos || item.valueExVat!=null)));
     const financeView=assetViewAvailable ? financeViews[cardKey] ?? 'finance' : 'finance';
-    const specialistPhotoPanel = (finance || licensing || Boolean(accounting)) && canUploadPhotos;
+    const specialistPhotoPanel = finance || licensing || (Boolean(accounting) && canUploadPhotos);
     const editFact=(editor:FactEditor,button:HTMLButtonElement)=>{trigger.current=button;void openManage(index,editor);};
     const accountingFacts=(purchase:boolean)=>accounting && <AccountantAssetFacts row={accounting.row} purchase={purchase}
       actions={canEdit ? assetActions : []} onEdit={editFact}/>;
@@ -208,7 +208,7 @@ export default function SharedAssetCards({
         ? (label:string,value:string|number)=>sharedFactEditor(roleAccess.audience,label,audienceCard.actions ?? roleAccess.actions,value)
         : undefined;
       const onEdit = editFact;
-      return section ? <FinanceAssetFacts amounts={audienceCard.finance?.amounts ?? {}} included={included} identity={audienceCard.finance?.identity} facts={audienceCard.facts} section={section} editorFor={editorFor} onEdit={onEdit}/>
+      return section ? <FinanceAssetFacts amounts={audienceCard.finance?.amounts ?? {}} included={included} identity={audienceCard.finance?.identity} facts={licensing ? licenceAssetViewFacts(audienceCard.facts) : audienceCard.facts} section={section} editorFor={editorFor} onEdit={onEdit}/>
         : <LicenceAssetFacts facts={audienceCard.facts} licence={roleAccess.audience==='Licence renewal partner'} editorFor={editorFor} onEdit={onEdit}/>;
     };
     const gap = finance ? audienceCard.gap : undefined;
@@ -240,7 +240,7 @@ export default function SharedAssetCards({
     }
     const cardActions = <div className={`${assetStyles.assetHeaderActions} ${sharedStyles.registerActions}`}>
       {shareControl}
-      {finance ? <FinanceViewButton title={item.title} panelId={`${panelPrefix}-${index}`} expanded={showDetails}
+      {finance || licensing ? <FinanceViewButton licensing={licensing} title={item.title} panelId={`${panelPrefix}-${index}`} expanded={showDetails}
         view={financeView} onToggle={toggleDetails} onChoose={assetViewAvailable ? chooseView : undefined}/>
         : <button type="button"
         className={`${assetStyles.expandButton} ${assetStyles.cardViewDetailsButton} ${leadStyles.leadQuickActionButton}`}
@@ -268,7 +268,8 @@ export default function SharedAssetCards({
         className={`${assetStyles.assetCardRow} ${sharedStyles.registerRow}`}
       >
         <LeadAssetCard registerLayout expanded={showDetails}
-            header={licensing && audienceCard ? <LicenceCardHeader title={item.title} facts={audienceCard.facts} actions={cardActions}/>
+            header={licensing && audienceCard ? <LicenceCardHeader title={item.title} facts={audienceCard.facts} actions={cardActions}
+                assetPrice={financeView==='asset' ? item.valueExVat!=null && <SharedCardValue finance register value={item.valueExVat} included={included} onToggle={toggleFinanceVat}/> : undefined}/>
               : audienceCard?.finance ? <FinanceCardHeader register view={financeView} included={included} onToggle={toggleFinanceVat} title={item.title} {...audienceCard.finance} position={audienceCard.position}
                   value={item.valueExVat} followUp={gapAction || gap?.caption} actions={cardActions}/>
               : accounting && audienceCard ? <header className={styles.accountingHeader}>
@@ -322,10 +323,10 @@ export default function SharedAssetCards({
               id={`${panelPrefix}-${index}`}
               title={item.title}
               photos={item.photoUrls}
-              familyLabel={finance || specialistPhotoPanel ? audienceCard?.photoCategory : accounting || licensing ? 'No shared photos' : undefined}
-              ownerEmptyPhoto={finance || specialistPhotoPanel}
-              showPhotoCategory={finance || specialistPhotoPanel}
-              showGallery={Boolean(share.includesPhotos || item.photoUrls.length || canUploadPhotos)}
+              familyLabel={specialistPhotoPanel ? audienceCard?.photoCategory : accounting ? 'No shared photos' : undefined}
+              ownerEmptyPhoto={specialistPhotoPanel}
+              showPhotoCategory={specialistPhotoPanel && (!licensing || !!audienceCard?.photoCategory)}
+              showGallery={Boolean((licensing && financeView!=='asset') || share.includesPhotos || item.photoUrls.length || canUploadPhotos)}
               onUploadPhotos={(finance || licensing || accounting) && canUploadPhotos
                 ? button => editFact({action:'addPhotos'}, button) : undefined}
               photoIndex={photoIndex}
@@ -344,9 +345,9 @@ export default function SharedAssetCards({
                 });
               }}
               view={financeView}
-              assetView={finance && audienceFacts("asset")}
+              assetView={(finance || licensing) && audienceFacts("asset")}
               financeDetails={accounting && <AccountantAssetIdentity facts={accounting.identity}/>}
-              detailsLabel={finance ? "Finance details" : undefined}
+              detailsLabel={licensing ? "Licensing details" : finance ? "Finance details" : undefined}
               accountingLayout={Boolean(accounting || finance)} photoDetailsLabel={accounting || finance ? "Asset details" : undefined}
               details={accounting ? accountingFacts(false) : audienceCard && roleAccess ? audienceFacts(finance ? "finance" : undefined) : <>
                 {enquiry && item.assetId && (enquiry.permissions.loggedProblems || enquiry.access === 'owner') && ['owner','active','read-only'].includes(enquiry.access) && <SharedProblems endpoint={`/api/asset-share-links/${enquiry.token}/assets/${item.assetId}/problems`} assetTitle={item.title} notesOnly canWrite={enquiry.access !== 'read-only'}/>}

@@ -119,6 +119,14 @@ test('enquiries allow confirmed WhatsApp-only recipients but restrict reports to
     assert.equal(edit.downloadReports,true);
     assert.ok(edit.roleActions.includes('upload'));
     assert.equal(edit.permissions.directUpdates,audience==='Dealer');
+    if (audience==='Licence renewal partner') {
+      for (const grant of [read,edit]) {
+        assert.ok(!grant.roleActions.includes('showAssetValue'));
+        const optedIn=mod.validateLeadDetails({...grant,showAssetValue:true});
+        assert.ok(optedIn.roleActions.includes('showAssetValue'));
+        assert.deepEqual(mod.validateLeadDetails(optedIn),optedIn);
+      }
+    }
     for (const grant of [read,edit]) assert.deepEqual(mod.validateLeadDetails(grant),grant);
     if(audience==='Financier'){
       assert.equal(read.includeGroupFigures,true);

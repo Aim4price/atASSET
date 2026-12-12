@@ -475,6 +475,17 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
    })));
  });
  assert.deepEqual(await page.$$eval('[data-shared-register-workspace] header button',buttons=>buttons.map(b=>b.innerText.trim())),['Summary','Filters']);
+ const triggerFor=title=>'header button[role=combobox][aria-label="View details for '+title+'"]';
+ const menuFor=title=>'[role=listbox][aria-label="View details for '+title+'"]';
+ const landini='Landini Super 110', view=triggerFor(landini), menu=menuFor(landini);
+ const assetPanel='section[aria-label="Asset details"]', financePanel='section[aria-label="Finance details"]';
+ const selectView=async (name,title=landini)=>{
+   const list=menuFor(title);
+   await page.click(triggerFor(title));
+   await page.waitForSelector(list,{visible:true});
+   const option=await page.waitForFunction((selector,label)=>[...document.querySelector(selector).querySelectorAll('[role=option]')].find(el=>el.textContent.startsWith(label)),{},list,name);
+   await option.asElement().click();
+ };
  // A licensing register can contain a historical renewal and an asset shared only for dealer work.
  await page.evaluate(()=>{
    const {default:Card,savedPaperwork}=require('app/leads/SharedPaperworkCard');
@@ -488,7 +499,7 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
  assert.equal(await page.$eval('#asset-tractor time[datetime="2099-12-17"]',el=>el.textContent),'17 Dec 2099');
  assert.match(await page.$eval('#asset-hilux',card=>card.innerText),/Licence details not shared/);
  assert.doesNotMatch(await page.$eval('#app',el=>el.innerText),/220.?400|Excl\. VAT|Manage/);
- await page.click('#asset-tractor button[aria-expanded]');
+ await selectView('Licensing view','John Deere 6135B');
  assert.equal(await page.$eval('#asset-tractor [data-detail-icon="serial"]',svg=>svg.parentElement.nextElementSibling.textContent),'VIN-456');
  assert.equal(await page.$eval('#asset-tractor img',img=>img.getAttribute('src')),'/api/asset-register/uploads/first');
  await page.$eval('#asset-tractor [aria-label="Show next photo"]',button=>button.click());
@@ -531,15 +542,20 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
  await page.$eval(registrationSearch,e=>{e.focus();e.select();});
  await page.keyboard.press('Backspace');
  await page.waitForSelector('#asset-empty');
- await page.click('#asset-empty button[aria-expanded]');
+ await selectView('Licensing view','Tractor A');
  await page.waitForSelector('#asset-empty [data-detail-icon="serial"]');
  assert.match(await page.$eval('#asset-empty',e=>e.textContent),/No shared photos/);
  assert.equal(await page.$eval('#asset-empty [data-detail-icon="serial"]',i=>i.parentElement.nextElementSibling.textContent),'Not available');
- await page.$eval('#asset-saved button[aria-controls][aria-expanded]',button=>button.click());
+ await selectView('Licensing view','Tractor B');
  await page.waitForSelector('#asset-saved [data-detail-icon="registration"]');
  assert.equal(await page.$eval('#asset-saved [data-detail-icon="serial"]',i=>i.parentElement.nextElementSibling.textContent),'VIN-123');
  await page.$eval('#asset-saved [aria-label="Show next photo"]',button=>button.click());
  assert.equal(await page.$eval('#asset-saved img',img=>img.getAttribute('src')),'/api/asset-register/uploads/photo-b');
+ await selectView('Asset view','Tractor B');
+ await page.waitForSelector('#asset-saved '+assetPanel);
+ assert.doesNotMatch(await page.$eval('#asset-saved',el=>el.innerText),/VAT|Licence disc expiry/);
+ await selectView('Hide details','Tractor B');
+ assert.equal(await page.$('#asset-saved '+assetPanel),null);
  // Licence Manage uses the dealer card layout, with only the actions granted on the share.
  async function openLicenceMenu(actions, readOnly=false, guest=false, openMenu=true, website=false, sharedDisc=false) {
    await page.evaluate(({actions,readOnly,guest,website,sharedDisc})=>{
@@ -627,7 +643,8 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
  await licenceFont.evaluate(node=>node.remove());
  await page.setViewport({width:1440,height:1100});
  await openLicenceMenu(['assetIdentity','yearModel','licence'],false,false,false);
- await page.click('#asset-tractor button[aria-expanded]');
+ await selectView('Licensing view','John Deere 5075E');
+ await page.click('#asset-tractor details summary');
  const modelShortcut='#asset-tractor button[aria-label="Edit Model: 5075E"]';
  await page.waitForSelector(modelShortcut);
  await page.focus(modelShortcut);
@@ -663,18 +680,18 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
  assert.deepEqual(await page.evaluate(()=>window.savedIdentity),{version:'revision-1',patch:{yearModel:'2021'}});
  await page.keyboard.press('Escape');
  await openLicenceMenu(['assetIdentity','yearModel','licence'],true,false,false);
- await page.click('#asset-tractor button[aria-expanded]');
+ await selectView('Licensing view','John Deere 5075E');
  await page.waitForSelector('#asset-tractor [data-detail-icon="serial"]');
  assert.equal(await page.$('#asset-tractor button[aria-label^="Edit "]'),null);
  assert.equal(await page.$('#asset-tractor button[class*="previewUploadPill"]'),null);
  await openLicenceMenu(['addPhotos'],false,false,false);
- const sizes=await page.$$eval('#asset-tractor [class*="assetHeaderActions"] > button',buttons=>buttons.map(button=>{
+ const sizes=await page.$$eval('#asset-tractor [class*="assetHeaderActions"] :is(button[role=combobox],button:not([data-admin-select] *))',buttons=>buttons.map(button=>{
    const box=button.getBoundingClientRect(), rem=parseFloat(getComputedStyle(document.documentElement).fontSize);
    return {width:box.width/rem,height:box.height/rem};
  }));
  assert.equal(sizes.length,3);
  assert.ok(sizes.every(size=>size.width>=9 && size.height>=3.19 && Math.abs(size.width-sizes[0].width)<.05),'Standard full-size card actions: '+JSON.stringify(sizes));
- await page.click('#asset-tractor button[aria-expanded]');
+ await selectView('Licensing view','John Deere 5075E');
  await page.waitForSelector('#asset-tractor [data-detail-icon="cube"]');
  assert.match(await page.$eval('#asset-tractor [role="img"]',node=>node.textContent),/Tractors/);
  await page.click('#asset-tractor button[class*="previewUploadPill"]');
@@ -794,7 +811,7 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
  await click('Done');
  await openLicenceMenu([],false,false,false,false,true);
  assert.equal(await page.$('button[aria-label="Manage John Deere 5075E"]'),null);
- await page.click('#asset-tractor button[aria-expanded]');
+ await selectView('Licensing view','John Deere 5075E');
  await page.waitForSelector('#asset-tractor [aria-label*="document" i]');
  assert.doesNotMatch(await page.$eval('#asset-tractor',el=>el.innerText),/Add document/i);
  await openLicenceMenu(licenceActions,true,false,false);
@@ -846,17 +863,6 @@ const runtime='const sources='+JSON.stringify(modules)+',cache={};'+
  assert.doesNotMatch(collapsedFinance,/470.000/);assert.doesNotMatch(collapsedFinance,/650.000|Replacement price/);
  assert.match(collapsedFinance,/Farm Bank · Asset-specific finance/);
  assert.doesNotMatch(collapsedFinance,/Pledged/);
- const triggerFor=title=>'header button[role=combobox][aria-label="View details for '+title+'"]';
- const menuFor=title=>'[role=listbox][aria-label="View details for '+title+'"]';
- const landini='Landini Super 110', view=triggerFor(landini), menu=menuFor(landini);
- const assetPanel='section[aria-label="Asset details"]', financePanel='section[aria-label="Finance details"]';
- const selectView=async (name,title=landini)=>{
-   const list=menuFor(title);
-   await page.click(triggerFor(title));
-   await page.waitForSelector(list,{visible:true});
-   const option=await page.waitForFunction((selector,label)=>[...document.querySelector(selector).querySelectorAll('[role=option]')].find(el=>el.textContent.startsWith(label)),{},list,name);
-   await option.asElement().click();
- };
  assert.equal(await page.$eval(view,button=>button.parentElement.querySelectorAll('button').length),1);
  assert.ok(await page.$eval(view,button=>{
    const register=require('app/asset-register/page.module.css');

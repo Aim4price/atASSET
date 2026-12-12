@@ -12,19 +12,19 @@ import type {AudienceReport} from '../lib/register-audience-report';
 import SharedAssetCards from './asset-register/SharedAssetCards';
 
 /** Construct the specialist view exclusively from the rows approved for this audience. */
-export default function SharedAudienceRegister({report,ids,token,canDownload,photos,includesPhotos,businessName,umbrellaName,groups,messages,readOwner,actions:suppliedActions,showFiles,guestReturnTo,readOnly,fieldRules,financeExportVersions}:{
+export default function SharedAudienceRegister({report,ids,token,canDownload,photos,includesPhotos,businessName,umbrellaName,groups,messages,readOwner,actions:suppliedActions,showFiles,guestReturnTo,readOnly,fieldRules,financeExportVersions,licenceValues}:{
   groups?:SharedRegisterGroups; businessName?:string; umbrellaName?:string; messages?:SharedRegisterMessage[];
   report:AudienceReport; ids:string[]; token:string; canDownload:boolean; photos:string[][]; includesPhotos?:boolean;
-  financeExportVersions?:Record<string,string>;fieldRules?:({serial:boolean;year:boolean}|undefined)[]; readOwner?:string; actions:string[]; showFiles:boolean; guestReturnTo?:string; readOnly?:boolean;
+  licenceValues?:(number|null)[]; financeExportVersions?:Record<string,string>;fieldRules?:({serial:boolean;year:boolean}|undefined)[]; readOwner?:string; actions:string[]; showFiles:boolean; guestReturnTo?:string; readOnly?:boolean;
 }) {
-  const actions=suppliedActions.filter(key=>key!=='history');
+  const actions=suppliedActions.filter(key=>key!=='history' && key!=='showAssetValue');
   const {audience}=report;
   const valueLabel = audience==='Insurer' ? 'Individual sum insured excl. VAT' : audience==='Accountant' ? 'Carrying amount'
     : audience==='Financier' ? 'Asset valuation excl. VAT' : 'Expiry';
   const assets = report.rows.map((row,index) => ({
     assetId:ids[index], title:String(row.Asset), photoUrls:photos[index] ?? [], publicUrl:null,
     serialNumber:savedDetail(row['Serial / VIN']), yearModel:null, usage:'', condition:'', replacementPriceExVat:audience==='Financier' ? financeAmount(row['Replacement price excl. VAT']) : null,
-    valueExVat:audience==='Financier' ? financeAmount(row['Asset valuation excl. VAT']) : null,
+    valueExVat:audience==='Licence renewal partner' ? licenceValues?.[index] ?? null : audience==='Financier' ? financeAmount(row['Asset valuation excl. VAT']) : null,
   }));
   const audienceCards = report.rows.map((row,index) => {
     const status = savedDetail(row.Status ?? row['Asset class']);
