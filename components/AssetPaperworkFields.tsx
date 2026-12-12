@@ -658,7 +658,7 @@ function PaperworkEditor(props: EditorProps) {
     const securityKeys = partner || (board && securityApplies) ? ['pledged'] : [];
     if (securityApplies && (pledged || hasRelease || record.saved.released)) {
       securityKeys.push('securityPurpose','securityPurposeOther','securityHolder','facility','securityAmountBasis','securityAmount');
-      if (!partner || granted.includes('released')) securityKeys.push('released');
+      if (!partner || (partner.action==='security' && granted.includes('released'))) securityKeys.push('released');
     } else if (partner && groupFinance) securityKeys.push('facility');
     financeGroup('Security',...securityKeys);
 
