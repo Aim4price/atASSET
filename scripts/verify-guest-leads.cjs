@@ -42,7 +42,7 @@ export default function Validation(){
  const details={allowSubmissions:true,recipientName:'George Workshop',recipientEmail:'business@example.com',request:'Please quote for servicing.',replyName:'Asset Owner',replyEmail:'owner@example.com',replyPhone:'',allowReply:true};
  return <main data-hydrated={hydrated} style={{maxWidth:900,margin:'auto',padding:16}}><nav>{['accept','compose','recipient','admin','external','find','asset','register','umbrella','edit link','edit protected link','locked enquiry'].map(x=><button key={x} onClick={()=>setMode(x)}>{x}</button>)}</nav>
  {['asset','register','umbrella'].includes(mode)&&<ShareDestinationDialog kind={mode as any} titleId="fixture-share" subject="Test asset" onClose={()=>setMode('find')} onSendLink={()=>setMode('link')} onInside={()=>setMode('inside')} onOutside={()=>setMode('external')}/>}
- {['edit link','edit protected link'].includes(mode)&&<ShareLinkSettings token={'g'.repeat(43)} subject="Test asset" initialPermissions={assetLinkPermissions()} initialProtected={mode==='edit protected link'} onClose={()=>setMode('find')} onSaved={()=>setMode('find')}/>}
+ {['edit link','edit protected link'].includes(mode)&&<ShareLinkSettings token={'g'.repeat(43)} subject="Test asset" initialProtected={mode==='edit protected link'} onClose={()=>setMode('find')} onSaved={()=>setMode('find')}/>}
  {mode==='locked enquiry'&&<SharedAssetPasswordGate token={'g'.repeat(43)} senderName="Example Farm" assetCount={5}/>}
  {mode==='link'&&<BusinessListingInvite sendLink assetIds={['10000000-0000-4000-8000-000000000001']} onDismiss={()=>setMode('asset')}/>}
  {mode==='inside'&&<InsideShareDialog titleId="fixture-inside" subject="Test asset" onClose={()=>setMode('find')} options={['finance','insurance','replacement_quote','license_renewal'].map((id,i)=>({id,title:['Finance & accounting','Insurance','Dealer or Supplier','Licence renewal'][i],description:['Accountant, financier or bank','Insurer or broker','Sold or looks after your asset','Renewal date required'][i],icon:<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 20V8l8-5 8 5v12ZM9 20v-8h6v8"/></svg>,onSelect:()=>setMode('find')}))}/>}
@@ -152,16 +152,12 @@ export default function Validation(){
   const edit=async(protectedLink=false)=>{
    await click(protectedLink?'edit protected link':'edit link');
    await page.waitForSelector('[data-access-start]',{visible:true});
-   await click('Choose permissions');
+   await click('Allow updating');
   };
   const saveButton='[data-access-footer] button:last-child';
   const passwordInput='input[autocomplete="new-password"]';
   const save=async()=>{await click('Save changes');await page.waitForSelector('[data-asset-link-dialog]',{hidden:true});};
   await edit();
-  assert.equal(await page.$('[data-link-password-choices]'),null,'Permissions open without password controls');
-  assert.equal(await page.$eval(saveButton,button=>button.textContent),'Next');
-  await page.click('[data-permission-toolbar] input');
-  await click('Next');
   assert.equal(await page.$eval('[data-asset-link-dialog] h3',heading=>heading.textContent),'Protect your asset link');
   assert.equal(await page.$eval(saveButton,button=>button.disabled),true,'Saving requires a password choice');
   assert.equal(historyWrites().length,0,'Next does not update the link');
@@ -169,21 +165,18 @@ export default function Validation(){
   await page.type(passwordInput,'short');
   assert.equal(await page.$eval(saveButton,button=>button.disabled),true,'A short password cannot be saved');
   await click('Back');
-  assert.ok(await page.$eval('[data-permission-toolbar] input',input=>input.checked),'Back preserves permission edits');
-  await click('Next');
+  await click('Allow updating');
   assert.equal(await page.$eval(passwordInput,input=>input.value),'short','Next restores the password draft');
   await page.type(passwordInput,'-fixture');
   await save();
   assert.equal(historyWrites().length,1);
   assert.equal(historyWrites()[0].password,'short-fixture');
-  assert.equal(historyWrites()[0].permissions.addPhotos,true);
+  assert.equal(historyWrites()[0].assetLinkAccess,'allow-updating');
   await edit();
-  await click('Next');
   await click('No password');
   await save();
   assert.equal(Object.hasOwn(historyWrites().at(-1),'password'),false);
   await edit(true);
-  await click('Next');
   for(const width of [390,1024,1440,1920]) {
     await page.setViewport({width,height:900});
     const overflowing=await page.$$eval('[data-link-password-choices] button > :is(strong,span:last-child)',nodes=>nodes.filter(node=>{
@@ -198,13 +191,11 @@ export default function Validation(){
   await save();
   assert.equal(Object.hasOwn(historyWrites().at(-1),'password'),false);
   await edit(true);
-  await click('Next');
   await click('Change password');
   await page.type(passwordInput,'replacement-fixture');
   await save();
   assert.equal(historyWrites().at(-1).password,'replacement-fixture');
   await edit(true);
-  await click('Next');
   await click('Remove password');
   await save();
   assert.equal(historyWrites().at(-1).password,'');
@@ -217,11 +208,6 @@ export default function Validation(){
   await click('Copy link');
   await page.waitForFunction(()=>document.body.textContent.includes('Who will receive this link?'));
   await click('Finance & accounting');await click('Accountant');await page.click('[aria-label="View only"]');
-  await page.waitForSelector('[data-asset-link-dialog] details summary',{visible:true});
-  await page.click('[data-asset-link-dialog] details summary');
-  await page.waitForSelector('[data-asset-link-dialog] details input[type=checkbox]');
-  await page.click('[data-asset-link-dialog] details input[type=checkbox]');
-  await click('Continue');
   await page.waitForSelector('[data-link-password-choices]');
   await click('Continue');
   await page.waitForSelector('dialog[open] textarea');
@@ -243,8 +229,7 @@ export default function Validation(){
   const selectedDetails=JSON.parse(await page.evaluate(()=>window.__selectedLeadDetails));
   assert.equal(selectedDetails.accessMode,'signed-in');
   assert.equal(selectedDetails.audience,'Accountant');
-  assert.deepEqual(selectedDetails.documentIds,['10000000-0000-4000-8000-000000000004']);
-  assert.deepEqual(selectedDetails.roleActions,[]);
+  assert.equal(selectedDetails.assetLinkAccess,'view-only');
   assert.ok(requests.some(r=>r.path==='/api/asset-share-links/leads'&&r.method==='POST'));
   assert.ok(!requests.some(r=>r.path==='/api/asset-share-links'&&r.method==='POST'),'Copy link never uses the public snapshot endpoint');
   await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async()=>{throw Error('Clipboard unavailable')}}}));
@@ -343,8 +328,7 @@ export default function Validation(){
    await click('find');
    assert.ok(!(await page.evaluate(()=>document.body.textContent)).includes('Invitations & history'));
    const invitationRequests=requests.filter(r=>r.path.startsWith('/api/business-network/')).length;
-   await page.click('button[aria-haspopup="dialog"]:has(span)');await page.waitForSelector('[data-asset-link-dialog]');await click('Choose permissions');
-   await click('Continue view only');
+   await page.click('button[aria-haspopup="dialog"]:has(span)');await page.waitForSelector('[data-asset-link-dialog]');await click('View only');
    await click('Continue');
    await page.waitForSelector('dialog[open] [data-share-consent]',{visible:true});
    assert.equal(await page.$eval('dialog [data-share-consent]',e=>e.checked),false,'Each invitation requires acknowledgement');
@@ -365,31 +349,10 @@ export default function Validation(){
    await page.evaluate(()=>{window.__escapedToParent=false;document.addEventListener('keydown',event=>{if(event.key==='Escape')window.__escapedToParent=true;},{once:true});});
    await page.keyboard.press('Escape');await page.waitForFunction(()=>!document.querySelector('dialog'));
    assert.equal(await page.evaluate(()=>window.__escapedToParent),false,'Escape stays inside the invitation');
-   await page.click('button[aria-haspopup="dialog"]:has(span)');await page.waitForSelector('[data-asset-link-dialog]');await click('Choose permissions');
-   assert.ok(await page.evaluate(()=>document.querySelector('[data-asset-link-dialog]').textContent.includes('Asset link settings')));
-   assert.equal(await page.$$eval('[data-asset-link-dialog] input:checked:disabled',inputs=>inputs.length),0,'Report permissions are selectable');
-   assert.equal(await page.$$eval('[data-permission-grid] input:checked',inputs=>inputs.length),0,'New link permissions start unchecked');
-   await page.click('[data-asset-link-dialog] [data-permission-toolbar] input[type=checkbox]');
-   await page.waitForFunction(()=>{const inputs=Array.from(document.querySelectorAll('[data-permission-grid] input[type=checkbox]'));return inputs.length>0&&inputs.every(input=>input.checked);});
-   assert.equal(await page.evaluate(()=>Array.from(document.querySelectorAll('[data-permission-grid] label')).find(label=>label.textContent.includes('Update market price'))?.querySelector('input')?.checked),true,'Select all includes market price editing');
-   if (width === 1440) {
-     const columns = await page.$eval('[data-permission-groups]', grid => {
-       // Reproduce the space available inside the desktop dialog at 106% page zoom.
-       const body = grid.parentElement;
-       const original = body.style.maxWidth;
-       body.style.maxWidth = '68rem';
-       const tracks = getComputedStyle(grid).gridTemplateColumns.split(' ').length;
-       body.style.maxWidth = original;
-       return tracks;
-     });
-     assert.equal(columns, 4, 'The four asset permission groups fit across the desktop dialog');
-     assert.ok(await page.$eval('[data-asset-link-dialog]',e=>[e,...e.querySelectorAll('div')].every(node=>node.scrollHeight<=node.clientHeight+1||!['auto','scroll'].includes(getComputedStyle(node).overflowY))),'Asset link settings and all option containers fit without scrolling');
-   }
-   assert.equal(await page.$$eval('[data-permission-grid] small',nodes=>nodes.length),0,'Permission choices show titles only');
-   const overflowingTitles=await page.$$eval('[data-permission-grid] strong',nodes=>nodes.filter(node=>node.getBoundingClientRect().height>parseFloat(getComputedStyle(node).lineHeight)+1||node.scrollWidth>node.clientWidth+1).map(node=>node.textContent));
-   assert.deepEqual(overflowingTitles,[], 'Permission titles fit one line without clipping');
-   await page.screenshot({path:path.join(output,`permission-picker-${width}.png`),fullPage:true});
-   await click('Continue');
+   await page.click('button[aria-haspopup="dialog"]:has(span)');await page.waitForSelector('[data-asset-link-dialog]');assert.equal(await page.$$eval('[data-access-choices] button',buttons=>buttons.length),2);
+   assert.ok(await page.$eval('[data-asset-access-mode]',el=>el.scrollWidth<=el.clientWidth+1),'Access choices fit the viewport');
+   await page.screenshot({path:path.join(output,`asset-access-${width}.png`),fullPage:true});
+   await click('Allow updating');
    await click('Continue');
    await page.waitForSelector('dialog[open] [data-share-consent]',{visible:true});
    assert.equal(await page.$('dialog input[type=email]'),null);
@@ -398,27 +361,23 @@ export default function Validation(){
    await page.screenshot({path:path.join(output,`selected-disclosure-${width}.png`),fullPage:true});
    await page.click('dialog [data-share-consent]');await click('Create invitation link');await page.waitForSelector('dialog a[href^="mailto:"]');
    const selectedDetails=await page.evaluate(()=>JSON.parse(window.__selectedLeadDetails));
-   assert.deepEqual(selectedDetails.permissions,{marketPrice:true,viewParts:true,addParts:true,history:false,suggestValue:true,updateDetails:true,location:true,yearModel:true,usage:true,condition:true,addMaintenance:true,addPhotos:true,addCosts:true,addDocuments:true,reports:true,replacementPrice:true,serialNumber:true,documents:false,loggedProblems:true,maintenanceReports:true,costOfOwnership:true,maintenanceSchedules:true,directUpdates:true,allReports:true});assert.equal(selectedDetails.recipientEmail,'');assert.equal(selectedDetails.accessMode,'signed-in');
+   assert.equal(selectedDetails.assetLinkAccess,'allow-updating');assert.equal(selectedDetails.recipientEmail,'');assert.equal(selectedDetails.accessMode,'signed-in');
    await page.keyboard.press('Escape');await page.waitForFunction(()=>!document.querySelector('dialog'));
 
    assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute('aria-haspopup')),'dialog','Focus returns to the directory trigger');
-   await page.click('button[aria-haspopup="dialog"]:has(span)');await page.waitForSelector('[data-asset-link-dialog]');await click('Choose permissions');
-   await click('Continue view only');
+   await page.click('button[aria-haspopup="dialog"]:has(span)');await page.waitForSelector('[data-asset-link-dialog]');await click('View only');
    await click('Continue');
    await page.waitForSelector('dialog[open] [data-share-consent]',{visible:true});
    assert.equal(await page.$eval('dialog [data-share-consent]',e=>e.checked),false,'Each invitation requires acknowledgement');
    assert.equal(await page.$$eval('dialog a',els=>els.length),0,'No send links before consent');
    await page.click('dialog [data-share-consent]');await click('Create invitation link');await page.waitForSelector('dialog a[href^="mailto:"]');
    const readonlyDetails=await page.evaluate(()=>JSON.parse(window.__selectedLeadDetails));
-   assert.equal(readonlyDetails.permissions.addParts,false);
-   assert.equal(readonlyDetails.permissions.marketPrice,false,'View-only invitations cannot update market price');
-   assert.equal(readonlyDetails.permissions.addPhotos,false);assert.equal(readonlyDetails.permissions.addCosts,false);
-   assert.equal(readonlyDetails.permissions.addDocuments,false);
+   assert.equal(readonlyDetails.assetLinkAccess,'view-only');
    await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async()=>{throw Error('Clipboard unavailable')}}}));
    await click('Copy link');await page.waitForSelector('input[aria-label="Business invitation link"]');
    assert.equal(await page.$eval('input[aria-label="Business invitation link"]',e=>e.value),'http://127.0.0.1:3033/business-network/accept?share='+token);
    await page.click('button[aria-label="Close business invitation"]');await page.waitForFunction(()=>!document.querySelector('dialog'));
-   await page.click('button[aria-haspopup="dialog"]:has(span)');await page.waitForSelector('[data-asset-link-dialog]');await click('Choose permissions');
+   await page.click('button[aria-haspopup="dialog"]:has(span)');await page.waitForSelector('[data-asset-link-dialog]');
    await page.mouse.click(3,3);await page.waitForFunction(()=>!document.querySelector('[data-asset-link-dialog]'));
    assert.equal(requests.filter(r=>r.path.startsWith('/api/business-network/')).length,invitationRequests,'Inviting creates no database record and calls no invitation API');
    for(const kind of ['asset','register','umbrella']){

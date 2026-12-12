@@ -7,7 +7,7 @@ import { getDb } from '../../../../lib/db';
 import { parseShareAssetIds } from '../../../../lib/asset-share-snapshot';
 import { requireBusinessOrigin, businessBody } from '../../../../lib/business-network-api';
 import { normalizeExternalPermissions } from '../../../../lib/external-share-permissions';
-import { specialistActions, licenceShareActions, parseLicenceDocumentIds } from '../../../../lib/register-paperwork';
+import { audiences, specialistActions, licenceShareActions, parseLicenceDocumentIds } from '../../../../lib/register-paperwork';
 import { hashAssetSharePassword } from '../../../../lib/asset-share-links';
 export const dynamic = 'force-dynamic';
 export async function GET(request: NextRequest) {
@@ -67,6 +67,41 @@ export async function PATCH(request: NextRequest) {
         requireBusinessOrigin(request);
         const body = await businessBody(request);
         const { token, permissions } = body;
+        if (body.assetLinkAccess !== undefined) {
+            const {assetLinkGrant,isAssetLinkAccess} = await import('../../../../lib/asset-link-access');
+            if (!isAssetLinkAccess(body.assetLinkAccess) || typeof token !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(token))
+                return NextResponse.json({error:'Choose a valid asset link and access option.'},{status:400});
+            const changesPassword = Object.hasOwn(body,'password');
+            if (changesPassword && body.password !== '' && (typeof body.password !== 'string' || body.password.length < 8 || body.password.length > 128))
+                return NextResponse.json({error:'Use a password with 8–128 characters.'},{status:400});
+            const passwordHash = changesPassword ? await hashAssetSharePassword(body.password) : null;
+            await ensureGuestLeadSchema();
+            const db = await getDb().connect();
+            try {
+                await db.query('BEGIN');
+                const result = await db.query(`SELECT lead_details->>'audience' AS audience FROM asset_share_links
+                    WHERE token=$1 AND user_id=$2 AND revoked_at IS NULL AND history_deleted_at IS NULL FOR UPDATE`,[token,session.user.id]);
+                if (!result.rows.length) {
+                    await db.query('ROLLBACK');
+                    return NextResponse.json({error:'This link is unavailable or has been revoked.'},{status:409});
+                }
+                const storedAudience = result.rows[0].audience;
+                const audience = audiences.find(value=>value===storedAudience);
+                if (storedAudience && !audience) throw Error('Invalid asset audience.');
+                const grant = assetLinkGrant(audience,body.assetLinkAccess);
+                const updated = await db.query(`UPDATE asset_share_links SET
+                    lead_details=coalesce(lead_details,'{"accessMode":"signed-in"}'::jsonb) || $3::jsonb,
+                    include_photos=true, password_hash=CASE WHEN $4 THEN $5 ELSE password_hash END
+                    WHERE token=$1 AND user_id=$2 RETURNING password_hash IS NOT NULL AS protected`,
+                    [token,session.user.id,JSON.stringify(grant),changesPassword,passwordHash]);
+                if (changesPassword) await db.query('DELETE FROM asset_share_sessions WHERE share_token=$1',[token]);
+                await db.query('COMMIT');
+                return NextResponse.json({permissions:grant.permissions,protected:updated.rows[0].protected},{headers:{'Cache-Control':'private, no-store'}});
+            } catch (error) {
+                await db.query('ROLLBACK');
+                throw error;
+            } finally { db.release(); }
+        }
         const editsSpecialist = Object.hasOwn(body, 'roleActions') || Object.hasOwn(body, 'downloadReports') || Object.hasOwn(body,'includePhotos');
         const finance=body.audience==='Financier';
         const audience = finance ? 'Financier' : body.audience==='Accountant' ? 'Accountant' : 'Licence renewal partner';
@@ -105,6 +140,7 @@ export async function PATCH(request: NextRequest) {
                 include_photos=coalesce($9::boolean,include_photos),
                 password_hash=CASE WHEN $5::boolean THEN $6 ELSE password_hash END
             WHERE token=$1 AND user_id=$2 AND revoked_at IS NULL AND history_deleted_at IS NULL
+              AND (NOT ($3::boolean OR $7::boolean) OR lead_details->>'assetLinkAccess' IS NULL)
               AND (NOT $7::boolean OR lead_details->>'audience'=$10)
               AND (NOT $11::boolean OR (lead_details->'roleActions' ? 'viewDocuments' AND NOT (lead_details ? 'documentIds')))
               AND (NOT $3::boolean OR coalesce(lead_details->>'audience','Dealer') NOT IN ('Licence renewal partner','Financier','Accountant'))

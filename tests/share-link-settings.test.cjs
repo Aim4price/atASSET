@@ -23,7 +23,8 @@ test('owner can edit a live link in place, preserving recipient and non-editable
    '../../../../lib/asset-register-account-access':{getAssetRegisterAccountAccess:async()=>true},
    '../../../../lib/guest-lead-schema':{ensureGuestLeadSchema:async()=>{}},
    '../../../../lib/financier-permissions':load('lib/financier-permissions.ts',{}),
-   '../../../../lib/db':{getDb:()=>pg},
+   '../../../../lib/asset-link-access':require('./helpers/load-ts.cjs')('lib/asset-link-access.ts'),
+   '../../../../lib/db':{getDb:()=>({query:pg.query.bind(pg),connect:async()=>({query:pg.query.bind(pg),release(){}})})},
    '../../../../lib/register-share-documents':{validateLicenceDocumentSelection:async(owner,assets,documents,_loaded,audience)=>{
      assert.equal(owner,'owner');assert.deepEqual(assets,[assetId]);
      if(documents.some(id=>id!==(audience==='Financier' ? agreement : audience==='Accountant' ? invoice : disc))) throw Error('Choose a licence document.');
@@ -121,5 +122,18 @@ test('owner can edit a live link in place, preserving recipient and non-editable
   }
   assert.equal((await call({...changeLicence,roleActions:[]})).status,200);
   assert.deepEqual((await pg.query('SELECT lead_details FROM asset_share_links WHERE token=$1',[licence])).rows[0].lead_details.roleActions,[]);
+  for (const assetLinkAccess of ['allow-updating','view-only']) {
+    const result=await call({token:finance,assetLinkAccess});
+    assert.equal(result.status,200);
+    const saved=(await pg.query('SELECT lead_details FROM asset_share_links WHERE token=$1',[finance])).rows[0].lead_details;
+    assert.equal(saved.assetLinkAccess,assetLinkAccess);
+    assert.equal(saved.includeGroupFigures,true);
+    assert.equal(saved.includeFinanceFigures,true);
+    assert.equal(saved.roleActions.includes('release'),assetLinkAccess==='allow-updating');
+    assert.equal(saved.roleActions.includes('security'),assetLinkAccess==='allow-updating');
+    assert.equal(saved.roleActions.includes('history'),false);
+    assert.equal((await call(selectedFinance)).status,409);
+  }
+  for (const unavailable of [revoked,deleted]) assert.equal((await call({token:unavailable,assetLinkAccess:'allow-updating'})).status,409);
  } finally {await pg.close();}
 });

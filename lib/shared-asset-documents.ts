@@ -2,10 +2,10 @@ import {registerShareAccess} from './register-share-access';
 import {documentForAudience} from './register-paperwork';
 import {readLeadPage} from './guest-leads';
 import {getDb} from './db';
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { contributionScope, type ContributionTarget } from './shared-asset-contributions';
-import { createAccountDocument, listAccountDocuments, getAccountDocumentUploadReference, removeUnusedAccountDocumentUpload } from './account-documents';
-import { createAssetRegisterUpload, isAllowedAssetRegisterDocument, MAX_DOCUMENT_VAULT_UPLOAD_BYTES, resolveAssetRegisterUploadBytes } from './asset-register-uploads';
+import { createAccountDocument, listAccountDocuments, removeUnusedAccountDocumentUpload } from './account-documents';
+import { createAssetRegisterUpload, isAllowedAssetRegisterDocument, MAX_DOCUMENT_VAULT_UPLOAD_BYTES } from './asset-register-uploads';
 import { isAssetInvoiceType, getAccountDocumentType, getAccountDocumentTypeCategory, isAccountDocumentType } from './account-document-taxonomy';
 import { ensureSharingFoundation, recordSharingUsage } from './sharing-foundation';
 import { ensureSharedAssetActivity, recordSharedAssetActivity } from './shared-asset-activity';
@@ -23,33 +23,13 @@ export async function sharedAssetDocuments(request:NextRequest,target:Contributi
   const roleScope=role && 'token' in target ? await registerShareAccess(target.token,target.assetId,request.method==='GET'?'files':'upload') : undefined;
   const scope=roleScope && 'token' in target ? {ownerId:roleScope.owner,user:roleScope.user,token:target.token,assetId:target.assetId,lock:roleScope.lock} : await contributionScope(target,request.method === 'GET' ? 'updateDetails' : 'addDocuments');
   if(request.method==='GET') {
+   if(request.nextUrl.searchParams.has('id'))throw new ExternalLeadAccessError('Document unavailable.',404);
    const own=roleScope ? (await getDb().query('SELECT document_id FROM asset_share_uploaded_documents WHERE token=$1 AND actor_id=$2 AND asset_id=$3',[scope.token,scope.user.id,scope.assetId])).rows.map(row=>String(row.document_id)) : [];
    const permitted=new Set([...(roleScope?.lead.details?.documentIds || []),...own]);
    const allFinance=roleScope?.audience==='Financier' && roleScope.lead.details?.documentIds===undefined && roleScope.lead.details?.roleActions?.includes('viewDocuments');
    const documents=(await listAccountDocuments(scope.ownerId,{assetId:scope.assetId})).filter(d=>role ? (allFinance || permitted.has(d.id)) && documentForAudience(role,d.category,d.documentType) : !isAssetInvoiceType(d.documentType));
    const embedded=role ? (await (await import('./register-share-documents')).embeddedShareDocuments(scope.ownerId,[scope.assetId],role)).filter(d=>allFinance || permitted.has(d.id)) : [];
-   const id=request.nextUrl.searchParams.get('id');
-   if(!id)return businessJson({documents:[
-     ...embedded.map(({id,title,category,documentType})=>({id,title,category,documentType})),
-     ...documents.map(d=>role ? {id:d.id,title:d.title,category:d.category,documentType:d.documentType}
-       : {...d,assetLinks:d.assetLinks.filter(a=>a.id===scope.assetId)}),
-   ]});
-   const old=embedded.find(d=>d.id===id);
-   const selected=old || documents.find(d=>d.id===id);
-   if(!selected)throw new ExternalLeadAccessError('Document unavailable.',404);
-   const reference=old || await getAccountDocumentUploadReference(scope.ownerId,id);
-   if(!reference)throw new ExternalLeadAccessError('Document unavailable.',404);
-   const resolved=await resolveAssetRegisterUploadBytes(reference.uploadId);
-   if(resolved.status!=='ready')throw new ExternalLeadAccessError('Document unavailable.',503);
-   if(roleScope && 'token' in target) {
-     const current=await registerShareAccess(target.token,target.assetId,'files');
-     if(!(current.audience==='Financier' && current.lead.details?.documentIds===undefined && current.lead.details?.roleActions?.includes('viewDocuments')) && !own.includes(id) && !current.lead.details?.documentIds?.includes(id))throw new ExternalLeadAccessError('Document unavailable.',404);
-   }
-   // A role share exposes the selected title. The vault's original filename is private metadata.
-   const extension = /\.(pdf|docx?|xlsx?|txt|csv|jpe?g|png|webp)$/i.exec(reference.fileName)?.[0] || '';
-   const title = selected.title || 'Document';
-   const downloadName = role ? title + (title.toLowerCase().endsWith(extension.toLowerCase()) ? '' : extension) : reference.fileName;
-   return new NextResponse(resolved.upload.data,{headers:{'Content-Type':resolved.upload.mimeType||'application/octet-stream','Content-Disposition':`attachment; filename="${encodeURIComponent(downloadName.replace(/[\r\n"\\/]/g,'-'))}"`,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
+   return businessJson({documents:[...embedded,...documents].map(({id,title,category,documentType})=>({id,title,category,documentType}))});
   }
   await limitBusinessAction(`shared-documents:${scope.user.id}`,30);
   if(Number(request.headers.get('content-length')||0)>MAX_DOCUMENT_VAULT_UPLOAD_BYTES+1024*1024)throw new Error('Document is too large.');

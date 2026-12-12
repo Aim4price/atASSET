@@ -902,13 +902,31 @@ function distanceKm(
   return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
+// Shared snapshot responses expose document names only, including older register-wide shares.
+function sharedSnapshotMetadata(snapshot: Record<string, unknown>): Record<string, unknown> {
+  const result = {...snapshot};
+  if (Array.isArray(result.documents)) {
+    result.documents = result.documents.map(file => {
+      const document = asRecord(file);
+      return {fileName: asText(document.fileName) || asText(document.name) || 'Shared document'};
+    });
+  }
+  if (result.registerSnapshot && typeof result.registerSnapshot === 'object') {
+    const register = asRecord(result.registerSnapshot);
+    if (Array.isArray(register.assets)) {
+      result.registerSnapshot = {...register, assets:register.assets.map(asset => sharedSnapshotMetadata(asRecord(asset)))};
+    }
+  }
+  return result;
+}
+
 function mapLeadRow(row: LeadRow): AssetLead {
   const leadType = normalizeLeadType(row.lead_type) ?? 'finance';
   const ownerBusinessName = asText(row.owner_business_name);
   const ownerName = asText(row.owner_display_name) || ownerBusinessName || 'atASSET owner';
   const partnerBusinessName = partnerBrandText(row.partner_user_id, row.partner_business_name);
   const partnerName = partnerBrandText(row.partner_user_id, row.partner_display_name) || partnerBusinessName || 'atASSET partner';
-  const assetSnapshot = { ...asRecord(row.asset_snapshot_json) };
+  const assetSnapshot = sharedSnapshotMetadata(asRecord(row.asset_snapshot_json));
 
   if (row.has_asset_logo) {
     assetSnapshot.logoUrl = `/api/asset-leads/${row.id}/logo`;
@@ -922,7 +940,7 @@ function mapLeadRow(row: LeadRow): AssetLead {
     leadType,
     status: normalizeLeadStatus(row.status) ?? 'sent',
     assetSnapshot,
-    includedSections: asRecord(row.included_sections_json),
+    includedSections: sharedSnapshotMetadata(asRecord(row.included_sections_json)),
     ownerMessage: asText(row.owner_message),
     ownerContactName: asText(row.owner_contact_name),
     ownerContactPhone: asText(row.owner_contact_phone),
